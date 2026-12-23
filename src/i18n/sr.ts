@@ -80,8 +80,6 @@ export const sr: Dict = {
     'msg.bush.empty': 'U ovom žbunu nema ništa… Gledaj detektor!',
     'msg.dark.locked':
       '🏯 Mračni grad krivolovaca. Kapija je zaključana! Gradi farmu — sa pet zvezdica ⭐ put će se otvoriti.',
-    'msg.camp':
-      '⛺ Logor krivolovaca… U kavezu sedi tužan dinosaurus. Uskoro ćeš moći da ga oslobodiš!',
     'msg.glow.appeared': '✨ U blizini se pojavilo svetleće jaje! Požuri!',
     'msg.glow.missed': '✨ Svetleće jaje je nestalo… Sledeći put ćeš stići!',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
@@ -102,7 +100,7 @@ export const sr: Dict = {
     'prompt.bush': '{@E} — pretraži žbun 🌿',
     'prompt.home': '{@E} — uđi u svoj grad 🏘️',
     'prompt.dark': '{@E} — priđi Mračnom gradu 🏯',
-    'prompt.camp': '{@E} — pogledaj logor krivolovaca ⛺',
+    'prompt.camp': '{@E} — otvori kavez ⛺',
     'prompt.dino': '{@E} — odvedi na farmu: {species:emoji} {species}',
     'prompt.feeder': '{@E} — stavi {food} u hranilicu (u hranilici {stock}, kod tebe {have})',
     'prompt.feeder.full': 'Hranilica je puna {food}',
@@ -146,6 +144,49 @@ export const sr: Dict = {
     'quest.visitors': 'Dočekaj posetioce na farmi 🎟️ ×{n}',
     'quest.happy': 'Usreći 😍 {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} (sreća {score}+)',
     'reward.egg': '✨🥚 retko jaje',
+    'msg.camp.empty': '⛺ Logor je prazan: krivolovci su pobegli. Dinosaurusi odavde su slobodni!',
+    'msg.camp.guards':
+      '🦖 Grabljivci-čuvari krivolovaca su budni ({n})! Prvo ih uspavaj strelicama.',
+    'msg.camp.lock': '🔒 Na kavezu je brava sa šifrom. Pogodi šifru!',
+    'msg.camp.freed':
+      '🎉 Kavez je otvoren! {species:emoji} {n} {n#dinosaurus ide|dinosaurusa idu|dinosaurusa ide} na tvoju farmu. Krivolovci su pobegli! 🏃💨 +🪙{coins}',
+    'msg.won':
+      '🏆 Mračni grad je slobodan! Krivolovci su zauvek otišli iz doline. {species:emoji} +🪙{coins}',
+    'msg.dark.free': '🏯 U Mračnom gradu je sada mirno: krivolovaca više nema. Bravo, čuvaru!',
+    'msg.crate.locked': '🔌 Zlatni sanduk je u sefu, a sef nema struje. Popravi struju!',
+    'msg.crate.powered': '💡 Struja je potekla! Sef je otvoren — uzmi zlatni sanduk ({@E}).',
+    'msg.raid.coming':
+      '🌙 Krivolovac sa {species:emoji} {species:ins} šunja se ka tvojoj farmi! Uspavaj grabljivca pre nego što stigne — gledaj 🦹 na kompasu.',
+    'msg.raid.stopped':
+      '😴 {species:emoji} krivolovca je zaspao, a krivolovac je pobegao! 🏃💨 Možeš da odvedeš {species:acc} na farmu ({@E}).',
+    'msg.raid.tower': '🗼 Čuvar na kuli je zazvonio zvonom — krivolovac je pobegao!',
+    'msg.raid.ankylo': '🛡️ Ankilosaurus-čuvar je oterao krivolovca!',
+    'msg.raid.trex': '🦖 T-reks je zaričao — krivolovac je u strahu pobegao!',
+    'msg.raid.happy':
+      '🦹 Krivolovac je došao na farmu, ali tvoji dinosaurusi su srećni i nisu pošli s njim!',
+    'msg.raid.took':
+      '😢 Krivolovac je odveo tužnog {species:emoji} {species:acc} u svoj logor. Oslobodi ga iz kaveza!',
+    'quest.free': 'Oslobodi logor krivolovaca ⛺',
+    'ui.work.wireOn': 'žica sa strujom',
+    'ui.work.wireOff': 'žica bez struje',
+    'ui.work.lockTry': 'na svom mestu: {exact}, na drugom mestu: {present}',
+    'ui.work.lockNow': 'tvoja šifra',
+    'ui.work.erase': 'obriši',
+    'ui.work.lockHelp':
+      '🟢 pravi znak na pravom mestu · 🟡 pravi znak na drugom mestu · ⚪ nijedan',
+    'ui.hud.raid': '🦹 Krivolovac ide ka farmi!',
+    'ui.field.camp': '⛺ Brava kaveza',
+    'ui.field.crate': '🔌 Struja sefa',
+    'ui.field.leave': '🚶 Odmakni se',
+    'ui.field.done': '👍 Gotovo',
+    'ui.finale.title': '🏆 Čuvar doline',
+    'ui.finale.text':
+      'Oslobodio si sve logore i Mračni grad. Krivolovci su otišli iz doline, a dinosaurusi su bezbedni! Možeš da igraš dalje: popunjavaj Dinopediju i traži retke boje.',
+    'ui.finale.stats': 'Dinosaurusa: {dinos} · Farma: {stars} ⭐ · Oslobođenih logora: {freed}',
+    'ui.finale.go': 'Igraj dalje 🦕',
+    'ui.farm.night':
+      '🌙 Noću krivolovci mogu doći po tužnog dinosaurusa. Oteraće ih 🗼 osmatračnica, 🛡️ ankilosaurus ili 🦖 T-reks — ili sam uspavaj njihovog grabljivca.',
+    'ui.farm.guarded': '✅ Farma je čuvana.',
 
     'ui.newGame': '🔄 Nova igra',
     'ui.newGameConfirm': 'Započeti novu igru? Sačuvana igra će nestati.',
@@ -273,21 +314,48 @@ export const sr: Dict = {
     'ui.log.cleared': 'Dnevnik je obrisan.',
   },
   species: {
-    trex: { name: 'T-reks', acc: 'T-reksa', about: 'glasno riče i juri sve redom' },
+    trex: {
+      name: 'T-reks',
+      acc: 'T-reksa',
+      ins: 'T-reksom',
+      about: 'glasno riče i juri sve redom',
+    },
     longneck: {
       name: 'Dugovrati',
       acc: 'dugovratog',
+      ins: 'dugovratim',
       about: 'ogroman i dobar, dohvata vrhove drveća',
     },
-    raptor: { name: 'Raptor', acc: 'raptora', about: 'brz i lukav, lovi u čoporu' },
-    triceratops: { name: 'Triceratops', acc: 'triceratopsa', about: 'tri roga i velika kragna' },
-    ptero: { name: 'Pterodaktil', acc: 'pterodaktila', about: 'leti iznad jezera i lovi ribu' },
+    raptor: {
+      name: 'Raptor',
+      acc: 'raptora',
+      ins: 'raptorom',
+      about: 'brz i lukav, lovi u čoporu',
+    },
+    triceratops: {
+      name: 'Triceratops',
+      acc: 'triceratopsa',
+      ins: 'triceratopsom',
+      about: 'tri roga i velika kragna',
+    },
+    ptero: {
+      name: 'Pterodaktil',
+      acc: 'pterodaktila',
+      ins: 'pterodaktilom',
+      about: 'leti iznad jezera i lovi ribu',
+    },
     ankylo: {
       name: 'Ankilosaurus',
       acc: 'ankilosaurusa',
+      ins: 'ankilosaurusom',
       about: 'oklop i rep-buzdovan, spor',
     },
-    spino: { name: 'Spinosaurus', acc: 'spinosaurusa', about: 'jedro na leđima, živi kraj vode' },
+    spino: {
+      name: 'Spinosaurus',
+      acc: 'spinosaurusa',
+      ins: 'spinosaurusom',
+      about: 'jedro na leđima, živi kraj vode',
+    },
   },
   color: { normal: 'običan', gold: 'zlatni', white: 'beli', striped: 'prugasti' },
   item: {
@@ -304,6 +372,7 @@ export const sr: Dict = {
     kassa: { name: 'Blagajna', about: 'dolaze posetioci i plaćaju' },
     pond: { name: 'Riblje jezerce', about: 'riba — hrana za mesojede' },
     fountain: { name: 'Fontana', about: 'veoma lepo!' },
+    tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
   },
   job: {
     longneck: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },
@@ -334,6 +403,11 @@ export const sr: Dict = {
   puzzle: {
     slide: { name: 'Petnaestica', goal: 'Poređaj brojeve redom: 1, 2, 3…' },
     pairs: { name: 'Nađi parove', goal: 'Otvaraj po dve kartice i nađi iste.' },
+    wires: {
+      name: 'Popravi struju',
+      goal: 'Okreći žice da struja stigne od baterije 🔋 do vrata 🚪.',
+    },
+    lock: { name: 'Brava sa šifrom', goal: 'Pogodi tajnu šifru od znakova iz što manje pokušaja.' },
     volcano: {
       name: 'Vulkani',
       goal: 'Pritisak menja vulkan i susede pored njega. Ugasi sve vulkane!',

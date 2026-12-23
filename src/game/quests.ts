@@ -1,13 +1,14 @@
 import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { happiness } from '@/game/farm/farm';
 import { isAdult } from '@/game/nest';
+import { FOREST_CAMPS } from '@/game/poachers';
 import { pick, randomInt, type Rng } from '@/game/rng';
 import { RARE_SPECIES } from '@/game/species';
 import type { GameState, Species, Tally } from '@/game/types';
 import { msg, type Msg } from '@/i18n/msg';
 
 export type QuestKind =
-  'catch' | 'veg' | 'food' | 'grow' | 'hatch' | 'build' | 'puzzle' | 'visitors' | 'happy';
+  'catch' | 'veg' | 'food' | 'grow' | 'hatch' | 'build' | 'puzzle' | 'visitors' | 'happy' | 'free';
 
 export interface Reward {
   coins: number;
@@ -58,6 +59,7 @@ export const emptyTally = (): Tally => ({
   hatched: 0,
   built: {},
   puzzles: 0,
+  freed: 0,
 });
 
 const housedHappy = (state: GameState) =>
@@ -87,6 +89,8 @@ function counter(state: GameState, q: Pick<Quest, 'kind' | 'species' | 'building
       return state.farm.visitors;
     case 'happy':
       return housedHappy(state);
+    case 'free':
+      return t.freed;
   }
 }
 
@@ -122,6 +126,8 @@ export function questText(q: Quest): Msg {
       return msg('quest.visitors', { n });
     case 'happy':
       return msg('quest.happy', { n, score: HAPPY_QUEST_SCORE });
+    case 'free':
+      return msg('quest.free');
   }
 }
 
@@ -201,6 +207,9 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       amount: Math.min(6, 2 + stars),
       reward: reward(15, { metal: 2 }),
     });
+  }
+  if (stars >= 1 && FOREST_CAMPS.some((c) => !state.poachers.camps[c]?.freed)) {
+    list.push({ ...base, kind: 'free', amount: 1, reward: reward(20, { egg: true }) });
   }
   if (stars >= 2) {
     list.push({

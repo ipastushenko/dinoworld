@@ -1,0 +1,263 @@
+import { happiness, MAX_STARS, refreshFarm } from '@/game/farm/farm';
+import { isAdult, recordDino } from '@/game/nest';
+import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
+import { createRng, pick, type Rng } from '@/game/rng';
+import { ALL_SPECIES, MEALS_TO_GROW, RARE_SPECIES } from '@/game/species';
+import type { Dino, DinoColor, GameState, Species } from '@/game/types';
+import { msg } from '@/i18n/msg';
+
+/** Camps 0…2 stand in the forest; number 3 is the Dark Town, the last and biggest one. */
+export const FOREST_CAMPS = [0, 1, 2] as const;
+export const DARK_CAMP = 3;
+export const CAMP_COUNT = 4;
+
+/** A dinosaur in a poachers' cage. */
+export interface Captive {
+  species: Species;
+  color: DinoColor;
+}
+
+export interface CampState {
+  freed: boolean;
+  captives: Captive[];
+}
+
+/** A poacher with a trained predator on its way to the farm at night. */
+export interface Raid {
+  id: number;
+  species: 'raptor' | 'trex';
+  /** The camp it comes from (and takes a sad dinosaur to). */
+  camp: number;
+}
+
+export interface Poachers {
+  camps: CampState[];
+  raid: Raid | null;
+  /** Golden crates whose power was fixed ("Fix the power"). */
+  powered: Record<string, true>;
+  /** The Dark Town is free: the poachers left the valley. */
+  won: boolean;
+  /** The big "keeper of the valley" screen is still to be shown. */
+  finale: boolean;
+}
+
+/** A puzzle out in the world: the lock of a cage or the power of a golden crate. */
+export type FieldGoal = { kind: 'camp'; camp: number } | { kind: 'crate'; id: string };
+
+export interface FieldPuzzle {
+  goal: FieldGoal;
+  puzzle: ActivePuzzle;
+}
+
+/** The poachers' trained predators that guard each camp. */
+export const CAMP_GUARDS: readonly (readonly Species[])[] = [
+  ['raptor'],
+  ['raptor', 'raptor'],
+  ['trex', 'raptor'],
+  ['trex', 'raptor', 'raptor'],
+];
+const CAPTIVES = [2, 2, 3, 3];
+export const FREE_COINS = [12, 15, 20, 50];
+/** A raid takes only a dinosaur this unhappy (happy ones do not let themselves be led away). */
+export const SAD_SCORE = 50;
+export const RAID_CHANCE = 0.6;
+
+/** The cages of every camp; the same world always has the same captives. */
+export function createPoachers(worldSeed: number): Poachers {
+  const rng = createRng(worldSeed ^ 0x9a3c);
+  const camps = CAPTIVES.map((count, camp): CampState => {
+    const captives = Array.from({ length: count }, (_, i): Captive => {
+      const rare = camp === DARK_CAMP || (i === 0 && camp > 0);
+      const species = pick(rng, rare ? RARE_SPECIES : ALL_SPECIES) ?? 'longneck';
+      const roll = rng.next();
+      const color: DinoColor =
+        camp === DARK_CAMP && i === 0
+          ? 'gold'
+          : roll < 0.15
+            ? 'white'
+            : roll < 0.3
+              ? 'striped'
+              : 'normal';
+      return { species, color };
+    });
+    return { freed: false, captives };
+  });
+  return { camps, raid: null, powered: {}, won: false, finale: false };
+}
+
+/** Camps whose guards are out: forest camps not freed yet, the Dark Town once it opens. */
+export function guardedCamps(state: Pick<GameState, 'poachers' | 'farm'>): number[] {
+  const { camps, won } = state.poachers;
+  const open = FOREST_CAMPS.filter((c) => !camps[c]?.freed);
+  return state.farm.stars >= MAX_STARS && !won ? [...open, DARK_CAMP] : open;
+}
+
+/** E at a camp's cage (or at the Dark Town gate). */
+export function visitCamp(
+  state: GameState,
+  camp: number,
+  guardsAwake: number,
+  rng: Rng,
+): GameState {
+  const info = state.poachers.camps[camp];
+  if (!info) return state;
+  if (camp === DARK_CAMP) {
+    if (state.poachers.won) return { ...state, message: msg('msg.dark.free') };
+    if (state.farm.stars < MAX_STARS) return { ...state, message: msg('msg.dark.locked') };
+  } else if (info.freed) {
+    return { ...state, message: msg('msg.camp.empty') };
+  }
+  if (guardsAwake > 0) return { ...state, message: msg('msg.camp.guards', { n: guardsAwake }) };
+  return {
+    ...state,
+    field: {
+      goal: { kind: 'camp', camp },
+      puzzle: newPuzzle('lock', camp === DARK_CAMP ? 'hard' : 'easy', rng),
+    },
+    message: msg('msg.camp.lock'),
+  };
+}
+
+/** E at a golden crate whose power is off: the "Fix the power" puzzle opens. */
+export function lockedCrate(state: GameState, id: string, rng: Rng): GameState {
+  if (state.poachers.powered[id]) return state;
+  return {
+    ...state,
+    field: { goal: { kind: 'crate', id }, puzzle: newPuzzle('wires', 'easy', rng) },
+    message: msg('msg.crate.locked'),
+  };
+}
+
+function freeCamp(state: GameState, camp: number): GameState {
+  const info = state.poachers.camps[camp];
+  if (!info) return state;
+  let nextId = state.nextId;
+  let dinopedia = state.dinopedia;
+  const freed: Dino[] = info.captives.map((c) => {
+    dinopedia = recordDino(dinopedia, c.species, c.color);
+    return {
+      id: nextId++,
+      species: c.species,
+      color: c.color,
+      meals: MEALS_TO_GROW,
+      pen: null,
+      fullness: 0.5,
+      work: 0,
+      made: 0,
+    };
+  });
+  const camps = state.poachers.camps.map((c, i) =>
+    i === camp ? { freed: true, captives: [] } : c,
+  );
+  const won = camp === DARK_CAMP;
+  const coins = FREE_COINS[camp] ?? 10;
+  const next = refreshFarm({
+    ...state,
+    dinos: [...state.dinos, ...freed],
+    nextId,
+    dinopedia,
+    coins: state.coins + coins,
+    tally: { ...state.tally, freed: state.tally.freed + 1 },
+    poachers: {
+      ...state.poachers,
+      camps,
+      won: state.poachers.won || won,
+      finale: state.poachers.finale || won,
+      raid: won ? null : state.poachers.raid,
+    },
+  });
+  return {
+    ...next,
+    // The last cage goes straight to the trophy.
+    field: won ? null : next.field,
+    message: msg(won ? 'msg.won' : 'msg.camp.freed', {
+      n: freed.length,
+      coins,
+      species: freed.map((d) => d.species),
+    }),
+  };
+}
+
+/** A press in the puzzle out in the world; solving it opens the cage or the crate. */
+export function fieldMove(state: GameState, index: number): GameState {
+  const field = state.field;
+  if (!field || field.puzzle.solved) return state;
+  const puzzle = puzzleMove(field.puzzle, index);
+  if (puzzle === field.puzzle) return state;
+  const next: GameState = { ...state, field: { ...field, puzzle } };
+  if (!puzzle.solved) return next;
+  const { goal } = field;
+  if (goal.kind === 'camp') return freeCamp(next, goal.camp);
+  return {
+    ...next,
+    poachers: { ...next.poachers, powered: { ...next.poachers.powered, [goal.id]: true } },
+    message: msg('msg.crate.powered'),
+  };
+}
+
+/** Housed grown-ups that keep poachers away, and the watchtower. */
+export function farmGuard(state: GameState): 'tower' | 'ankylo' | 'trex' | null {
+  if (state.farm.buildings.some((b) => b.kind === 'tower')) return 'tower';
+  const housed = (s: Species) =>
+    state.dinos.some(
+      (d) => d.species === s && d.pen !== null && isAdult(d) && d.id !== state.riding,
+    );
+  if (housed('ankylo')) return 'ankylo';
+  if (housed('trex')) return 'trex';
+  return null;
+}
+
+/** Night falls: sometimes a poacher sets off for the farm. */
+export function nightFalls(state: GameState, rng: Rng): GameState {
+  const p = state.poachers;
+  if (p.won || p.raid || state.farm.stars < 1) return state;
+  if (state.dinos.filter((d) => d.pen !== null).length < 2) return state;
+  if (rng.next() >= RAID_CHANCE) return state;
+  const open = FOREST_CAMPS.filter((c) => !p.camps[c]?.freed);
+  const camp = pick(rng, open) ?? DARK_CAMP;
+  const species = state.farm.stars >= 3 ? 'trex' : 'raptor';
+  return {
+    ...state,
+    nextId: state.nextId + 1,
+    poachers: { ...p, raid: { id: state.nextId, species, camp } },
+    message: msg('msg.raid.coming', { species }),
+  };
+}
+
+/** The hero put the poacher's predator to sleep: the poacher runs away. */
+export function raidStopped(state: GameState, id: number): GameState {
+  const raid = state.poachers.raid;
+  if (raid?.id !== id) return state;
+  return {
+    ...state,
+    poachers: { ...state.poachers, raid: null },
+    message: msg('msg.raid.stopped', { species: raid.species }),
+  };
+}
+
+/** The poacher reached the farm: guards chase him off, or he leads a sad dinosaur away. */
+export function raidArrived(state: GameState, id: number): GameState {
+  const raid = state.poachers.raid;
+  if (raid?.id !== id) return state;
+  const done = { ...state.poachers, raid: null };
+  const guard = farmGuard(state);
+  if (guard) return { ...state, poachers: done, message: msg(`msg.raid.${guard}`) };
+  const sad = state.dinos.find(
+    (d) =>
+      d.pen !== null &&
+      d.id !== state.riding &&
+      happiness(d, state.farm, state.dinos).score < SAD_SCORE,
+  );
+  if (!sad) return { ...state, poachers: done, message: msg('msg.raid.happy') };
+  const camps = done.camps.map((c, i) =>
+    i === raid.camp
+      ? { freed: false, captives: [...c.captives, { species: sad.species, color: sad.color }] }
+      : c,
+  );
+  return refreshFarm({
+    ...state,
+    dinos: state.dinos.filter((d) => d.id !== sad.id),
+    poachers: { ...done, camps },
+    message: msg('msg.raid.took', { species: sad.species }),
+  });
+}

@@ -1,5 +1,6 @@
 import { createFarm } from '@/game/farm/farm';
 import { START_COINS, START_PLANKS } from '@/game/game';
+import { createPoachers } from '@/game/poachers';
 import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
 import type { Dino, Egg, GameState } from '@/game/types';
@@ -7,10 +8,15 @@ import type { SimState } from '@/game/world3d/sim';
 import { EN_TEXT } from '@/i18n/en';
 import { msg } from '@/i18n/msg';
 
-export const SAVE_KEY = 'dinoworld:save:v7';
-export const SAVE_VERSION = 7;
-/** Saves of older versions (hunting, farm, farm life); they are moved over to this one. */
-export const OLD_SAVE_KEYS = ['dinoworld:save:v6', 'dinoworld:save:v5', 'dinoworld:save:v4'];
+export const SAVE_KEY = 'dinoworld:save:v8';
+export const SAVE_VERSION = 8;
+/** Saves of older versions (hunting, farm, farm life, languages); they are moved over. */
+export const OLD_SAVE_KEYS = [
+  'dinoworld:save:v7',
+  'dinoworld:save:v6',
+  'dinoworld:save:v5',
+  'dinoworld:save:v4',
+];
 
 export interface SaveData {
   version: number;
@@ -55,6 +61,8 @@ function fromVersion5(game: GameState): GameState {
     tally: emptyTally(),
     quests: [],
     riding: null,
+    // New quests look at the poachers' camps.
+    poachers: createPoachers(game.worldSeed),
   };
   const rng = createRng(game.seed);
   return { ...fillQuests(old, rng), seed: rng.seed };
@@ -75,6 +83,16 @@ function fromVersion6(game: GameState): GameState {
   return { ...game, quests, message };
 }
 
+/** The poachers come: camps with cages, golden crates with power, a counter for freed camps. */
+function fromVersion7(game: GameState): GameState {
+  return {
+    ...game,
+    poachers: createPoachers(game.worldSeed),
+    field: null,
+    tally: { ...game.tally, freed: 0 },
+  };
+}
+
 /** Reads a save; returns null for anything broken or from an unknown version. */
 export function decodeSave(text: string | null): SaveData | null {
   if (!text) return null;
@@ -89,7 +107,12 @@ export function decodeSave(text: string | null): SaveData | null {
       data.game = fromVersion5(data.game as unknown as GameState);
       data.version = 6;
     }
-    if (data.version === 6) data.version = SAVE_VERSION;
+    if (data.version === 6) data.version = 7;
+    if (data.version === 7 && isObject(data.game) && isObject(data.sim)) {
+      data.game = fromVersion7(data.game as unknown as GameState);
+      data.sim = { ...data.sim, hunt: { raidSeen: 0, ...(data.sim.hunt as object) } };
+      data.version = SAVE_VERSION;
+    }
     // Texts from before languages (or from an unfinished build) become meta information.
     if (data.version === SAVE_VERSION && isObject(data.game) && Array.isArray(data.game.quests)) {
       data.game = fromVersion6(data.game as unknown as GameState);

@@ -107,6 +107,26 @@ describe('save game', () => {
     expect(decodeSave(encodeSave(game, sim, 1))?.game.message).toEqual(game.message);
   });
 
+  it('moves a language-version save over to the poachers version', () => {
+    const old: Partial<typeof game> = { ...game };
+    delete old.poachers;
+    delete old.field;
+    const text = JSON.stringify({
+      version: 7,
+      savedAt: 1,
+      game: { ...old, tally: { ...game.tally, freed: undefined } },
+      sim: { ...sim, hunt: { ...sim.hunt, raidSeen: undefined } },
+    });
+    const store = new Map([['dinoworld:save:v7', text]]);
+    const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
+    expect(back?.version).toBe(SAVE_VERSION);
+    expect(back?.game.poachers).toEqual(game.poachers);
+    expect(back?.game.field).toBeNull();
+    expect(back?.game.tally.freed).toBe(0);
+    expect(back?.sim.hunt.raidSeen).toBe(0);
+    expect(back?.game.coins).toBe(game.coins);
+  });
+
   it('writes to and clears storage', () => {
     const store = new Map<string, string>();
     const storage = {

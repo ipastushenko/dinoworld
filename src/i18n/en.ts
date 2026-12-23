@@ -84,7 +84,6 @@ export const EN_TEXT = {
   'msg.bush.empty': 'This bush is empty… Watch the detector!',
   'msg.dark.locked':
     '🏯 The poachers’ Dark Town. The gates are locked! Grow your farm — with five stars ⭐ the way opens.',
-  'msg.camp': '⛺ A poachers’ camp… A sad dinosaur sits in a cage. Soon you can set it free!',
   'msg.glow.appeared': '✨ A glowing egg appeared nearby! Hurry!',
   'msg.glow.missed': '✨ The glowing egg is gone… You will be faster next time!',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
@@ -107,7 +106,7 @@ export const EN_TEXT = {
   'prompt.bush': '{@E} — search the bush 🌿',
   'prompt.home': '{@E} — enter your town 🏘️',
   'prompt.dark': '{@E} — go up to the Dark Town 🏯',
-  'prompt.camp': '{@E} — look at the poachers’ camp ⛺',
+  'prompt.camp': '{@E} — open the cage ⛺',
   'prompt.dino': '{@E} — take it to the farm: {species:emoji} {species}',
   'prompt.feeder': '{@E} — put {food} in the feeder (feeder {stock}, you have {have})',
   'prompt.feeder.full': 'The feeder is full {food}',
@@ -154,6 +153,49 @@ export const EN_TEXT = {
   'quest.visitors': 'Welcome visitors to the farm 🎟️ ×{n}',
   'quest.happy': 'Make {n} {n#dinosaur|dinosaurs} happy 😍 (happiness {score}+)',
   'reward.egg': '✨🥚 a rare egg',
+  'msg.camp.empty': '⛺ The camp is empty: the poachers ran away. The dinosaurs here are free!',
+  'msg.camp.guards':
+    '🦖 The poachers’ guard predators are awake ({n})! Put them to sleep with darts first.',
+  'msg.camp.lock': '🔒 The cage has a code lock. Guess the code!',
+  'msg.camp.freed':
+    '🎉 The cage is open! {species:emoji} {n} {n#dinosaur goes|dinosaurs go} to your farm. The poachers ran away! 🏃💨 +🪙{coins}',
+  'msg.won':
+    '🏆 The Dark Town is free! The poachers left the valley for good. {species:emoji} +🪙{coins}',
+  'msg.dark.free': '🏯 The Dark Town is quiet now: no poachers left. Well done, keeper!',
+  'msg.crate.locked': '🔌 The golden crate is in a safe, and the safe has no power. Fix the power!',
+  'msg.crate.powered': '💡 The power is on! The safe is open — take the golden crate ({@E}).',
+  'msg.raid.coming':
+    '🌙 A poacher with a {species:emoji} {species:acc} is sneaking to your farm! Put the predator to sleep before it gets there — the compass shows 🦹.',
+  'msg.raid.stopped':
+    '😴 The poacher’s {species:emoji} fell asleep, and the poacher ran away! 🏃💨 You can take the {species:acc} to the farm ({@E}).',
+  'msg.raid.tower': '🗼 The watchman on the tower rang the bell — the poacher ran away!',
+  'msg.raid.ankylo': '🛡️ The ankylosaurus guard chased the poacher away!',
+  'msg.raid.trex': '🦖 The T-rex roared — the poacher ran away in fright!',
+  'msg.raid.happy':
+    '🦹 A poacher came to the farm, but your dinosaurs are happy and did not go with him!',
+  'msg.raid.took':
+    '😢 A poacher led a sad {species:emoji} {species:acc} away to his camp. Free it from the cage!',
+  'quest.free': 'Free a poachers’ camp ⛺',
+  'ui.work.wireOn': 'wire with power',
+  'ui.work.wireOff': 'wire without power',
+  'ui.work.lockTry': 'right place: {exact}, other place: {present}',
+  'ui.work.lockNow': 'your code',
+  'ui.work.erase': 'erase',
+  'ui.work.lockHelp':
+    '🟢 right symbol in the right place · 🟡 right symbol in another place · ⚪ none of them',
+  'ui.hud.raid': '🦹 A poacher is going to the farm!',
+  'ui.field.camp': '⛺ The lock of the cage',
+  'ui.field.crate': '🔌 The power of the safe',
+  'ui.field.leave': '🚶 Walk away',
+  'ui.field.done': '👍 Done',
+  'ui.finale.title': '🏆 Keeper of the Valley',
+  'ui.finale.text':
+    'You freed every camp and the Dark Town. The poachers left the valley, and the dinosaurs are safe! You can play on: fill the Dinopedia and find rare colours.',
+  'ui.finale.stats': 'Dinosaurs: {dinos} · Farm: {stars} ⭐ · Camps freed: {freed}',
+  'ui.finale.go': 'Play on 🦕',
+  'ui.farm.night':
+    '🌙 At night poachers may come for a sad dinosaur. A 🗼 watchtower, an 🛡️ ankylosaurus or a 🦖 T-rex keeps them away — or put their predator to sleep.',
+  'ui.farm.guarded': '✅ The farm is guarded.',
 
   // Screen texts.
   'ui.newGame': '🔄 New game',
@@ -288,21 +330,43 @@ export type TextKey = keyof typeof EN_TEXT;
 export const en: Dict = {
   text: EN_TEXT,
   species: {
-    trex: { name: 'T-rex', acc: 'T-rex', about: 'roars loudly and chases everyone' },
+    trex: { name: 'T-rex', acc: 'T-rex', ins: 'T-rex', about: 'roars loudly and chases everyone' },
     longneck: {
       name: 'Longneck',
       acc: 'longneck',
+      ins: 'longneck',
       about: 'huge and kind, reaches the tops of trees',
     },
-    raptor: { name: 'Raptor', acc: 'raptor', about: 'fast and clever, hunts in a pack' },
-    triceratops: { name: 'Triceratops', acc: 'triceratops', about: 'three horns and a big frill' },
-    ptero: { name: 'Pterodactyl', acc: 'pterodactyl', about: 'flies over lakes and catches fish' },
+    raptor: {
+      name: 'Raptor',
+      acc: 'raptor',
+      ins: 'raptor',
+      about: 'fast and clever, hunts in a pack',
+    },
+    triceratops: {
+      name: 'Triceratops',
+      acc: 'triceratops',
+      ins: 'triceratops',
+      about: 'three horns and a big frill',
+    },
+    ptero: {
+      name: 'Pterodactyl',
+      acc: 'pterodactyl',
+      ins: 'pterodactyl',
+      about: 'flies over lakes and catches fish',
+    },
     ankylo: {
       name: 'Ankylosaurus',
       acc: 'ankylosaurus',
+      ins: 'ankylosaurus',
       about: 'armour and a club tail, slow',
     },
-    spino: { name: 'Spinosaurus', acc: 'spinosaurus', about: 'a sail on its back, lives by water' },
+    spino: {
+      name: 'Spinosaurus',
+      acc: 'spinosaurus',
+      ins: 'spinosaurus',
+      about: 'a sail on its back, lives by water',
+    },
   },
   color: { normal: 'ordinary', gold: 'golden', white: 'white', striped: 'striped' },
   item: {
@@ -319,6 +383,7 @@ export const en: Dict = {
     kassa: { name: 'Ticket booth', about: 'visitors come and pay' },
     pond: { name: 'Fish pond', about: 'fish — food for meat-eaters' },
     fountain: { name: 'Fountain', about: 'very pretty!' },
+    tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
   },
   job: {
     longneck: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },
@@ -349,6 +414,14 @@ export const en: Dict = {
   puzzle: {
     slide: { name: 'Fifteen', goal: 'Put the numbers in order: 1, 2, 3…' },
     pairs: { name: 'Find pairs', goal: 'Open two cards at a time and find the same ones.' },
+    wires: {
+      name: 'Fix the power',
+      goal: 'Turn the wires so the power goes from the battery 🔋 to the door 🚪.',
+    },
+    lock: {
+      name: 'Code lock',
+      goal: 'Guess the secret code of the symbols in as few tries as you can.',
+    },
     volcano: {
       name: 'Volcanoes',
       goal: 'A press changes a volcano and its neighbours. Put out all the volcanoes!',

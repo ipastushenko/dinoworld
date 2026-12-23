@@ -1,6 +1,8 @@
 import { NO_FARM, type FarmLink } from '@/game/farm/farm';
+import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
+import { hourAt } from '@/game/world3d/dayNight';
 import {
   dist,
   pushOutOfCircle,
@@ -41,6 +43,8 @@ export const GLOW_EVERY_SECONDS = 40;
 export const GLOW_SECONDS = 25;
 /** The farm lives on in small steps of this many seconds. */
 export const FARM_TICK_SECONDS = 2;
+/** Poachers set off when the clock passes this hour. */
+export const NIGHTFALL_HOUR = 21;
 
 export interface Hero extends Vec2 {
   /** Facing angle around the vertical axis; 0 looks towards +z. */
@@ -100,8 +104,10 @@ export type SimEvent =
   | { type: 'egg'; rare: boolean }
   | { type: 'bushEmpty' }
   | { type: 'food'; kind: 'berry' | 'meat' }
-  | { type: 'enter'; place: 'home' | 'dark' }
-  | { type: 'camp'; id: number }
+  | { type: 'enter'; place: 'home' }
+  | { type: 'camp'; id: number; guards: number }
+  | { type: 'crateLocked'; id: string }
+  | { type: 'nightfall' }
   | { type: 'glowAppeared' }
   | { type: 'glowMissed' }
   | { type: 'goldCrate' }
@@ -264,7 +270,17 @@ function findById<T extends { id: string }>(
   return null;
 }
 
-function interact(world: World, sim: SimState, farm: FarmLink, events: SimEvent[]): SimState {
+/** Guards of a camp that are awake. */
+const guardsAwake = (sim: SimState, camp: number) =>
+  sim.hunt.wild.filter((d) => d.guard === camp && d.mode !== 'sleep').length;
+
+function interact(
+  world: World,
+  sim: SimState,
+  farm: FarmLink,
+  events: SimEvent[],
+  gear: Gear,
+): SimState {
   const target = nearestInteraction(world, sim, farm);
   if (!target) return sim;
   switch (target.kind) {
@@ -272,6 +288,11 @@ function interact(world: World, sim: SimState, farm: FarmLink, events: SimEvent[
       const box = findById(world, sim, (c) => c.boxes, target.id);
       if (!box) return sim;
       if (box.gold) {
+        // The safe in an abandoned centre opens once its power is fixed.
+        if (!gear.poach.powered[box.id]) {
+          events.push({ type: 'crateLocked', id: box.id });
+          return sim;
+        }
         events.push({ type: 'goldCrate' });
         return { ...sim, hunt: { ...sim.hunt, gold: { ...sim.hunt.gold, [box.id]: true } } };
       }
@@ -310,10 +331,10 @@ function interact(world: World, sim: SimState, farm: FarmLink, events: SimEvent[
       events.push({ type: 'enter', place: 'home' });
       return sim;
     case 'dark':
-      events.push({ type: 'enter', place: 'dark' });
+      events.push({ type: 'camp', id: DARK_CAMP, guards: guardsAwake(sim, DARK_CAMP) });
       return sim;
     case 'camp':
-      events.push({ type: 'camp', id: target.id });
+      events.push({ type: 'camp', id: target.id, guards: guardsAwake(sim, target.id) });
       return sim;
     case 'farm':
       events.push({ type: 'farmUse', id: target.id });
@@ -464,12 +485,15 @@ export function stepSim(
       running: running && walkedNow > 0.001,
     },
   };
-  if (input.interact) next = interact(world, next, farm, events);
+  if (input.interact) next = interact(world, next, farm, events, gear);
+  if (hourAt(sim.time) < NIGHTFALL_HOUR && hourAt(next.time) >= NIGHTFALL_HOUR) {
+    events.push({ type: 'nightfall' });
+  }
   next = updateTimers(world, next, dt, rng, events);
 
   // Wild dinosaurs come and go with the hero, twice a second.
   if (Math.floor(next.time * 2) !== Math.floor(sim.time * 2) || sim.time === 0) {
-    next = { ...next, hunt: syncWild(world, next.hunt, next.hero, next.time, rng) };
+    next = { ...next, hunt: syncWild(world, next.hunt, next.hero, next.time, rng, gear.poach) };
   }
   const hunted = stepHunt(
     world,

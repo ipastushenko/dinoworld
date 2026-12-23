@@ -9,6 +9,7 @@ import {
 } from '@/game/farm/farm';
 import { BREED_SECONDS, WORK_HAPPY } from '@/game/farm/jobs';
 import { isAdult } from '@/game/nest';
+import { farmGuard } from '@/game/poachers';
 import { COLOR_INFO, SPECIES } from '@/game/species';
 import type { Dino, GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
@@ -106,6 +107,11 @@ export function FarmPanel({ state }: { state: GameState }) {
             ? t('ui.farm.buildKassa')
             : t('ui.farm.kassaLocked', { stars: ITEM.kassa.stars })}
       </p>
+      {stars >= 1 && !state.poachers.won && (
+        <p className="visitors night">
+          {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
+        </p>
+      )}
       {pens.length === 0 && <p className="empty">{t('ui.farm.empty')}</p>}
       {pens.map((pen) => {
         const living = state.dinos.filter((d) => d.pen === pen.id);

@@ -65,12 +65,12 @@ import { Hero } from './Hero';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { GlowEgg } from './Pickups';
-import { Places } from './Places';
+import { Places, type CampScene } from './Places';
 import { sharedUniforms } from './seeThrough';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
 import { Water } from './Water';
-import { WildDinos } from './WildDinos';
+import { WildDinos, type WildView } from './WildDinos';
 
 export interface HudInfo {
   prompt: Msg | null;
@@ -88,7 +88,7 @@ interface DynamicView {
   empty: ReadonlySet<string>;
   glow: { x: number; z: number } | null;
   /** Wild dinosaurs around (their positions are read every frame from the simulation). */
-  wild: Pick<WildDino, 'id' | 'species' | 'color' | 'baby'>[];
+  wild: WildView[];
   traps: Trap[];
 }
 
@@ -104,13 +104,20 @@ function emptyIds(sim: SimState): string[] {
 
 const viewKeyOf = (sim: SimState) =>
   `${emptyIds(sim).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
-    .map((d) => d.id)
+    .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
 const dynamicView = (sim: SimState): DynamicView => ({
   empty: new Set(emptyIds(sim)),
   glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
-  wild: sim.hunt.wild.map(({ id, species, color, baby }) => ({ id, species, color, baby })),
+  wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
+    id,
+    species,
+    color,
+    baby,
+    collar: guard !== undefined || raid !== undefined || leaving === true,
+    leash: raid !== undefined,
+  })),
   traps: sim.hunt.traps,
 });
 
@@ -436,6 +443,8 @@ interface World3DProps {
   onHud: (hud: HudInfo) => void;
   /** What the farm looks like (changes when something is built or moves in). */
   farm: FarmSceneData;
+  /** The poachers' camps: which are freed and who sits in the cages. */
+  camps: CampScene;
   /** The farm for the game loop, read every frame. */
   farmRef: RefObject<FarmLive | null>;
   build: FarmLive['build'];
@@ -496,6 +505,7 @@ export function World3D({
   onEvents,
   onHud,
   farm,
+  camps,
   farmRef,
   build,
   onBuildPress,
@@ -533,7 +543,7 @@ export function World3D({
       {slots.map((s) => (
         <ChunkView key={s.key} world={world} cx={s.cx} cz={s.cz} lod={s.lod} empty={view.empty} />
       ))}
-      <Places world={world} />
+      <Places world={world} camps={camps} />
       <Water followRef={followRef} />
       <Grass world={world} followRef={followRef} radius={q.grass} farm={farm.buildings} />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />

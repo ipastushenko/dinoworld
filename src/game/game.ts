@@ -11,6 +11,15 @@ import {
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import { addEgg, feastDino, feedDino, isAdult, recordDino, tickEggs } from '@/game/nest';
+import {
+  createPoachers,
+  fieldMove,
+  lockedCrate,
+  nightFalls,
+  raidArrived,
+  raidStopped,
+  visitCamp,
+} from '@/game/poachers';
 import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/puzzles';
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
@@ -48,6 +57,14 @@ export type GameAction =
   | { type: 'closePuzzle' }
   | { type: 'claimQuest'; id: number }
   | { type: 'ride' }
+  | { type: 'campVisit'; camp: number; guards: number }
+  | { type: 'crateLocked'; id: string }
+  | { type: 'fieldMove'; index: number }
+  | { type: 'closeField' }
+  | { type: 'nightfall' }
+  | { type: 'raidStopped'; id: number }
+  | { type: 'raidArrived'; id: number }
+  | { type: 'closeFinale' }
   | { type: 'restart'; seed: number };
 
 export const START_DARTS = 10;
@@ -89,6 +106,8 @@ export function newGame(seed: number): GameState {
     riding: null,
     cityTab: 'farm',
     puzzle: null,
+    poachers: createPoachers(seed),
+    field: null,
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -350,6 +369,26 @@ function reduce(state: GameState, action: GameAction): GameState {
       return inCity ? withRng(state, (rng) => claimQuest(state, action.id, rng)) : state;
     case 'ride':
       return inForest ? ride(state) : state;
+    case 'campVisit':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => visitCamp(state, action.camp, action.guards, rng));
+    case 'crateLocked':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => lockedCrate(state, action.id, rng));
+    case 'fieldMove':
+      return inForest ? fieldMove(state, action.index) : state;
+    case 'closeField':
+      return state.field ? { ...state, field: null } : state;
+    case 'nightfall':
+      return withRng(state, (rng) => nightFalls(state, rng));
+    case 'raidStopped':
+      return raidStopped(state, action.id);
+    case 'raidArrived':
+      return raidArrived(state, action.id);
+    case 'closeFinale':
+      return state.poachers.finale
+        ? { ...state, poachers: { ...state.poachers, finale: false } }
+        : state;
     case 'restart':
       return newGame(action.seed);
   }

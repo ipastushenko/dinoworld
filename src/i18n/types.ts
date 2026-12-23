@@ -15,8 +15,11 @@ interface Named {
 /** Everything a language has to say. */
 export interface Dict {
   text: Record<TextKey, string>;
-  /** acc: the name after a verb ("catch a …"); in Russian and Serbian it is another word form. */
-  species: Record<Species, Named & { acc: string }>;
+  /**
+   * acc: the name after a verb ("catch a …"), ins: after "with" ("a poacher with a …");
+   * in Russian and Serbian these are other word forms.
+   */
+  species: Record<Species, Named & { acc: string; ins: string }>;
   color: Record<DinoColor, string>;
   item: Record<FarmKind, Named>;
   job: Record<Species, Named>;

@@ -1,5 +1,9 @@
+import type { ReactNode } from 'react';
+
 import { PUZZLE_REWARD, PUZZLE_BONUS } from '@/game/city';
 import { PUZZLE_INFO, type ActivePuzzle, type Difficulty, type PuzzleKind } from '@/game/puzzles';
+import { LOCK_ERASE, LOCK_SYMBOLS, type LockPuzzle } from '@/game/puzzles/lock';
+import { E, N, poweredTiles, S, W, type WiresPuzzle } from '@/game/puzzles/wires';
 import { useText } from '@/i18n/lang';
 
 interface PuzzleBoardProps {
@@ -9,7 +13,7 @@ interface PuzzleBoardProps {
   onClose: () => void;
 }
 
-const KINDS: PuzzleKind[] = ['slide', 'pairs', 'volcano'];
+const KINDS: PuzzleKind[] = ['slide', 'pairs', 'volcano', 'wires', 'lock'];
 
 function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
   const { t, dict } = useText();
@@ -51,9 +55,158 @@ function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
   );
 }
 
-function Cells({ puzzle, onMove }: { puzzle: ActivePuzzle; onMove: (index: number) => void }) {
+const WIRE_ENDS: [number, number, number][] = [
+  [N, 5, 0],
+  [E, 10, 5],
+  [S, 5, 10],
+  [W, 0, 5],
+];
+
+/** One piece of wire, drawn from the middle of the tile to each side it connects. */
+function Wire({ mask, lit }: { mask: number; lit: boolean }) {
+  const color = lit ? '#ff9f1c' : '#6d6d6d';
+  return (
+    <svg viewBox="0 0 10 10" className="wire" aria-hidden="true">
+      {WIRE_ENDS.filter(([bit]) => (mask & bit) !== 0).map(([bit, x, z]) => (
+        <line
+          key={bit}
+          x1={5}
+          y1={5}
+          x2={x}
+          y2={z}
+          stroke={color}
+          strokeWidth={2.6}
+          strokeLinecap="round"
+        />
+      ))}
+      <circle cx={5} cy={5} r={1.5} fill={color} />
+    </svg>
+  );
+}
+
+function WiresCells({
+  board,
+  solved,
+  onMove,
+}: {
+  board: WiresPuzzle;
+  solved: boolean;
+  onMove: (index: number) => void;
+}) {
+  const { t } = useText();
+  const lit = poweredTiles(board);
+  const { size } = board;
+  const items: ReactNode[] = [];
+  for (let z = 0; z < size; z++) {
+    items.push(
+      <span key={`b${z}`} className="p-side" aria-hidden="true">
+        {z === 0 ? '🔋' : ''}
+      </span>,
+    );
+    for (let x = 0; x < size; x++) {
+      const i = z * size + x;
+      items.push(
+        <button
+          key={i}
+          type="button"
+          className={`p-cell wire-cell ${lit.has(i) ? 'lit' : ''}`}
+          aria-label={t(lit.has(i) ? 'ui.work.wireOn' : 'ui.work.wireOff')}
+          disabled={solved}
+          onClick={() => {
+            onMove(i);
+          }}
+        >
+          <Wire mask={board.tiles[i] ?? 0} lit={lit.has(i)} />
+        </button>,
+      );
+    }
+    items.push(
+      <span key={`d${z}`} className="p-side" aria-hidden="true">
+        {z === size - 1 ? (solved ? '💡' : '🚪') : ''}
+      </span>,
+    );
+  }
+  return (
+    <div
+      className="p-grid"
+      style={{ gridTemplateColumns: `2rem repeat(${size}, var(--p-cell)) 2rem` }}
+    >
+      {items}
+    </div>
+  );
+}
+
+function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: number) => void }) {
+  const { t } = useText();
+  const { lock, attempt } = board;
+  const slots = lock.code.map((_, i) => attempt[i]);
+  return (
+    <div className="lock">
+      <ol className="lock-tries">
+        {lock.guesses.map((g, i) => (
+          <li key={i} aria-label={t('ui.work.lockTry', { exact: g.exact, present: g.present })}>
+            <span className="lock-symbols">{g.attempt.map((s) => LOCK_SYMBOLS[s]).join(' ')}</span>
+            <span className="lock-score">
+              {'🟢'.repeat(g.exact)}
+              {'🟡'.repeat(g.present)}
+              {g.exact + g.present === 0 ? '⚪' : ''}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="lock-slots" aria-label={t('ui.work.lockNow')}>
+        {slots.map((s, i) => (
+          <span key={i} className="lock-slot">
+            {s === undefined ? '' : LOCK_SYMBOLS[s]}
+          </span>
+        ))}
+      </div>
+      {!lock.open && (
+        <div className="lock-keys">
+          {LOCK_SYMBOLS.map((symbol, i) => (
+            <button
+              key={symbol}
+              type="button"
+              className="p-cell"
+              disabled={attempt.includes(i)}
+              onClick={() => {
+                onMove(i);
+              }}
+            >
+              {symbol}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="p-cell erase"
+            aria-label={t('ui.work.erase')}
+            disabled={attempt.length === 0}
+            onClick={() => {
+              onMove(LOCK_ERASE);
+            }}
+          >
+            ⌫
+          </button>
+        </div>
+      )}
+      <p className="about">{t('ui.work.lockHelp')}</p>
+    </div>
+  );
+}
+
+/** The board of any puzzle (at work in town, or out in the world). */
+export function PuzzleCells({
+  puzzle,
+  onMove,
+}: {
+  puzzle: ActivePuzzle;
+  onMove: (index: number) => void;
+}) {
   const { t } = useText();
   const { board } = puzzle;
+  if (board.kind === 'wires')
+    return <WiresCells board={board} solved={puzzle.solved} onMove={onMove} />;
+  if (board.kind === 'lock') return <LockCells board={board} onMove={onMove} />;
   let size: number;
   let cells: { label: string; className: string; aria: string }[];
   if (board.kind === 'slide') {
@@ -113,7 +266,7 @@ export function PuzzleBoard({ puzzle, onStart, onMove, onClose }: PuzzleBoardPro
       </h3>
       <p className="about">{dict.puzzle[kind].goal}</p>
       <p>{t('ui.work.moves', { n: puzzle.moves })}</p>
-      <Cells puzzle={puzzle} onMove={onMove} />
+      <PuzzleCells puzzle={puzzle} onMove={onMove} />
       <div className="row">
         {puzzle.solved && (
           <button
