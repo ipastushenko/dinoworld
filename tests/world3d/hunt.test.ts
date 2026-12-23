@@ -1,0 +1,288 @@
+import { describe, expect, it } from 'vitest';
+
+import { createRng } from '@/game/rng';
+import { SAFE_RADIUS, type DinoSpot } from '@/game/world3d/chunk';
+import { dist } from '@/game/world3d/geometry';
+import {
+  aimTarget,
+  CLOUD_DARTS,
+  COURAGE_MAX,
+  createHunt,
+  DART_RANGE,
+  LONG_RANGE,
+  NO_GEAR,
+  SLEEP_SECONDS,
+  spawnDino,
+  stepHunt,
+  syncWild,
+  type Gear,
+  type HuntEvent,
+  type HuntInput,
+  type HuntState,
+  type WildDino,
+} from '@/game/world3d/hunt';
+import { createSim, nearestInteraction, NO_INPUT, stepSim } from '@/game/world3d/sim';
+import { createWorld } from '@/game/world3d/world';
+
+import { chunksAround } from './helpers';
+
+const world = createWorld(21);
+const rng = createRng(3);
+const GEAR: Gear = {
+  darts: 20,
+  nets: 2,
+  upgrades: { range: false, cloud: true, net: true },
+  mount: null,
+};
+const NONE: HuntInput = { fire: false, cloud: false, trap: false };
+
+/** Open ground on the first road, far from home, to test on. */
+const road = world.landmarks.roads[3]!;
+const spot = road[Math.floor(road.length / 2)]!;
+const home = { x: 0, z: 0 };
+
+function dino(species: WildDino['species'], x: number, z: number, baby = false): WildDino {
+  const s: DinoSpot = { id: `t/${species}/${x}/${z}`, species, color: 'normal', baby, x, z };
+  return spawnDino(s, 0, rng);
+}
+
+function run(
+  hunt: HuntState,
+  hero: { x: number; z: number; angle: number; running?: boolean },
+  seconds: number,
+  input: Partial<HuntInput> = {},
+  gear = GEAR,
+) {
+  let h = hunt;
+  let time = 0;
+  let heroAt = { ...hero, running: hero.running ?? false };
+  const events: HuntEvent[] = [];
+  for (let t = 0; t < seconds; t += 0.05) {
+    const r = stepHunt(
+      world,
+      h,
+      heroAt,
+      home,
+      t === 0 ? { ...NONE, ...input } : NONE,
+      gear,
+      time,
+      0.05,
+      rng,
+    );
+    h = r.hunt;
+    heroAt = { ...heroAt, ...r.hero };
+    events.push(...r.events);
+    time += 0.05;
+  }
+  return { hunt: h, events, hero: heroAt };
+}
+
+describe('wild dinosaurs in the world', () => {
+  it('live in chunks; no predators near home; the same spots after reloading', () => {
+    const spots = chunksAround(world, 8).flatMap((c) => c.dinoSpots);
+    expect(spots.length).toBeGreaterThan(40);
+    const predators = spots.filter((s) => ['trex', 'raptor', 'spino'].includes(s.species));
+    expect(predators.length).toBeGreaterThan(0);
+    for (const p of predators) expect(Math.hypot(p.x, p.z)).toBeGreaterThanOrEqual(SAFE_RADIUS - 6);
+    const again = createWorld(21);
+    expect(JSON.stringify(again.chunk(3, 2).dinoSpots)).toBe(
+      JSON.stringify(world.chunk(3, 2).dinoSpots),
+    );
+  });
+
+  it('come and go with the hero; caught ones stay away', () => {
+    const near = chunksAround(world, 2).flatMap((c) => c.dinoSpots)[0]!;
+    let hunt = syncWild(world, createHunt(), near, 0, rng);
+    expect(hunt.wild.some((d) => d.id === near.id)).toBe(true);
+    hunt = syncWild(world, hunt, { x: near.x + 1000, z: near.z }, 1, rng);
+    expect(hunt.wild.some((d) => d.id === near.id)).toBe(false);
+    hunt = syncWild(world, { ...hunt, caught: { [near.id]: 500 } }, near, 2, rng);
+    expect(hunt.wild.some((d) => d.id === near.id)).toBe(false);
+  });
+});
+
+describe('sleep darts', () => {
+  it('auto-aim picks a dinosaur in front within range, not one behind', () => {
+    const front = dino('triceratops', spot.x, spot.z + 10);
+    const behind = dino('longneck', spot.x, spot.z - 5);
+    const hunt = { ...createHunt(), wild: [front, behind] };
+    expect(aimTarget(hunt, { ...spot, angle: 0 }, GEAR)?.id).toBe(front.id);
+    expect(aimTarget(hunt, { ...spot, angle: Math.PI }, GEAR)?.id).toBe(behind.id);
+    const far = { ...createHunt(), wild: [dino('triceratops', spot.x, spot.z + DART_RANGE + 5)] };
+    expect(aimTarget(far, { ...spot, angle: 0 }, GEAR)).toBeNull();
+    const longGun = { ...GEAR, upgrades: { ...GEAR.upgrades, range: true } };
+    expect(aimTarget(far, { ...spot, angle: 0 }, longGun)).not.toBeNull();
+    expect(LONG_RANGE).toBeGreaterThan(DART_RANGE + 5);
+  });
+
+  it('enough darts put a dinosaur to sleep; it wakes up later', () => {
+    let hunt: HuntState = { ...createHunt(), wild: [dino('raptor', spot.x, spot.z + 8)] };
+    const events: HuntEvent[] = [];
+    let time = 0;
+    // Raptors need two darts. Shoot twice, half a second apart.
+    for (let i = 0; i < 40; i++) {
+      const fire = i === 0 || i === 12;
+      const r = stepHunt(
+        world,
+        hunt,
+        { ...spot, angle: 0, running: false },
+        home,
+        { ...NONE, fire },
+        GEAR,
+        time,
+        0.05,
+        rng,
+      );
+      hunt = r.hunt;
+      events.push(...r.events);
+      time += 0.05;
+    }
+    expect(events.filter((e) => e.type === 'dartFired')).toHaveLength(2);
+    expect(events).toContainEqual({ type: 'dartHit', species: 'raptor', left: 1 });
+    expect(events).toContainEqual({ type: 'asleep', species: 'raptor', color: 'normal' });
+    const sleeping = hunt.wild[0]!;
+    expect(sleeping.mode).toBe('sleep');
+    const later = stepHunt(
+      world,
+      hunt,
+      { x: spot.x + 50, z: spot.z, angle: 0, running: false },
+      home,
+      NONE,
+      GEAR,
+      sleeping.until + 0.1,
+      0.05,
+      rng,
+    );
+    expect(later.hunt.wild[0]!.mode).not.toBe('sleep');
+  });
+
+  it('a baby needs one dart; no darts means no shot', () => {
+    const baby = dino('longneck', spot.x, spot.z + 6, true);
+    const r = run({ ...createHunt(), wild: [baby] }, { ...spot, angle: 0 }, 1, { fire: true });
+    expect(r.events).toContainEqual({ type: 'asleep', species: 'longneck', color: 'normal' });
+    const empty = run(
+      { ...createHunt(), wild: [baby] },
+      { ...spot, angle: 0 },
+      0.2,
+      { fire: true },
+      { ...GEAR, darts: 0 },
+    );
+    expect(empty.events).toContainEqual({ type: 'noDarts' });
+    expect(empty.hunt.shots).toHaveLength(0);
+  });
+
+  it('the sleep cloud costs three darts and puts a group to sleep', () => {
+    const herd = [0, 1, 2].map((i) => dino('raptor', spot.x + i, spot.z + 8));
+    const r = run({ ...createHunt(), wild: herd }, { ...spot, angle: 0 }, 0.1, { cloud: true });
+    expect(r.events.filter((e) => e.type === 'cloudThrown')).toHaveLength(1);
+    expect(r.hunt.wild.every((d) => d.mode === 'sleep')).toBe(true);
+    expect(CLOUD_DARTS).toBe(3);
+    const locked = run(
+      { ...createHunt(), wild: herd },
+      { ...spot, angle: 0 },
+      0.1,
+      { cloud: true },
+      NO_GEAR,
+    );
+    expect(locked.events).toContainEqual({ type: 'needUpgrade', upgrade: 'cloud' });
+  });
+
+  it('a net trap catches a herbivore that walks into it', () => {
+    const hunt0 = run(createHunt(), { ...spot, angle: 0 }, 0.05, { trap: true }).hunt;
+    expect(hunt0.traps).toHaveLength(1);
+    const trap = hunt0.traps[0]!;
+    const walker = { ...dino('triceratops', trap.x, trap.z + 0.5) };
+    const r = run({ ...hunt0, wild: [walker] }, { x: spot.x + 60, z: spot.z, angle: 0 }, 0.1);
+    expect(r.events).toContainEqual({ type: 'trapSprung', species: 'triceratops' });
+    expect(r.hunt.wild[0]).toMatchObject({ mode: 'sleep', netted: true });
+    expect(r.hunt.traps).toHaveLength(0);
+  });
+});
+
+describe('behaviour', () => {
+  it('herbivores run away from the hero', () => {
+    const d = dino('triceratops', spot.x, spot.z + 6);
+    const r = run({ ...createHunt(), wild: [d] }, { ...spot, angle: 0 }, 2);
+    expect(dist(r.hunt.wild[0]!, spot)).toBeGreaterThan(dist(d, spot) + 3);
+  });
+
+  it('a predator chases, gives a fright, and many frights send the hero home', () => {
+    const d = dino('raptor', spot.x, spot.z + 10);
+    const r = run({ ...createHunt(), wild: [d] }, { ...spot, angle: 0 }, 6);
+    expect(r.events.some((e) => e.type === 'scared')).toBe(true);
+    expect(r.hunt.courage).toBeLessThan(COURAGE_MAX);
+    const brave = { ...createHunt(), courage: 1, wild: [dino('trex', spot.x, spot.z + 2)] };
+    const fainted = run(brave, { ...spot, angle: 0 }, 1);
+    expect(fainted.events).toContainEqual({ type: 'fainted' });
+    expect(fainted.hero).toMatchObject(home);
+    expect(fainted.hunt.courage).toBe(COURAGE_MAX);
+  });
+
+  it('a sleeping dinosaur stays asleep for a while', () => {
+    const d = {
+      ...dino('ankylo', spot.x, spot.z + 3),
+      mode: 'sleep' as const,
+      until: SLEEP_SECONDS,
+    };
+    const r = run({ ...createHunt(), wild: [d] }, { ...spot, angle: 0 }, 2);
+    expect(r.hunt.wild[0]!.mode).toBe('sleep');
+    expect(r.events.filter((e) => e.type === 'scared')).toHaveLength(0);
+  });
+});
+
+describe('catching through the simulation', () => {
+  it('E next to a sleeping dinosaur catches it', () => {
+    const sim = createSim(world);
+    const d = { ...dino('longneck', spot.x, spot.z + 2), mode: 'sleep' as const, until: 100 };
+    const ready = {
+      ...sim,
+      hero: { ...sim.hero, ...spot, angle: 0 },
+      hunt: { ...sim.hunt, wild: [d] },
+    };
+    const r = stepSim(world, ready, { ...NO_INPUT, interact: true }, 0.05, rng, GEAR);
+    expect(r.events).toContainEqual({
+      type: 'caught',
+      species: 'longneck',
+      color: 'normal',
+      baby: false,
+    });
+    expect(r.sim.hunt.wild.some((w) => w.id === d.id)).toBe(false);
+    expect(r.sim.hunt.caught[d.id]).toBeGreaterThan(r.sim.time);
+  });
+
+  it('a golden crate opens once', () => {
+    const chunk = chunksAround(world, 8).find((c) => c.boxes.some((b) => b.gold))!;
+    const crate = chunk.boxes.find((b) => b.gold)!;
+    const b = chunk.buildings.find((x) => crate.id.startsWith(`${x.id}/`))!;
+    const sim = createSim(world);
+    const at = { ...sim, hero: { ...sim.hero, x: crate.x, z: crate.z + 0.3 * -b.doorSide } };
+    const r = stepSim(world, at, { ...NO_INPUT, interact: true }, 0.05, rng);
+    expect(r.events).toContainEqual({ type: 'goldCrate' });
+    // Once open, it is just a decoration: no prompt, nothing more inside.
+    expect(nearestInteraction(world, r.sim)).toBeNull();
+    expect(stepSim(world, r.sim, { ...NO_INPUT, interact: true }, 0.05, rng).events).toEqual([]);
+  });
+});
+
+describe('drowsy dinosaurs', () => {
+  it('run slower after each dart', () => {
+    const fresh = dino('triceratops', spot.x, spot.z + 6);
+    const hit = { ...fresh, sleepiness: 2 };
+    const a = run({ ...createHunt(), wild: [fresh] }, { ...spot, angle: 0 }, 1);
+    const b = run({ ...createHunt(), wild: [hit] }, { ...spot, angle: 0 }, 1);
+    expect(dist(b.hunt.wild[0]!, hit)).toBeLessThan(dist(a.hunt.wild[0]!, fresh) * 0.7);
+  });
+});
+
+it('sleepiness wears off a point at a time, counted from the last dart', () => {
+  const hit = { ...dino('ankylo', spot.x, spot.z + 40), sleepiness: 2, drowsyAt: 100 };
+  const far = { x: spot.x, z: spot.z - 60, angle: 0, running: false };
+  const step = (d: WildDino, time: number) =>
+    stepHunt(world, { ...createHunt(), wild: [d] }, far, home, NONE, GEAR, time, 0.05, rng).hunt
+      .wild[0]!;
+  expect(step(hit, 105).sleepiness).toBe(2);
+  const once = step(hit, 115.01);
+  expect(once.sleepiness).toBe(1);
+  expect(step(once, 120).sleepiness).toBe(1);
+  expect(step(once, 130.1).sleepiness).toBe(0);
+});

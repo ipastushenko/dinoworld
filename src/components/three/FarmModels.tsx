@@ -1,0 +1,442 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import type { Group, Material } from 'three';
+
+import { ITEM, type FarmKind } from '@/game/farm/catalog';
+import { GARDEN_MAX, GARDEN_SECONDS } from '@/game/farm/farm';
+import { CELL, GATE_WIDTH } from '@/game/farm/layout';
+
+import { FM, PETALS } from './farmMaterials';
+import { labelTexture } from './sprites';
+
+type V3 = [number, number, number];
+
+function Box({ p, s, m, r }: { p: V3; s: V3; m: Material; r?: V3 }) {
+  return (
+    <mesh position={p} rotation={r ?? [0, 0, 0]} material={m} castShadow receiveShadow>
+      <boxGeometry args={s} />
+    </mesh>
+  );
+}
+
+function Label({ text, y, scale = 1 }: { text: string; y: number; scale?: number }) {
+  const map = labelTexture(text);
+  if (!map) return null;
+  return (
+    <sprite position={[0, y, 0]} scale={[2.6 * scale, 0.73 * scale, 1]}>
+      <spriteMaterial map={map} transparent depthWrite={false} />
+    </sprite>
+  );
+}
+
+/** A pen: fence with a gate on the +z side, a feeder next to the gate, dirt inside. */
+function Pen({
+  w,
+  d,
+  meat,
+  stock,
+  label,
+  mat,
+}: {
+  w: number;
+  d: number;
+  meat: boolean;
+  stock: number;
+  label: string;
+  mat?: Material | undefined;
+}) {
+  const W = w * CELL;
+  const D = d * CELL;
+  const post = mat ?? (meat ? FM.darkWood : FM.wood);
+  const rail = mat ?? (meat ? FM.metal : FM.wood);
+  const height = meat ? 1.6 : 1.1;
+  const gap = GATE_WIDTH / 2;
+  const posts: [number, number][] = [];
+  for (let x = -W / 2; x <= W / 2 + 0.01; x += CELL) {
+    posts.push([x, -D / 2]);
+    if (Math.abs(x) > gap) posts.push([x, D / 2]);
+  }
+  for (let z = -D / 2 + CELL; z < D / 2 - 0.01; z += CELL) posts.push([-W / 2, z], [W / 2, z]);
+  // Rails: [centre x, centre z, length, along x?]
+  const side = (W / 2 - gap) / 2 + gap;
+  const rails: [number, number, number, boolean][] = [
+    [0, -D / 2, W, true],
+    [-side, D / 2, W / 2 - gap, true],
+    [side, D / 2, W / 2 - gap, true],
+    [-W / 2, 0, D, false],
+    [W / 2, 0, D, false],
+  ];
+  const heights = meat ? [0.5, 1.0, 1.45] : [0.45, 0.85];
+  const feeder: V3 = [-CELL, 0, D / 2 - CELL / 2];
+  const food = Math.min(stock, 8);
+  return (
+    <group>
+      <mesh
+        position={[0, 0.04, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        material={mat ?? FM.dirt}
+        receiveShadow
+      >
+        <planeGeometry args={[W - 0.3, D - 0.3]} />
+      </mesh>
+      {posts.map(([x, z], i) => (
+        <Box key={i} p={[x, height / 2, z]} s={[0.22, height, 0.22]} m={post} />
+      ))}
+      {rails.flatMap(([x, z, len, alongX], i) =>
+        heights.map((y) => (
+          <Box
+            key={`${i}-${y}`}
+            p={[x, y, z]}
+            s={alongX ? [len, 0.12, 0.1] : [0.1, 0.12, len]}
+            m={rail}
+          />
+        )),
+      )}
+      {/* Gate posts and a board with the sign */}
+      {[-gap, gap].map((x) => (
+        <Box key={x} p={[x, (height + 0.9) / 2, D / 2]} s={[0.3, height + 0.9, 0.3]} m={post} />
+      ))}
+      <Box p={[0, height + 0.8, D / 2]} s={[GATE_WIDTH + 0.4, 0.3, 0.2]} m={post} />
+      {!mat && (
+        <group position={[0, 0, D / 2]}>
+          <Label text={label} y={height + 1.55} />
+        </group>
+      )}
+      {/* Feeder */}
+      <group position={feeder}>
+        <Box p={[0, 0.3, 0]} s={[1.5, 0.45, 0.8]} m={mat ?? FM.darkWood} />
+        {Array.from({ length: food }, (_, k) => {
+          const x = -0.5 + (k % 4) * 0.33;
+          const z = k < 4 ? -0.15 : 0.15;
+          return meat ? (
+            <mesh key={k} position={[x, 0.6, z]} material={mat ?? FM.meat} castShadow>
+              <sphereGeometry args={[0.15, 7, 5]} />
+            </mesh>
+          ) : (
+            <mesh
+              key={k}
+              position={[x, 0.6, z]}
+              rotation={[0, 0, Math.PI / 2]}
+              material={mat ?? FM.carrot}
+              castShadow
+            >
+              <coneGeometry args={[0.09, 0.42, 6]} />
+            </mesh>
+          );
+        })}
+      </group>
+    </group>
+  );
+}
+
+function Garden({
+  stock,
+  timer,
+  mat,
+}: {
+  stock: number;
+  timer: number;
+  mat?: Material | undefined;
+}) {
+  const growth = Math.min(1, (stock + timer / GARDEN_SECONDS) / GARDEN_MAX);
+  const spots: [number, number][] = [];
+  for (const z of [-1.1, 0, 1.1]) for (const x of [-2, -1, 0, 1, 2]) spots.push([x, z]);
+  const leaves = Math.max(2, Math.round(growth * spots.length));
+  const carrots = Math.min(spots.length, stock * 4);
+  return (
+    <group>
+      <Box p={[0, 0.11, 0]} s={[5.6, 0.22, 3.6]} m={mat ?? FM.soil} />
+      {[-1.1, 0, 1.1].map((z) => (
+        <Box key={z} p={[0, 0.25, z]} s={[5.2, 0.08, 0.5]} m={mat ?? FM.soil} />
+      ))}
+      {spots.slice(0, leaves).map(([x, z], k) => (
+        <mesh key={k} position={[x, 0.45, z]} material={mat ?? FM.leaf} castShadow>
+          <coneGeometry args={[0.18, 0.45, 5]} />
+        </mesh>
+      ))}
+      {spots.slice(0, carrots).map(([x, z], k) => (
+        <mesh key={`c${k}`} position={[x + 0.12, 0.3, z]} material={mat ?? FM.carrot}>
+          <sphereGeometry args={[0.13, 6, 5]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Pond({ stock, mat }: { stock: number; mat?: Material | undefined }) {
+  const fish = useRef<Group>(null);
+  useFrame((state) => {
+    if (fish.current) fish.current.rotation.y = state.clock.elapsedTime * 0.6;
+  });
+  const stones = Array.from({ length: 14 }, (_, k) => {
+    const a = (k / 14) * Math.PI * 2;
+    return [Math.cos(a) * 3.7, Math.sin(a) * 2.7] as const;
+  });
+  return (
+    <group>
+      <mesh
+        position={[0, 0.07, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        scale={[3.5, 2.5, 1]}
+        material={mat ?? FM.water}
+      >
+        <circleGeometry args={[1, 28]} />
+      </mesh>
+      {stones.map(([x, z], k) => (
+        <mesh key={k} position={[x, 0.15, z]} material={mat ?? FM.stone} castShadow>
+          <dodecahedronGeometry args={[0.38 + (k % 3) * 0.08]} />
+        </mesh>
+      ))}
+      <group ref={fish}>
+        {Array.from({ length: stock }, (_, k) => {
+          const a = (k / Math.max(1, stock)) * Math.PI * 2;
+          return (
+            <Box
+              key={k}
+              p={[Math.cos(a) * 1.6, 0.04, Math.sin(a) * 1.1]}
+              s={[0.45, 0.12, 0.18]}
+              r={[0, -a, 0]}
+              m={mat ?? FM.carrot}
+            />
+          );
+        })}
+      </group>
+    </group>
+  );
+}
+
+function Incubator({ eggs, mat }: { eggs: number; mat?: Material | undefined }) {
+  return (
+    <group>
+      <Box p={[0, 1, 0]} s={[3, 2, 3]} m={mat ?? FM.white} />
+      <mesh
+        position={[0, 2.7, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        material={mat ?? FM.roofRed}
+        castShadow
+      >
+        <coneGeometry args={[2.4, 1.4, 4]} />
+      </mesh>
+      <Box p={[0.6, 1.2, 1.52]} s={[1, 0.8, 0.06]} m={mat ?? FM.glow} />
+      <Box p={[-0.7, 0.7, 1.52]} s={[0.8, 1.4, 0.06]} m={mat ?? FM.darkWood} />
+      {!mat && eggs > 0 && <Label text={`🥚 ${eggs}`} y={4} scale={0.7} />}
+    </group>
+  );
+}
+
+function Trough({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <Box p={[0, 0.25, 0]} s={[1.2, 0.5, 3.4]} m={mat ?? FM.darkWood} />
+      <Box p={[0, 0.5, 0]} s={[0.95, 0.04, 3.15]} m={mat ?? FM.water} />
+    </group>
+  );
+}
+
+function Playground({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <mesh position={[0.8, 0.6, 0.7]} material={mat ?? FM.ball} castShadow>
+        <sphereGeometry args={[0.6, 16, 12]} />
+      </mesh>
+      <mesh
+        position={[-0.7, 0.3, -0.6]}
+        rotation={[0, 0.3, Math.PI / 2]}
+        material={mat ?? FM.trunk}
+        castShadow
+      >
+        <cylinderGeometry args={[0.3, 0.3, 2.6, 10]} />
+      </mesh>
+      <Box p={[0.9, 0.35, -1.1]} s={[1.6, 0.14, 1.1]} r={[-0.35, 0, 0]} m={mat ?? FM.wood} />
+    </group>
+  );
+}
+
+function Tree({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <mesh position={[0, 0.8, 0]} material={mat ?? FM.trunk} castShadow>
+        <cylinderGeometry args={[0.15, 0.22, 1.6, 7]} />
+      </mesh>
+      <mesh position={[0, 2.1, 0]} material={mat ?? FM.leaf} castShadow>
+        <icosahedronGeometry args={[0.95, 0]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Flowers({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <mesh position={[0, 0.07, 0]} material={mat ?? FM.soil} receiveShadow>
+        <cylinderGeometry args={[0.85, 0.9, 0.14, 12]} />
+      </mesh>
+      {Array.from({ length: 7 }, (_, k) => {
+        const a = (k / 6) * Math.PI * 2;
+        const r = k === 6 ? 0 : 0.5;
+        const h = 0.35 + (k % 3) * 0.08;
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        return (
+          <group key={k} position={[x, 0, z]}>
+            <mesh position={[0, h / 2 + 0.1, 0]} material={mat ?? FM.leaf}>
+              <cylinderGeometry args={[0.025, 0.025, h, 4]} />
+            </mesh>
+            {/* A flat flower: petals around a yellow middle. */}
+            <mesh
+              position={[0, h + 0.12, 0]}
+              scale={[1, 0.25, 1]}
+              material={mat ?? PETALS[k % PETALS.length] ?? FM.white}
+            >
+              <cylinderGeometry args={[0.17, 0.12, 0.3, 5]} />
+            </mesh>
+            <mesh position={[0, h + 0.17, 0]} material={mat ?? FM.carrot}>
+              <sphereGeometry args={[0.06, 6, 4]} />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function Lantern({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <mesh position={[0, 1.1, 0]} material={mat ?? FM.darkWood} castShadow>
+        <cylinderGeometry args={[0.08, 0.1, 2.2, 6]} />
+      </mesh>
+      <Box p={[0, 2.35, 0]} s={[0.4, 0.45, 0.4]} m={mat ?? FM.glow} />
+      <mesh position={[0, 2.7, 0]} rotation={[0, Math.PI / 4, 0]} material={mat ?? FM.darkWood}>
+        <coneGeometry args={[0.38, 0.3, 4]} />
+      </mesh>
+    </group>
+  );
+}
+
+function Fountain({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <mesh position={[0, 0.3, 0]} material={mat ?? FM.stone} castShadow receiveShadow>
+        <cylinderGeometry args={[1.7, 1.8, 0.6, 16]} />
+      </mesh>
+      <mesh position={[0, 0.62, 0]} material={mat ?? FM.water}>
+        <cylinderGeometry args={[1.5, 1.5, 0.05, 16]} />
+      </mesh>
+      <mesh position={[0, 1.1, 0]} material={mat ?? FM.stone} castShadow>
+        <cylinderGeometry args={[0.22, 0.3, 1.2, 8]} />
+      </mesh>
+      <mesh position={[0, 1.75, 0]} material={mat ?? FM.stone} castShadow>
+        <cylinderGeometry args={[0.65, 0.3, 0.25, 12]} />
+      </mesh>
+      <mesh position={[0, 2.05, 0]} material={mat ?? FM.water}>
+        <sphereGeometry args={[0.3, 10, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** A flat stone tile that visitors like to walk on. */
+function Path({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <Box p={[0, 0.04, 0]} s={[CELL, 0.08, CELL]} m={mat ?? FM.path} />
+      {!mat && (
+        <>
+          <Box p={[-0.45, 0.09, -0.4]} s={[0.7, 0.04, 0.6]} m={FM.stone} />
+          <Box p={[0.45, 0.09, 0.45]} s={[0.6, 0.04, 0.7]} m={FM.stone} />
+        </>
+      )}
+    </group>
+  );
+}
+
+/** The ticket booth: a little striped house with a window; coins wait in it. */
+function Kassa({ stock, mat }: { stock: number; mat?: Material | undefined }) {
+  const size = CELL * 2 - 0.6;
+  return (
+    <group>
+      <Box p={[0, 1.1, -0.3]} s={[size, 2.2, size - 0.8]} m={mat ?? FM.white} />
+      {/* Striped awning over the window. */}
+      {[-1.2, -0.4, 0.4, 1.2].map((x, k) => (
+        <Box
+          key={x}
+          p={[x, 2.45, 1.05]}
+          s={[0.8, 0.08, 1.1]}
+          r={[0.35, 0, 0]}
+          m={mat ?? (k % 2 === 0 ? FM.roofRed : FM.white)}
+        />
+      ))}
+      <Box p={[0, 1.45, 1.12]} s={[1.6, 0.9, 0.06]} m={mat ?? FM.glow} />
+      <Box p={[0, 0.95, 1.3]} s={[2.2, 0.12, 0.5]} m={mat ?? FM.wood} />
+      <mesh
+        position={[0, 2.9, -0.3]}
+        rotation={[0, Math.PI / 4, 0]}
+        material={mat ?? FM.roofRed}
+        castShadow
+      >
+        <coneGeometry args={[2.6, 1.1, 4]} />
+      </mesh>
+      {!mat && <Label text={stock > 0 ? `🎟️ 🪙${stock}` : '🎟️ Касса'} y={4.2} scale={0.8} />}
+    </group>
+  );
+}
+
+export interface FarmModelProps {
+  kind: FarmKind;
+  stock?: number;
+  timer?: number;
+  /** For a pen: the sign over the gate. */
+  label?: string;
+  eggs?: number;
+  /** Draws everything with this material (the see-through preview). */
+  mat?: Material | undefined;
+}
+
+/** One farm building, drawn around its middle, before turning (a pen's gate faces +z). */
+export function FarmModel({
+  kind,
+  stock = 0,
+  timer = 0,
+  label = '',
+  eggs = 0,
+  mat,
+}: FarmModelProps) {
+  const item = ITEM[kind];
+  switch (kind) {
+    case 'penPlants':
+    case 'penMeat':
+      return (
+        <Pen
+          w={item.w}
+          d={item.d}
+          meat={kind === 'penMeat'}
+          stock={stock}
+          label={label || item.emoji}
+          mat={mat}
+        />
+      );
+    case 'garden':
+      return <Garden stock={stock} timer={timer} mat={mat} />;
+    case 'pond':
+      return <Pond stock={stock} mat={mat} />;
+    case 'incubator':
+      return <Incubator eggs={eggs} mat={mat} />;
+    case 'trough':
+      return <Trough mat={mat} />;
+    case 'playground':
+      return <Playground mat={mat} />;
+    case 'tree':
+      return <Tree mat={mat} />;
+    case 'flowers':
+      return <Flowers mat={mat} />;
+    case 'lantern':
+      return <Lantern mat={mat} />;
+    case 'fountain':
+      return <Fountain mat={mat} />;
+    case 'path':
+      return <Path mat={mat} />;
+    case 'kassa':
+      return <Kassa stock={stock} mat={mat} />;
+  }
+}

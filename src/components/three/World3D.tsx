@@ -1,0 +1,570 @@
+import { Stars } from '@react-three/drei';
+import { Canvas, useFrame } from '@react-three/fiber';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type RefObject,
+} from 'react';
+import {
+  Color,
+  FogExp2,
+  Vector3,
+  type AmbientLight,
+  type DirectionalLight,
+  type Group,
+  type HemisphereLight,
+} from 'three';
+
+import { previewBuild } from '@/game/farm/buildMode';
+import { NO_FARM } from '@/game/farm/farm';
+import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import { createRng } from '@/game/rng';
+import type { DinoColor, Species } from '@/game/types';
+import { cameraSpot } from '@/game/world3d/camera';
+import type { DinoSpot } from '@/game/world3d/chunk';
+import { dayLight } from '@/game/world3d/dayNight';
+import type { Vec2 } from '@/game/world3d/geometry';
+import {
+  aimTarget,
+  needOf,
+  spawnDino,
+  type Gear,
+  type Trap,
+  type WildDino,
+} from '@/game/world3d/hunt';
+import {
+  createSim,
+  eggHeat,
+  interactionLabel,
+  nearestInteraction,
+  settle,
+  stepSim,
+  type Heat,
+  type SimEvent,
+  type SimInput,
+  type SimState,
+} from '@/game/world3d/sim';
+import { sameSlots, streamStep, wantedChunks, type ChunkSlot } from '@/game/world3d/streaming';
+import type { World } from '@/game/world3d/world';
+import { debugApi } from '@/hooks/debugApi';
+import { useKeyboardInput } from '@/hooks/useKeyboardInput';
+
+import { ChunkView } from './ChunkView';
+import { Effects } from './Effects';
+import type { FarmLive, FarmSceneData } from './farmLive';
+import { FarmView } from './FarmView';
+import { Fireflies } from './Fireflies';
+import { frameState } from './frameState';
+import { Grass } from './Grass';
+import { Hero } from './Hero';
+import { Mount } from './Mount';
+import { MOUNT_SEAT } from './mountSeat';
+import { GlowEgg } from './Pickups';
+import { Places } from './Places';
+import { sharedUniforms } from './seeThrough';
+import { skyColors } from './skyColors';
+import { SkyDome } from './SkyDome';
+import { Water } from './Water';
+import { WildDinos } from './WildDinos';
+
+export interface HudInfo {
+  prompt: string | null;
+  heat: Heat;
+  glowLeft: number | null;
+  hour: number;
+  courage: number;
+  /** The dinosaur the dart gun aims at. */
+  target: { species: Species; color: DinoColor; sleepiness: number; need: number } | null;
+  /** In build mode: what E would do, and whether it can. */
+  build: { ok: boolean; text: string } | null;
+}
+
+interface DynamicView {
+  empty: ReadonlySet<string>;
+  glow: { x: number; z: number } | null;
+  /** Wild dinosaurs around (their positions are read every frame from the simulation). */
+  wild: Pick<WildDino, 'id' | 'species' | 'color' | 'baby'>[];
+  traps: Trap[];
+}
+
+/** Ids of things that are gone right now (opened boxes, taken debris, eaten food). */
+function emptyIds(sim: SimState): string[] {
+  const ids: string[] = [];
+  for (const record of [sim.boxes, sim.debris, sim.food]) {
+    for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
+  }
+  ids.push(...Object.keys(sim.hunt.gold));
+  return ids.sort();
+}
+
+const viewKeyOf = (sim: SimState) =>
+  `${emptyIds(sim).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+    .map((d) => d.id)
+    .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
+
+const dynamicView = (sim: SimState): DynamicView => ({
+  empty: new Set(emptyIds(sim)),
+  glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
+  wild: sim.hunt.wild.map(({ id, species, color, baby }) => ({ id, species, color, baby })),
+  traps: sim.hunt.traps,
+});
+
+/** Keys that act once per press are switched off after the first step. */
+const ONE_SHOTS_OFF = { interact: false, fire: false, cloud: false, trap: false } as const;
+
+/** Longest single simulation step, in seconds. */
+const MAX_STEP = 1 / 30;
+/** New chunks built per frame. */
+const CHUNK_BUDGET = 2;
+
+const DAY_HORIZON = new Color('#cfe6f2');
+const DAY_TOP = new Color('#4f9fe0');
+const NIGHT_HORIZON = new Color('#1c2846');
+const NIGHT_TOP = new Color('#070d1e');
+const DUSK_HORIZON = new Color('#f2a774');
+const DUSK_TOP = new Color('#6a7fc0');
+const SUN_DAY = new Color('#fff1d6');
+const SUN_LOW = new Color('#ffb070');
+const MOON = new Color('#9fb4ff');
+
+interface LoopProps {
+  world: World;
+  simRef: RefObject<SimState | null>;
+  active: boolean;
+  readInput: () => SimInput;
+  onEvents: (events: SimEvent[]) => void;
+  onHud: (hud: HudInfo) => void;
+  onView: (view: DynamicView) => void;
+  onSlots: (slots: ChunkSlot[]) => void;
+  slots: ChunkSlot[];
+  followRef: RefObject<Vec2>;
+  start: SimState;
+  viewDistance: number;
+  getGear: () => Gear;
+  farmRef: RefObject<FarmLive | null>;
+  onBuildPress: (hero: Vec2 & { angle: number }) => void;
+  mount: FarmSceneData['riding'];
+}
+
+function GameLoop({
+  world,
+  simRef,
+  active,
+  readInput,
+  onEvents,
+  onHud,
+  onView,
+  onSlots,
+  slots,
+  followRef,
+  start,
+  viewDistance,
+  getGear,
+  farmRef,
+  onBuildPress,
+  mount,
+}: LoopProps) {
+  const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
+  const heroRef = useRef<Group>(null);
+  const mountRef = useRef<Group>(null);
+  const mountKind =
+    mount?.species === 'raptor' || mount?.species === 'longneck' ? mount.species : null;
+  const sunRef = useRef<DirectionalLight>(null);
+  const hemiRef = useRef<HemisphereLight>(null);
+  const ambientRef = useRef<AmbientLight>(null);
+  const starsRef = useRef<ComponentRef<typeof Stars>>(null);
+  const hudKey = useRef('');
+  const viewKey = useRef('');
+  const lookAt = useMemo(() => new Vector3(), []);
+  const camTarget = useMemo(() => new Vector3(), []);
+  const forcedInput = useRef<Partial<SimInput> | null>(null);
+  const camSpot = useRef({ distance: 8, height: 5 });
+  const snapCamera = useRef(true);
+  const slotsRef = useRef(slots);
+
+  useEffect(() => {
+    debugApi.world = world;
+    debugApi.sim = () => simRef.current;
+    debugApi.teleport = (x: number, z: number, angle?: number) => {
+      const sim = simRef.current;
+      if (!sim) return;
+      const spot = settle(world, { x, z }, farmRef.current?.link.rects);
+      simRef.current = { ...sim, hero: { ...sim.hero, ...spot, angle: angle ?? sim.hero.angle } };
+      snapCamera.current = true;
+    };
+    debugApi.hold = (input: Partial<SimInput> | null) => {
+      forcedInput.current = input;
+    };
+    debugApi.skipTime = (seconds: number) => {
+      const sim = simRef.current;
+      if (sim) simRef.current = { ...sim, time: sim.time + seconds };
+    };
+    debugApi.chunks = () => slotsRef.current.length;
+    /** Puts a wild dinosaur somewhere (tests only). */
+    debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
+      const sim = simRef.current;
+      if (!sim) return;
+      const dino = { ...spawnDino(spot, sim.time, rng), ...extra };
+      const wild = [...sim.hunt.wild.filter((d) => d.id !== spot.id), dino];
+      simRef.current = { ...sim, hunt: { ...sim.hunt, wild } };
+    };
+    /** Sends every wild dinosaur around away for a long time (tests only). */
+    debugApi.clearWild = () => {
+      const sim = simRef.current;
+      if (!sim) return;
+      const caught = { ...sim.hunt.caught };
+      for (const d of sim.hunt.wild) caught[d.id] = sim.time + 100_000;
+      for (const c of world.chunksNear(sim.hero, 400))
+        for (const d of c.dinoSpots) caught[d.id] = sim.time + 100_000;
+      simRef.current = { ...sim, hunt: { ...sim.hunt, wild: [], caught } };
+    };
+  }, [world, simRef, rng, farmRef]);
+
+  useFrame((state, rawDt) => {
+    const dt = Math.min(rawDt, 0.05);
+    const gameDt = Math.min(rawDt, 0.25);
+    let sim = simRef.current ?? start;
+    if (active) {
+      const keys = readInput();
+      const forced = forcedInput.current;
+      let input = forced ? { ...keys, ...forced } : keys;
+      if (forced) forcedInput.current = { ...forced, ...ONE_SHOTS_OFF };
+      const gear = getGear();
+      const live = farmRef.current;
+      // While building, E places the building and the gun stays quiet.
+      if (live?.build) {
+        if (input.interact) onBuildPress(sim.hero);
+        input = { ...input, ...ONE_SHOTS_OFF };
+      }
+      const farm = live?.link ?? NO_FARM;
+      // Slow computers get several small steps per frame, so the game keeps its speed
+      // and nobody walks through a thin wall.
+      const events: SimEvent[] = [];
+      const parts = Math.ceil(gameDt / MAX_STEP);
+      for (let i = 0; i < parts; i++) {
+        const result = stepSim(
+          world,
+          sim,
+          i === 0 ? input : { ...input, ...ONE_SHOTS_OFF },
+          gameDt / parts,
+          rng,
+          gear,
+          farm,
+        );
+        sim = result.sim;
+        events.push(...result.events);
+      }
+      if (events.length > 0) onEvents(events);
+    }
+    simRef.current = sim;
+
+    const { hero } = sim;
+    followRef.current = { x: hero.x, z: hero.z };
+    sharedUniforms.uTime.value = state.clock.elapsedTime;
+
+    // Chunk streaming: unload far chunks, build a couple of new ones per frame.
+    const next = streamStep(slotsRef.current, wantedChunks(hero, viewDistance), CHUNK_BUDGET);
+    if (!sameSlots(next, slotsRef.current)) {
+      slotsRef.current = next;
+      onSlots(next);
+    }
+
+    const groundY = world.height(hero.x, hero.z);
+    // On a dinosaur the hero sits in the saddle and the camera rises with them.
+    const seat = mountKind ? MOUNT_SEAT[mountKind] : 0;
+    const g = heroRef.current;
+    const speed = hero.running ? 18 : 12;
+    const swing = hero.moving
+      ? Math.sin(state.clock.elapsedTime * speed) * (hero.running ? 0.8 : 0.5)
+      : 0;
+    if (g) {
+      g.position.set(hero.x, groundY + (seat > 0 ? seat - 0.75 : 0), hero.z);
+      g.rotation.y = hero.angle;
+      const legL = g.getObjectByName('legL');
+      const legR = g.getObjectByName('legR');
+      if (legL) legL.rotation.x = seat > 0 ? -1.3 : swing;
+      if (legR) legR.rotation.x = seat > 0 ? -1.3 : -swing;
+      if (legL) legL.rotation.z = seat > 0 ? -0.5 : 0;
+      if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
+    }
+    const m = mountRef.current;
+    if (m) {
+      m.position.set(hero.x, groundY, hero.z);
+      m.rotation.y = hero.angle;
+      m.traverse((child) => {
+        if (!child.name.startsWith('leg')) return;
+        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
+        child.rotation.x = swing * 0.8 * odd;
+      });
+    }
+    frameState.insideBuilding = world.buildingAt(hero)?.id ?? null;
+
+    // Camera follows from behind and above, and comes closer when trees or walls are in the way.
+    const fx = Math.sin(hero.angle);
+    const fz = Math.cos(hero.angle);
+    const wanted = cameraSpot(world, hero, hero.angle);
+    const current = camSpot.current;
+    if (snapCamera.current) Object.assign(current, wanted);
+    const closer = wanted.distance < current.distance || wanted.height > current.height;
+    const ease = closer ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 2);
+    current.distance += (wanted.distance - current.distance) * ease;
+    current.height += (wanted.height - current.height) * ease;
+    const cam = state.camera;
+    const ride = seat * 0.8;
+    camTarget.set(
+      hero.x - fx * (current.distance + ride * 0.6),
+      groundY + current.height + ride,
+      hero.z - fz * (current.distance + ride * 0.6),
+    );
+    if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
+      cam.position.copy(camTarget);
+      snapCamera.current = false;
+    } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * 8));
+    lookAt.set(hero.x + fx * 2, groundY + 1.4 + seat * 0.7, hero.z + fz * 2);
+    cam.lookAt(lookAt);
+    sharedUniforms.uSeeCam.value.copy(cam.position);
+    sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
+
+    // Day and night.
+    const light = dayLight(sim.time);
+    frameState.daylight = light.daylight;
+    const [sx, sy, sz] = light.sun;
+    const sun = sunRef.current;
+    if (sun) {
+      sun.position.set(hero.x + sx * 50, groundY + sy * 50, hero.z + sz * 50);
+      sun.target.position.set(hero.x, groundY, hero.z);
+      sun.target.updateMatrixWorld();
+      const low = 1 - Math.min(1, light.sun[1] * 2.5);
+      sun.color.copy(light.isNight ? MOON : SUN_DAY).lerp(SUN_LOW, light.isNight ? 0 : low * 0.8);
+      sun.intensity = light.isNight ? 0.55 : 0.6 + 2.0 * light.daylight;
+    }
+    if (hemiRef.current) hemiRef.current.intensity = 0.35 + 0.6 * light.daylight;
+    if (ambientRef.current) ambientRef.current.intensity = 0.18 + 0.12 * light.daylight;
+    const dusk = light.isNight ? 0 : Math.max(0, 1 - Math.abs(light.daylight - 0.35) * 3.5);
+    skyColors.horizon
+      .copy(NIGHT_HORIZON)
+      .lerp(DAY_HORIZON, light.daylight)
+      .lerp(DUSK_HORIZON, dusk * 0.7);
+    skyColors.top
+      .copy(NIGHT_TOP)
+      .lerp(DAY_TOP, light.daylight)
+      .lerp(DUSK_TOP, dusk * 0.4);
+    skyColors.sun.copy(SUN_DAY).lerp(SUN_LOW, dusk);
+    skyColors.sunDir.set(sx, sy, sz);
+    skyColors.sunStrength = light.isNight ? 0 : Math.min(1, light.daylight * 1.5);
+    if (state.scene.fog instanceof FogExp2) state.scene.fog.color.copy(skyColors.horizon);
+    if (starsRef.current) starsRef.current.visible = light.daylight < 0.4;
+    state.scene.background = skyColors.horizon;
+
+    const live = farmRef.current;
+    const preview = live?.build
+      ? previewBuild(live.state, world.landmarks.farm, live.build, hero)
+      : null;
+    const build = preview ? { ok: preview.ok, text: preview.text } : null;
+    const prompt = build
+      ? null
+      : interactionLabel(nearestInteraction(world, sim, live?.link ?? NO_FARM));
+    const heat = eggHeat(world, sim);
+    const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
+    const hour = Math.floor(light.hour * 6) / 6;
+    const aimed = aimTarget(sim.hunt, hero, getGear());
+    frameState.target = aimed?.id ?? null;
+    const target = aimed
+      ? {
+          species: aimed.species,
+          color: aimed.color,
+          sleepiness: aimed.sleepiness,
+          need: needOf(aimed),
+        }
+      : null;
+    const courage = sim.hunt.courage;
+    const key = `${prompt ?? ''}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${build?.text ?? ''}`;
+    if (key !== hudKey.current) {
+      hudKey.current = key;
+      onHud({ prompt, heat, glowLeft, hour, courage, target, build });
+    }
+    const vk = viewKeyOf(sim);
+    if (vk !== viewKey.current) {
+      viewKey.current = vk;
+      onView(dynamicView(sim));
+    }
+  });
+
+  return (
+    <>
+      <Hero ref={heroRef} />
+      {mount && mountKind && (
+        <Mount key={mount.id} ref={mountRef} species={mountKind} color={mount.color} />
+      )}
+      <SkyDome />
+      <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
+      <hemisphereLight ref={hemiRef} args={['#dff3ff', '#5d7a3a', 0.9]} />
+      <ambientLight ref={ambientRef} intensity={0.25} />
+      <directionalLight
+        ref={sunRef}
+        intensity={2.2}
+        color="#fff4dc"
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-40}
+        shadow-camera-right={40}
+        shadow-camera-top={40}
+        shadow-camera-bottom={-40}
+        shadow-camera-near={1}
+        shadow-camera-far={140}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.04}
+      />
+    </>
+  );
+}
+
+interface World3DProps {
+  world: World;
+  /** The live simulation; the game loop writes to it every frame. */
+  simRef: RefObject<SimState | null>;
+  /** Where to start (a loaded save), or null for a new world. */
+  initialSim: SimState | null;
+  getGear: () => Gear;
+  active: boolean;
+  onEvents: (events: SimEvent[]) => void;
+  onHud: (hud: HudInfo) => void;
+  /** What the farm looks like (changes when something is built or moves in). */
+  farm: FarmSceneData;
+  /** The farm for the game loop, read every frame. */
+  farmRef: RefObject<FarmLive | null>;
+  build: FarmLive['build'];
+  onBuildPress: (hero: Vec2 & { angle: number }) => void;
+  /** The gamepad's part of the input (walking and button presses). */
+  readPad: () => { move: PadMove; presses: PadPresses };
+}
+
+type Quality = 'high' | 'low';
+
+const params =
+  typeof window === 'undefined'
+    ? new URLSearchParams()
+    : new URLSearchParams(window.location.search);
+/** `?lite` starts with simple graphics, `?hq` keeps the best graphics even on a slow computer. */
+const START_QUALITY: Quality = params.has('lite') ? 'low' : 'high';
+const AUTO_QUALITY = !params.has('hq') && !params.has('lite');
+
+const QUALITY = {
+  high: { view: 210, fog: 0.0085, grass: 26, effects: true },
+  low: { view: 150, fog: 0.012, grass: 13, effects: false },
+};
+
+/** Switches to simple graphics once if the first seconds of play are not smooth. */
+function AutoQuality({ onSlow }: { onSlow: () => void }) {
+  const stats = useRef({ elapsed: 0, frames: 0, done: false });
+  useFrame((_, dt) => {
+    measureFrame(stats.current, dt, onSlow);
+  });
+  return null;
+}
+
+const WARMUP_SECONDS = 6;
+const MEASURE_SECONDS = 4;
+const MIN_FPS = 24;
+
+function measureFrame(
+  s: { elapsed: number; frames: number; done: boolean },
+  dt: number,
+  onSlow: () => void,
+) {
+  if (s.done) return;
+  s.elapsed += dt;
+  if (s.elapsed < WARMUP_SECONDS) return;
+  s.frames++;
+  const measured = s.elapsed - WARMUP_SECONDS;
+  if (measured < MEASURE_SECONDS) return;
+  s.done = true;
+  if (s.frames / measured < MIN_FPS) onSlow();
+}
+
+export function World3D({
+  world,
+  simRef,
+  initialSim,
+  getGear,
+  active,
+  onEvents,
+  onHud,
+  farm,
+  farmRef,
+  build,
+  onBuildPress,
+  readPad,
+}: World3DProps) {
+  const [start] = useState(() => initialSim ?? createSim(world));
+  const [view, setView] = useState(() => dynamicView(start));
+  // Start with the chunks right around the hero, the rest stream in.
+  const [slots, setSlots] = useState<ChunkSlot[]>(() => wantedChunks(start.hero).slice(0, 9));
+  const followRef = useRef<Vec2>({ x: start.hero.x, z: start.hero.z });
+  const keyboard = useKeyboardInput(active);
+  const readKeys = keyboard.read;
+  const readInput = useCallback(() => {
+    const { move, presses } = readPad();
+    return mergeInput(readKeys(), move, presses);
+  }, [readKeys, readPad]);
+  const groundAt = world.height;
+  const [quality, setQuality] = useState<Quality>(START_QUALITY);
+  const q = QUALITY[quality];
+
+  return (
+    <Canvas
+      className="world-canvas"
+      shadows
+      dpr={[1, 1.5]}
+      camera={{
+        fov: 55,
+        near: 0.1,
+        far: 600,
+        position: [start.hero.x - 8, world.height(start.hero.x, start.hero.z) + 5, start.hero.z],
+      }}
+      gl={{ antialias: !q.effects, preserveDrawingBuffer: true }}
+    >
+      <fogExp2 attach="fog" args={['#cfe6f2', q.fog]} />
+      {slots.map((s) => (
+        <ChunkView key={s.key} world={world} cx={s.cx} cz={s.cz} lod={s.lod} empty={view.empty} />
+      ))}
+      <Places world={world} />
+      <Water followRef={followRef} />
+      <Grass world={world} followRef={followRef} radius={q.grass} farm={farm.buildings} />
+      <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
+      <Fireflies followRef={followRef} groundAt={groundAt} />
+      {view.glow && <GlowEgg world={world} at={view.glow} />}
+      <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
+      <GameLoop
+        world={world}
+        simRef={simRef}
+        active={active}
+        readInput={readInput}
+        onEvents={onEvents}
+        onHud={onHud}
+        onView={setView}
+        onSlots={setSlots}
+        slots={slots}
+        followRef={followRef}
+        start={start}
+        viewDistance={q.view}
+        getGear={getGear}
+        farmRef={farmRef}
+        onBuildPress={onBuildPress}
+        mount={farm.riding}
+      />
+      {q.effects && <Effects />}
+      {AUTO_QUALITY && quality === 'high' && (
+        <AutoQuality
+          onSlow={() => {
+            setQuality('low');
+          }}
+        />
+      )}
+    </Canvas>
+  );
+}

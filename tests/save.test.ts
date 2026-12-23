@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+
+import { newGame } from '@/game/game';
+import {
+  clearSave,
+  decodeSave,
+  encodeSave,
+  loadSave,
+  OLD_SAVE_KEYS,
+  SAVE_KEY,
+  writeSave,
+} from '@/game/save';
+import { createSim } from '@/game/world3d/sim';
+import { createWorld } from '@/game/world3d/world';
+
+const game = { ...newGame(3), coins: 12, planks: 4 };
+const sim = { ...createSim(createWorld(3)), time: 77, boxes: { 'a/b0': 200 } };
+
+describe('save game', () => {
+  it('round-trips the game and the world changes', () => {
+    const back = decodeSave(encodeSave(game, sim, 1000));
+    expect(back?.game).toEqual(game);
+    expect(back?.sim).toEqual(sim);
+    expect(back?.savedAt).toBe(1000);
+  });
+
+  it('ignores broken or old saves', () => {
+    expect(decodeSave(null)).toBeNull();
+    expect(decodeSave('{oops')).toBeNull();
+    expect(decodeSave(JSON.stringify({ version: 2, game, sim }))).toBeNull();
+    expect(decodeSave(JSON.stringify({ version: 3, game: {}, sim }))).toBeNull();
+  });
+
+  it('moves a hunting-version save over to the farm version', () => {
+    const old: Partial<typeof game> = { ...game };
+    delete old.veg;
+    delete old.farm;
+    delete old.tally;
+    delete old.quests;
+    delete old.riding;
+    const dinos = [{ id: 1, species: 'raptor', meals: 3, color: 'gold' }];
+    const text = JSON.stringify({ version: 4, savedAt: 1, game: { ...old, dinos }, sim });
+    const store = new Map([[OLD_SAVE_KEYS[1]!, text]]);
+    const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
+    expect(back?.version).toBe(6);
+    expect(back?.game.farm.buildings).toEqual([]);
+    expect(back?.game.veg).toBe(0);
+    expect(back?.game.dinos[0]).toMatchObject({ species: 'raptor', color: 'gold', pen: null });
+    // A gift for the first pen.
+    expect(back?.game.coins).toBe(game.coins + 10);
+    expect(back?.sim).toEqual(sim);
+  });
+
+  it('moves a farm-version save over to farm life', () => {
+    const old: Partial<typeof game> = { ...game };
+    delete old.tally;
+    delete old.quests;
+    delete old.riding;
+    const dinos = [{ id: 1, species: 'raptor', meals: 3, color: 'gold', pen: 4, fullness: 0.5 }];
+    const eggs = [{ id: 2, species: 'trex', stepsLeft: 3, rare: true }];
+    const farm = { buildings: [], nextId: 5, stars: 2, clock: 100 };
+    const text = JSON.stringify({
+      version: 5,
+      savedAt: 1,
+      game: { ...old, dinos, eggs, farm },
+      sim,
+    });
+    const store = new Map([[OLD_SAVE_KEYS[0]!, text]]);
+    const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
+    expect(back?.version).toBe(6);
+    expect(back?.game.dinos[0]).toMatchObject({ pen: 4, fullness: 0.5, work: 0, made: 0 });
+    expect(back?.game.eggs[0]).toMatchObject({ rare: true, color: 'normal' });
+    expect(back?.game.farm).toMatchObject({ stars: 2, visitors: 0, visitAt: 0 });
+    expect(back?.game.quests).toHaveLength(3);
+    expect(back?.game.riding).toBeNull();
+    expect(back?.game.tally.puzzles).toBe(0);
+  });
+
+  it('writes to and clears storage', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    };
+    expect(writeSave(storage, game, sim, 5)).toBe(true);
+    expect(store.has(SAVE_KEY)).toBe(true);
+    expect(loadSave(storage)?.game.coins).toBe(12);
+    clearSave(storage);
+    expect(loadSave(storage)).toBeNull();
+  });
+
+  it('survives a full storage', () => {
+    const full = {
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+    };
+    expect(writeSave(full, game, sim, 5)).toBe(false);
+  });
+});

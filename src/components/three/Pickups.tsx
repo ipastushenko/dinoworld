@@ -1,0 +1,85 @@
+import { useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
+import { AdditiveBlending, DoubleSide, type Group } from 'three';
+
+import type { FoodSpot } from '@/game/world3d/chunk';
+import type { Vec2 } from '@/game/world3d/geometry';
+import type { World } from '@/game/world3d/world';
+
+import { hash } from './util';
+
+export function FoodView({ world, food }: { world: World; food: FoodSpot }) {
+  const y = world.height(food.x, food.z);
+  return food.kind === 'berry' ? (
+    <group position={[food.x, y + 0.15, food.z]}>
+      {[0, 1, 2].map((i) => (
+        <mesh
+          key={i}
+          position={[Math.cos(i * 2.1) * 0.13, i === 2 ? 0.12 : 0, Math.sin(i * 2.1) * 0.13]}
+        >
+          <sphereGeometry args={[0.13, 10, 8]} />
+          <meshStandardMaterial color="#d6304a" emissive="#4a0010" />
+        </mesh>
+      ))}
+    </group>
+  ) : (
+    <group
+      position={[food.x, y + 0.2, food.z]}
+      rotation={[0, hash(food.x, food.z) * 6, Math.PI / 2]}
+    >
+      <mesh>
+        <capsuleGeometry args={[0.16, 0.25, 4, 8]} />
+        <meshStandardMaterial color="#a8442c" />
+      </mesh>
+      <mesh position={[0, 0.32, 0]}>
+        <cylinderGeometry args={[0.04, 0.04, 0.25]} />
+        <meshStandardMaterial color="#f5f0e0" />
+      </mesh>
+    </group>
+  );
+}
+
+export function GlowEgg({ world, at }: { world: World; at: Vec2 }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    g.position.y = world.height(at.x, at.z) + 0.7 + Math.sin(clock.elapsedTime * 3) * 0.15;
+    g.rotation.y = clock.elapsedTime * 1.5;
+  });
+  return (
+    <group ref={ref} position={[at.x, world.height(at.x, at.z) + 0.7, at.z]}>
+      <mesh scale={[0.32, 0.42, 0.32]}>
+        <sphereGeometry args={[1, 20, 16]} />
+        <meshStandardMaterial color="#fff6c8" emissive="#ffd23a" emissiveIntensity={2.2} />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh
+          key={i}
+          position={[
+            Math.cos((i * Math.PI) / 2) * 0.7,
+            0.2 * (i % 2),
+            Math.sin((i * Math.PI) / 2) * 0.7,
+          ]}
+        >
+          <octahedronGeometry args={[0.08]} />
+          <meshStandardMaterial color="#fff" emissive="#ffe680" emissiveIntensity={3} />
+        </mesh>
+      ))}
+      <pointLight color="#ffd23a" intensity={6} distance={7} />
+      {/* A beam of light so the egg can be spotted over the trees. */}
+      <mesh position={[0, 14, 0]}>
+        <cylinderGeometry args={[0.7, 0.4, 28, 16, 1, true]} />
+        <meshBasicMaterial
+          color="#ffd400"
+          transparent
+          opacity={0.55}
+          depthWrite={false}
+          blending={AdditiveBlending}
+          side={DoubleSide}
+          fog={false}
+        />
+      </mesh>
+    </group>
+  );
+}

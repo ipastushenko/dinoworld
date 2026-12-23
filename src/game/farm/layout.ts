@@ -1,0 +1,300 @@
+import { isPen, ITEM, type FarmKind } from '@/game/farm/catalog';
+import type { Rect, Vec2 } from '@/game/world3d/geometry';
+import type { FarmPlot } from '@/game/world3d/landmarks';
+
+/** The farm is a grid of square cells; buildings snap to it. */
+export const CELL = 2;
+export const FENCE = 0.24;
+export const GATE_WIDTH = 2.6;
+
+/** Quarter turns. 0: a pen's gate looks to +z, 1: to +x, 2: to -z, 3: to -x. */
+export type Rot = 0 | 1 | 2 | 3;
+
+export interface FarmBuilding {
+  id: number;
+  kind: FarmKind;
+  i: number;
+  j: number;
+  rot: Rot;
+  /** Food in a pen's feeder, carrots on a garden bed, fish in a pond. */
+  stock: number;
+  /** Seconds collected towards the next carrot or fish. */
+  timer: number;
+}
+
+export interface Cells {
+  i0: number;
+  j0: number;
+  /** Exclusive. */
+  i1: number;
+  j1: number;
+}
+
+export interface Spot {
+  i: number;
+  j: number;
+  kind: FarmKind;
+  rot: Rot;
+}
+
+export const gridSize = (plot: FarmPlot) => Math.round((plot.half * 2) / CELL);
+
+export function sizeOf(kind: FarmKind, rot: Rot): { w: number; d: number } {
+  const { w, d } = ITEM[kind];
+  return rot % 2 === 0 ? { w, d } : { w: d, d: w };
+}
+
+export function cellsOf(b: Spot): Cells {
+  const { w, d } = sizeOf(b.kind, b.rot);
+  return { i0: b.i, j0: b.j, i1: b.i + w, j1: b.j + d };
+}
+
+const overlap = (a: Cells, b: Cells) => a.i0 < b.i1 && b.i0 < a.i1 && a.j0 < b.j1 && b.j0 < a.j1;
+const within = (inner: Cells, outer: Cells) =>
+  inner.i0 >= outer.i0 && inner.i1 <= outer.i1 && inner.j0 >= outer.j0 && inner.j1 <= outer.j1;
+const cellAt = (i: number, j: number): Cells => ({ i0: i, j0: j, i1: i + 1, j1: j + 1 });
+
+/** Unit vector from a pen's middle towards its gate. */
+export function gateDirection(rot: Rot): Vec2 {
+  return [
+    { x: 0, z: 1 },
+    { x: 1, z: 0 },
+    { x: 0, z: -1 },
+    { x: -1, z: 0 },
+  ][rot] as Vec2;
+}
+
+/**
+ * Cells a pen needs to keep free: just inside the gate, the feeder next to it, and just
+ * outside the gate (so the hero can always walk in).
+ */
+export function gateCells(b: Spot): { inside: Cells; feeder: Cells; outside: Cells } {
+  const c = cellsOf(b);
+  const mi = Math.floor((c.i0 + c.i1) / 2);
+  const mj = Math.floor((c.j0 + c.j1) / 2);
+  switch (b.rot) {
+    case 0:
+      return {
+        inside: cellAt(mi, c.j1 - 1),
+        feeder: cellAt(mi - 1, c.j1 - 1),
+        outside: cellAt(mi, c.j1),
+      };
+    case 1:
+      return {
+        inside: cellAt(c.i1 - 1, mj),
+        feeder: cellAt(c.i1 - 1, mj + 1),
+        outside: cellAt(c.i1, mj),
+      };
+    case 2:
+      return {
+        inside: cellAt(mi, c.j0),
+        feeder: cellAt(mi + 1, c.j0),
+        outside: cellAt(mi, c.j0 - 1),
+      };
+    case 3:
+      return {
+        inside: cellAt(c.i0, mj),
+        feeder: cellAt(c.i0, mj - 1),
+        outside: cellAt(c.i0 - 1, mj),
+      };
+  }
+}
+
+export type Problem = 'outside' | 'blocked' | 'gate' | 'hero';
+
+export const PROBLEM_TEXT: Record<Problem, string> = {
+  outside: 'Строить можно только на ферме 🏡',
+  blocked: 'Тут мешает другая постройка',
+  gate: 'Не загораживай ворота загона',
+  hero: 'Отойди чуть назад',
+};
+
+/** Why a building cannot stand here, or null if it can. */
+export function placementProblem(
+  plot: FarmPlot,
+  buildings: readonly FarmBuilding[],
+  spot: Spot,
+  hero?: Vec2,
+): Problem | null {
+  const n = gridSize(plot);
+  const c = cellsOf(spot);
+  if (c.i0 < 0 || c.j0 < 0 || c.i1 > n || c.j1 > n) return 'outside';
+  const item = ITEM[spot.kind];
+  const pen = isPen(spot.kind);
+  for (const b of buildings) {
+    const bc = cellsOf(b);
+    if (isPen(b.kind)) {
+      const g = gateCells(b);
+      if (pen) {
+        if (overlap(c, bc)) return 'blocked';
+        if (overlap(c, g.outside)) return 'gate';
+      } else if (overlap(c, bc)) {
+        // Water and toys may stand inside a pen, away from its gate and feeder.
+        if (!item.inPen || !within(c, bc)) return 'blocked';
+        if (overlap(c, g.inside) || overlap(c, g.feeder)) return 'gate';
+      } else if (item.solid && overlap(c, g.outside)) return 'gate';
+    } else if (overlap(c, bc)) return 'blocked';
+  }
+  if (pen) {
+    const g = gateCells(spot);
+    for (const b of buildings) {
+      if (!isPen(b.kind) && ITEM[b.kind].solid && overlap(g.outside, cellsOf(b))) return 'gate';
+    }
+  }
+  if (hero && item.solid) {
+    const r = worldRect(plot, spot);
+    const m = 0.6;
+    if (hero.x > r.minX - m && hero.x < r.maxX + m && hero.z > r.minZ - m && hero.z < r.maxZ + m) {
+      // Inside a pen is fine as long as the hero is not on the fence.
+      const inner = { minX: r.minX + m, maxX: r.maxX - m, minZ: r.minZ + m, maxZ: r.maxZ - m };
+      const insidePen =
+        pen &&
+        hero.x > inner.minX &&
+        hero.x < inner.maxX &&
+        hero.z > inner.minZ &&
+        hero.z < inner.maxZ;
+      if (!insidePen) return 'hero';
+    }
+  }
+  return null;
+}
+
+export function worldRect(plot: FarmPlot, b: Spot): Rect {
+  const c = cellsOf(b);
+  return {
+    minX: plot.rect.minX + c.i0 * CELL,
+    maxX: plot.rect.minX + c.i1 * CELL,
+    minZ: plot.rect.minZ + c.j0 * CELL,
+    maxZ: plot.rect.minZ + c.j1 * CELL,
+  };
+}
+
+export function centerOf(plot: FarmPlot, b: Spot): Vec2 {
+  const r = worldRect(plot, b);
+  return { x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2 };
+}
+
+export const cellCenter = (plot: FarmPlot, c: Cells): Vec2 => ({
+  x: plot.rect.minX + ((c.i0 + c.i1) / 2) * CELL,
+  z: plot.rect.minZ + ((c.j0 + c.j1) / 2) * CELL,
+});
+
+/** The middle of a pen's gate, on the fence line. */
+export function gatePoint(plot: FarmPlot, b: Spot): Vec2 {
+  const r = worldRect(plot, b);
+  const g = gateDirection(b.rot);
+  const mid = cellCenter(plot, gateCells(b).inside);
+  return g.x !== 0
+    ? { x: g.x > 0 ? r.maxX : r.minX, z: mid.z }
+    : { x: mid.x, z: g.z > 0 ? r.maxZ : r.minZ };
+}
+
+/** Fence pieces of a pen, leaving a gap for the gate. */
+function fence(plot: FarmPlot, b: Spot): Rect[] {
+  const r = worldRect(plot, b);
+  const gate = gatePoint(plot, b);
+  const g = gateDirection(b.rot);
+  const t = FENCE / 2;
+  const half = GATE_WIDTH / 2;
+  const sides: { rect: Rect; gate: boolean; alongX: boolean }[] = [
+    {
+      rect: { minX: r.minX, maxX: r.maxX, minZ: r.maxZ - t, maxZ: r.maxZ + t },
+      gate: g.z > 0,
+      alongX: true,
+    },
+    {
+      rect: { minX: r.minX, maxX: r.maxX, minZ: r.minZ - t, maxZ: r.minZ + t },
+      gate: g.z < 0,
+      alongX: true,
+    },
+    {
+      rect: { minX: r.maxX - t, maxX: r.maxX + t, minZ: r.minZ, maxZ: r.maxZ },
+      gate: g.x > 0,
+      alongX: false,
+    },
+    {
+      rect: { minX: r.minX - t, maxX: r.minX + t, minZ: r.minZ, maxZ: r.maxZ },
+      gate: g.x < 0,
+      alongX: false,
+    },
+  ];
+  const out: Rect[] = [];
+  for (const s of sides) {
+    if (!s.gate) {
+      out.push(s.rect);
+    } else if (s.alongX) {
+      out.push({ ...s.rect, maxX: gate.x - half }, { ...s.rect, minX: gate.x + half });
+    } else {
+      out.push({ ...s.rect, maxZ: gate.z - half }, { ...s.rect, minZ: gate.z + half });
+    }
+  }
+  return out;
+}
+
+/** Fence pieces, for drawing: each with its two ends. */
+export function fenceRects(plot: FarmPlot, b: Spot): Rect[] {
+  return fence(plot, b);
+}
+
+/** What the hero bumps into. */
+export function solidRects(plot: FarmPlot, b: Spot): Rect[] {
+  const item = ITEM[b.kind];
+  if (isPen(b.kind)) return fence(plot, b);
+  if (!item.solid) return [];
+  const r = worldRect(plot, b);
+  const inset = b.kind === 'tree' ? 0.65 : b.kind === 'lantern' ? 0.8 : 0.2;
+  return [
+    { minX: r.minX + inset, maxX: r.maxX - inset, minZ: r.minZ + inset, maxZ: r.maxZ - inset },
+  ];
+}
+
+/** The cell grid position for a building held in front of the hero. */
+export function spotAhead(
+  plot: FarmPlot,
+  kind: FarmKind,
+  rot: Rot,
+  hero: Vec2 & { angle: number },
+): Spot {
+  const { w, d } = sizeOf(kind, rot);
+  const reach = 1.5 + (Math.max(w, d) * CELL) / 2;
+  const cx = hero.x + Math.sin(hero.angle) * reach;
+  const cz = hero.z + Math.cos(hero.angle) * reach;
+  return {
+    kind,
+    rot,
+    i: Math.round((cx - plot.rect.minX) / CELL - w / 2),
+    j: Math.round((cz - plot.rect.minZ) / CELL - d / 2),
+  };
+}
+
+/** The building right in front of the hero (things inside a pen come before the pen). */
+export function buildingAhead(
+  plot: FarmPlot,
+  buildings: readonly FarmBuilding[],
+  hero: Vec2 & { angle: number },
+): FarmBuilding | null {
+  for (const reach of [1.6, 2.6, 3.6]) {
+    const p = {
+      x: hero.x + Math.sin(hero.angle) * reach,
+      z: hero.z + Math.cos(hero.angle) * reach,
+    };
+    const hits = buildings.filter((b) => {
+      const r = worldRect(plot, b);
+      return p.x >= r.minX && p.x <= r.maxX && p.z >= r.minZ && p.z <= r.maxZ;
+    });
+    const best = hits.find((b) => !isPen(b.kind)) ?? hits[0];
+    if (best) return best;
+  }
+  return null;
+}
+
+/** Distance in cells between two footprints (0 when they touch or overlap). */
+export function cellGap(a: Spot, b: Spot): number {
+  const ca = cellsOf(a);
+  const cb = cellsOf(b);
+  const di = Math.max(0, ca.i0 - cb.i1, cb.i0 - ca.i1);
+  const dj = Math.max(0, ca.j0 - cb.j1, cb.j0 - ca.j1);
+  return Math.max(di, dj);
+}
+
+export const isInside = (inner: Spot, pen: Spot) => within(cellsOf(inner), cellsOf(pen));

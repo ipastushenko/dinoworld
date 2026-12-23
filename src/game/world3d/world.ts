@@ -1,0 +1,200 @@
+import {
+  chunkKey,
+  chunkOf,
+  CHUNK_SIZE,
+  generateChunk,
+  generateFeatures,
+  type Building,
+  type ChunkData,
+  type ChunkFeatures,
+  type WorldContext,
+} from '@/game/world3d/chunk';
+import {
+  dist,
+  distToSegment,
+  rectOverlapsCircle,
+  smoothstep,
+  type Circle,
+  type Rect,
+  type Vec2,
+} from '@/game/world3d/geometry';
+import { createLandmarks, type Landmarks, type Segment } from '@/game/world3d/landmarks';
+import { createTerrainNoise, WATER_LEVEL, type Biome } from '@/game/world3d/noise';
+
+export const CAMP_RADIUS = 1.8;
+
+export interface World {
+  seed: number;
+  landmarks: Landmarks;
+  height: (x: number, z: number) => number;
+  /** Biome at a point; pass the height if it is already known. */
+  biome: (x: number, z: number, h?: number) => Biome;
+  chunk: (cx: number, cz: number) => ChunkData;
+  /** Chunks whose area is within `r` metres of the point. */
+  chunksNear: (p: Vec2, r: number) => ChunkData[];
+  /** Solid things within `r` metres. */
+  solidsNear: (p: Vec2, r: number) => { circles: Circle[]; rects: Rect[] };
+  /** The building whose walls surround the point, if any. */
+  buildingAt: (p: Vec2) => Building | null;
+  roadDistance: (p: Vec2) => number;
+}
+
+const CHUNK_CACHE = 160;
+
+export function createWorld(seed: number): World {
+  const noise = createTerrainNoise(seed);
+  const landmarks = createLandmarks(seed);
+
+  // Road segments bucketed by chunk (with a margin) for fast lookups.
+  const roadBuckets = new Map<string, Segment[]>();
+  for (const seg of landmarks.segments) {
+    const [a, b] = seg;
+    const margin = 12;
+    for (
+      let cx = chunkOf(Math.min(a.x, b.x) - margin);
+      cx <= chunkOf(Math.max(a.x, b.x) + margin);
+      cx++
+    ) {
+      for (
+        let cz = chunkOf(Math.min(a.z, b.z) - margin);
+        cz <= chunkOf(Math.max(a.z, b.z) + margin);
+        cz++
+      ) {
+        const k = chunkKey(cx, cz);
+        const list = roadBuckets.get(k) ?? [];
+        list.push(seg);
+        roadBuckets.set(k, list);
+      }
+    }
+  }
+  const segmentsNear = (cx: number, cz: number) => roadBuckets.get(chunkKey(cx, cz)) ?? [];
+  const roadDistance = (p: Vec2) => {
+    let best = Infinity;
+    for (const [a, b] of segmentsNear(chunkOf(p.x), chunkOf(p.z)))
+      best = Math.min(best, distToSegment(p, a, b));
+    return best;
+  };
+
+  const zones: (Circle & { level: number })[] = [
+    { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 8, level: 2 },
+    { x: landmarks.farm.x, z: landmarks.farm.z, r: landmarks.farm.half * 1.45, level: 2 },
+    { x: landmarks.dark.x, z: landmarks.dark.z, r: landmarks.dark.half * 1.6 + 4, level: 0 },
+    ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
+  ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
+
+  const featureCache = new Map<string, ChunkFeatures>();
+  const features = (cx: number, cz: number) => {
+    const k = chunkKey(cx, cz);
+    let f = featureCache.get(k);
+    if (!f) {
+      f = generateFeatures(ctx, cx, cz);
+      featureCache.set(k, f);
+    }
+    return f;
+  };
+
+  const height = (x: number, z: number): number => {
+    let h = noise.base(x, z);
+    const p = { x, z };
+    const road = roadDistance(p);
+    if (road < 7) {
+      const k = smoothstep(7, 2.5, road);
+      h += (Math.max(WATER_LEVEL + 0.8, Math.min(h, 12)) - h) * k;
+    }
+    for (const zone of zones) {
+      const d = dist(zone, p);
+      if (d < zone.r + 9) h = zone.level + (h - zone.level) * smoothstep(zone.r, zone.r + 9, d);
+    }
+    const cx = chunkOf(x);
+    const cz = chunkOf(z);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const f of features(cx + dx, cz + dz).flat) {
+          const d = dist(f, p);
+          if (d < f.r + 7) h = f.level + (h - f.level) * smoothstep(f.r, f.r + 7, d);
+        }
+      }
+    }
+    return h;
+  };
+
+  const ctx: WorldContext = { seed, noise, landmarks, height, segmentsNear };
+
+  const chunkCache = new Map<string, ChunkData>();
+  const chunk = (cx: number, cz: number): ChunkData => {
+    const k = chunkKey(cx, cz);
+    const cached = chunkCache.get(k);
+    if (cached) {
+      chunkCache.delete(k);
+      chunkCache.set(k, cached);
+      return cached;
+    }
+    const data = generateChunk(ctx, features(cx, cz));
+    chunkCache.set(k, data);
+    if (chunkCache.size > CHUNK_CACHE) {
+      const oldest = chunkCache.keys().next().value;
+      if (oldest !== undefined) chunkCache.delete(oldest);
+    }
+    return data;
+  };
+
+  const chunksNear = (p: Vec2, r: number) => {
+    const out: ChunkData[] = [];
+    for (let cx = chunkOf(p.x - r); cx <= chunkOf(p.x + r); cx++) {
+      for (let cz = chunkOf(p.z - r); cz <= chunkOf(p.z + r); cz++) out.push(chunk(cx, cz));
+    }
+    return out;
+  };
+
+  const landmarkCircles: Circle[] = landmarks.camps.map((c) => ({
+    x: c.x,
+    z: c.z,
+    r: CAMP_RADIUS,
+  }));
+  const landmarkRects: Rect[] = [landmarks.home.rect, landmarks.dark.rect];
+
+  const solidsNear = (p: Vec2, r: number) => {
+    const circles: Circle[] = [];
+    const rects: Rect[] = [];
+    for (const c of chunksNear(p, r)) {
+      for (const s of c.solidCircles)
+        if (Math.abs(s.x - p.x) < r + s.r && Math.abs(s.z - p.z) < r + s.r) circles.push(s);
+      for (const s of c.solidRects) if (rectOverlapsCircle(s, { ...p, r: r + 0.5 })) rects.push(s);
+    }
+    for (const s of landmarkCircles) if (dist(s, p) < r + s.r) circles.push(s);
+    for (const s of landmarkRects) if (rectOverlapsCircle(s, { ...p, r })) rects.push(s);
+    return { circles, rects };
+  };
+
+  const buildingAt = (p: Vec2): Building | null => {
+    for (const c of chunksNear(p, 1)) {
+      for (const b of c.buildings) {
+        const { rect } = b;
+        if (p.x > rect.minX && p.x < rect.maxX && p.z > rect.minZ && p.z < rect.maxZ) return b;
+      }
+    }
+    return null;
+  };
+
+  // The farm is always a green meadow, whatever the land around it.
+  const farmLawn = landmarks.farm.rect;
+  const onFarm = (x: number, z: number) =>
+    x > farmLawn.minX - 6 &&
+    x < farmLawn.maxX + 6 &&
+    z > farmLawn.minZ - 6 &&
+    z < farmLawn.maxZ + 6;
+
+  return {
+    seed,
+    landmarks,
+    height,
+    biome: (x, z, h) => (onFarm(x, z) ? 'meadow' : noise.biome(x, z, h ?? height(x, z))),
+    chunk,
+    chunksNear,
+    solidsNear,
+    buildingAt,
+    roadDistance,
+  };
+}
+
+export { CHUNK_SIZE };

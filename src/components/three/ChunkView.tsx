@@ -1,0 +1,188 @@
+import { memo, useMemo } from 'react';
+import { Color, MeshStandardMaterial } from 'three';
+
+import type { ChunkData } from '@/game/world3d/chunk';
+import type { World } from '@/game/world3d/world';
+
+import { BuildingView, BoxView, DebrisView } from './Buildings';
+import { terrainGeometry } from './chunkGeometry';
+import { Instances } from './Instances';
+import { FoodView } from './Pickups';
+import { placement, type Placement } from './placement';
+import {
+  BUSH,
+  bushMaterial,
+  crownMaterial,
+  FLOWER,
+  flowerMaterial,
+  LEAFY_CROWN,
+  LEAFY_CROWN_FAR,
+  PINE_CROWN,
+  PINE_CROWN_FAR,
+  ROCK,
+  ROCK_FAR,
+  rockMaterial,
+  TRUNK,
+  trunkMaterial,
+} from './shapes';
+import { hash } from './util';
+
+const terrainMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+
+const PINE = ['#2f7a3b', '#25663a', '#3b8a45', '#2d6e47'].map((c) => new Color(c));
+const LEAFY = ['#5aa83c', '#6fb83f', '#8cc24a', '#4f9a3a', '#d99a3a'].map((c) => new Color(c));
+const TRUNK_COLORS = ['#6b4a2b', '#5c3f26', '#7a5534'].map((c) => new Color(c));
+const FLOWERS = ['#ff6b8a', '#ffd23a', '#ffffff', '#b48cff', '#ff8c3a'].map((c) => new Color(c));
+const pick = (list: Color[], v: number) =>
+  list[Math.floor(v * list.length) % list.length] ?? list[0] ?? new Color();
+
+interface StaticProps {
+  world: World;
+  chunk: ChunkData;
+}
+
+const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
+  const geometry = useMemo(() => terrainGeometry(world, chunk), [world, chunk]);
+  return <mesh geometry={geometry} material={terrainMaterial} receiveShadow />;
+});
+
+const ChunkPlants = memo(function ChunkPlants({ world, chunk, lod }: StaticProps & { lod: 0 | 1 }) {
+  const plants = useMemo(() => {
+    const trunks: Placement[] = [];
+    const pines: Placement[] = [];
+    const leafy: Placement[] = [];
+    chunk.trees.forEach((t, i) => {
+      const s = t.scale;
+      const rot = hash(t.x, t.z) * 6.3;
+      trunks.push(
+        placement(t.x, t.y - 0.1, t.z, s, rot, pick(TRUNK_COLORS, t.tone), s * (t.pine ? 1 : 1.05)),
+      );
+      const crown = placement(
+        t.x,
+        t.y - 0.1,
+        t.z,
+        s,
+        rot,
+        pick(t.pine ? PINE : LEAFY, hash(i, t.tone)),
+        s * (0.9 + t.tone * 0.35),
+      );
+      (t.pine ? pines : leafy).push(crown);
+    });
+    const rocks = chunk.rocks.map((r) => {
+      const g = 0.5 + r.tone * 0.22;
+      return {
+        ...placement(
+          r.x,
+          r.y + 0.1 * r.scale,
+          r.z,
+          r.scale,
+          r.tone * 6,
+          new Color(g, g, g * 1.04),
+          r.scale * (0.55 + r.tone * 0.4),
+        ),
+        sz: r.scale * (0.8 + hash(r.x) * 0.4),
+      };
+    });
+    const bushes = chunk.bushes.map((b, i) =>
+      placement(
+        b.x,
+        world.height(b.x, b.z) - 0.05,
+        b.z,
+        0.9 + hash(i, b.x) * 0.35,
+        hash(b.z) * 6,
+        new Color('#4a9a34').lerp(new Color('#2f7228'), hash(i, 13)),
+      ),
+    );
+    return { trunks, pines, leafy, rocks, bushes: lod === 0 ? bushes : [] };
+  }, [world, chunk, lod]);
+  const far = lod === 1;
+  return (
+    <>
+      <Instances items={plants.trunks} geometry={TRUNK} material={trunkMaterial} />
+      <Instances
+        items={plants.pines}
+        geometry={far ? PINE_CROWN_FAR : PINE_CROWN}
+        material={crownMaterial}
+      />
+      <Instances
+        items={plants.leafy}
+        geometry={far ? LEAFY_CROWN_FAR : LEAFY_CROWN}
+        material={crownMaterial}
+      />
+      <Instances items={plants.rocks} geometry={far ? ROCK_FAR : ROCK} material={rockMaterial} />
+      <Instances items={plants.bushes} geometry={BUSH} material={bushMaterial} />
+    </>
+  );
+});
+
+/** Flowers: only for chunks near the hero. */
+const ChunkFlowers = memo(function ChunkFlowers({ world, chunk }: StaticProps) {
+  const flowers = useMemo(
+    () =>
+      chunk.flowers.map((f) =>
+        placement(f.x, world.height(f.x, f.z), f.z, 1, 0, pick(FLOWERS, f.tone)),
+      ),
+    [world, chunk],
+  );
+  return (
+    <Instances items={flowers} geometry={FLOWER} material={flowerMaterial} castShadow={false} />
+  );
+});
+
+export interface ChunkDynamic {
+  /** Ids of boxes, debris piles and food that are gone right now. */
+  empty: ReadonlySet<string>;
+}
+
+interface ChunkViewProps {
+  world: World;
+  cx: number;
+  cz: number;
+  lod: 0 | 1;
+  empty: ReadonlySet<string>;
+}
+
+export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
+  const chunk = useMemo(() => world.chunk(cx, cz), [world, cx, cz]);
+  return (
+    <group>
+      <ChunkGround world={world} chunk={chunk} />
+      <ChunkPlants world={world} chunk={chunk} lod={lod} />
+      {chunk.buildings.map((b) => (
+        <BuildingView key={b.id} b={b} />
+      ))}
+      {lod === 0 && (
+        <>
+          <ChunkFlowers world={world} chunk={chunk} />
+          {chunk.buildings.length > 0 &&
+            chunk.boxes.map((box) => (
+              <BoxView
+                key={box.id}
+                spot={box}
+                ground={
+                  chunk.buildings.find((b) => box.id.startsWith(`${b.id}/`))?.floor ??
+                  world.height(box.x, box.z)
+                }
+                full={!empty.has(box.id)}
+              />
+            ))}
+          {chunk.debris.map((d) =>
+            empty.has(d.id) ? null : (
+              <DebrisView
+                key={d.id}
+                spot={d}
+                ground={
+                  chunk.buildings.find((b) => d.id.startsWith(`${b.id}/`))?.floor ??
+                  world.height(d.x, d.z)
+                }
+              />
+            ),
+          )}
+          {chunk.food.map((f) =>
+            empty.has(f.id) ? null : <FoodView key={f.id} world={world} food={f} />,
+          )}
+        </>
+      )}
+    </group>
+  );
+}

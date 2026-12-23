@@ -1,0 +1,128 @@
+import {
+  BufferAttribute,
+  ConeGeometry,
+  CylinderGeometry,
+  DodecahedronGeometry,
+  IcosahedronGeometry,
+  MeshStandardMaterial,
+  type BufferGeometry,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+import { applySeeThrough, windPatch } from './seeThrough';
+
+/** Colors each vertex by height: darker at the bottom, so shapes get soft shading. */
+function shadeByHeight(
+  g: BufferGeometry,
+  bottom: number,
+  top: number,
+  dark = 0.62,
+): BufferGeometry {
+  const pos = g.getAttribute('position');
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, (pos.getY(i) - bottom) / (top - bottom)));
+    const v = dark + (1 - dark) * t;
+    colors[i * 3] = v;
+    colors[i * 3 + 1] = v;
+    colors[i * 3 + 2] = v;
+  }
+  g.setAttribute('color', new BufferAttribute(colors, 3));
+  return g;
+}
+
+function merged(parts: BufferGeometry[]): BufferGeometry {
+  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
+  g.computeVertexNormals();
+  return g;
+}
+
+// All shapes stand on y = 0, so instances are placed at ground level.
+export const TRUNK = new CylinderGeometry(0.13, 0.24, 2.2, 7).translate(0, 1.1, 0);
+
+export const PINE_CROWN = shadeByHeight(
+  merged([
+    new ConeGeometry(1.35, 2.2, 8).translate(0, 2.0, 0),
+    new ConeGeometry(1.05, 1.9, 8).translate(0, 3.1, 0),
+    new ConeGeometry(0.7, 1.6, 8).translate(0, 4.1, 0),
+  ]),
+  1,
+  4.9,
+);
+
+export const LEAFY_CROWN = shadeByHeight(
+  merged([
+    new IcosahedronGeometry(1.3, 1).translate(0, 3.0, 0),
+    new IcosahedronGeometry(0.95, 1).translate(0.8, 2.6, 0.3),
+    new IcosahedronGeometry(0.9, 1).translate(-0.7, 2.7, -0.4),
+    new IcosahedronGeometry(0.8, 1).translate(0.1, 3.8, -0.2),
+  ]),
+  1.8,
+  4.5,
+  0.55,
+);
+
+/** Simpler crowns and rocks for far away chunks. */
+export const LEAFY_CROWN_FAR = shadeByHeight(
+  merged([
+    new IcosahedronGeometry(1.45, 0).translate(0, 3.0, 0),
+    new IcosahedronGeometry(1.0, 0).translate(0.7, 2.5, 0.3),
+  ]),
+  1.8,
+  4.5,
+  0.55,
+);
+export const PINE_CROWN_FAR = shadeByHeight(
+  merged([
+    new ConeGeometry(1.35, 2.6, 6).translate(0, 2.2, 0),
+    new ConeGeometry(0.9, 2.2, 6).translate(0, 3.6, 0),
+  ]),
+  1,
+  4.9,
+);
+export const ROCK = new DodecahedronGeometry(0.8, 1);
+export const ROCK_FAR = new DodecahedronGeometry(0.8, 0);
+export const BUSH = shadeByHeight(
+  merged([
+    new IcosahedronGeometry(0.7, 1).translate(0, 0.45, 0),
+    new IcosahedronGeometry(0.5, 1).translate(0.45, 0.35, 0.2),
+    new IcosahedronGeometry(0.5, 1).translate(-0.4, 0.38, -0.25),
+  ]),
+  0,
+  1.1,
+);
+export const FLOWER = new IcosahedronGeometry(0.11, 0).translate(0, 0.28, 0);
+
+/** A tuft of three crossed grass blades. */
+export const GRASS = (() => {
+  const blades: BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const blade = new ConeGeometry(0.06, 0.55 + i * 0.1, 3, 1, true).translate(
+      0,
+      0.27 + i * 0.05,
+      0,
+    );
+    blade.rotateZ((i - 1) * 0.25).rotateY((i * Math.PI) / 3);
+    blade.translate((i - 1) * 0.08, 0, ((i % 2) - 0.5) * 0.08);
+    blades.push(blade);
+  }
+  return shadeByHeight(merged(blades), 0, 0.7, 0.45);
+})();
+
+export const trunkMaterial = new MeshStandardMaterial({ roughness: 1 });
+trunkMaterial.onBeforeCompile = applySeeThrough;
+
+export const crownMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+crownMaterial.onBeforeCompile = windPatch(0.035);
+
+export const rockMaterial = new MeshStandardMaterial({ flatShading: true, roughness: 1 });
+export const bushMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+bushMaterial.onBeforeCompile = windPatch(0.05);
+export const flowerMaterial = new MeshStandardMaterial({ roughness: 0.6 });
+flowerMaterial.onBeforeCompile = windPatch(0.25);
+export const grassMaterial = new MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 1,
+  side: 2,
+});
+grassMaterial.onBeforeCompile = windPatch(0.22);

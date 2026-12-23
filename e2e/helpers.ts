@@ -1,0 +1,182 @@
+import type { Page } from '@playwright/test';
+
+export const SHOTS = 'e2e/screenshots';
+export const TEST_SEED = 7919;
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export interface DebugBuilding extends Vec2 {
+  id: string;
+  kind: string;
+  w: number;
+  d: number;
+  doorSide: number;
+}
+
+interface DebugChunk {
+  buildings: DebugBuilding[];
+  boxes: (Vec2 & { id: string; darts: number })[];
+  debris: (Vec2 & { id: string; planks: number; metal: number })[];
+  bushes: (Vec2 & { id: string; egg: boolean })[];
+}
+
+/** The parts of the world object the tests use inside the page. */
+export interface DebugWorld {
+  chunk: (cx: number, cz: number) => DebugChunk;
+  height: (x: number, z: number) => number;
+  biome: (x: number, z: number) => string;
+  landmarks: {
+    home: Vec2 & { gate: Vec2 };
+    dark: Vec2 & { gate: Vec2 };
+    camps: (Vec2 & { id: number })[];
+    roads: Vec2[][];
+  };
+}
+
+export interface DebugSim {
+  hero: Vec2 & { angle: number };
+  glow: Vec2 | null;
+  time: number;
+}
+
+export interface DebugState {
+  screen: string;
+  darts: number;
+  planks: number;
+  metal: number;
+  eggs: unknown[];
+  message: string;
+  steps: number;
+}
+
+export async function openGame(page: Page): Promise<string[]> {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(err.message));
+  // A fixed world, so every run walks the same valley.
+  await page.goto(`/?hq&seed=${TEST_SEED}`);
+  await page.waitForFunction(() => typeof window.__dino?.sim === 'function', null, {
+    timeout: 60_000,
+  });
+  await page.locator('.world-canvas canvas').click();
+  await waitForChunks(page);
+  return errors;
+}
+
+/** Waits until chunk streaming has caught up around the hero. */
+export async function waitForChunks(page: Page) {
+  await page.waitForFunction(
+    () => {
+      const d = window.__dino;
+      return typeof d?.chunks === 'function' && (d.chunks as () => number)() >= 40;
+    },
+    null,
+    { timeout: 90_000 },
+  );
+}
+
+export const chunkCount = (page: Page) =>
+  page.evaluate(() => (window.__dino?.chunks as () => number)());
+
+export const landmarks = (page: Page) =>
+  page.evaluate(() => (window.__dino?.world as DebugWorld).landmarks);
+
+export const sim = (page: Page) => page.evaluate(() => (window.__dino?.sim as () => DebugSim)());
+
+export const state = (page: Page) =>
+  page.evaluate(() => (window.__dino?.state as () => DebugState)());
+
+/** The nearest building of a kind to the world centre, with its boxes and debris. */
+export const findBuilding = (page: Page, kind: string) =>
+  page.evaluate((k) => {
+    const w = window.__dino?.world as DebugWorld;
+    for (let r = 0; r < 12; r++) {
+      for (let cx = -r; cx <= r; cx++) {
+        for (let cz = -r; cz <= r; cz++) {
+          if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+          const c = w.chunk(cx, cz);
+          const b = c.buildings.find((x) => x.kind === k);
+          if (b) {
+            const mine = (id: string) => id.startsWith(`${b.id}/`);
+            return {
+              building: b,
+              boxes: c.boxes.filter((x) => mine(x.id)),
+              debris: c.debris.filter((x) => mine(x.id)),
+            };
+          }
+        }
+      }
+    }
+    return null;
+  }, kind);
+
+/** A point of a biome (or under water for 'lake') within a few hundred metres of home. */
+export const findBiome = (page: Page, biome: string) =>
+  page.evaluate((want) => {
+    const w = window.__dino?.world as DebugWorld;
+    for (let r = 60; r < 1500; r += 20) {
+      for (let a = 0; a < 6.28; a += 0.2) {
+        const p = { x: Math.sin(a) * r, z: Math.cos(a) * r };
+        const h = w.height(p.x, p.z);
+        // The spot 14 m before it (where the hero stands) must be open, gentle ground.
+        const back = w.height(p.x - 14, p.z - 14);
+        const gentle = Math.abs(back - h) < 3 && Math.abs(w.height(p.x - 20, p.z - 20) - back) < 3;
+        if (!gentle) continue;
+        if (want === 'lake' ? h < -1.2 && back > -0.5 : w.biome(p.x, p.z) === want && h > 1)
+          return p;
+      }
+    }
+    return null;
+  }, biome);
+
+export async function teleport(page: Page, x: number, z: number, angle: number, wait = 1500) {
+  await page.evaluate(
+    ([px, pz, a]) => {
+      (window.__dino?.teleport as (x: number, z: number, angle: number) => void)(px, pz, a);
+    },
+    [x, z, angle] as const,
+  );
+  // Let the camera (and chunk streaming) catch up.
+  await page.waitForTimeout(wait);
+}
+
+export async function skipTime(page: Page, seconds: number) {
+  await page.evaluate((s) => {
+    (window.__dino?.skipTime as (s: number) => void)(s);
+  }, seconds);
+}
+
+/** Angle that makes the hero look from `from` towards `to`. */
+export const facing = (from: Vec2, to: Vec2) => Math.atan2(to.x - from.x, to.z - from.z);
+
+export async function shot(page: Page, name: string) {
+  await page.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+/** A point `d` metres from `to` along the straight line towards `from`. */
+export function approach(from: Vec2, to: Vec2, d: number): Vec2 {
+  const len = Math.hypot(from.x - to.x, from.z - to.z) || 1;
+  return { x: to.x + ((from.x - to.x) / len) * d, z: to.z + ((from.z - to.z) / len) * d };
+}
+
+export async function measureFps(page: Page, ms = 2000) {
+  return page.evaluate(
+    (duration) =>
+      new Promise<number>((resolve) => {
+        let frames = 0;
+        const start = performance.now();
+        const tick = () => {
+          frames++;
+          if (performance.now() - start < duration) requestAnimationFrame(tick);
+          else resolve(frames / ((performance.now() - start) / 1000));
+        };
+        requestAnimationFrame(tick);
+      }),
+    ms,
+  );
+}

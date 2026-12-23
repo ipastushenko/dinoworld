@@ -1,0 +1,513 @@
+import { NO_FARM, type FarmLink } from '@/game/farm/farm';
+import type { Rng } from '@/game/rng';
+import { SPECIES } from '@/game/species';
+import type { Species } from '@/game/types';
+import {
+  dist,
+  pushOutOfCircle,
+  pushOutOfRect,
+  rectOverlapsCircle,
+  type Rect,
+  type Vec2,
+} from '@/game/world3d/geometry';
+import {
+  catchDino,
+  catchDistance,
+  createHunt,
+  NO_GEAR,
+  stepHunt,
+  syncWild,
+  type Gear,
+  type Mount,
+  type HuntEvent,
+  type HuntState,
+} from '@/game/world3d/hunt';
+import { WATER_LEVEL } from '@/game/world3d/noise';
+import { CAMP_RADIUS, type World } from '@/game/world3d/world';
+
+export const HERO_RADIUS = 0.45;
+export const HERO_SPEED = 6;
+export const RUN_FACTOR = 1.9;
+export const SWIM_FACTOR = 0.5;
+export const TURN_SPEED = 2.6;
+/** Metres of walking that count as one game step (for hatching eggs). */
+export const STEP_METERS = 2;
+export const INTERACT_DISTANCE = 2.2;
+export const PICKUP_DISTANCE = 1.1;
+export const BOX_REFILL_SECONDS = 180;
+export const DEBRIS_RESPAWN_SECONDS = 240;
+export const FOOD_RESPAWN_SECONDS = 120;
+export const GLOW_EVERY_SECONDS = 40;
+export const GLOW_SECONDS = 25;
+/** The farm lives on in small steps of this many seconds. */
+export const FARM_TICK_SECONDS = 2;
+
+export interface Hero extends Vec2 {
+  /** Facing angle around the vertical axis; 0 looks towards +z. */
+  angle: number;
+  moving: boolean;
+  running: boolean;
+}
+
+export interface GlowEgg extends Vec2 {
+  until: number;
+}
+
+/**
+ * Everything the player changed in the world. Keys are stable ids of generated things,
+ * so the changes survive when a chunk is unloaded and generated again.
+ */
+export interface SimState {
+  hero: Hero;
+  time: number;
+  /** Metres walked that have not been turned into steps yet. */
+  walked: number;
+  /** Boxes that were opened: id → time when they are full again. */
+  boxes: Record<string, number>;
+  /** Debris piles that were taken: id → time when they come back. */
+  debris: Record<string, number>;
+  /** Food that was eaten: id → time when it grows back. */
+  food: Record<string, number>;
+  /** Bushes that were searched (their egg is gone for good). */
+  searched: Record<string, true>;
+  glow: GlowEgg | null;
+  nextGlowAt: number;
+  hunt: HuntState;
+}
+
+export interface SimInput {
+  /** -1 back … 1 forward. */
+  forward: number;
+  /** -1 right … 1 left. */
+  turn: number;
+  run: boolean;
+  /** True for the one frame in which E was pressed. */
+  interact: boolean;
+  /** Space: shoot a sleep dart. */
+  fire: boolean;
+  /** F: throw a sleep cloud. */
+  cloud: boolean;
+  /** T: set a net trap. */
+  trap: boolean;
+}
+
+export type SimEvent =
+  | { type: 'steps'; count: number }
+  | { type: 'darts'; amount: number; building: 'house' | 'center' }
+  | { type: 'boxEmpty' }
+  | { type: 'materials'; planks: number; metal: number }
+  | { type: 'debrisEmpty' }
+  | { type: 'egg'; rare: boolean }
+  | { type: 'bushEmpty' }
+  | { type: 'food'; kind: 'berry' | 'meat' }
+  | { type: 'enter'; place: 'home' | 'dark' }
+  | { type: 'camp'; id: number }
+  | { type: 'glowAppeared' }
+  | { type: 'glowMissed' }
+  | { type: 'goldCrate' }
+  | { type: 'farmUse'; id: number }
+  | { type: 'farmTick'; seconds: number }
+  | HuntEvent;
+
+export type Interaction =
+  | { kind: 'box'; id: string; gold: boolean }
+  | { kind: 'debris'; id: string }
+  | { kind: 'bush'; id: string }
+  | { kind: 'home' }
+  | { kind: 'dark' }
+  | { kind: 'camp'; id: number }
+  | { kind: 'dino'; id: string; species: Species }
+  | { kind: 'farm'; id: number; label: string };
+
+export const NO_INPUT: SimInput = {
+  forward: 0,
+  turn: 0,
+  run: false,
+  interact: false,
+  fire: false,
+  cloud: false,
+  trap: false,
+};
+
+export function spawnPoint(world: World): Vec2 {
+  const { gate } = world.landmarks.home;
+  return { x: gate.x + 9, z: gate.z };
+}
+
+export function createSim(world: World): SimState {
+  return {
+    hero: { ...spawnPoint(world), angle: Math.PI / 2, moving: false, running: false },
+    time: 0,
+    walked: 0,
+    boxes: {},
+    debris: {},
+    food: {},
+    searched: {},
+    glow: null,
+    nextGlowAt: GLOW_EVERY_SECONDS,
+    hunt: createHunt(),
+  };
+}
+
+const nearRects = (extra: readonly Rect[], p: Vec2, r: number) =>
+  extra.filter((x) => rectOverlapsCircle(x, { ...p, r }));
+
+/** Pushes a point out of anything solid (used for placing the hero). */
+export function settle(world: World, p: Vec2, extra: readonly Rect[] = []): Vec2 {
+  let q = p;
+  for (let pass = 0; pass < 4; pass++) {
+    const { circles, rects } = world.solidsNear(q, 6);
+    for (const c of circles) q = pushOutOfCircle(q, HERO_RADIUS, c);
+    for (const r of [...rects, ...nearRects(extra, q, 6)]) q = pushOutOfRect(q, HERO_RADIUS, r);
+  }
+  return q;
+}
+
+export function moveWithCollisions(
+  world: World,
+  from: Vec2,
+  to: Vec2,
+  extra: readonly Rect[] = [],
+): Vec2 {
+  let p = to;
+  const solids = world.solidsNear(to, 3);
+  const { circles } = solids;
+  const rects = [...solids.rects, ...nearRects(extra, to, 3)];
+  for (let pass = 0; pass < 3; pass++) {
+    for (const c of circles) p = pushOutOfCircle(p, HERO_RADIUS, c);
+    for (const r of rects) p = pushOutOfRect(p, HERO_RADIUS, r);
+  }
+  // A push can never move the hero further than the step itself plus a little.
+  if (dist(from, p) > dist(from, to) + 1) return from;
+  return p;
+}
+
+export const isFull = (record: Record<string, number>, id: string, time: number) =>
+  (record[id] ?? 0) <= time;
+
+/** The closest thing the hero can use with E, if any. */
+export function nearestInteraction(
+  world: World,
+  sim: SimState,
+  farm: FarmLink = NO_FARM,
+): Interaction | null {
+  const h = sim.hero;
+  const options: { d: number; i: Interaction }[] = [];
+  for (const chunk of world.chunksNear(h, INTERACT_DISTANCE)) {
+    for (const b of chunk.boxes) {
+      const d = dist(h, b);
+      // An opened golden crate stays empty for ever: nothing to do there.
+      if (b.gold && sim.hunt.gold[b.id]) continue;
+      if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'box', id: b.id, gold: b.gold } });
+    }
+    for (const b of chunk.debris) {
+      const d = dist(h, b);
+      if (d < INTERACT_DISTANCE) options.push({ d: d + 0.1, i: { kind: 'debris', id: b.id } });
+    }
+    for (const b of chunk.bushes) {
+      const d = dist(h, b);
+      if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'bush', id: b.id } });
+    }
+  }
+  for (const d of sim.hunt.wild) {
+    if (d.mode !== 'sleep') continue;
+    const reach = catchDistance(d);
+    const dd = dist(h, d);
+    // Sleeping dinosaurs come first: catching them is the point of the hunt.
+    if (dd < reach) options.push({ d: dd - 2, i: { kind: 'dino', id: d.id, species: d.species } });
+  }
+  for (const f of farm.spots) {
+    const { area } = f;
+    const dx = Math.max(area.minX - h.x, 0, h.x - area.maxX);
+    const dz = Math.max(area.minZ - h.z, 0, h.z - area.maxZ);
+    const d = Math.hypot(dx, dz);
+    if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'farm', id: f.id, label: f.label } });
+  }
+  const { home, dark, camps } = world.landmarks;
+  for (const c of camps) {
+    const d = dist(h, c) - CAMP_RADIUS;
+    if (d < INTERACT_DISTANCE + 1) options.push({ d, i: { kind: 'camp', id: c.id } });
+  }
+  const homeD = dist(h, home.gate);
+  if (homeD < INTERACT_DISTANCE + 1.5) options.push({ d: homeD, i: { kind: 'home' } });
+  const darkD = dist(h, dark.gate);
+  if (darkD < INTERACT_DISTANCE + 1.5) options.push({ d: darkD, i: { kind: 'dark' } });
+  options.sort((a, b) => a.d - b.d);
+  return options[0]?.i ?? null;
+}
+
+export type Heat = 'hot' | 'warm' | 'cold' | 'none';
+
+/** How close the nearest unsearched bush with an egg is. */
+export function eggHeat(world: World, sim: SimState): Heat {
+  let nearest = Infinity;
+  for (const chunk of world.chunksNear(sim.hero, 12)) {
+    for (const b of chunk.bushes) {
+      if (b.egg && !sim.searched[b.id]) nearest = Math.min(nearest, dist(sim.hero, b));
+    }
+  }
+  if (nearest <= 5) return 'hot';
+  if (nearest <= 12) return 'warm';
+  return 'cold';
+}
+
+function findById<T extends { id: string }>(
+  world: World,
+  sim: SimState,
+  pick: (c: ReturnType<World['chunk']>) => T[],
+  id: string,
+) {
+  for (const chunk of world.chunksNear(sim.hero, INTERACT_DISTANCE)) {
+    const found = pick(chunk).find((x) => x.id === id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function interact(world: World, sim: SimState, farm: FarmLink, events: SimEvent[]): SimState {
+  const target = nearestInteraction(world, sim, farm);
+  if (!target) return sim;
+  switch (target.kind) {
+    case 'box': {
+      const box = findById(world, sim, (c) => c.boxes, target.id);
+      if (!box) return sim;
+      if (box.gold) {
+        events.push({ type: 'goldCrate' });
+        return { ...sim, hunt: { ...sim.hunt, gold: { ...sim.hunt.gold, [box.id]: true } } };
+      }
+      if (!isFull(sim.boxes, box.id, sim.time)) {
+        events.push({ type: 'boxEmpty' });
+        return sim;
+      }
+      events.push({
+        type: 'darts',
+        amount: box.darts,
+        building: box.darts > 5 ? 'center' : 'house',
+      });
+      return { ...sim, boxes: { ...sim.boxes, [box.id]: sim.time + BOX_REFILL_SECONDS } };
+    }
+    case 'debris': {
+      const pile = findById(world, sim, (c) => c.debris, target.id);
+      if (!pile) return sim;
+      if (!isFull(sim.debris, pile.id, sim.time)) {
+        events.push({ type: 'debrisEmpty' });
+        return sim;
+      }
+      events.push({ type: 'materials', planks: pile.planks, metal: pile.metal });
+      return { ...sim, debris: { ...sim.debris, [pile.id]: sim.time + DEBRIS_RESPAWN_SECONDS } };
+    }
+    case 'bush': {
+      const bush = findById(world, sim, (c) => c.bushes, target.id);
+      if (!bush) return sim;
+      if (!bush.egg || sim.searched[bush.id]) {
+        events.push({ type: 'bushEmpty' });
+        return sim;
+      }
+      events.push({ type: 'egg', rare: false });
+      return { ...sim, searched: { ...sim.searched, [bush.id]: true } };
+    }
+    case 'home':
+      events.push({ type: 'enter', place: 'home' });
+      return sim;
+    case 'dark':
+      events.push({ type: 'enter', place: 'dark' });
+      return sim;
+    case 'camp':
+      events.push({ type: 'camp', id: target.id });
+      return sim;
+    case 'farm':
+      events.push({ type: 'farmUse', id: target.id });
+      return sim;
+    case 'dino': {
+      const { hunt, dino } = catchDino(sim.hunt, target.id, sim.time);
+      if (!dino) return sim;
+      events.push({ type: 'caught', species: dino.species, color: dino.color, baby: dino.baby });
+      return { ...sim, hunt };
+    }
+  }
+}
+
+/** A free spot `min`…`max` metres from the point, or null. */
+export function randomOpenSpot(
+  world: World,
+  rng: Rng,
+  around: Vec2,
+  min: number,
+  max: number,
+): Vec2 | null {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const a = rng.next() * Math.PI * 2;
+    const r = min + rng.next() * (max - min);
+    const p = { x: around.x + Math.sin(a) * r, z: around.z + Math.cos(a) * r };
+    if (world.height(p.x, p.z) < WATER_LEVEL + 0.4) continue;
+    if (world.buildingAt(p)) continue;
+    const { circles, rects } = world.solidsNear(p, 1.5);
+    if (circles.some((c) => dist(c, p) < c.r + 1)) continue;
+    if (rects.length > 0) continue;
+    return p;
+  }
+  return null;
+}
+
+/** Forgets refill timers that have run out, so the save stays small. */
+function prune(record: Record<string, number>, time: number): Record<string, number> {
+  const entries = Object.entries(record);
+  const kept = entries.filter(([, t]) => t > time);
+  return kept.length === entries.length ? record : Object.fromEntries(kept);
+}
+
+function updateTimers(
+  world: World,
+  sim: SimState,
+  dt: number,
+  rng: Rng,
+  events: SimEvent[],
+): SimState {
+  let next = sim;
+  if (
+    Math.floor(sim.time / FARM_TICK_SECONDS) !== Math.floor((sim.time - dt) / FARM_TICK_SECONDS)
+  ) {
+    events.push({ type: 'farmTick', seconds: FARM_TICK_SECONDS });
+  }
+  const whole = Math.floor(sim.time);
+  if (whole !== Math.floor(sim.time - 1 / 60) && whole % 10 === 0) {
+    next = {
+      ...next,
+      boxes: prune(next.boxes, sim.time),
+      debris: prune(next.debris, sim.time),
+      food: prune(next.food, sim.time),
+    };
+  }
+
+  for (const chunk of world.chunksNear(sim.hero, PICKUP_DISTANCE)) {
+    for (const spot of chunk.food) {
+      if (isFull(next.food, spot.id, sim.time) && dist(spot, sim.hero) < PICKUP_DISTANCE) {
+        events.push({ type: 'food', kind: spot.kind });
+        next = { ...next, food: { ...next.food, [spot.id]: sim.time + FOOD_RESPAWN_SECONDS } };
+      }
+    }
+  }
+
+  if (next.glow) {
+    if (dist(next.glow, next.hero) < PICKUP_DISTANCE + 0.3) {
+      events.push({ type: 'egg', rare: true });
+      next = { ...next, glow: null, nextGlowAt: next.time + GLOW_EVERY_SECONDS };
+    } else if (next.glow.until <= next.time) {
+      events.push({ type: 'glowMissed' });
+      next = { ...next, glow: null, nextGlowAt: next.time + GLOW_EVERY_SECONDS };
+    }
+  } else if (next.nextGlowAt <= next.time) {
+    const spot = randomOpenSpot(world, rng, next.hero, 8, 16);
+    if (spot) {
+      events.push({ type: 'glowAppeared' });
+      next = { ...next, glow: { ...spot, until: next.time + GLOW_SECONDS } };
+    } else {
+      next = { ...next, nextGlowAt: next.time + 1 };
+    }
+  }
+  return next;
+}
+
+/** How much faster the hero goes on a dinosaur. */
+export const MOUNT_SPEED: Record<Mount, number> = { raptor: 2.2, longneck: 1.5 };
+
+export function speedAt(
+  world: World,
+  hero: Vec2,
+  run: boolean,
+  mount: Mount | null = null,
+): number {
+  const swimming = world.height(hero.x, hero.z) < WATER_LEVEL - 0.6;
+  // A longneck walks through water as if it were grass.
+  const swim = swimming && mount !== 'longneck' ? SWIM_FACTOR : 1;
+  const ride = mount ? MOUNT_SPEED[mount] : 1;
+  return HERO_SPEED * (run ? RUN_FACTOR : 1) * swim * ride;
+}
+
+export function stepSim(
+  world: World,
+  sim: SimState,
+  input: SimInput,
+  dt: number,
+  rng: Rng,
+  gear: Gear = NO_GEAR,
+  farm: FarmLink = NO_FARM,
+): { sim: SimState; events: SimEvent[] } {
+  const events: SimEvent[] = [];
+  const angle = sim.hero.angle + input.turn * TURN_SPEED * dt;
+  const running = input.run && input.forward > 0;
+  const speed =
+    input.forward * speedAt(world, sim.hero, running, gear.mount) * (input.forward < 0 ? 0.6 : 1);
+  const wanted = {
+    x: sim.hero.x + Math.sin(angle) * speed * dt,
+    z: sim.hero.z + Math.cos(angle) * speed * dt,
+  };
+  const moved =
+    input.forward === 0 ? sim.hero : moveWithCollisions(world, sim.hero, wanted, farm.rects);
+  const walkedNow = dist(sim.hero, moved);
+  let walked = sim.walked + walkedNow;
+  const steps = Math.floor(walked / STEP_METERS);
+  if (steps > 0) {
+    walked -= steps * STEP_METERS;
+    events.push({ type: 'steps', count: steps });
+  }
+
+  let next: SimState = {
+    ...sim,
+    time: sim.time + dt,
+    walked,
+    hero: {
+      x: moved.x,
+      z: moved.z,
+      angle,
+      moving: walkedNow > 0.001,
+      running: running && walkedNow > 0.001,
+    },
+  };
+  if (input.interact) next = interact(world, next, farm, events);
+  next = updateTimers(world, next, dt, rng, events);
+
+  // Wild dinosaurs come and go with the hero, twice a second.
+  if (Math.floor(next.time * 2) !== Math.floor(sim.time * 2) || sim.time === 0) {
+    next = { ...next, hunt: syncWild(world, next.hunt, next.hero, next.time, rng) };
+  }
+  const hunted = stepHunt(
+    world,
+    next.hunt,
+    next.hero,
+    spawnPoint(world),
+    input,
+    gear,
+    next.time,
+    dt,
+    rng,
+  );
+  events.push(...hunted.events);
+  next = { ...next, hunt: hunted.hunt };
+  if (hunted.hero.x !== next.hero.x || hunted.hero.z !== next.hero.z) {
+    next = { ...next, hero: { ...next.hero, ...settle(world, hunted.hero, farm.rects) } };
+  }
+  return { sim: next, events };
+}
+
+export function interactionLabel(i: Interaction | null): string | null {
+  if (!i) return null;
+  switch (i.kind) {
+    case 'farm':
+      return i.label;
+    case 'box':
+      return i.gold ? 'E — открыть золотой ящик ✨' : 'E — открыть коробку 📦';
+    case 'debris':
+      return 'E — разобрать обломки 🪵';
+    case 'bush':
+      return 'E — обыскать куст 🌿';
+    case 'home':
+      return 'E — войти в свой город 🏘️';
+    case 'dark':
+      return 'E — подойти к Тёмному городу 🏯';
+    case 'camp':
+      return 'E — осмотреть лагерь браконьеров ⛺';
+    case 'dino':
+      return `E — забрать на ферму: ${SPECIES[i.species].emoji} ${SPECIES[i.species].name}`;
+  }
+}
