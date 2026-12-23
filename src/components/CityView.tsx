@@ -7,14 +7,16 @@ import { Shop } from '@/components/Shop';
 import { HOME_PRICE_FACTOR } from '@/game/city';
 import type { GameAction } from '@/game/game';
 import type { CityTab, GameState } from '@/game/types';
+import { useText } from '@/i18n/lang';
+import type { TextKey } from '@/i18n/msg';
 
-const TABS: { tab: CityTab; label: string }[] = [
-  { tab: 'farm', label: '🏡 Ферма' },
-  { tab: 'quests', label: '📋 Задания' },
-  { tab: 'nest', label: '🪺 Гнездо' },
-  { tab: 'shop', label: '🏪 Магазин' },
-  { tab: 'work', label: '🧩 Работа' },
-  { tab: 'pedia', label: '📖 Динопедия' },
+const TABS: { tab: CityTab; label: TextKey }[] = [
+  { tab: 'farm', label: 'ui.tab.farm' },
+  { tab: 'quests', label: 'ui.tab.quests' },
+  { tab: 'nest', label: 'ui.tab.nest' },
+  { tab: 'shop', label: 'ui.tab.shop' },
+  { tab: 'work', label: 'ui.tab.work' },
+  { tab: 'pedia', label: 'ui.tab.pedia' },
 ];
 
 interface CityViewProps {
@@ -23,20 +25,21 @@ interface CityViewProps {
 }
 
 export function CityView({ state, dispatch }: CityViewProps) {
+  const { t } = useText();
   return (
     <section className="city">
-      <h2>🏘️ Твой город</h2>
+      <h2>{t('ui.city.title')}</h2>
       <nav className="tabs">
-        {TABS.map((t) => (
+        {TABS.map((tab) => (
           <button
-            key={t.tab}
+            key={tab.tab}
             type="button"
-            aria-pressed={state.cityTab === t.tab}
+            aria-pressed={state.cityTab === tab.tab}
             onClick={() => {
-              dispatch({ type: 'cityTab', tab: t.tab });
+              dispatch({ type: 'cityTab', tab: tab.tab });
             }}
           >
-            {t.label}
+            {t(tab.label)}
           </button>
         ))}
         <button
@@ -46,7 +49,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
             dispatch({ type: 'leaveCity' });
           }}
         >
-          🌲 В лес
+          {t('ui.toForest')}
         </button>
       </nav>
       {state.cityTab === 'nest' && (

@@ -1,4 +1,5 @@
 import { priceOf, SHOP_ITEMS, type ShopItemId } from '@/game/city';
+import { useText } from '@/i18n/lang';
 
 interface ShopProps {
   coins: number;
@@ -7,6 +8,7 @@ interface ShopProps {
 }
 
 export function Shop({ coins, priceFactor, onBuy }: ShopProps) {
+  const { t, dict } = useText();
   return (
     <div className="shop">
       {SHOP_ITEMS.map((item) => {
@@ -14,8 +16,8 @@ export function Shop({ coins, priceFactor, onBuy }: ShopProps) {
         return (
           <div key={item.id} className="card">
             <span className="big">{item.emoji}</span>
-            <strong>{item.name}</strong>
-            <span className="about">{item.about}</span>
+            <strong>{dict.shop[item.id].name}</strong>
+            <span className="about">{dict.shop[item.id].about}</span>
             <button
               type="button"
               disabled={coins < price}
@@ -23,7 +25,7 @@ export function Shop({ coins, priceFactor, onBuy }: ShopProps) {
                 onBuy(item.id);
               }}
             >
-              Купить за 🪙{price}
+              {t('ui.shop.buy', { price })}
             </button>
           </div>
         );

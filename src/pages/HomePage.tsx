@@ -4,6 +4,7 @@ import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
+import { LangSwitch } from '@/components/LangSwitch';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
@@ -15,19 +16,20 @@ import type { Rot } from '@/game/farm/layout';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
 import { isAdult } from '@/game/nest';
-import { SPECIES } from '@/game/species';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
 import { useDinoGame } from '@/hooks/useDinoGame';
 import { useGamepad } from '@/hooks/useGamepad';
+import { setControls, useText } from '@/i18n/lang';
+import { msg, type MsgParam, type TextKey } from '@/i18n/msg';
 
 const Scene = memo(World3D);
 
-function darts(n: number): string {
-  if (n === 1) return 'дротик';
-  return n >= 2 && n <= 4 ? 'дротика' : 'дротиков';
-}
+const note = (key: TextKey, params?: Readonly<Record<string, MsgParam>>): GameAction => ({
+  type: 'note',
+  message: msg(key, params),
+});
 
 function actionFor(event: SimEvent): GameAction {
   switch (event.type) {
@@ -36,97 +38,55 @@ function actionFor(event: SimEvent): GameAction {
     case 'darts':
       return { type: 'pickupDarts', amount: event.amount };
     case 'boxEmpty':
-      return { type: 'note', message: 'Коробка пустая. Загляни сюда попозже!' };
+      return note('msg.box.empty');
     case 'materials':
       return { type: 'pickupMaterials', planks: event.planks, metal: event.metal };
     case 'debrisEmpty':
-      return { type: 'note', message: 'Тут уже всё разобрано.' };
+      return note('msg.debris.empty');
     case 'egg':
       return { type: 'foundEgg', rare: event.rare };
     case 'bushEmpty':
-      return { type: 'note', message: 'В этом кусте пусто… Смотри на детектор!' };
+      return note('msg.bush.empty');
     case 'food':
       return { type: 'pickupFood', kind: event.kind };
     case 'enter':
-      return event.place === 'home'
-        ? { type: 'enterCity' }
-        : {
-            type: 'note',
-            message:
-              '🏯 Тёмный город браконьеров. Ворота заперты! Строй ферму — с пятью звёздами ⭐ путь откроется.',
-          };
+      return event.place === 'home' ? { type: 'enterCity' } : note('msg.dark.locked');
     case 'camp':
-      return {
-        type: 'note',
-        message:
-          '⛺ Лагерь браконьеров… В клетке грустный динозавр. Скоро ты сможешь его освободить!',
-      };
+      return note('msg.camp');
     case 'glowAppeared':
-      return { type: 'note', message: '✨ Рядом появилось светящееся яйцо! Успей добежать!' };
+      return note('msg.glow.appeared');
     case 'glowMissed':
-      return { type: 'note', message: '✨ Светящееся яйцо исчезло… В следующий раз успеешь!' };
+      return note('msg.glow.missed');
     case 'goldCrate':
       return { type: 'goldCrate' };
     case 'dartFired':
       return { type: 'dartFired' };
     case 'noDarts':
-      return {
-        type: 'note',
-        message: 'Дротики кончились! Поищи коробки 📦 в домах или купи в магазине.',
-      };
-    case 'dartHit': {
-      const info = SPECIES[event.species];
-      return {
-        type: 'note',
-        message: `🎯 Попал! ${info.emoji} ${info.name}: ещё ${event.left} ${darts(event.left)} — и уснёт.`,
-      };
-    }
-    case 'asleep': {
-      const info = SPECIES[event.species];
-      return {
-        type: 'note',
-        message: `😴 ${info.emoji} ${info.name} уснул! Подойди и нажми E, пока он спит.`,
-      };
-    }
+      return note('msg.noDarts');
+    case 'dartHit':
+      return note('msg.dartHit', { species: event.species, left: event.left });
+    case 'asleep':
+      return note('msg.asleep', { species: event.species });
     case 'caught':
       return { type: 'caught', species: event.species, color: event.color, baby: event.baby };
     case 'farmUse':
       return { type: 'farmUse', id: event.id };
     case 'farmTick':
       return { type: 'farmTick', seconds: event.seconds };
-    case 'scared': {
-      const info = SPECIES[event.species];
-      return {
-        type: 'note',
-        message: `😱 ${info.emoji} ${info.name} напугал тебя! Смелость ${'❤️'.repeat(event.courage)}. Беги (Shift) или усыпи его!`,
-      };
-    }
+    case 'scared':
+      return note('msg.scared', { species: event.species, hearts: '❤️'.repeat(event.courage) });
     case 'fainted':
-      return {
-        type: 'note',
-        message: 'Ты очень испугался и убежал домой. Отдохни — смелость снова полная ❤️',
-      };
+      return note('msg.fainted');
     case 'cloudThrown':
       return { type: 'cloudThrown' };
     case 'trapPlaced':
       return { type: 'trapPlaced' };
-    case 'trapSprung': {
-      const info = SPECIES[event.species];
-      return {
-        type: 'note',
-        message: `🪤 В сетку попался ${info.emoji} ${info.name}! Он спит — забери его (E).`,
-      };
-    }
+    case 'trapSprung':
+      return note('msg.trapSprung', { species: event.species });
     case 'needUpgrade':
-      return {
-        type: 'note',
-        message:
-          event.upgrade === 'cloud'
-            ? '🌫️ Сонное облако лежит в золотом ящике в заброшенном центре.'
-            : '🪤 Сетки-ловушки лежат в золотом ящике в заброшенном центре.',
-      };
+      return note(event.upgrade === 'cloud' ? 'msg.needCloud' : 'msg.needNet');
     case 'noNets':
-      return { type: 'note', message: '🪤 Сетки кончились.' };
+      return note('msg.noNets');
   }
 }
 
@@ -276,7 +236,7 @@ export function HomePage() {
       if (!live?.build) return;
       const preview = previewBuild(live.state, plot, live.build, hero);
       if (!preview.ok) {
-        dispatch({ type: 'note', message: preview.text.replace(/^E — /, '') });
+        dispatch({ type: 'note', message: preview.text });
       } else if (preview.target) {
         dispatch({ type: 'demolish', id: preview.target.id });
       } else if (preview.spot) {
@@ -310,9 +270,14 @@ export function HomePage() {
     },
     [dispatch],
   );
+  const { t } = useText();
+  useEffect(() => {
+    setControls(pad.connected ? 'pad' : 'keys');
+  }, [pad.connected]);
   const newGame = () => {
-    if (window.confirm('Начать новую игру? Сохранение пропадёт.')) restart();
+    if (window.confirm(t('ui.newGameConfirm'))) restart();
   };
+  const message = state.message ? t(state.message) : '';
 
   return (
     <main className="game">
@@ -335,17 +300,14 @@ export function HomePage() {
       <div className="hud-top">
         <h1>DinoWorld</h1>
         <Inventory {...state} />
+        <LangSwitch />
         <button type="button" className="newgame" onClick={newGame}>
-          🔄 Новая игра
+          {t('ui.newGame')}
         </button>
       </div>
-      {state.message && (
-        <p
-          key={state.message}
-          className={`hud-message ${inForest ? '' : 'in-city'}`}
-          aria-live="polite"
-        >
-          {state.message}
+      {message && (
+        <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
+          {message}
         </p>
       )}
 

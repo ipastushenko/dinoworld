@@ -1,5 +1,6 @@
-import { questDone, questProgress, questText, rewardText } from '@/game/quests';
+import { PEOPLE, questDone, questProgress, questText, rewardText } from '@/game/quests';
 import type { GameState } from '@/game/types';
+import { useText } from '@/i18n/lang';
 
 interface QuestBoardProps {
   state: GameState;
@@ -8,24 +9,32 @@ interface QuestBoardProps {
 
 /** Requests from the people of the town: do them for coins, planks and rare eggs. */
 export function QuestBoard({ state, onClaim }: QuestBoardProps) {
+  const { t, dict } = useText();
   return (
     <div className="quest-board">
-      <p className="hint">Жители города просят о помощи. Выполни задание — и получишь награду!</p>
+      <p className="hint">{t('ui.quests.hint')}</p>
       <ul className="quests">
         {state.quests.map((q) => {
           const done = questDone(state, q);
           const progress = questProgress(state, q);
           return (
             <li key={q.id} className={`quest-card ${done ? 'done' : ''}`}>
-              <div className="quest-from">{q.from}</div>
-              <div className="quest-text">{questText(q)}</div>
-              <div className="quest-bar" aria-label={`${progress} из ${q.amount}`}>
+              <div className="quest-from">
+                {PEOPLE[q.from].emoji} {dict.person[q.from]}
+              </div>
+              <div className="quest-text">{t(questText(q))}</div>
+              <div
+                className="quest-bar"
+                aria-label={t('ui.quests.progress', { have: progress, need: q.amount })}
+              >
                 <span style={{ width: `${(progress / q.amount) * 100}%` }} />
               </div>
               <div className="quest-progress">
-                {progress} из {q.amount}
+                {t('ui.quests.progress', { have: progress, need: q.amount })}
               </div>
-              <div className="quest-reward">Награда: {rewardText(q.reward)}</div>
+              <div className="quest-reward">
+                {t('ui.quests.reward', { reward: rewardText(q.reward) })}
+              </div>
               <button
                 type="button"
                 disabled={!done}
@@ -33,7 +42,7 @@ export function QuestBoard({ state, onClaim }: QuestBoardProps) {
                   onClaim(q.id);
                 }}
               >
-                {done ? '🎁 Получить награду' : '⏳ Ещё не готово'}
+                {t(done ? 'ui.quests.claim' : 'ui.quests.notYet')}
               </button>
             </li>
           );

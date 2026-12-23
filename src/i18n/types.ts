@@ -1,0 +1,26 @@
+import type { ShopItemId } from '@/game/city';
+import type { FarmKind } from '@/game/farm/catalog';
+import type { PuzzleKind } from '@/game/puzzles';
+import type { PersonId } from '@/game/quests';
+import type { DinoColor, Species } from '@/game/types';
+import type { TextKey } from '@/i18n/en';
+
+export type Lang = 'en' | 'ru' | 'sr';
+
+interface Named {
+  name: string;
+  about: string;
+}
+
+/** Everything a language has to say. */
+export interface Dict {
+  text: Record<TextKey, string>;
+  /** acc: the name after a verb ("catch a …"); in Russian and Serbian it is another word form. */
+  species: Record<Species, Named & { acc: string }>;
+  color: Record<DinoColor, string>;
+  item: Record<FarmKind, Named>;
+  job: Record<Species, Named>;
+  person: Record<PersonId, string>;
+  shop: Record<ShopItemId, Named>;
+  puzzle: Record<PuzzleKind, { name: string; goal: string }>;
+}

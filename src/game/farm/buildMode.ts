@@ -2,7 +2,7 @@ import { costText, ITEM, type FarmKind } from '@/game/farm/catalog';
 import {
   buildingAhead,
   placementProblem,
-  PROBLEM_TEXT,
+  PROBLEM_KEY,
   spotAhead,
   type FarmBuilding,
   type Rot,
@@ -11,6 +11,7 @@ import {
 import type { GameState } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { FarmPlot } from '@/game/world3d/landmarks';
+import { msg, type Msg } from '@/i18n/msg';
 
 /** B on the keyboard: what the player is about to build (or 'remove' to take things away). */
 export interface BuildMode {
@@ -20,7 +21,7 @@ export interface BuildMode {
 
 export interface BuildPreview {
   ok: boolean;
-  text: string;
+  text: Msg;
   /** Where the new building would stand. */
   spot: Spot | null;
   /** The building that would be taken away. */
@@ -39,29 +40,29 @@ export function previewBuild(
   if (mode.kind === 'remove') {
     const target = buildingAhead(plot, state.farm.buildings, hero);
     if (!target) {
-      return { ok: false, text: 'Подойди к постройке, которую хочешь убрать', spot: null, target };
+      return { ok: false, text: msg('build.removeWhat'), spot: null, target };
     }
     const item = ITEM[target.kind];
     return {
       ok: true,
-      text: `E — убрать ${item.emoji} ${item.name} (вернётся ${costText(item.cost)})`,
+      text: msg('build.remove', { item: target.kind, cost: costText(item.cost) }),
       spot: null,
       target,
     };
   }
   const item = ITEM[mode.kind];
   const spot = spotAhead(plot, mode.kind, mode.rot, hero);
-  const fail = (text: string): BuildPreview => ({ ok: false, text, spot, target: null });
-  if (state.farm.stars < item.stars) return fail(`Откроется, когда у фермы будет ${item.stars} ⭐`);
+  const fail = (text: Msg): BuildPreview => ({ ok: false, text, spot, target: null });
+  if (state.farm.stars < item.stars) return fail(msg('build.locked', { stars: item.stars }));
   const problem = placementProblem(plot, state.farm.buildings, spot, hero);
-  if (problem) return fail(PROBLEM_TEXT[problem]);
+  if (problem) return fail(msg(PROBLEM_KEY[problem]));
   const { cost } = item;
   if (state.coins < cost.coins || state.planks < cost.planks || state.metal < cost.metal) {
-    return fail(`Не хватает: нужно ${costText(cost)}`);
+    return fail(msg('build.noMoney', { cost: costText(cost) }));
   }
   return {
     ok: true,
-    text: `E — построить ${item.emoji} ${item.name} (${costText(cost)})`,
+    text: msg('build.build', { item: mode.kind, cost: costText(cost) }),
     spot,
     target: null,
   };

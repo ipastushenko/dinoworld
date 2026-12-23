@@ -6,6 +6,7 @@ import type { Biome } from '@/game/world3d/noise';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
+import { getLang, textFor, useText, type Text } from '@/i18n/lang';
 
 const MAP_PX = 180;
 /** Metres per minimap pixel. */
@@ -80,6 +81,7 @@ function drawMap(
   world: World,
   sim: SimState,
   terrain: { canvas: HTMLCanvasElement; center: Vec2 },
+  t: Text['t'],
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
@@ -139,12 +141,12 @@ function drawMap(
   ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.font = canvasFont('bold 13px');
-  ctx.fillText('С', half, 10);
+  ctx.fillText(t('ui.compass.n'), half, 10);
 }
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState) {
+function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState, t: Text['t']) {
   const { hero } = sim;
   ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -157,10 +159,10 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState)
   ctx.textBaseline = 'middle';
   // Directions: north is +z, east is -x (the hero turns left with A).
   const sides: [string, number][] = [
-    ['С', 0],
-    ['В', -Math.PI / 2],
-    ['Ю', Math.PI],
-    ['З', Math.PI / 2],
+    [t('ui.compass.n'), 0],
+    [t('ui.compass.e'), -Math.PI / 2],
+    [t('ui.compass.s'), Math.PI],
+    [t('ui.compass.w'), Math.PI / 2],
   ];
   ctx.fillStyle = '#fff';
   ctx.font = canvasFont('bold 15px');
@@ -183,7 +185,11 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState)
     ctx.fillStyle = '#fff';
     ctx.fillText(m.icon, x, 32);
     ctx.font = canvasFont('bold 10px');
-    ctx.fillText(d >= 1000 ? `${(d / 1000).toFixed(1)}км` : `${Math.round(d)}м`, x, 41);
+    ctx.fillText(
+      d >= 1000 ? t('ui.km', { n: (d / 1000).toFixed(1) }) : t('ui.m', { n: Math.round(d) }),
+      x,
+      41,
+    );
     ctx.font = canvasFont('15px');
   }
   ctx.fillStyle = '#ffd23a';
@@ -214,8 +220,9 @@ export function Navigator({ world, simRef }: { world: World; simRef: RefObject<S
       if (terrain?.key !== key) {
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
-      if (map) drawMap(map, world, sim, terrain);
-      if (compass) drawCompass(compass, world, sim);
+      const { t } = textFor(getLang());
+      if (map) drawMap(map, world, sim, terrain, t);
+      if (compass) drawCompass(compass, world, sim, t);
     };
     draw();
     const timer = window.setInterval(draw, 100);
@@ -224,6 +231,7 @@ export function Navigator({ world, simRef }: { world: World; simRef: RefObject<S
     };
   }, [world, simRef]);
 
+  const { t } = useText();
   return (
     <>
       <canvas
@@ -231,14 +239,14 @@ export function Navigator({ world, simRef }: { world: World; simRef: RefObject<S
         className="hud-compass"
         width={COMPASS_W}
         height={COMPASS_H}
-        aria-label="Компас"
+        aria-label={t('ui.compass')}
       />
       <canvas
         ref={mapRef}
         className="hud-minimap"
         width={MAP_PX}
         height={MAP_PX}
-        aria-label="Карта"
+        aria-label={t('ui.map')}
       />
     </>
   );

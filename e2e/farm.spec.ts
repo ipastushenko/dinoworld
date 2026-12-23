@@ -90,7 +90,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   await page.keyboard.press('KeyB');
   await expect(page.locator('.build-bar')).toBeVisible();
   await page.waitForTimeout(1500);
-  await expect(page.locator('.build-status')).toContainText('построить', { timeout: 30_000 });
+  await expect(page.locator('.build-status')).toContainText('build', { timeout: 30_000 });
   await shot(page, 'farm-02-preview');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(
@@ -101,7 +101,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   // A red preview where it does not fit (right on top of the new pen).
   await page.waitForTimeout(1200);
 
-  await expect(page.locator('.build-status')).not.toContainText('E — построить', {
+  await expect(page.locator('.build-status')).not.toContainText('E — build', {
     timeout: 30_000,
   });
   await shot(page, 'farm-03-pen-built');
@@ -154,7 +154,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   // Feeding: E at the gate of the plant-eaters' pen.
   const pen1 = middle(plot, 'penPlants', 2, 2);
   await teleport(page, pen1.x, pen1.z + 5 + 1.3, Math.PI, 800);
-  await expect(page.locator('.hud-prompt')).toContainText('кормушку', { timeout: 30_000 });
+  await expect(page.locator('.hud-prompt')).toContainText('feeder', { timeout: 30_000 });
   await shot(page, 'farm-04-feed-prompt');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(
@@ -188,7 +188,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   // Harvest the carrots.
   const bed = middle(plot, 'garden', 2, 10);
   await teleport(page, bed.x, bed.z - 3, 0, 800);
-  await expect(page.locator('.hud-prompt')).toContainText('морковку', { timeout: 30_000 });
+  await expect(page.locator('.hud-prompt')).toContainText('carrots', { timeout: 30_000 });
   const veg = (await game(page)).veg;
   await page.keyboard.press('KeyE');
   await page.waitForFunction((v) => (window.__dino?.state as () => FarmGame)().veg > v, veg, {
@@ -218,7 +218,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   await page.keyboard.press('KeyB');
   await page.keyboard.press('KeyX');
   await page.waitForTimeout(1200);
-  await expect(page.locator('.build-status')).toContainText('убрать', { timeout: 30_000 });
+  await expect(page.locator('.build-status')).toContainText('remove', { timeout: 30_000 });
   await shot(page, 'farm-07-remove');
   await page.keyboard.press('KeyE');
   await page.waitForFunction(
@@ -244,7 +244,7 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   // The farm tab at home: stars, goals and every dinosaur's mood.
   await dispatch(page, { type: 'enterCity' });
   await expect(page.locator('.farm-panel')).toBeVisible();
-  await expect(page.locator('.farm-panel')).toContainText('Длинношей');
+  await expect(page.locator('.farm-panel')).toContainText('Longneck');
   await shot(page, 'farm-09-panel');
 
   expect(errors).toEqual([]);

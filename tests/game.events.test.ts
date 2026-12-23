@@ -4,6 +4,7 @@ import { gameReducer, START_DARTS } from '@/game/game';
 import { HATCH_STEPS } from '@/game/species';
 
 import { openForest } from './helpers';
+import { ru } from './text';
 
 describe('events from the 3D world', () => {
   it('walking hatches eggs', () => {
@@ -37,7 +38,7 @@ describe('events from the 3D world', () => {
     expect(state.food).toBe(1);
     state = gameReducer(state, { type: 'pickupMaterials', planks: 3, metal: 1 });
     expect(state).toMatchObject({ planks: 3, metal: 1 });
-    expect(state.message).toContain('🪵 3');
+    expect(ru(state.message)).toContain('🪵 3');
   });
 
   it('entering the home city opens it', () => {
@@ -77,7 +78,7 @@ describe('hunting in the game state', () => {
     });
     expect(state.dinos.at(-1)).toMatchObject({ species: 'raptor', color: 'gold', meals: 3 });
     expect(state.dinopedia.raptor).toEqual(['gold']);
-    expect(state.message).toContain('золотой');
+    expect(ru(state.message)).toContain('золотой');
     state = gameReducer(state, { type: 'caught', species: 'raptor', color: 'normal', baby: true });
     expect(state.dinos.at(-1)).toMatchObject({ meals: 0 });
     expect(state.dinopedia.raptor).toEqual(['gold', 'normal']);

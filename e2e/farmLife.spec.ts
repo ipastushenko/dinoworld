@@ -140,7 +140,7 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   // E at the ticket booth takes the coins.
   const booth = cell(plot, 16, 11, 2, 2);
   await teleport(page, booth.x, booth.z + 3.2, Math.PI, 1200);
-  await expect(page.locator('.hud-prompt')).toContainText('выручку', { timeout: 30_000 });
+  await expect(page.locator('.hud-prompt')).toContainText('take the money', { timeout: 30_000 });
   await shot(page, 'life-03-kassa');
   const coins = (await game(page)).coins;
   await page.keyboard.press('KeyE');
@@ -187,7 +187,7 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   const ready = {
     id: 9999,
     kind: 'veg',
-    from: '👵 Бабушка Зоя',
+    from: 'zoya',
     species: null,
     building: null,
     amount: 3,
@@ -215,8 +215,8 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
 
   // The farm tab shows every dinosaur's job.
   await dispatch(page, { type: 'cityTab', tab: 'farm' });
-  await expect(page.locator('.farm-panel')).toContainText('сборщик фруктов');
-  await expect(page.locator('.farm-panel')).toContainText('Посетителей');
+  await expect(page.locator('.farm-panel')).toContainText('fruit picker');
+  await expect(page.locator('.farm-panel')).toContainText('Visitors');
   await shot(page, 'life-08-farm-panel');
 
   expect(errors).toEqual([]);

@@ -1,7 +1,7 @@
 import type { GameAction } from '@/game/game';
 import { isAdult } from '@/game/nest';
-import { SPECIES } from '@/game/species';
 import type { GameState, Screen } from '@/game/types';
+import type { Msg } from '@/i18n/msg';
 
 /** One line of the play log, kept for grown-ups to look at later. */
 export interface LogEntry {
@@ -21,7 +21,8 @@ export interface LogEntry {
   eggs: number;
   babies: number;
   adults: number;
-  message: string;
+  /** The message as meta information: its key and parameters. */
+  message: Msg | null;
   details?: Record<string, unknown>;
 }
 
@@ -51,7 +52,7 @@ function snapshot(state: GameState) {
 
 const speciesName = (state: GameState, dinoId: number) => {
   const dino = state.dinos.find((d) => d.id === dinoId);
-  return dino ? SPECIES[dino.species].name : undefined;
+  return dino?.species;
 };
 
 function detailsFor(

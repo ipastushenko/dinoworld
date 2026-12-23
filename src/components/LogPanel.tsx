@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { LogEntry } from '@/game/log';
+import { useText } from '@/i18n/lang';
 
 interface LogPanelProps {
   count: number;
@@ -9,6 +10,7 @@ interface LogPanelProps {
 }
 
 export function LogPanel({ count, getEntries, clear }: LogPanelProps) {
+  const { t } = useText();
   const [status, setStatus] = useState('');
 
   const download = () => {
@@ -19,39 +21,39 @@ export function LogPanel({ count, getEntries, clear }: LogPanelProps) {
     link.download = `dinoworld-log-${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
-    setStatus('Файл скачан.');
+    setStatus(t('ui.log.downloaded'));
   };
 
   const copy = () => {
     navigator.clipboard.writeText(JSON.stringify(getEntries())).then(
       () => {
-        setStatus('Скопировано!');
+        setStatus(t('ui.log.copied'));
       },
       () => {
-        setStatus('Не получилось скопировать — скачай файл.');
+        setStatus(t('ui.log.copyFailed'));
       },
     );
   };
 
   const reset = () => {
-    if (window.confirm('Удалить весь лог игры?')) {
+    if (window.confirm(t('ui.log.confirmClear'))) {
       clear();
-      setStatus('Лог очищен.');
+      setStatus(t('ui.log.cleared'));
     }
   };
 
   return (
     <details className="log-panel">
-      <summary>🗒️ Лог для взрослых ({count} записей)</summary>
+      <summary>{t('ui.log.title', { n: count })}</summary>
       <div className="row">
         <button type="button" onClick={download}>
-          💾 Скачать лог
+          {t('ui.log.download')}
         </button>
         <button type="button" onClick={copy}>
-          📋 Скопировать
+          {t('ui.log.copy')}
         </button>
         <button type="button" onClick={reset}>
-          🗑️ Очистить
+          {t('ui.log.clear')}
         </button>
       </div>
       {status && <p className="about">{status}</p>}

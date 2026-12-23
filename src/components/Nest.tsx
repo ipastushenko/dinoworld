@@ -1,6 +1,7 @@
 import { isAdult } from '@/game/nest';
 import { COLOR_INFO, MEALS_TO_GROW, SPECIES } from '@/game/species';
 import type { Dino, Egg } from '@/game/types';
+import { useText } from '@/i18n/lang';
 
 interface NestProps {
   eggs: readonly Egg[];
@@ -11,21 +12,20 @@ interface NestProps {
 }
 
 export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
+  const { t, dict } = useText();
   if (eggs.length === 0 && dinos.length === 0) {
-    return <p className="empty">Гнездо пустое. Найди яйца 🥚 в кустах 🌿 или купи в магазине!</p>;
+    return <p className="empty">{t('ui.nest.empty')}</p>;
   }
   return (
     <div className="nest">
       {eggs.map((egg) => (
         <div key={egg.id} className={`card ${egg.rare ? 'rare' : ''}`}>
           <span className="big">🥚</span>
-          {egg.rare && <strong>✨ Редкое</strong>}
+          {egg.rare && <strong>{t('ui.nest.rare')}</strong>}
           {egg.color !== 'normal' && (
-            <strong>
-              {COLOR_INFO[egg.color].emoji} {COLOR_INFO[egg.color].name} малыш!
-            </strong>
+            <strong>{t('ui.nest.colorBaby', { color: egg.color })}</strong>
           )}
-          <span>Вылупится через {egg.stepsLeft} шагов</span>
+          <span>{t('ui.nest.hatchIn', { n: egg.stepsLeft })}</span>
         </div>
       ))}
       {dinos.map((dino) => {
@@ -38,19 +38,19 @@ export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
           >
             <span className="big">{info.emoji}</span>
             <strong>
-              {info.name} {adult ? '' : '(малыш)'}
+              {dict.species[dino.species].name} {adult ? '' : t('ui.nest.baby')}
             </strong>
             {dino.color !== 'normal' && (
               <span className="color-badge">
-                {COLOR_INFO[dino.color].emoji} {COLOR_INFO[dino.color].name}
+                {COLOR_INFO[dino.color].emoji} {dict.color[dino.color]}
               </span>
             )}
-            <span className="about">{info.about}</span>
+            <span className="about">{dict.species[dino.species].about}</span>
             {adult ? (
-              <span>💪 Взрослый</span>
+              <span>{t('ui.nest.adult')}</span>
             ) : (
               <>
-                <span aria-label={`Покормлен ${dino.meals} из ${MEALS_TO_GROW}`}>
+                <span aria-label={t('ui.nest.fedAria', { have: dino.meals, need: MEALS_TO_GROW })}>
                   {(info.diet === 'plants' ? '🥕' : '🍖').repeat(dino.meals)}
                   {'▫️'.repeat(MEALS_TO_GROW - dino.meals)}
                 </span>
@@ -60,7 +60,7 @@ export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
                     onFeed(dino.id);
                   }}
                 >
-                  Покормить {info.diet === 'plants' ? '🥕' : '🍖'}
+                  {t('ui.nest.feed', { food: info.diet === 'plants' ? '🥕' : '🍖' })}
                 </button>
                 {feasts > 0 && (
                   <button
@@ -69,7 +69,7 @@ export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
                       onFeast(dino.id);
                     }}
                   >
-                    Большой обед 🥩
+                    {t('ui.nest.feast')}
                   </button>
                 )}
               </>

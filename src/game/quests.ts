@@ -2,8 +2,9 @@ import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { happiness } from '@/game/farm/farm';
 import { isAdult } from '@/game/nest';
 import { pick, randomInt, type Rng } from '@/game/rng';
-import { RARE_SPECIES, SPECIES } from '@/game/species';
+import { RARE_SPECIES } from '@/game/species';
 import type { GameState, Species, Tally } from '@/game/types';
+import { msg, type Msg } from '@/i18n/msg';
 
 export type QuestKind =
   'catch' | 'veg' | 'food' | 'grow' | 'hatch' | 'build' | 'puzzle' | 'visitors' | 'happy';
@@ -21,7 +22,7 @@ export interface Quest {
   id: number;
   kind: QuestKind;
   /** Who asks. */
-  from: string;
+  from: PersonId;
   species: Species | null;
   building: FarmKind | null;
   amount: number;
@@ -36,16 +37,20 @@ export const HAPPY_QUEST_SCORE = 70;
 const EASY_CATCH: readonly Species[] = ['longneck', 'raptor', 'triceratops', 'ankylo'];
 const HARD_CATCH: readonly Species[] = ['trex', 'spino', 'ptero'];
 
-const PEOPLE = [
-  '👵 Бабушка Зоя',
-  '👨‍🌾 Фермер Пётр',
-  '👧 Маша',
-  '👨‍🔬 Учёный Лев',
-  '👮 Сторож Иван',
-  '👩‍🍳 Повар Нина',
-  '🧒 Ваня',
-  '👴 Дедушка Миша',
-];
+export type PersonId = 'zoya' | 'petr' | 'masha' | 'lev' | 'ivan' | 'nina' | 'vanya' | 'misha';
+
+/** The people in town who give quests (their names are in the dictionaries). */
+export const PEOPLE: Record<PersonId, { emoji: string }> = {
+  zoya: { emoji: '👵' },
+  petr: { emoji: '👨‍🌾' },
+  masha: { emoji: '👧' },
+  lev: { emoji: '👨‍🔬' },
+  ivan: { emoji: '👮' },
+  nina: { emoji: '👩‍🍳' },
+  vanya: { emoji: '🧒' },
+  misha: { emoji: '👴' },
+};
+export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
 
 export const emptyTally = (): Tally => ({
   caught: {},
@@ -95,41 +100,39 @@ export function questProgress(state: GameState, q: Quest): number {
 
 export const questDone = (state: GameState, q: Quest) => questProgress(state, q) >= q.amount;
 
-export function questText(q: Quest): string {
-  const sp = q.species ? SPECIES[q.species] : null;
+export function questText(q: Quest): Msg {
+  const n = q.amount;
+  const many = n > 1;
   switch (q.kind) {
     case 'catch':
-      return `Поймай ${sp ? `${sp.emoji} ${sp.name.toLowerCase()}` : 'динозавра'}${q.amount > 1 ? ` ×${q.amount}` : ''}`;
+      return msg(many ? 'quest.catchMany' : 'quest.catch', { species: q.species ?? 'trex', n });
     case 'veg':
-      return `Принеси 🥕 ×${q.amount}`;
+      return msg('quest.veg', { n });
     case 'food':
-      return `Принеси 🍖 ×${q.amount}`;
+      return msg('quest.food', { n });
     case 'grow':
-      return `Вырасти малыша до взрослого${q.amount > 1 ? ` ×${q.amount}` : ''}`;
+      return msg(many ? 'quest.growMany' : 'quest.grow', { n });
     case 'hatch':
-      return `Выведи малыша из яйца 🥚${q.amount > 1 ? ` ×${q.amount}` : ''}`;
-    case 'build': {
-      const item = q.building ? ITEM[q.building] : null;
-      return `Построй на ферме: ${item ? `${item.emoji} ${item.name.toLowerCase()}` : 'что-нибудь'}`;
-    }
+      return msg(many ? 'quest.hatchMany' : 'quest.hatch', { n });
+    case 'build':
+      return msg('quest.build', { item: q.building ?? 'penPlants' });
     case 'puzzle':
-      return `Реши головоломки на работе 🧩 ×${q.amount}`;
+      return msg('quest.puzzle', { n });
     case 'visitors':
-      return `Прими посетителей на ферме 🎟️ ×${q.amount}`;
+      return msg('quest.visitors', { n });
     case 'happy':
-      return `Сделай счастливыми 😍 ${q.amount} динозавров (счастье ${HAPPY_QUEST_SCORE}+)`;
+      return msg('quest.happy', { n, score: HAPPY_QUEST_SCORE });
   }
 }
 
-export function rewardText(r: Reward): string {
+export function rewardText(r: Reward): Msg {
   const parts = [
     r.coins > 0 ? `🪙${r.coins}` : '',
     r.planks > 0 ? `🪵${r.planks}` : '',
     r.metal > 0 ? `🔩${r.metal}` : '',
     r.darts > 0 ? `💉${r.darts}` : '',
-    r.egg ? '✨🥚 редкое яйцо' : '',
-  ];
-  return parts.filter(Boolean).join(' ');
+  ].filter(Boolean);
+  return msg('join', { parts: r.egg ? [...parts, msg('reward.egg')] : parts });
 }
 
 const reward = (coins: number, extra: Partial<Reward> = {}): Reward => ({
@@ -226,13 +229,11 @@ export function newQuest(state: GameState, rng: Rng, board: readonly Quest[], id
   const draft = pick(rng, options) ?? drafts(state, rng)[0];
   if (!draft) throw new Error('no quests');
   const used = new Set(board.map((q) => q.from));
-  const from =
+  const from: PersonId =
     pick(
       rng,
-      PEOPLE.filter((p) => !used.has(p)),
-    ) ??
-    PEOPLE[0] ??
-    '🧑';
+      PERSON_IDS.filter((p) => !used.has(p)),
+    ) ?? 'zoya';
   return { ...draft, id, from, start: counter(state, draft) };
 }
 
@@ -253,7 +254,12 @@ export function claimQuest(state: GameState, id: number, rng: Rng): GameState {
   if (!questDone(state, q)) {
     return {
       ...state,
-      message: `${q.from} ждёт: ${questText(q)} (${questProgress(state, q)} из ${q.amount}).`,
+      message: msg('msg.quest.waiting', {
+        person: q.from,
+        quest: questText(q),
+        have: questProgress(state, q),
+        need: q.amount,
+      }),
     };
   }
   const r = q.reward;
@@ -266,7 +272,7 @@ export function claimQuest(state: GameState, id: number, rng: Rng): GameState {
     metal: state.metal + r.metal,
     darts: state.darts + r.darts,
     quests: state.quests.filter((x) => x.id !== id),
-    message: `${q.from}: «Спасибо!» Награда: ${rewardText(r)}.`,
+    message: msg('msg.quest.thanks', { person: q.from, reward: rewardText(r) }),
   };
   if (r.egg) {
     const species = pick(rng, RARE_SPECIES) ?? 'spino';

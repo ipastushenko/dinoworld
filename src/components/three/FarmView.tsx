@@ -12,6 +12,7 @@ import { SPECIES } from '@/game/species';
 import type { FarmPlot } from '@/game/world3d/landmarks';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
+import { useText } from '@/i18n/lang';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
@@ -26,7 +27,8 @@ const turnOf = (rot: number) => (rot * Math.PI) / 2;
 function PlotMarks({ world, plot }: { world: World; plot: FarmPlot }) {
   const { entrance, rect } = plot;
   const alongZ = Math.abs(entrance.x - plot.x) > 1;
-  const sign = labelTexture('🏡 Ферма');
+  const { t } = useText();
+  const sign = labelTexture(t('ui.farmSign'));
   const corners: [number, number][] = [
     [rect.minX, rect.minZ],
     [rect.maxX, rect.minZ],

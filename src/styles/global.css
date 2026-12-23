@@ -5,7 +5,7 @@
 @font-face {
   font-family: 'Dino Emoji';
   src: url('../assets/fonts/dino-emoji.woff2') format('woff2');
-  unicode-range: U+1FA99, U+1FAA4, U+1FAB5, U+1FABA;
+  unicode-range: U+1FA99, U+1FAA4, U+1FAB5, U+1FABA, U+1F1E7, U+1F1EC, U+1F1F7, U+1F1F8, U+1F1FA;
   font-display: swap;
 }
 
@@ -862,8 +862,10 @@ button:disabled {
 }
 
 .build-item[aria-pressed='true'] {
-  background: #e9f7d9;
+  color: #1f3d14;
+  background: #d8f0bf;
   border-color: #2f6b1f;
+  box-shadow: 0 0 0 2px #2f6b1f;
 }
 
 .build-item.locked {
@@ -1077,4 +1079,26 @@ button:disabled {
   outline: 4px solid #ff9f1c;
   outline-offset: 2px;
   box-shadow: 0 0 0 7px rgba(255, 159, 28, 0.35);
+}
+
+.lang-switch {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.lang-switch button {
+  padding: 0.15rem 0.35rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  opacity: 0.6;
+}
+
+.lang-switch button[aria-pressed='true'] {
+  background: #fff;
+  border-color: #2f6b1f;
+  opacity: 1;
 }

@@ -22,7 +22,7 @@ import {
   gatePoint,
   isInside,
   placementProblem,
-  PROBLEM_TEXT,
+  PROBLEM_KEY,
   solidRects,
   worldRect,
   type FarmBuilding,
@@ -30,10 +30,11 @@ import {
 } from '@/game/farm/layout';
 import { isAdult, recordDino, tickEggs } from '@/game/nest';
 import { pick, type Rng } from '@/game/rng';
-import { COLOR_INFO, HATCH_STEPS, MEALS_TO_GROW, SPECIES } from '@/game/species';
+import { HATCH_STEPS, MEALS_TO_GROW, SPECIES } from '@/game/species';
 import type { Dino, DinoColor, Egg, FarmState, GameState, Species } from '@/game/types';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
 import type { FarmPlot } from '@/game/world3d/landmarks';
+import { joinMsgs, msg, type Msg } from '@/i18n/msg';
 
 /** Seconds for a full dinosaur to become very hungry. */
 export const HUNGER_SECONDS = 240;
@@ -224,7 +225,7 @@ export function starsFor(stats: FarmStats): number {
 }
 
 export interface GoalLine {
-  text: string;
+  text: Msg;
   done: boolean;
 }
 
@@ -235,31 +236,31 @@ export function nextStarGoals(stats: FarmStats, stars: number): GoalLine[] {
   const { need } = goal;
   const lines: GoalLine[] = [
     {
-      text: `Динозавров в загонах: ${stats.dinos} из ${need.dinos}`,
+      text: msg('goal.dinos', { have: stats.dinos, need: need.dinos }),
       done: stats.dinos >= need.dinos,
     },
     {
-      text: `Разных видов: ${stats.species} из ${need.species}`,
+      text: msg('goal.species', { have: stats.species, need: need.species }),
       done: stats.species >= need.species,
     },
     {
-      text: `Построек на ферме: ${stats.buildings} из ${need.buildings}`,
+      text: msg('goal.buildings', { have: stats.buildings, need: need.buildings }),
       done: stats.buildings >= need.buildings,
     },
   ];
   if (need.happy > 0)
     lines.push({
-      text: `Счастье динозавров: ${stats.happy} из ${need.happy}`,
+      text: msg('goal.happy', { have: stats.happy, need: need.happy }),
       done: stats.happy >= need.happy,
     });
   if (need.rare > 0)
     lines.push({
-      text: `Редких окрасов ✨: ${stats.rare} из ${need.rare}`,
+      text: msg('goal.rare', { have: stats.rare, need: need.rare }),
       done: stats.rare >= need.rare,
     });
   if (need.visitors > 0)
     lines.push({
-      text: `Посетителей 🎟️: ${stats.visitors} из ${need.visitors}`,
+      text: msg('goal.visitors', { have: stats.visitors, need: need.visitors }),
       done: stats.visitors >= need.visitors,
     });
   return lines;
@@ -268,7 +269,7 @@ export function nextStarGoals(stats: FarmStats, stars: number): GoalLine[] {
 const unlockedBy = (stars: number) =>
   Object.values(ITEM)
     .filter((i) => i.stars === stars)
-    .map((i) => `${i.emoji} ${i.name}`);
+    .map((i) => i.kind);
 
 /** Settles dinosaurs into pens and gives the farm any stars it has earned. */
 export function refreshFarm(state: GameState): GameState {
@@ -280,9 +281,10 @@ export function refreshFarm(state: GameState): GameState {
     next = {
       ...next,
       farm: { ...next.farm, stars },
-      message:
-        `⭐ Ферма получила ${stars}-ю звезду!` +
-        (opened.length > 0 ? ` Теперь можно строить: ${opened.join(', ')}.` : ''),
+      message: joinMsgs(
+        msg('msg.star', { stars }),
+        opened.length > 0 ? msg('msg.star.opened', { items: opened }) : null,
+      ),
     };
   }
   return next;
@@ -302,17 +304,17 @@ export function build(
 ): GameState {
   const item = ITEM[kind];
   if (state.farm.stars < item.stars) {
-    return { ...state, message: `${item.emoji} откроется, когда у фермы будет ${item.stars} ⭐.` };
+    return { ...state, message: msg('msg.build.locked', { item: kind, stars: item.stars }) };
   }
   if (!canPay(state, item.cost)) {
-    return { ...state, message: `Для «${item.name}» нужно ${costText(item.cost)}.` };
+    return { ...state, message: msg('msg.build.cost', { item: kind, cost: costText(item.cost) }) };
   }
   const spot = { kind, i, j, rot };
   const problem = placementProblem(plot, state.farm.buildings, spot, hero);
-  if (problem) return { ...state, message: PROBLEM_TEXT[problem] };
+  if (problem) return { ...state, message: msg(PROBLEM_KEY[problem]) };
   const building: FarmBuilding = { id: state.farm.nextId, ...spot, stock: 0, timer: 0 };
   const insidePen = state.farm.buildings.some((b) => isPen(b.kind) && isInside(building, b));
-  const hint = item.inPen && !insidePen ? ' Лучше поставь это в загон!' : '';
+  const hint = item.inPen && !insidePen ? msg('msg.built.inPen') : null;
   return refreshFarm({
     ...state,
     coins: state.coins - item.cost.coins,
@@ -323,7 +325,7 @@ export function build(
       buildings: [...state.farm.buildings, building],
       nextId: state.farm.nextId + 1,
     },
-    message: `${item.emoji} Построено: ${item.name}!${hint}`,
+    message: joinMsgs(msg('msg.built', { item: kind }), hint),
   });
 }
 
@@ -340,7 +342,7 @@ export function demolish(state: GameState, id: number): GameState {
     metal: state.metal + item.cost.metal,
     dinos: left,
     farm: { ...state.farm, buildings: state.farm.buildings.filter((x) => x.id !== id) },
-    message: `🧹 Убрал: ${item.emoji} ${item.name}. Всё вернулось: ${costText(item.cost)}.`,
+    message: msg('msg.demolished', { item: b.kind, cost: costText(item.cost) }),
   });
 }
 
@@ -358,45 +360,42 @@ export function operateBuilding(state: GameState, id: number): GameState {
     const icon = food === 'veg' ? '🥕' : '🍖';
     const have = state[food];
     const room = FEEDER_MAX - b.stock;
-    if (room <= 0) return { ...state, message: `Кормушка полная ${icon}!` };
+    if (room <= 0) return { ...state, message: msg('msg.feeder.full', { food: icon }) };
     if (have <= 0) {
       return {
         ...state,
-        message:
-          food === 'veg'
-            ? 'Нет 🥕! Собери морковку на грядке, ягоды 🍓 в лесу или купи в магазине.'
-            : 'Нет 🍖! Налови рыбы в пруду, найди мясо в лесу или купи в магазине.',
+        message: msg(food === 'veg' ? 'msg.feeder.noVeg' : 'msg.feeder.noFood'),
       };
     }
     const put = Math.min(have, room);
     return {
       ...replaceBuilding(state, { ...b, stock: b.stock + put }),
       [food]: have - put,
-      message: `Положил в кормушку ${icon} ×${put}. Динозавры поедят, когда проголодаются.`,
+      message: msg('msg.feeder.put', { food: icon, n: put }),
     };
   }
   if (b.kind === 'garden') {
-    if (b.stock <= 0) return { ...state, message: '🥕 Морковка ещё растёт. Загляни попозже!' };
+    if (b.stock <= 0) return { ...state, message: msg('msg.garden.growing') };
     return {
       ...replaceBuilding(state, { ...b, stock: 0 }),
       veg: state.veg + b.stock,
-      message: `Собрал морковку 🥕 ×${b.stock}!`,
+      message: msg('msg.garden.picked', { n: b.stock }),
     };
   }
   if (b.kind === 'pond') {
-    if (b.stock <= 0) return { ...state, message: '🐟 Рыбки ещё не подросли.' };
+    if (b.stock <= 0) return { ...state, message: msg('msg.pond.growing') };
     return {
       ...replaceBuilding(state, { ...b, stock: 0 }),
       food: state.food + b.stock,
-      message: `Поймал рыбу 🐟 ×${b.stock}! Это еда для хищников 🍖.`,
+      message: msg('msg.pond.caught', { n: b.stock }),
     };
   }
   if (b.kind === 'kassa') {
-    if (b.stock <= 0) return { ...state, message: '🎟️ В кассе пока пусто. Ждём посетителей!' };
+    if (b.stock <= 0) return { ...state, message: msg('msg.kassa.empty') };
     return {
       ...replaceBuilding(state, { ...b, stock: 0 }),
       coins: state.coins + b.stock,
-      message: `🎟️ Забрал выручку: 🪙${b.stock}! Посетителей всего: ${state.farm.visitors}.`,
+      message: msg('msg.kassa.taken', { coins: b.stock, visitors: state.farm.visitors }),
     };
   }
   if (b.kind === 'incubator') {
@@ -404,8 +403,8 @@ export function operateBuilding(state: GameState, id: number): GameState {
       ...state,
       message:
         state.eggs.length > 0
-          ? `🥚 Инкубатор греет яйца: ${state.eggs.length}. Они вылупятся сами!`
-          : '🥚 Инкубатор пустой. Найди яйца в кустах — он их согреет.',
+          ? msg('msg.incubator.eggs', { n: state.eggs.length })
+          : msg('msg.incubator.empty'),
     };
   }
   return state;
@@ -440,7 +439,7 @@ const newEgg = (id: number, species: Species, color: DinoColor): Egg => ({
 });
 
 /** What happy dinosaurs earn with their jobs during these seconds. */
-function doJobs(state: GameState, seconds: number, rng: Rng, messages: string[]): GameState {
+function doJobs(state: GameState, seconds: number, rng: Rng, messages: Msg[]): GameState {
   let next = state;
   const dinos = state.dinos.map((d) => {
     const job = JOBS[d.species];
@@ -459,7 +458,7 @@ function doJobs(state: GameState, seconds: number, rng: Rng, messages: string[])
         eggs: [...next.eggs, newEgg(next.nextId, species, 'normal')],
         nextId: next.nextId + 1,
       };
-      messages.push(`🐕 Раптор-пастух нашёл в долине яйцо ${SPECIES[species].emoji}!`);
+      messages.push(msg('msg.job.raptorEgg', { species }));
     }
     return made;
   });
@@ -467,7 +466,7 @@ function doJobs(state: GameState, seconds: number, rng: Rng, messages: string[])
 }
 
 /** Two happy grown-ups of one kind in one pen sometimes lay an egg. */
-function breed(state: GameState, seconds: number, rng: Rng, messages: string[]): GameState {
+function breed(state: GameState, seconds: number, rng: Rng, messages: Msg[]): GameState {
   let next = state;
   const buildings = state.farm.buildings.map((pen) => {
     if (!isPen(pen.kind)) return pen;
@@ -487,11 +486,8 @@ function breed(state: GameState, seconds: number, rng: Rng, messages: string[]):
       eggs: [...next.eggs, newEgg(next.nextId, first.species, color)],
       nextId: next.nextId + 1,
     };
-    const colorText =
-      color === 'normal' ? '' : ` Оно ${COLOR_INFO[color].emoji} ${COLOR_INFO[color].name}!`;
-    messages.push(
-      `💕 Два ${SPECIES[first.species].emoji} отложили яйцо!${colorText} Оно в гнезде.`,
-    );
+    const colorTag = color === 'normal' ? '' : msg('msg.breed.color', { color });
+    messages.push(msg('msg.breed', { species: first.species, colorTag }));
     return { ...pen, timer: 0 };
   });
   return { ...next, farm: { ...next.farm, buildings } };
@@ -509,9 +505,7 @@ function visitors(state: GameState, seconds: number): GameState {
   let till = kassa.stock;
   const stars = Math.min(
     2,
-    state.dinos.filter(
-      (d) => d.pen !== null && JOBS[d.species].name === 'звезда фермы' && isAdult(d),
-    ).length,
+    state.dinos.filter((d) => d.pen !== null && JOBS[d.species].star && isAdult(d)).length,
   );
   while (visitAt >= every) {
     visitAt -= every;
@@ -531,7 +525,7 @@ function visitors(state: GameState, seconds: number): GameState {
 /** The farm lives on: dinosaurs get hungry and eat, work, lay eggs; carrots grow, visitors come. */
 export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState {
   if (seconds <= 0) return state;
-  const messages: string[] = [];
+  const messages: Msg[] = [];
   const clock = state.farm.clock + seconds;
   const ploughing = state.dinos.some(
     (d) => d.species === 'triceratops' && wellOff(d, state, WORK_HAPPY),
@@ -552,9 +546,7 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
       const wasAdult = isAdult(next);
       next = { ...next, fullness: 1, meals: Math.min(MEALS_TO_GROW, next.meals + 1) };
       if (!wasAdult && isAdult(next)) {
-        messages.push(
-          `Ура! ${SPECIES[d.species].emoji} ${SPECIES[d.species].name} вырос на ферме!`,
-        );
+        messages.push(msg('msg.grownFarm', { species: d.species }));
       }
     }
     return next;
@@ -570,27 +562,23 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
       Math.floor(state.farm.clock / INCUBATOR_STEP_SECONDS);
     for (let t = 0; t < ticks && next.eggs.length > 0; t++) {
       const { eggs, hatched } = tickEggs(next.eggs);
-      for (const h of hatched)
-        messages.push(`🥚 В инкубаторе вылупился малыш ${SPECIES[h.species].emoji}!`);
+      for (const h of hatched) messages.push(msg('msg.incubator.hatched', { species: h.species }));
       const dinopedia = hatched.reduce((p, d) => recordDino(p, d.species, d.color), next.dinopedia);
       next = { ...next, eggs, dinos: [...next.dinos, ...hatched], dinopedia };
     }
   }
   next = refreshFarm(next);
   if (messages.length > 0 && next.message === state.message) {
-    next = { ...next, message: messages.join(' ') };
+    next = { ...next, message: joinMsgs(...messages) };
   }
   return next;
 }
 
 /** Where a dinosaur lives, in words. */
-export function homeText(dino: Dino, farm: FarmState): string {
+export function homeText(dino: Dino, farm: FarmState): Msg {
   const pen = penOf(farm, dino);
-  if (!pen) {
-    const kind = penFor(SPECIES[dino.species].diet);
-    return `ждёт загон ${ITEM[kind].emoji}`;
-  }
-  return `в загоне ${ITEM[pen.kind].emoji}`;
+  if (!pen) return msg('home.waiting', { item: penFor(SPECIES[dino.species].diet) });
+  return msg('home.pen', { item: pen.kind });
 }
 
 export function speciesOnFarm(dinos: readonly Dino[]): Species[] {
@@ -602,7 +590,7 @@ export interface FarmSpot {
   id: number;
   /** The hero must be this close to the rectangle (a point for a gate). */
   area: Rect;
-  label: string;
+  label: Msg;
 }
 
 /** What the walking simulation needs to know about the farm: walls and things to use. */
@@ -615,20 +603,20 @@ export const NO_FARM: FarmLink = { rects: [], spots: [] };
 
 const pointArea = (p: Vec2): Rect => ({ minX: p.x, maxX: p.x, minZ: p.z, maxZ: p.z });
 
-function spotLabel(state: GameState, b: FarmBuilding): string | null {
+function spotLabel(state: GameState, b: FarmBuilding): Msg | null {
   if (isPen(b.kind)) {
     const food = feederFood(b.kind);
     const icon = food === 'veg' ? '🥕' : '🍖';
-    if (b.stock >= FEEDER_MAX) return `Кормушка полная ${icon}`;
-    return `E — положить ${icon} в кормушку (в кормушке ${b.stock}, у тебя ${state[food]})`;
+    if (b.stock >= FEEDER_MAX) return msg('prompt.feeder.full', { food: icon });
+    return msg('prompt.feeder', { food: icon, stock: b.stock, have: state[food] });
   }
   if (b.kind === 'garden')
-    return b.stock > 0 ? `E — собрать морковку 🥕 ×${b.stock}` : '🥕 Морковка растёт…';
+    return b.stock > 0 ? msg('prompt.garden', { n: b.stock }) : msg('prompt.garden.growing');
   if (b.kind === 'pond')
-    return b.stock > 0 ? `E — поймать рыбу 🐟 ×${b.stock}` : '🐟 Рыбки растут…';
-  if (b.kind === 'incubator') return 'E — заглянуть в инкубатор 🥚';
+    return b.stock > 0 ? msg('prompt.pond', { n: b.stock }) : msg('prompt.pond.growing');
+  if (b.kind === 'incubator') return msg('prompt.incubator');
   if (b.kind === 'kassa')
-    return b.stock > 0 ? `E — забрать выручку 🪙${b.stock}` : '🎟️ Касса ждёт посетителей';
+    return b.stock > 0 ? msg('prompt.kassa', { coins: b.stock }) : msg('prompt.kassa.waiting');
   return null;
 }
 

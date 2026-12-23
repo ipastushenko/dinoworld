@@ -1,5 +1,6 @@
 import { PUZZLE_REWARD, PUZZLE_BONUS } from '@/game/city';
 import { PUZZLE_INFO, type ActivePuzzle, type Difficulty, type PuzzleKind } from '@/game/puzzles';
+import { useText } from '@/i18n/lang';
 
 interface PuzzleBoardProps {
   puzzle: ActivePuzzle | null;
@@ -11,17 +12,21 @@ interface PuzzleBoardProps {
 const KINDS: PuzzleKind[] = ['slide', 'pairs', 'volcano'];
 
 function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
+  const { t, dict } = useText();
   return (
     <div className="puzzle-chooser">
       <p>
-        Реши головоломку и получи монеты! Лёгкая — 🪙{PUZZLE_REWARD.easy}, сложная — 🪙
-        {PUZZLE_REWARD.hard}, а если решишь за мало ходов, ещё +🪙{PUZZLE_BONUS}.
+        {t('ui.work.intro', {
+          easy: PUZZLE_REWARD.easy,
+          hard: PUZZLE_REWARD.hard,
+          bonus: PUZZLE_BONUS,
+        })}
       </p>
       {KINDS.map((kind) => (
         <div key={kind} className="card puzzle-card">
           <span className="big">{PUZZLE_INFO[kind].emoji}</span>
-          <strong>{PUZZLE_INFO[kind].name}</strong>
-          <span className="about">{PUZZLE_INFO[kind].goal}</span>
+          <strong>{dict.puzzle[kind].name}</strong>
+          <span className="about">{dict.puzzle[kind].goal}</span>
           <div className="row">
             <button
               type="button"
@@ -29,7 +34,7 @@ function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
                 onStart(kind, 'easy');
               }}
             >
-              Лёгкая
+              {t('ui.work.easy')}
             </button>
             <button
               type="button"
@@ -37,7 +42,7 @@ function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
                 onStart(kind, 'hard');
               }}
             >
-              Сложная
+              {t('ui.work.hard')}
             </button>
           </div>
         </div>
@@ -47,22 +52,23 @@ function Chooser({ onStart }: Pick<PuzzleBoardProps, 'onStart'>) {
 }
 
 function Cells({ puzzle, onMove }: { puzzle: ActivePuzzle; onMove: (index: number) => void }) {
+  const { t } = useText();
   const { board } = puzzle;
   let size: number;
   let cells: { label: string; className: string; aria: string }[];
   if (board.kind === 'slide') {
     size = board.size;
-    cells = board.tiles.map((t) => ({
-      label: t === 0 ? '' : String(t),
-      className: t === 0 ? 'p-cell gap' : 'p-cell tile',
-      aria: t === 0 ? 'пусто' : `плитка ${t}`,
+    cells = board.tiles.map((tile) => ({
+      label: tile === 0 ? '' : String(tile),
+      className: tile === 0 ? 'p-cell gap' : 'p-cell tile',
+      aria: tile === 0 ? t('ui.work.empty') : t('ui.work.tile', { n: tile }),
     }));
   } else if (board.kind === 'volcano') {
     size = board.size;
     cells = board.lit.map((on) => ({
       label: on ? '🌋' : '⛰️',
       className: `p-cell ${on ? 'lit' : 'calm'}`,
-      aria: on ? 'вулкан извергается' : 'вулкан спит',
+      aria: t(on ? 'ui.work.volcanoOn' : 'ui.work.volcanoOff'),
     }));
   } else {
     size = board.cards.length > 12 ? 5 : 4;
@@ -71,7 +77,7 @@ function Cells({ puzzle, onMove }: { puzzle: ActivePuzzle; onMove: (index: numbe
       return {
         label: faceUp ? c.symbol : '❓',
         className: `p-cell card-face ${c.matched ? 'matched' : faceUp ? 'up' : 'down'}`,
-        aria: faceUp ? c.symbol : 'закрытая карточка',
+        aria: faceUp ? c.symbol : t('ui.work.cardDown'),
       };
     });
   }
@@ -96,15 +102,17 @@ function Cells({ puzzle, onMove }: { puzzle: ActivePuzzle; onMove: (index: numbe
 }
 
 export function PuzzleBoard({ puzzle, onStart, onMove, onClose }: PuzzleBoardProps) {
+  const { t, dict } = useText();
   if (!puzzle) return <Chooser onStart={onStart} />;
-  const info = PUZZLE_INFO[puzzle.board.kind];
+  const { kind } = puzzle.board;
   return (
     <div className="puzzle">
       <h3>
-        {info.emoji} {info.name} ({puzzle.difficulty === 'easy' ? 'лёгкая' : 'сложная'})
+        {PUZZLE_INFO[kind].emoji} {dict.puzzle[kind].name} (
+        {t(puzzle.difficulty === 'easy' ? 'ui.work.easyLc' : 'ui.work.hardLc')})
       </h3>
-      <p className="about">{info.goal}</p>
-      <p>Ходов: {puzzle.moves}</p>
+      <p className="about">{dict.puzzle[kind].goal}</p>
+      <p>{t('ui.work.moves', { n: puzzle.moves })}</p>
       <Cells puzzle={puzzle} onMove={onMove} />
       <div className="row">
         {puzzle.solved && (
@@ -115,11 +123,11 @@ export function PuzzleBoard({ puzzle, onStart, onMove, onClose }: PuzzleBoardPro
               onStart(puzzle.board.kind, puzzle.difficulty);
             }}
           >
-            Ещё одну! 🧩
+            {t('ui.work.again')}
           </button>
         )}
         <button type="button" onClick={onClose}>
-          {puzzle.solved ? 'Выбрать другую' : 'Сдаться и выбрать другую'}
+          {t(puzzle.solved ? 'ui.work.other' : 'ui.work.giveUp')}
         </button>
       </div>
     </div>

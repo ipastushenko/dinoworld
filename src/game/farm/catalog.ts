@@ -23,9 +23,7 @@ export interface Cost {
 
 export interface FarmItem {
   kind: FarmKind;
-  name: string;
   emoji: string;
-  about: string;
   /** Size in grid cells (before turning). */
   w: number;
   d: number;
@@ -45,9 +43,7 @@ const cost = (coins: number, planks: number, metal: number): Cost => ({ coins, p
 export const FARM_ITEMS: FarmItem[] = [
   {
     kind: 'penPlants',
-    name: 'Загон для травоядных',
     emoji: '🌿',
-    about: 'дом для 3 травоядных',
     w: 5,
     d: 5,
     cost: cost(10, 8, 0),
@@ -58,9 +54,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'garden',
-    name: 'Грядка',
     emoji: '🥕',
-    about: 'растит морковку',
     w: 3,
     d: 2,
     cost: cost(0, 3, 0),
@@ -71,9 +65,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'trough',
-    name: 'Поилка',
     emoji: '💧',
-    about: 'поставь в загон',
     w: 1,
     d: 2,
     cost: cost(0, 2, 1),
@@ -84,9 +76,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'tree',
-    name: 'Дерево',
     emoji: '🌳',
-    about: 'красота рядом с загоном',
     w: 1,
     d: 1,
     cost: cost(2, 0, 0),
@@ -97,9 +87,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'flowers',
-    name: 'Клумба',
     emoji: '🌸',
-    about: 'красота рядом с загоном',
     w: 1,
     d: 1,
     cost: cost(2, 0, 0),
@@ -110,9 +98,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'penMeat',
-    name: 'Загон для хищников',
     emoji: '🥩',
-    about: 'крепкий дом для 3 хищников',
     w: 5,
     d: 5,
     cost: cost(15, 6, 4),
@@ -123,9 +109,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'playground',
-    name: 'Игровая площадка',
     emoji: '🎾',
-    about: 'поставь в загон',
     w: 2,
     d: 2,
     cost: cost(0, 4, 1),
@@ -136,9 +120,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'incubator',
-    name: 'Инкубатор',
     emoji: '🥚',
-    about: 'яйца вылупляются сами',
     w: 2,
     d: 2,
     cost: cost(12, 4, 3),
@@ -149,9 +131,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'lantern',
-    name: 'Фонарь',
     emoji: '🏮',
-    about: 'светит ночью',
     w: 1,
     d: 1,
     cost: cost(0, 0, 2),
@@ -162,9 +142,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'path',
-    name: 'Дорожка',
     emoji: '🟫',
-    about: 'по ней ходят посетители',
     w: 1,
     d: 1,
     cost: cost(0, 1, 0),
@@ -175,9 +153,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'kassa',
-    name: 'Касса',
     emoji: '🎟️',
-    about: 'приходят посетители и платят',
     w: 2,
     d: 2,
     cost: cost(15, 6, 2),
@@ -188,9 +164,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'pond',
-    name: 'Рыбный пруд',
     emoji: '🐟',
-    about: 'рыба — еда хищникам',
     w: 4,
     d: 3,
     cost: cost(15, 2, 2),
@@ -201,9 +175,7 @@ export const FARM_ITEMS: FarmItem[] = [
   },
   {
     kind: 'fountain',
-    name: 'Фонтан',
     emoji: '⛲',
-    about: 'очень красиво!',
     w: 2,
     d: 2,
     cost: cost(20, 0, 4),
@@ -231,5 +203,5 @@ export function costText(c: Cost): string {
     c.planks > 0 ? `🪵${c.planks}` : '',
     c.metal > 0 ? `🔩${c.metal}` : '',
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(' ') : 'бесплатно';
+  return parts.length > 0 ? parts.join(' ') : '🆓';
 }

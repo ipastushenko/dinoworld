@@ -2,9 +2,8 @@ import type { Species } from '@/game/types';
 
 export interface Job {
   emoji: string;
-  name: string;
-  /** What it does, for the farm tab. */
-  about: string;
+  /** A farm star: visitors pay more to see it. */
+  star: boolean;
   /** Seconds between two things it brings; null for jobs that help all the time. */
   every: number | null;
   /** The little sign over its head when it brings something. */
@@ -14,50 +13,43 @@ export interface Job {
 export const JOBS: Record<Species, Job> = {
   longneck: {
     emoji: '🍎',
-    name: 'сборщик фруктов',
-    about: 'достаёт фрукты с высоких деревьев: +🥕',
+    star: false,
     every: 45,
     popup: '+🥕',
   },
   ptero: {
     emoji: '✉️',
-    name: 'почтальон',
-    about: 'разносит письма жителям: +🪙3',
+    star: false,
     every: 60,
     popup: '+🪙',
   },
   raptor: {
     emoji: '🐕',
-    name: 'пастух',
-    about: 'находит потерянные яйца в долине: +🥚',
+    star: false,
     every: 180,
     popup: '+🥚',
   },
   triceratops: {
     emoji: '🚜',
-    name: 'пахарь',
-    about: 'вспахивает грядки: морковка растёт быстрее',
+    star: false,
     every: null,
     popup: '',
   },
   ankylo: {
     emoji: '🛡️',
-    name: 'сторож',
-    about: 'охраняет ферму: всем динозаврам спокойнее',
+    star: false,
     every: null,
     popup: '',
   },
   trex: {
     emoji: '🌟',
-    name: 'звезда фермы',
-    about: 'посетители платят больше, чтобы увидеть ти-рекса',
+    star: true,
     every: null,
     popup: '',
   },
   spino: {
     emoji: '🌟',
-    name: 'звезда фермы',
-    about: 'посетители платят больше, чтобы увидеть спинозавра',
+    star: true,
     every: null,
     popup: '',
   },

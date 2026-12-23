@@ -20,7 +20,15 @@ docker compose run --rm e2e
 The tests open the game with `?hq` so the screenshots show the best graphics. Normally the game
 switches itself to simpler graphics if the first seconds are not smooth; `?lite` starts with them.
 
-The game is saved in `localStorage` (`dinoworld:save:v6`; v4 and v5 saves from the hunting and farm versions are moved over); the "Новая игра" button starts over.
+The game is saved in `localStorage` (`dinoworld:save:v7`; v4–v6 saves from older versions are moved over); the "New game" button starts over.
+
+## Languages
+
+English (the default), Russian and Serbian (Latin script); the flags in the top bar switch, and
+the choice is kept in `localStorage` (`dinoworld:lang`). All texts live in `src/i18n/` (`en.ts`,
+`ru.ts`, `sr.ts`): the game code and the save keep only message keys with parameters (`Msg`), and
+`useText()` turns them into words when they are shown. A test fails if Cyrillic appears outside
+`src/i18n/` or if the dictionaries differ in keys or placeholders.
 
 The port defaults to 5174 (so it can run next to battleship on 5173); set `WEB_PORT` to change it.
 
@@ -45,6 +53,8 @@ off again. Wild predators leave a rider alone.
   feeding, happiness, gardens, ponds, the incubator and farm stars; `jobs.ts` (what happy grown-ups
   bring), breeding, visitors and the ticket booth in `farm.ts`, the visitors' walk in `visitors.ts`
 - `src/game/quests.ts`: the quest board in town (counted from what the player does)
+- `src/i18n/`: the dictionaries, the message formatter (names, word forms, key hints) and the
+  chosen language
 - `src/components/three/`: React Three Fiber scene
 - `src/hooks/`: React state around the game
 - `src/components/`: presentational pieces
@@ -52,6 +62,6 @@ off again. Wild predators leave a rider alone.
 
 ## Credits
 
-`src/assets/fonts/dino-emoji.woff2` holds four emoji (🪙 🪵 🪤 🪺) cut out of
+`src/assets/fonts/dino-emoji.woff2` holds four emoji (🪙 🪵 🪤 🪺) and three flags (🇬🇧 🇷🇺 🇷🇸) cut out of
 [Noto Color Emoji](https://github.com/google/fonts/tree/main/ofl/notocoloremoji) by Google, under the
-SIL Open Font License (`src/assets/fonts/OFL.txt`). Older computers lack these emoji, so the game brings them.
+SIL Open Font License (`src/assets/fonts/OFL.txt`). Older computers lack these emoji, and Windows shows flags as letters, so the game brings them.
