@@ -1,3 +1,14 @@
+/*
+ * Emoji that older computers do not have yet (🪙 coin, 🪵 planks, 🪤 trap, 🪺 nest), from Noto Color
+ * Emoji (SIL Open Font License, see src/assets/fonts/OFL.txt). Only these four letters use it.
+ */
+@font-face {
+  font-family: 'Dino Emoji';
+  src: url('../assets/fonts/dino-emoji.woff2') format('woff2');
+  unicode-range: U+1FA99, U+1FAA4, U+1FAB5, U+1FABA;
+  font-display: swap;
+}
+
 *,
 *::before,
 *::after {
@@ -6,7 +17,7 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  font-family: 'Dino Emoji', system-ui, sans-serif;
   color: #1f2a1c;
   background: #eef3e6;
 }

@@ -2,6 +2,23 @@ import { CanvasTexture, SRGBColorSpace } from 'three';
 
 const cache = new Map<string, CanvasTexture | null>();
 
+/** Our own emoji font (see global.css) first, so 🪙 is never a square. */
+export const EMOJI_FONT = '"Dino Emoji"';
+export const canvasFont = (style: string) => `${style} ${EMOJI_FONT}, system-ui, sans-serif`;
+
+/** Textures drawn before the emoji font arrived; they are drawn again once it has. */
+const redraws: (() => void)[] = [];
+let fontReady = typeof document === 'undefined' || !('fonts' in document);
+if (!fontReady) {
+  void document.fonts
+    .load(canvasFont('40px'), '\u{1FA99}\u{1FAA4}\u{1FAB5}\u{1FABA}')
+    .catch(() => [])
+    .then(() => {
+      fontReady = true;
+      for (const redraw of redraws.splice(0)) redraw();
+    });
+}
+
 /** A small texture with text or emoji, for icons that float over things. */
 export function textSprite(
   key: string,
@@ -18,8 +35,16 @@ export function textSprite(
   let texture: CanvasTexture | null = null;
   if (ctx) {
     draw(ctx, w, h);
-    texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
+    const made = new CanvasTexture(canvas);
+    made.colorSpace = SRGBColorSpace;
+    texture = made;
+    if (!fontReady) {
+      redraws.push(() => {
+        ctx.clearRect(0, 0, w, h);
+        draw(ctx, w, h);
+        made.needsUpdate = true;
+      });
+    }
   }
   cache.set(key, texture);
   return texture;
@@ -27,7 +52,7 @@ export function textSprite(
 
 export const zzzTexture = () =>
   textSprite('zzz', (ctx) => {
-    ctx.font = 'bold 44px sans-serif';
+    ctx.font = canvasFont('bold 44px');
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#2a2a6a';
     ctx.fillStyle = '#ffffff';
@@ -37,7 +62,7 @@ export const zzzTexture = () =>
 
 export const sparkleTexture = () =>
   textSprite('sparkle', (ctx) => {
-    ctx.font = '48px sans-serif';
+    ctx.font = canvasFont('48px');
     ctx.fillText('✨', 36, 50);
   });
 
@@ -67,7 +92,7 @@ export const labelTexture = (text: string) =>
       ctx.beginPath();
       ctx.roundRect(4, 4, w - 8, h - 8, 18);
       ctx.fill();
-      ctx.font = 'bold 40px sans-serif';
+      ctx.font = canvasFont('bold 40px');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#3b2a17';
@@ -82,7 +107,7 @@ export const emojiTexture = (emoji: string) =>
   textSprite(
     `emoji-${emoji}`,
     (ctx, w, h) => {
-      ctx.font = '52px sans-serif';
+      ctx.font = canvasFont('52px');
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(emoji, w / 2, h / 2 + 3);

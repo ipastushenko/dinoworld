@@ -49,3 +49,9 @@ off again. Wild predators leave a rider alone.
 - `src/hooks/`: React state around the game
 - `src/components/`: presentational pieces
 - `src/pages/`: screens
+
+## Credits
+
+`src/assets/fonts/dino-emoji.woff2` holds four emoji (🪙 🪵 🪤 🪺) cut out of
+[Noto Color Emoji](https://github.com/google/fonts/tree/main/ofl/notocoloremoji) by Google, under the
+SIL Open Font License (`src/assets/fonts/OFL.txt`). Older computers lack these emoji, so the game brings them.

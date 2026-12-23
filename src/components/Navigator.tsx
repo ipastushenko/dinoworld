@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
+import { canvasFont } from '@/components/three/sprites';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { Biome } from '@/game/world3d/noise';
 import { WATER_LEVEL } from '@/game/world3d/noise';
@@ -104,7 +105,7 @@ function drawMap(
       ctx.fillRect(s.x - b.w / SCALE / 2, s.y - b.d / SCALE / 2, b.w / SCALE, b.d / SCALE);
     }
   }
-  ctx.font = '16px sans-serif';
+  ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const m of markers(world, sim)) {
@@ -137,7 +138,7 @@ function drawMap(
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 13px sans-serif';
+  ctx.font = canvasFont('bold 13px');
   ctx.fillText('С', half, 10);
 }
 
@@ -162,7 +163,7 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState)
     ['З', Math.PI / 2],
   ];
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 15px sans-serif';
+  ctx.font = canvasFont('bold 15px');
   for (const [label, b] of sides) {
     const x = xFor(b);
     if (x > 10 && x < COMPASS_W - 10) ctx.fillText(label, x, 14);
@@ -172,7 +173,7 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState)
     const x = xFor((i * Math.PI) / 8);
     if (x > 4 && x < COMPASS_W - 4) ctx.fillRect(x - 0.5, 26, 1, 5);
   }
-  ctx.font = '15px sans-serif';
+  ctx.font = canvasFont('15px');
   for (const m of markers(world, sim)) {
     const dx = m.at.x - hero.x;
     const dz = m.at.z - hero.z;
@@ -181,9 +182,9 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState)
     const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(Math.atan2(dx, dz))));
     ctx.fillStyle = '#fff';
     ctx.fillText(m.icon, x, 32);
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = canvasFont('bold 10px');
     ctx.fillText(d >= 1000 ? `${(d / 1000).toFixed(1)}км` : `${Math.round(d)}м`, x, 41);
-    ctx.font = '15px sans-serif';
+    ctx.font = canvasFont('15px');
   }
   ctx.fillStyle = '#ffd23a';
   ctx.beginPath();
