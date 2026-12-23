@@ -10,6 +10,10 @@ permissions:
   pages: write
   id-token: write
 
+env:
+  # Run the JavaScript actions on Node 24 (Node 20 is being retired on GitHub runners).
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -18,7 +22,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories yet; plain git clone can.
+      - name: Check out
+        run: |
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" \
+            "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" .
+          git log -1 --format='%H %s'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
