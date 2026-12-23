@@ -1,5 +1,7 @@
 name: Deploy to GitHub Pages
 
+# Only deploy on purpose: the "Run workflow" button, or a push to main whose commit message
+# says [deploy]. Ordinary pushes do not touch the site.
 on:
   push:
     branches: [main]
@@ -20,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy]')
     runs-on: ubuntu-latest
     steps:
       # actions/checkout cannot fetch SHA-256 repositories yet; plain git clone can.
