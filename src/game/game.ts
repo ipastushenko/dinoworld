@@ -1,5 +1,5 @@
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
-import { ITEM, penFor, type FarmKind } from '@/game/farm/catalog';
+import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
   createFarm,
@@ -14,11 +14,12 @@ import { addEgg, feastDino, feedDino, isAdult, recordDino, tickEggs } from '@/ga
 import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/puzzles';
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
-import { COLOR_INFO, MEALS_TO_GROW, SPECIES } from '@/game/species';
+import { MEALS_TO_GROW, SPECIES } from '@/game/species';
 import type { CityTab, DinoColor, GameState, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, type FarmPlot } from '@/game/world3d/landmarks';
+import { joinMsgs, msg, type Msg } from '@/i18n/msg';
 
 export type GameAction =
   | { type: 'walk'; steps: number }
@@ -36,7 +37,7 @@ export type GameAction =
   | { type: 'farmUse'; id: number }
   | { type: 'farmTick'; seconds: number }
   | { type: 'enterCity' }
-  | { type: 'note'; message: string }
+  | { type: 'note'; message: Msg }
   | { type: 'cityTab'; tab: CityTab }
   | { type: 'leaveCity' }
   | { type: 'feed'; dinoId: number }
@@ -89,8 +90,7 @@ export function newGame(seed: number): GameState {
     cityTab: 'farm',
     puzzle: null,
     screen: 'forest',
-    message:
-      'Ты — хранитель долины! Построй загон на ферме рядом с домом (B), а потом поймай динозавра: усыпи дротиком (пробел) и забери (E).',
+    message: msg('msg.welcome'),
     nextId: 1,
   };
   return withRng(state, (rng) => fillQuests(state, rng));
@@ -104,17 +104,17 @@ function withRng(state: GameState, update: (rng: Rng) => GameState): GameState {
 
 function walk(state: GameState, steps: number): GameState {
   let next = state;
-  const messages: string[] = [];
+  const messages: Msg[] = [];
   for (let i = 0; i < steps; i++) {
     const { eggs, hatched } = tickEggs(next.eggs);
     for (const h of hatched) {
-      messages.push(`Из яйца вылупился малыш ${SPECIES[h.species].emoji}! Покорми его в гнезде.`);
+      messages.push(msg('msg.hatched', { species: h.species }));
     }
     const dinopedia = hatched.reduce((p, d) => recordDino(p, d.species, d.color), next.dinopedia);
     next = { ...next, steps: next.steps + 1, eggs, dinos: [...next.dinos, ...hatched], dinopedia };
   }
   if (messages.length === 0) return next;
-  return refreshFarm({ ...next, message: messages.join(' ') });
+  return refreshFarm({ ...next, message: joinMsgs(...messages) });
 }
 
 function solvePuzzleStep(state: GameState, index: number): GameState {
@@ -127,13 +127,13 @@ function solvePuzzleStep(state: GameState, index: number): GameState {
     ...state,
     puzzle,
     coins: state.coins + reward,
-    message: `🎉 Решено за ${puzzle.moves} ходов! Ты заработал 🪙${reward}.`,
+    message: msg('msg.puzzleSolved', { moves: puzzle.moves, coins: reward }),
   };
 }
 
-function materialsMessage(planks: number, metal: number): string {
+function materialsMessage(planks: number, metal: number): Msg {
   const parts = [planks > 0 ? `🪵 ${planks}` : '', metal > 0 ? `🔩 ${metal}` : ''].filter(Boolean);
-  return `Разобрал обломки: ${parts.join(' и ')}!`;
+  return msg('msg.materials', { found: parts.join(' + ') });
 }
 
 export const GOLD_NETS = 3;
@@ -146,14 +146,14 @@ function openGoldCrate(state: GameState): GameState {
     return {
       ...state,
       upgrades: { ...upgrades, range: true },
-      message: '🎁 Золотой ящик! 🎯 Дальнобойное ружьё: дротики летят дальше!',
+      message: msg('msg.gold.range'),
     };
   }
   if (!upgrades.cloud) {
     return {
       ...state,
       upgrades: { ...upgrades, cloud: true },
-      message: `🎁 Золотой ящик! 🌫️ Сонное облако: нажми F — усыпляет всех рядом (${CLOUD_DARTS} дротика).`,
+      message: msg('msg.gold.cloud', { darts: CLOUD_DARTS }),
     };
   }
   if (!upgrades.net) {
@@ -161,23 +161,20 @@ function openGoldCrate(state: GameState): GameState {
       ...state,
       upgrades: { ...upgrades, net: true },
       nets: state.nets + GOLD_NETS,
-      message: `🎁 Золотой ящик! 🪤 Сетки-ловушки ×${GOLD_NETS}: нажми T — поставь у тропы.`,
+      message: msg('msg.gold.nets', { n: GOLD_NETS }),
     };
   }
   return {
     ...state,
     nets: state.nets + GOLD_NETS,
     darts: state.darts + GOLD_DARTS,
-    message: `🎁 Золотой ящик! 🪤 ×${GOLD_NETS} и 💉 ×${GOLD_DARTS}.`,
+    message: msg('msg.gold.more', { nets: GOLD_NETS, darts: GOLD_DARTS }),
   };
 }
 
-function caughtMessage(species: Species, color: DinoColor, baby: boolean): string {
-  const info = SPECIES[species];
-  const colorText =
-    color === 'normal' ? '' : ` ${COLOR_INFO[color].emoji} ${COLOR_INFO[color].name}`;
-  const who = baby ? `малыш ${info.name.toLowerCase()}` : info.name;
-  return `${info.emoji} Ура! ${who}${colorText} теперь живёт у тебя!`;
+function caughtMessage(species: Species, color: DinoColor, baby: boolean): Msg {
+  const colorTag = color === 'normal' ? '' : msg('msg.colorTag', { color });
+  return msg(baby ? 'msg.caughtBaby' : 'msg.caught', { species, colorTag });
 }
 
 /** Dinosaurs you can ride, best first. */
@@ -193,7 +190,7 @@ export function mountOf(state: Pick<GameState, 'riding' | 'dinos'>): Mount | nul
 /** R: climb on a grown-up raptor or longneck from the farm, or climb down. */
 function ride(state: GameState): GameState {
   if (state.riding !== null) {
-    return { ...state, riding: null, message: 'Слез с динозавра. Он сам вернётся в загон 🏡' };
+    return { ...state, riding: null, message: msg('msg.ride.off') };
   }
   const mount = MOUNTS.map((s) =>
     state.dinos.find((d) => d.species === s && d.pen !== null && isAdult(d)),
@@ -201,20 +198,19 @@ function ride(state: GameState): GameState {
   if (!mount) {
     return {
       ...state,
-      message: 'Кататься можно на взрослом 🐉 рапторе или 🦕 длинношее, который живёт на ферме.',
+      message: msg('msg.ride.none'),
     };
   }
-  const info = SPECIES[mount.species];
-  const how =
-    mount.species === 'raptor'
-      ? 'на рапторе! Он очень быстрый!'
-      : 'на длинношее! Он высокий и легко идёт по воде!';
   return {
     ...state,
     riding: mount.id,
-    message: `${info.emoji} Ты едешь верхом ${how} Хищники тебя не пугают. R — слезть.`,
+    message: msg(mount.species === 'raptor' ? 'msg.ride.raptor' : 'msg.ride.longneck', {
+      species: mount.species,
+    }),
   };
 }
+
+const sameMsg = (a: Msg | null, b: Msg | null) => JSON.stringify(a) === JSON.stringify(b);
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   const next = reduce(state, action);
@@ -232,23 +228,21 @@ function reduce(state: GameState, action: GameAction): GameState {
       if (!inForest) return state;
       return withRng(state, (rng) => ({
         ...addEgg(state, rng, action.rare),
-        message: action.rare
-          ? '✨ Поймал светящееся яйцо! Внутри редкий динозавр!'
-          : 'Нашёл яйцо 🥚! Оно уже в гнезде.',
+        message: msg(action.rare ? 'msg.egg.glow' : 'msg.egg.found'),
       }));
     case 'pickupDarts':
       return inForest
         ? {
             ...state,
             darts: state.darts + action.amount,
-            message: `📦 В коробке ${action.amount} дротиков!`,
+            message: msg('msg.darts.box', { n: action.amount }),
           }
         : state;
     case 'pickupFood':
       if (!inForest) return state;
       return action.kind === 'berry'
-        ? { ...state, veg: state.veg + 1, message: 'Нашёл ягоды 🍓 — еда для травоядных 🥕' }
-        : { ...state, food: state.food + 1, message: 'Нашёл мясо 🍖 — еда для хищников' };
+        ? { ...state, veg: state.veg + 1, message: msg('msg.berry') }
+        : { ...state, food: state.food + 1, message: msg('msg.meat') };
     case 'pickupMaterials':
       return inForest
         ? {
@@ -267,7 +261,7 @@ function reduce(state: GameState, action: GameAction): GameState {
         ? {
             ...state,
             nets: Math.max(0, state.nets - 1),
-            message: '🪤 Сетка поставлена. Жди, когда травоядный пройдёт рядом!',
+            message: msg('msg.trap.placed'),
           }
         : state;
     case 'caught': {
@@ -289,12 +283,11 @@ function reduce(state: GameState, action: GameAction): GameState {
         dinopedia: recordDino(state.dinopedia, action.species, action.color),
       });
       const settled = next.dinos.find((d) => d.id === dino.id) ?? dino;
-      const penItem = ITEM[penFor(SPECIES[action.species].diet)];
       const where =
         settled.pen === null
-          ? ` Построй ${penItem.name.toLowerCase()} ${penItem.emoji} на ферме (B).`
-          : ` Он живёт ${homeText(settled, next.farm)}.`;
-      const caught = caughtMessage(action.species, action.color, action.baby) + where;
+          ? msg('msg.caught.build', { item: penFor(SPECIES[action.species].diet) })
+          : msg('msg.caught.home', { home: homeText(settled, next.farm) });
+      const caught = joinMsgs(caughtMessage(action.species, action.color, action.baby), where);
       // A new star is bigger news than the catch.
       return { ...next, message: next.message === state.message ? caught : next.message };
     }
@@ -324,17 +317,17 @@ function reduce(state: GameState, action: GameAction): GameState {
             ...state,
             screen: 'city',
             cityTab: 'farm',
-            message: '🏘️ Ты дома! Тут ферма, гнездо, магазин и работа.',
+            message: msg('msg.city.enter'),
           }
         : state;
     case 'note':
-      return inForest && action.message !== state.message
+      return inForest && !sameMsg(action.message, state.message)
         ? { ...state, message: action.message }
         : state;
     case 'cityTab':
-      return inCity ? { ...state, cityTab: action.tab, message: '' } : state;
+      return inCity ? { ...state, cityTab: action.tab, message: null } : state;
     case 'leaveCity':
-      return inCity ? { ...state, screen: 'forest', message: '' } : state;
+      return inCity ? { ...state, screen: 'forest', message: null } : state;
     case 'feed':
       return inCity ? feedDino(state, action.dinoId) : state;
     case 'feast':
@@ -347,12 +340,12 @@ function reduce(state: GameState, action: GameAction): GameState {
       return withRng(state, (rng) => ({
         ...state,
         puzzle: newPuzzle(action.kind, action.difficulty, rng),
-        message: '',
+        message: null,
       }));
     case 'puzzleMove':
       return inCity ? solvePuzzleStep(state, action.index) : state;
     case 'closePuzzle':
-      return inCity ? { ...state, puzzle: null, message: '' } : state;
+      return inCity ? { ...state, puzzle: null, message: null } : state;
     case 'claimQuest':
       return inCity ? withRng(state, (rng) => claimQuest(state, action.id, rng)) : state;
     case 'ride':

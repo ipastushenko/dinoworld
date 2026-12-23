@@ -2,6 +2,7 @@ import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
+import type { Msg } from '@/i18n/msg';
 
 export type Species = 'trex' | 'longneck' | 'raptor' | 'triceratops' | 'ptero' | 'ankylo' | 'spino';
 export type Screen = 'forest' | 'city';
@@ -95,6 +96,6 @@ export interface GameState {
   cityTab: CityTab;
   puzzle: ActivePuzzle | null;
   screen: Screen;
-  message: string;
+  message: Msg | null;
   nextId: number;
 }

@@ -1,6 +1,7 @@
 import { isPen, ITEM, type FarmKind } from '@/game/farm/catalog';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
 import type { FarmPlot } from '@/game/world3d/landmarks';
+import type { TextKey } from '@/i18n/msg';
 
 /** The farm is a grid of square cells; buildings snap to it. */
 export const CELL = 2;
@@ -102,12 +103,12 @@ export function gateCells(b: Spot): { inside: Cells; feeder: Cells; outside: Cel
 
 export type Problem = 'outside' | 'blocked' | 'gate' | 'hero';
 
-export const PROBLEM_TEXT: Record<Problem, string> = {
-  outside: 'Строить можно только на ферме 🏡',
-  blocked: 'Тут мешает другая постройка',
-  gate: 'Не загораживай ворота загона',
-  hero: 'Отойди чуть назад',
-};
+export const PROBLEM_KEY = {
+  outside: 'problem.outside',
+  blocked: 'problem.blocked',
+  gate: 'problem.gate',
+  hero: 'problem.hero',
+} as const satisfies Record<Problem, TextKey>;
 
 /** Why a building cannot stand here, or null if it can. */
 export function placementProblem(

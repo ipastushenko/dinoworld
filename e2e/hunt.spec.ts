@@ -293,8 +293,8 @@ test('hunting: darts, sleep, catching, rare colours, crates, cloud, net, courage
   await page.evaluate(() => {
     (window.__dino?.dispatch as (a: unknown) => void)({ type: 'enterCity' });
   });
-  await page.getByRole('button', { name: /Динопедия/ }).click();
-  await expect(page.locator('.pedia')).toContainText('Трицератопс');
+  await page.getByRole('button', { name: /Dinopedia/ }).click();
+  await expect(page.locator('.pedia')).toContainText('Triceratops');
   await shot(page, 'hunt-15-dinopedia');
 
   expect(errors).toEqual([]);

@@ -11,7 +11,7 @@ test('our emoji font draws 🪙 🪵 🪤 🪺 on any computer', async ({ page }
     { timeout: 60_000 },
   );
   const ok = await page.evaluate(() =>
-    ['\u{1FA99}', '\u{1FAB5}', '\u{1FAA4}', '\u{1FABA}'].every((c) =>
+    ['\u{1FA99}', '\u{1FAB5}', '\u{1FAA4}', '\u{1FABA}', '🇬🇧', '🇷🇺', '🇷🇸'].every((c) =>
       document.fonts.check('24px "Dino Emoji"', c),
     ),
   );

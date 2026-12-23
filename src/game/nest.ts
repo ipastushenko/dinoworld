@@ -8,6 +8,7 @@ import {
   SPECIES,
 } from '@/game/species';
 import type { Dino, DinoColor, Dinopedia, Egg, GameState, Species } from '@/game/types';
+import { msg, type Msg } from '@/i18n/msg';
 
 export function isAdult(dino: Dino): boolean {
   return dino.meals >= MEALS_TO_GROW;
@@ -39,24 +40,18 @@ export function tickEggs(eggs: readonly Egg[]): { eggs: Egg[]; hatched: Dino[] }
   return { eggs: remaining, hatched };
 }
 
-function growMessage(dino: Dino): string {
-  const info = SPECIES[dino.species];
-  return `Ура! ${info.emoji} ${info.name} вырос!`;
-}
+const growMessage = (dino: Dino): Msg => msg('msg.grown', { species: dino.species });
 
 export function feedDino(state: GameState, dinoId: number): GameState {
   const dino = state.dinos.find((d) => d.id === dinoId);
   if (!dino) return state;
   const info = SPECIES[dino.species];
-  if (isAdult(dino)) return { ...state, message: `${info.emoji} уже взрослый и сытый!` };
+  if (isAdult(dino)) return { ...state, message: msg('msg.feed.adult', { species: dino.species }) };
   const kind = info.diet === 'plants' ? 'veg' : 'food';
   if (state[kind] < 1) {
     return {
       ...state,
-      message:
-        kind === 'veg'
-          ? 'Нет 🥕! Собери ягоды 🍓 в лесу, морковку на грядке или купи в магазине.'
-          : 'Нет 🍖! Найди мясо в лесу, налови рыбы или купи в магазине.',
+      message: msg(kind === 'veg' ? 'msg.feed.noVeg' : 'msg.feed.noFood'),
     };
   }
   const fed = { ...dino, meals: dino.meals + 1, fullness: 1 };
@@ -64,7 +59,7 @@ export function feedDino(state: GameState, dinoId: number): GameState {
     ...state,
     [kind]: state[kind] - 1,
     dinos: state.dinos.map((d) => (d.id === dinoId ? fed : d)),
-    message: isAdult(fed) ? growMessage(fed) : `Ням-ням! ${info.emoji} съел вкусняшку.`,
+    message: isAdult(fed) ? growMessage(fed) : msg('msg.feed.yum', { species: dino.species }),
   };
 }
 

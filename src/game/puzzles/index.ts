@@ -19,14 +19,10 @@ export interface ActivePuzzle {
   solved: boolean;
 }
 
-export const PUZZLE_INFO: Record<PuzzleKind, { name: string; emoji: string; goal: string }> = {
-  slide: { name: 'Пятнашки', emoji: '🔢', goal: 'Расставь числа по порядку: 1, 2, 3…' },
-  pairs: { name: 'Найди пары', emoji: '🃏', goal: 'Открывай по две карточки и найди одинаковые.' },
-  volcano: {
-    name: 'Вулканы',
-    emoji: '🌋',
-    goal: 'Нажатие меняет вулкан и соседей рядом. Потуши все вулканы!',
-  },
+export const PUZZLE_INFO: Record<PuzzleKind, { emoji: string }> = {
+  slide: { emoji: '🔢' },
+  pairs: { emoji: '🃏' },
+  volcano: { emoji: '🌋' },
 };
 
 /** Up to this many moves earns a bonus. */

@@ -11,7 +11,7 @@ const redraws: (() => void)[] = [];
 let fontReady = typeof document === 'undefined' || !('fonts' in document);
 if (!fontReady) {
   void document.fonts
-    .load(canvasFont('40px'), '\u{1FA99}\u{1FAA4}\u{1FAB5}\u{1FABA}')
+    .load(canvasFont('40px'), '\u{1FA99}\u{1FAA4}\u{1FAB5}\u{1FABA}🇬🇧🇷🇺🇷🇸')
     .catch(() => [])
     .then(() => {
       fontReady = true;

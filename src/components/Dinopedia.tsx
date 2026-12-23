@@ -1,15 +1,14 @@
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, SPECIES } from '@/game/species';
 import type { Dinopedia as Pedia } from '@/game/types';
+import { useText } from '@/i18n/lang';
 
 /** Album of every species and colour: filled in when you catch, hatch or breed one. */
 export function Dinopedia({ pedia }: { pedia: Pedia }) {
+  const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
   return (
     <div className="pedia">
-      <p className="about">
-        Найдено видов: {found} из {ALL_SPECIES.length}. Редкие окрасы ✨❄️🦓 встречаются в долине
-        очень редко!
-      </p>
+      <p className="about">{t('ui.pedia.found', { have: found, need: ALL_SPECIES.length })}</p>
       <div className="pedia-grid">
         {ALL_SPECIES.map((s) => {
           const info = SPECIES[s];
@@ -18,13 +17,13 @@ export function Dinopedia({ pedia }: { pedia: Pedia }) {
           return (
             <div key={s} className={`card ${known ? '' : 'unknown'}`}>
               <span className="big">{known ? info.emoji : '❓'}</span>
-              <strong>{known ? info.name : '???'}</strong>
-              {known && <span className="about">{info.about}</span>}
+              <strong>{known ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
+              {known && <span className="about">{dict.species[s].about}</span>}
               <span className="pedia-colors">
                 {DINO_COLORS.map((c) => (
                   <span
                     key={c}
-                    title={COLOR_INFO[c].name}
+                    title={dict.color[c]}
                     className={colors.includes(c) ? 'have' : 'missing'}
                   >
                     {c === 'normal' ? '🟢' : COLOR_INFO[c].emoji}

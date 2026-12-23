@@ -52,6 +52,7 @@ import { sameSlots, streamStep, wantedChunks, type ChunkSlot } from '@/game/worl
 import type { World } from '@/game/world3d/world';
 import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
+import type { Msg } from '@/i18n/msg';
 
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
@@ -72,7 +73,7 @@ import { Water } from './Water';
 import { WildDinos } from './WildDinos';
 
 export interface HudInfo {
-  prompt: string | null;
+  prompt: Msg | null;
   heat: Heat;
   glowLeft: number | null;
   hour: number;
@@ -80,7 +81,7 @@ export interface HudInfo {
   /** The dinosaur the dart gun aims at. */
   target: { species: Species; color: DinoColor; sleepiness: number; need: number } | null;
   /** In build mode: what E would do, and whether it can. */
-  build: { ok: boolean; text: string } | null;
+  build: { ok: boolean; text: Msg } | null;
 }
 
 interface DynamicView {
@@ -382,7 +383,7 @@ function GameLoop({
         }
       : null;
     const courage = sim.hunt.courage;
-    const key = `${prompt ?? ''}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${build?.text ?? ''}`;
+    const key = `${JSON.stringify(prompt)}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${JSON.stringify(build?.text)}`;
     if (key !== hudKey.current) {
       hudKey.current = key;
       onHud({ prompt, heat, glowLeft, hour, courage, target, build });

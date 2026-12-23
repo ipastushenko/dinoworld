@@ -5,6 +5,7 @@ import type { Group, Material } from 'three';
 import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { GARDEN_MAX, GARDEN_SECONDS } from '@/game/farm/farm';
 import { CELL, GATE_WIDTH } from '@/game/farm/layout';
+import { useText } from '@/i18n/lang';
 
 import { FM, PETALS } from './farmMaterials';
 import { labelTexture } from './sprites';
@@ -353,6 +354,7 @@ function Path({ mat }: { mat?: Material | undefined }) {
 
 /** The ticket booth: a little striped house with a window; coins wait in it. */
 function Kassa({ stock, mat }: { stock: number; mat?: Material | undefined }) {
+  const kassaSign = useText().t('ui.kassa');
   const size = CELL * 2 - 0.6;
   return (
     <group>
@@ -377,7 +379,7 @@ function Kassa({ stock, mat }: { stock: number; mat?: Material | undefined }) {
       >
         <coneGeometry args={[2.6, 1.1, 4]} />
       </mesh>
-      {!mat && <Label text={stock > 0 ? `🎟️ 🪙${stock}` : '🎟️ Касса'} y={4.2} scale={0.8} />}
+      {!mat && <Label text={stock > 0 ? `🎟️ 🪙${stock}` : kassaSign} y={4.2} scale={0.8} />}
     </group>
   );
 }

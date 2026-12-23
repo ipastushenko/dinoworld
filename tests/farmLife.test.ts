@@ -29,6 +29,7 @@ import { speedAt } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 
 import { openForest } from './helpers';
+import { ru } from './text';
 
 const fixed = (value: number): Rng => ({ next: () => value, seed: 1 });
 
@@ -159,7 +160,7 @@ describe('babies on the farm', () => {
     const after = live(start, BREED_SECONDS + 2);
     expect(after.eggs).toHaveLength(1);
     expect(after.eggs[0]!.species).toBe('longneck');
-    expect(after.message).toContain('💕');
+    expect(ru(after.message)).toContain('💕');
   });
 
   it('different kinds or one dinosaur alone do not', () => {
@@ -234,7 +235,7 @@ describe('visitors', () => {
     const stats = { dinos: 5, species: 4, buildings: 9, happy: 60, rare: 0, visitors: 0 };
     expect(starsFor(stats)).toBe(2);
     expect(starsFor({ ...stats, visitors: 5 })).toBe(3);
-    expect(nextStarGoals(stats, 2).some((g) => g.text.includes('Посетителей') && !g.done)).toBe(
+    expect(nextStarGoals(stats, 2).some((g) => ru(g.text).includes('Посетителей') && !g.done)).toBe(
       true,
     );
     // Paths are not buildings for the stars.
@@ -252,7 +253,7 @@ describe('quests', () => {
     expect(new Set(state.quests.map((q) => q.from)).size).toBe(QUEST_COUNT);
     const keys = state.quests.map((q) => `${q.kind}/${q.species}/${q.building}`);
     expect(new Set(keys).size).toBe(QUEST_COUNT);
-    for (const q of state.quests) expect(questText(q).length).toBeGreaterThan(5);
+    for (const q of state.quests) expect(ru(questText(q)).length).toBeGreaterThan(5);
   });
 
   it('catching counts only what was caught after the quest was given', () => {
@@ -294,7 +295,7 @@ describe('quests', () => {
     const q: Quest = {
       id: 999,
       kind: 'veg',
-      from: '👵 Бабушка Зоя',
+      from: 'zoya',
       species: null,
       building: null,
       amount: 4,
@@ -309,7 +310,7 @@ describe('quests', () => {
     expect(done.eggs.at(-1)).toMatchObject({ rare: true });
     expect(done.quests).toHaveLength(QUEST_COUNT);
     expect(done.quests.some((x) => x.id === 999)).toBe(false);
-    expect(done.message).toContain('Спасибо');
+    expect(ru(done.message)).toContain('Спасибо');
   });
 
   it('an unfinished quest stays and says what is missing', () => {
@@ -317,7 +318,7 @@ describe('quests', () => {
     const q: Quest = {
       id: 999,
       kind: 'veg',
-      from: '👧 Маша',
+      from: 'masha',
       species: null,
       building: null,
       amount: 4,
@@ -327,7 +328,7 @@ describe('quests', () => {
     const next = claimQuest({ ...state, quests: [q] }, 999, createRng(3));
     expect(next.quests).toEqual([q]);
     expect(next.veg).toBe(1);
-    expect(next.message).toContain('1 из 4');
+    expect(ru(next.message)).toContain('1 из 4');
   });
 
   it('never asks for something impossible on a new farm', () => {
@@ -345,7 +346,7 @@ describe('riding', () => {
   it('needs a grown-up raptor or longneck from the farm', () => {
     const none = gameReducer(openForest(), { type: 'ride' });
     expect(none.riding).toBeNull();
-    expect(none.message).toContain('раптор');
+    expect(ru(none.message)).toContain('раптор');
     const baby = withDinos(happyPen('penMeat'), grownUp('raptor', { meals: 0 }));
     expect(gameReducer(baby, { type: 'ride' }).riding).toBeNull();
   });
@@ -358,7 +359,7 @@ describe('riding', () => {
     );
     const on = gameReducer(state, { type: 'ride' });
     expect(mountOf(on)).toBe('raptor');
-    expect(on.message).toContain('R — слезть');
+    expect(ru(on.message)).toContain('R — слезть');
     const off = gameReducer(on, { type: 'ride' });
     expect(off.riding).toBeNull();
     const longneck = withDinos(farm(['penPlants', 2, 2]), grownUp('longneck'));

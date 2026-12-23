@@ -1,14 +1,16 @@
 import { createFarm } from '@/game/farm/farm';
 import { START_COINS, START_PLANKS } from '@/game/game';
-import { emptyTally, fillQuests } from '@/game/quests';
+import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
 import type { Dino, Egg, GameState } from '@/game/types';
 import type { SimState } from '@/game/world3d/sim';
+import { EN_TEXT } from '@/i18n/en';
+import { msg } from '@/i18n/msg';
 
-export const SAVE_KEY = 'dinoworld:save:v6';
-export const SAVE_VERSION = 6;
-/** Saves of older versions (hunting, farm); they are moved over to this one. */
-export const OLD_SAVE_KEYS = ['dinoworld:save:v5', 'dinoworld:save:v4'];
+export const SAVE_KEY = 'dinoworld:save:v7';
+export const SAVE_VERSION = 7;
+/** Saves of older versions (hunting, farm, farm life); they are moved over to this one. */
+export const OLD_SAVE_KEYS = ['dinoworld:save:v6', 'dinoworld:save:v5', 'dinoworld:save:v4'];
 
 export interface SaveData {
   version: number;
@@ -37,8 +39,7 @@ function fromVersion4(game: GameState): GameState {
     planks: game.planks + START_PLANKS,
     farm: createFarm(),
     cityTab: 'farm',
-    message:
-      '🏡 У тебя теперь есть ферма рядом с домом! Подарок на первый загон: 🪙10 и 🪵8. Нажми B, чтобы строить.',
+    message: msg('msg.farmGift'),
   };
 }
 
@@ -59,6 +60,21 @@ function fromVersion5(game: GameState): GameState {
   return { ...fillQuests(old, rng), seed: rng.seed };
 }
 
+/** Before languages, texts were kept in the save: the message is dropped, quest givers get ids. */
+function fromVersion6(game: GameState): GameState {
+  const quests = (game.quests as (Omit<Quest, 'from'> & { from: string })[]).map((q) => {
+    const from =
+      PERSON_IDS.find((id) => id === q.from) ??
+      PERSON_IDS.find((id) => q.from.startsWith(PEOPLE[id].emoji)) ??
+      'zoya';
+    return { ...q, from };
+  });
+  const m: unknown = game.message;
+  const message =
+    isObject(m) && typeof m.key === 'string' && m.key in EN_TEXT ? game.message : null;
+  return { ...game, quests, message };
+}
+
 /** Reads a save; returns null for anything broken or from an unknown version. */
 export function decodeSave(text: string | null): SaveData | null {
   if (!text) return null;
@@ -71,7 +87,12 @@ export function decodeSave(text: string | null): SaveData | null {
     }
     if (data.version === 5 && isObject(data.game)) {
       data.game = fromVersion5(data.game as unknown as GameState);
-      data.version = SAVE_VERSION;
+      data.version = 6;
+    }
+    if (data.version === 6) data.version = SAVE_VERSION;
+    // Texts from before languages (or from an unfinished build) become meta information.
+    if (data.version === SAVE_VERSION && isObject(data.game) && Array.isArray(data.game.quests)) {
+      data.game = fromVersion6(data.game as unknown as GameState);
     }
     if (data.version !== SAVE_VERSION) return null;
     const { game, sim } = data;

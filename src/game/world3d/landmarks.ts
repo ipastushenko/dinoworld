@@ -12,7 +12,6 @@ export interface City {
 
 export interface Camp extends Vec2 {
   id: number;
-  name: string;
 }
 
 export type Segment = [Vec2, Vec2];
@@ -130,9 +129,9 @@ export function createLandmarks(seed: number): Landmarks {
   const home = city('home', 0, 0, 7, 1);
   const dark = city('dark', jitter(720, 40), jitter(60, 60), 12, -1);
   const camps: Camp[] = [
-    { id: 0, name: 'Лагерь у ручья', x: jitter(180, 25), z: jitter(-120, 25) },
-    { id: 1, name: 'Лагерь в соснах', x: jitter(-220, 25), z: jitter(160, 25) },
-    { id: 2, name: 'Лагерь на скалах', x: jitter(320, 25), z: jitter(260, 25) },
+    { id: 0, x: jitter(180, 25), z: jitter(-120, 25) },
+    { id: 1, x: jitter(-220, 25), z: jitter(160, 25) },
+    { id: 2, x: jitter(320, 25), z: jitter(260, 25) },
   ];
   const roads = [
     ...camps.map((c) => road(rng, home.gate, { x: c.x - 6, z: c.z })),

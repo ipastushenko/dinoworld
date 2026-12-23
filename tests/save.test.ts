@@ -8,6 +8,7 @@ import {
   loadSave,
   OLD_SAVE_KEYS,
   SAVE_KEY,
+  SAVE_VERSION,
   writeSave,
 } from '@/game/save';
 import { createSim } from '@/game/world3d/sim';
@@ -40,9 +41,9 @@ describe('save game', () => {
     delete old.riding;
     const dinos = [{ id: 1, species: 'raptor', meals: 3, color: 'gold' }];
     const text = JSON.stringify({ version: 4, savedAt: 1, game: { ...old, dinos }, sim });
-    const store = new Map([[OLD_SAVE_KEYS[1]!, text]]);
+    const store = new Map([[OLD_SAVE_KEYS[2]!, text]]);
     const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
-    expect(back?.version).toBe(6);
+    expect(back?.version).toBe(SAVE_VERSION);
     expect(back?.game.farm.buildings).toEqual([]);
     expect(back?.game.veg).toBe(0);
     expect(back?.game.dinos[0]).toMatchObject({ species: 'raptor', color: 'gold', pen: null });
@@ -65,15 +66,45 @@ describe('save game', () => {
       game: { ...old, dinos, eggs, farm },
       sim,
     });
-    const store = new Map([[OLD_SAVE_KEYS[0]!, text]]);
+    const store = new Map([[OLD_SAVE_KEYS[1]!, text]]);
     const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
-    expect(back?.version).toBe(6);
+    expect(back?.version).toBe(SAVE_VERSION);
     expect(back?.game.dinos[0]).toMatchObject({ pen: 4, fullness: 0.5, work: 0, made: 0 });
     expect(back?.game.eggs[0]).toMatchObject({ rare: true, color: 'normal' });
     expect(back?.game.farm).toMatchObject({ stars: 2, visitors: 0, visitAt: 0 });
     expect(back?.game.quests).toHaveLength(3);
     expect(back?.game.riding).toBeNull();
     expect(back?.game.tally.puzzles).toBe(0);
+  });
+
+  it('moves a save with Russian texts over to the language-free version', () => {
+    const quests = game.quests.map((q, i) => ({
+      ...q,
+      from: i === 0 ? '👧 Маша' : '👴 Дедушка Миша',
+    }));
+    const text = JSON.stringify({
+      version: 6,
+      savedAt: 1,
+      game: { ...game, quests, message: 'Ура! Поймал раптора' },
+      sim,
+    });
+    const store = new Map([[OLD_SAVE_KEYS[0]!, text]]);
+    const back = loadSave({ getItem: (k: string) => store.get(k) ?? null });
+    expect(back?.version).toBe(SAVE_VERSION);
+    expect(back?.game.message).toBeNull();
+    expect(back?.game.quests.map((q) => q.from)).toEqual(['masha', 'misha', 'misha']);
+    expect(back?.game.coins).toBe(game.coins);
+  });
+
+  it('a current save with stray texts still opens', () => {
+    const quests = game.quests.map((q) => ({ ...q, from: '👵 Бабушка Зоя' }));
+    const broken = { ...game, quests, message: 'Привет' };
+    const back = decodeSave(
+      JSON.stringify({ version: SAVE_VERSION, savedAt: 1, game: broken, sim }),
+    );
+    expect(back?.game.message).toBeNull();
+    expect(back?.game.quests.every((q) => q.from === 'zoya')).toBe(true);
+    expect(decodeSave(encodeSave(game, sim, 1))?.game.message).toEqual(game.message);
   });
 
   it('writes to and clears storage', () => {

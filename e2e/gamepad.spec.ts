@@ -67,7 +67,7 @@ test('gamepad: walk, build mode, the town menu', async ({ page }) => {
   await expect(page.locator('.build-bar')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('.build-keys')).toContainText('LB/RB');
   await tap(page, 5);
-  await expect(page.locator('.build-item[aria-pressed="true"]')).toContainText('Грядка', {
+  await expect(page.locator('.build-item[aria-pressed="true"]')).toContainText('Garden bed', {
     timeout: 30_000,
   });
   await shot(page, 'pad-02-build');

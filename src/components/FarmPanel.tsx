@@ -7,54 +7,64 @@ import {
   moodEmoji,
   nextStarGoals,
 } from '@/game/farm/farm';
-import { BREED_SECONDS, JOBS, WORK_HAPPY } from '@/game/farm/jobs';
+import { BREED_SECONDS, WORK_HAPPY } from '@/game/farm/jobs';
 import { isAdult } from '@/game/nest';
 import { COLOR_INFO, SPECIES } from '@/game/species';
 import type { Dino, GameState } from '@/game/types';
+import { useText } from '@/i18n/lang';
+import { msg, type Msg, type TextKey } from '@/i18n/msg';
 
-function jobStatus(dino: Dino, score: number): string {
-  if (!isAdult(dino)) return 'подрастёт — и начнёт работать';
-  if (dino.pen === null) return 'будет работать, когда поселится на ферме';
-  if (score < WORK_HAPPY) return `не работает: нужно счастье ${WORK_HAPPY}+`;
-  return dino.made > 0 ? `работает! Уже принёс: ${dino.made}` : 'работает!';
+function jobStatus(dino: Dino, score: number): Msg {
+  if (!isAdult(dino)) return msg('ui.job.baby');
+  if (dino.pen === null) return msg('ui.job.homeless');
+  if (score < WORK_HAPPY) return msg('ui.job.sad', { n: WORK_HAPPY });
+  return dino.made > 0 ? msg('ui.job.made', { n: dino.made }) : msg('ui.job.working');
 }
 
 function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
+  const { t, dict } = useText();
   const info = SPECIES[dino.species];
-  const job = JOBS[dino.species];
   const h = happiness(dino, state.farm, state.dinos);
   const housed = dino.pen !== null;
-  const needs = [
-    h.fed ? '' : 'голодный — положи еду в кормушку',
-    h.water ? '' : 'хочет поилку 💧',
-    h.play ? '' : 'хочет поиграть 🎾',
-    h.friend ? '' : 'скучает без друга своего вида',
-    h.beauty > 0 ? '' : 'рядом нет красоты 🌸',
-  ].filter(Boolean);
+  const needs = (
+    [
+      h.fed ? null : 'ui.need.food',
+      h.water ? null : 'ui.need.water',
+      h.play ? null : 'ui.need.play',
+      h.friend ? null : 'ui.need.friend',
+      h.beauty > 0 ? null : 'ui.need.beauty',
+    ] satisfies (TextKey | null)[]
+  ).filter((k) => k !== null);
+  const fullness = Math.round(dino.fullness * 100);
   return (
     <li className="farm-dino">
       <span className="big">{info.emoji}</span>
       <span>
         <strong>
-          {info.name}
-          {isAdult(dino) ? '' : ' (малыш)'}
+          {dict.species[dino.species].name}
+          {isAdult(dino) ? '' : ` ${t('ui.farm.baby')}`}
         </strong>
         {dino.color !== 'normal' && ` ${COLOR_INFO[dino.color].emoji}`}
         {housed ? (
           <>
             {' '}
-            {moodEmoji(h.score, h.fed)} счастье {h.score}
-            <span className="fullness" aria-label={`Сытость ${Math.round(dino.fullness * 100)}%`}>
-              <span style={{ width: `${Math.round(dino.fullness * 100)}%` }} />
+            {t('ui.farm.happy', { mood: moodEmoji(h.score, h.fed), n: h.score })}
+            <span className="fullness" aria-label={t('ui.farm.fullness', { n: fullness })}>
+              <span style={{ width: `${fullness}%` }} />
             </span>
-            {state.riding === dino.id && ' · 🏇 ты на нём катаешься'}
-            {needs.length > 0 && <small className="needs">{needs.join(' · ')}</small>}
+            {state.riding === dino.id && ` · ${t('ui.farm.riding')}`}
+            {needs.length > 0 && (
+              <small className="needs">{needs.map((k) => t(k)).join(' · ')}</small>
+            )}
           </>
         ) : (
-          <small className="needs"> {homeText(dino, state.farm)} — построй его на ферме (B)</small>
+          <small className="needs">
+            {' '}
+            {t('ui.farm.homeless', { home: homeText(dino, state.farm) })}
+          </small>
         )}
         <small className="job">
-          {job.emoji} {job.name}: {job.about} — {jobStatus(dino, h.score)}
+          {t('ui.farm.job', { job: dino.species, status: jobStatus(dino, h.score) })}
         </small>
       </span>
     </li>
@@ -62,6 +72,7 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
 }
 
 export function FarmPanel({ state }: { state: GameState }) {
+  const { t } = useText();
   const stats = farmStats(state);
   const { stars } = state.farm;
   const goals = nextStarGoals(stats, stars);
@@ -76,44 +87,43 @@ export function FarmPanel({ state }: { state: GameState }) {
       </p>
       {goals.length > 0 ? (
         <div className="goals">
-          <h3>До {stars + 1}-й звезды:</h3>
+          <h3>{t('ui.farm.nextStar', { stars: stars + 1 })}</h3>
           <ul>
             {goals.map((g) => (
-              <li key={g.text} className={g.done ? 'done' : ''}>
-                {g.done ? '✅' : '⬜'} {g.text}
+              <li key={g.text.key} className={g.done ? 'done' : ''}>
+                {g.done ? '✅' : '⬜'} {t(g.text)}
               </li>
             ))}
           </ul>
         </div>
       ) : (
-        <p className="goals">🏆 У фермы все пять звёзд! Ты настоящий хранитель долины.</p>
+        <p className="goals">{t('ui.farm.allStars')}</p>
       )}
       <p className="visitors">
         {kassa
-          ? `🎟️ Посетителей: ${state.farm.visitors} · в кассе 🪙${kassa.stock} — забери у кассы (E)`
+          ? t('ui.farm.visitors', { n: state.farm.visitors, coins: kassa.stock })
           : stars >= ITEM.kassa.stars
-            ? '🎟️ Построй кассу — придут посетители и будут платить монеты!'
-            : `🎟️ Касса для посетителей откроется на ${ITEM.kassa.stars} ⭐.`}
+            ? t('ui.farm.buildKassa')
+            : t('ui.farm.kassaLocked', { stars: ITEM.kassa.stars })}
       </p>
-      {pens.length === 0 && (
-        <p className="empty">
-          На ферме пока пусто. Выйди в лес, подойди к ферме рядом с домом и нажми B — построй загон
-          🌿.
-        </p>
-      )}
+      {pens.length === 0 && <p className="empty">{t('ui.farm.empty')}</p>}
       {pens.map((pen) => {
         const living = state.dinos.filter((d) => d.pen === pen.id);
-        const item = ITEM[pen.kind];
         return (
           <section key={pen.id} className="pen-card">
             <h3>
-              {item.emoji} {item.name} · {living.length}/{PEN_CAPACITY} · кормушка{' '}
-              {pen.kind === 'penPlants' ? '🥕' : '🍖'} {pen.stock}
+              {t('ui.farm.pen', {
+                item: pen.kind,
+                n: living.length,
+                cap: PEN_CAPACITY,
+                food: pen.kind === 'penPlants' ? '🥕' : '🍖',
+                stock: pen.stock,
+              })}
               {pen.timer > 0 &&
-                ` · 💕 скоро яйцо ${Math.round((pen.timer / BREED_SECONDS) * 100)}%`}
+                ` · ${t('ui.farm.egg', { pct: Math.round((pen.timer / BREED_SECONDS) * 100) })}`}
             </h3>
             {living.length === 0 ? (
-              <p className="empty">Пусто. Поймай динозавра — он сам сюда придёт.</p>
+              <p className="empty">{t('ui.farm.penEmpty')}</p>
             ) : (
               <ul>
                 {living.map((d) => (
@@ -126,7 +136,7 @@ export function FarmPanel({ state }: { state: GameState }) {
       })}
       {waiting.length > 0 && (
         <section className="pen-card waiting">
-          <h3>🧺 Ждут свой загон</h3>
+          <h3>{t('ui.farm.waiting')}</h3>
           <ul>
             {waiting.map((d) => (
               <DinoLine key={d.id} dino={d} state={state} />
@@ -134,11 +144,7 @@ export function FarmPanel({ state }: { state: GameState }) {
           </ul>
         </section>
       )}
-      <p className="about">
-        Динозавры счастливы, когда сыты, у них есть поилка 💧 и площадка 🎾, друг своего вида и
-        красота рядом 🌳🌸. Счастливые взрослые работают, а двое одного вида в загоне иногда
-        откладывают яйцо 💕.
-      </p>
+      <p className="about">{t('ui.farm.about')}</p>
     </div>
   );
 }

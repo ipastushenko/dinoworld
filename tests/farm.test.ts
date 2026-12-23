@@ -43,6 +43,7 @@ import {
 import { createWorld } from '@/game/world3d/world';
 
 import { openForest } from './helpers';
+import { ru } from './text';
 
 const SEED = 42;
 const world = createWorld(SEED);
@@ -169,10 +170,10 @@ describe('building and taking away', () => {
   it('refuses without money, before the stars, or on a bad spot', () => {
     const poor = built(openForest(), 'penPlants', 2, 2);
     expect(poor.farm.buildings).toEqual([]);
-    expect(poor.message).toContain('🪵8');
+    expect(ru(poor.message)).toContain('🪵8');
     const early = built(rich(), 'penMeat', 2, 2);
     expect(early.farm.buildings).toEqual([]);
-    expect(early.message).toContain('1 ⭐');
+    expect(ru(early.message)).toContain('1 ⭐');
     const outside = built(rich(), 'penPlants', 40, 2);
     expect(outside.farm.buildings).toEqual([]);
   });
@@ -190,7 +191,9 @@ describe('building and taking away', () => {
     const hero = { x: plot.x, z: plot.z, angle: 0 };
     expect(previewBuild(state, plot, { kind: 'penPlants', rot: 0 }, hero).ok).toBe(true);
     const far = { x: plot.x + 200, z: plot.z, angle: 0 };
-    expect(previewBuild(state, plot, { kind: 'penPlants', rot: 0 }, far).text).toContain('ферме');
+    expect(ru(previewBuild(state, plot, { kind: 'penPlants', rot: 0 }, far).text)).toContain(
+      'ферме',
+    );
     expect(previewBuild(state, plot, { kind: 'penMeat', rot: 0 }, hero).ok).toBe(false);
     expect(previewBuild(state, plot, { kind: 'remove', rot: 0 }, hero).ok).toBe(false);
   });
@@ -209,11 +212,11 @@ describe('dinosaurs move in', () => {
     const tri = state.dinos.at(-1)!;
     expect(tri.pen).toBe(state.farm.buildings[0]!.id);
     expect(state.farm.stars).toBe(1);
-    expect(state.message).toContain('звезду');
+    expect(ru(state.message)).toContain('звезду');
     // A raptor eats meat: it waits for a predator pen.
     state = gameReducer(state, { type: 'caught', species: 'raptor', color: 'normal', baby: false });
     expect(state.dinos.at(-1)!.pen).toBeNull();
-    expect(state.message).toContain('загон для хищников');
+    expect(ru(state.message)).toContain('загон для хищников');
     state = built(state, 'penMeat', 10, 2);
     expect(state.dinos.at(-1)!.pen).toBe(state.farm.buildings[1]!.id);
   });

@@ -1,6 +1,5 @@
 import { NO_FARM, type FarmLink } from '@/game/farm/farm';
 import type { Rng } from '@/game/rng';
-import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import {
   dist,
@@ -24,6 +23,7 @@ import {
 } from '@/game/world3d/hunt';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
+import { msg, type Msg } from '@/i18n/msg';
 
 export const HERO_RADIUS = 0.45;
 export const HERO_SPEED = 6;
@@ -117,7 +117,7 @@ export type Interaction =
   | { kind: 'dark' }
   | { kind: 'camp'; id: number }
   | { kind: 'dino'; id: string; species: Species }
-  | { kind: 'farm'; id: number; label: string };
+  | { kind: 'farm'; id: number; label: Msg };
 
 export const NO_INPUT: SimInput = {
   forward: 0,
@@ -490,24 +490,24 @@ export function stepSim(
   return { sim: next, events };
 }
 
-export function interactionLabel(i: Interaction | null): string | null {
+export function interactionLabel(i: Interaction | null): Msg | null {
   if (!i) return null;
   switch (i.kind) {
     case 'farm':
       return i.label;
     case 'box':
-      return i.gold ? 'E — открыть золотой ящик ✨' : 'E — открыть коробку 📦';
+      return msg(i.gold ? 'prompt.box.gold' : 'prompt.box');
     case 'debris':
-      return 'E — разобрать обломки 🪵';
+      return msg('prompt.debris');
     case 'bush':
-      return 'E — обыскать куст 🌿';
+      return msg('prompt.bush');
     case 'home':
-      return 'E — войти в свой город 🏘️';
+      return msg('prompt.home');
     case 'dark':
-      return 'E — подойти к Тёмному городу 🏯';
+      return msg('prompt.dark');
     case 'camp':
-      return 'E — осмотреть лагерь браконьеров ⛺';
+      return msg('prompt.camp');
     case 'dino':
-      return `E — забрать на ферму: ${SPECIES[i.species].emoji} ${SPECIES[i.species].name}`;
+      return msg('prompt.dino', { species: i.species });
   }
 }

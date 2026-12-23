@@ -3,11 +3,9 @@ import type { DinoColor, Species } from '@/game/types';
 export type Diet = 'plants' | 'meat' | 'fish';
 
 export interface SpeciesInfo {
-  name: string;
   emoji: string;
   /** Rare species are found further away and hatch from rare eggs. */
   rare: boolean;
-  about: string;
   diet: Diet;
   /** Predators chase the hero; everybody else runs away. */
   predator: boolean;
@@ -23,10 +21,8 @@ export interface SpeciesInfo {
 
 export const SPECIES: Record<Species, SpeciesInfo> = {
   trex: {
-    name: 'Ти-рекс',
     emoji: '🦖',
     rare: false,
-    about: 'громко рычит, гоняется за всеми',
     diet: 'meat',
     predator: true,
     size: 1.7,
@@ -35,10 +31,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: false,
   },
   longneck: {
-    name: 'Длинношей',
     emoji: '🦕',
     rare: false,
-    about: 'огромный и добрый, достаёт до верхушек деревьев',
     diet: 'plants',
     predator: false,
     size: 2.1,
@@ -47,10 +41,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: false,
   },
   raptor: {
-    name: 'Раптор',
     emoji: '🐉',
     rare: false,
-    about: 'быстрый и хитрый, охотится стаей',
     diet: 'meat',
     predator: true,
     size: 0.85,
@@ -59,10 +51,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: false,
   },
   triceratops: {
-    name: 'Трицератопс',
     emoji: '🦏',
     rare: true,
-    about: 'три рога и большой воротник',
     diet: 'plants',
     predator: false,
     size: 1.3,
@@ -71,10 +61,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: false,
   },
   ptero: {
-    name: 'Птеродактиль',
     emoji: '🦅',
     rare: true,
-    about: 'летает над озёрами и ловит рыбу',
     diet: 'fish',
     predator: false,
     size: 0.9,
@@ -83,10 +71,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: true,
   },
   ankylo: {
-    name: 'Анкилозавр',
     emoji: '🐢',
     rare: true,
-    about: 'панцирь и хвост-булава, медленный',
     diet: 'plants',
     predator: false,
     size: 1.1,
@@ -95,10 +81,8 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     flies: false,
   },
   spino: {
-    name: 'Спинозавр',
     emoji: '🐊',
     rare: true,
-    about: 'парус на спине, живёт у воды',
     diet: 'fish',
     predator: true,
     size: 1.8,
@@ -109,11 +93,11 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
 };
 
 export const DINO_COLORS = ['normal', 'gold', 'white', 'striped'] as const;
-export const COLOR_INFO: Record<DinoColor, { name: string; emoji: string }> = {
-  normal: { name: 'обычный', emoji: '' },
-  gold: { name: 'золотой', emoji: '✨' },
-  white: { name: 'белый', emoji: '❄️' },
-  striped: { name: 'полосатый', emoji: '🦓' },
+export const COLOR_INFO: Record<DinoColor, { emoji: string }> = {
+  normal: { emoji: '' },
+  gold: { emoji: '✨' },
+  white: { emoji: '❄️' },
+  striped: { emoji: '🦓' },
 };
 
 /** Darts that put this dinosaur to sleep. */
