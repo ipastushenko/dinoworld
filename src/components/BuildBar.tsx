@@ -16,7 +16,12 @@ interface BuildBarProps {
 export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) {
   const { t, dict } = useText();
   return (
-    <div className="build-bar" role="toolbar" aria-label={t('ui.build.toolbar')}>
+    <div
+      className="build-bar"
+      role="toolbar"
+      aria-label={t('ui.build.toolbar')}
+      data-rot={mode.rot}
+    >
       <div className="build-items">
         {FARM_ITEMS.map((item, index) => {
           const locked = stars < item.stars;

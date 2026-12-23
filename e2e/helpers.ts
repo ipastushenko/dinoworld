@@ -180,3 +180,87 @@ export async function measureFps(page: Page, ms = 2000) {
     ms,
   );
 }
+
+interface OpenWorld {
+  height: (x: number, z: number) => number;
+  biome: (x: number, z: number) => string;
+  chunksNear: (p: Vec2, r: number) => { trees: Vec2[]; buildings: Vec2[] }[];
+}
+
+/** A wide, open, gentle meadow with no trees or houses around: a clear view to hunt. */
+export const findOpen = (page: Page, clearance: number) =>
+  page.evaluate((minGap) => {
+    const w = window.__dino?.world as OpenWorld;
+    const gentle = (p: Vec2, h: number) => {
+      for (let dx = -15; dx <= 15; dx += 5)
+        for (let dz = -15; dz <= 15; dz += 5) {
+          const y = w.height(p.x + dx, p.z + dz);
+          if (Math.abs(y - h) >= 3 || y <= 0.5) return false;
+        }
+      return true;
+    };
+    for (let r = 80; r < 1500; r += 15) {
+      for (let a = 0; a < 6.28; a += 0.15) {
+        const p = { x: Math.sin(a) * r, z: Math.cos(a) * r };
+        const h = w.height(p.x, p.z);
+        if (h < 1 || !gentle(p, h)) continue;
+        const clear = w
+          .chunksNear(p, 45)
+          .every(
+            (c) =>
+              c.trees.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > minGap) &&
+              c.buildings.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 40),
+          );
+        if (clear) return p;
+      }
+    }
+    return null;
+  }, clearance);
+
+declare global {
+  interface Window {
+    __pad?: { buttons: number[]; axes: number[] } | null;
+  }
+}
+
+/** A pretend gamepad: the test sets which buttons are down and where the stick points. */
+export async function fakePad(page: Page) {
+  await page.addInitScript(() => {
+    window.__pad = { buttons: [], axes: [0, 0, 0, 0] };
+    const read = () => {
+      const p = window.__pad ?? { buttons: [], axes: [0, 0, 0, 0] };
+      return {
+        id: 'Test pad',
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        timestamp: performance.now(),
+        axes: p.axes,
+        buttons: Array.from({ length: 17 }, (_, b) => {
+          const down = p.buttons.includes(b);
+          return { pressed: down, touched: down, value: down ? 1 : 0 };
+        }),
+      };
+    };
+    // window.__pad = null unplugs the pad.
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => (window.__pad === null ? [] : [read()]),
+    });
+  });
+}
+
+export const setPad = (page: Page, buttons: number[], axes: number[] = [0, 0, 0, 0]) =>
+  page.evaluate(
+    ([b, a]) => {
+      window.__pad = { buttons: [...b], axes: [...a] };
+    },
+    [buttons, axes] as const,
+  );
+
+/** Presses a button and lets it go, slowly enough for a slow test browser to see it. */
+export async function tap(page: Page, button: number) {
+  await setPad(page, [button]);
+  await page.waitForTimeout(1200);
+  await setPad(page, []);
+  await page.waitForTimeout(800);
+}
