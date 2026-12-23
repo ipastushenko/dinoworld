@@ -283,6 +283,7 @@ export const ru: Dict = {
       'На ферме пока пусто. Выйди в лес, подойди к ферме рядом с домом и нажми {@B} — построй загон 🌿.',
     'ui.farm.pen': '{item:emoji} {item} · {n}/{cap} · кормушка {food} {stock}',
     'ui.farm.egg': '💕 скоро яйцо {pct}%',
+    'ui.farm.eggNoRoom': '💕 нет места для малыша',
     'ui.farm.penEmpty': 'Пусто. Поймай динозавра — он сам сюда придёт.',
     'ui.farm.waiting': '🧺 Ждут свой загон',
     'ui.farm.about':
@@ -292,6 +293,8 @@ export const ru: Dict = {
     'ui.farm.fullness': 'Сытость {n}%',
     'ui.farm.riding': '🏇 ты на нём катаешься',
     'ui.farm.homeless': '{home} — построй его на ферме ({@B})',
+    'ui.farm.babyRoom':
+      '🐣 в загоне {item:emoji} нет места — построй ещё один ({@B}). В загоне не больше {n} малышей',
     'ui.farm.job': '{job:emoji} {job}: {job:about} — {status}',
     'ui.need.food': 'голодный — положи еду в кормушку',
     'ui.need.water': 'хочет поилку 💧',

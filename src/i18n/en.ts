@@ -294,6 +294,7 @@ export const EN_TEXT = {
     'The farm is empty so far. Go to the forest, walk up to the farm next to home and press {@B} — build a pen 🌿.',
   'ui.farm.pen': '{item:emoji} {item} · {n}/{cap} · feeder {food} {stock}',
   'ui.farm.egg': '💕 egg soon {pct}%',
+  'ui.farm.eggNoRoom': '💕 no room for a baby',
   'ui.farm.penEmpty': 'Empty. Catch a dinosaur — it will come here by itself.',
   'ui.farm.waiting': '🧺 Waiting for their pen',
   'ui.farm.about':
@@ -303,6 +304,8 @@ export const EN_TEXT = {
   'ui.farm.fullness': 'Fullness {n}%',
   'ui.farm.riding': '🏇 you are riding it',
   'ui.farm.homeless': '{home} — build it on the farm ({@B})',
+  'ui.farm.babyRoom':
+    '🐣 no room in the pen {item:emoji} — build one more ({@B}). A pen takes at most {n} babies',
   'ui.farm.job': '{job:emoji} {job}: {job:about} — {status}',
   'ui.need.food': 'hungry — put food in the feeder',
   'ui.need.water': 'wants a water trough 💧',

@@ -15,7 +15,7 @@ interface LifeGame {
   message: string;
   riding: number | null;
   eggs: { species: string; color: string }[];
-  dinos: { id: number; species: string; pen: number | null; made: number }[];
+  dinos: { id: number; species: string; pen: number | null; made: number; meals: number }[];
   quests: { id: number; kind: string }[];
   farm: {
     stars: number;
@@ -218,6 +218,33 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   await expect(page.locator('.farm-panel')).toContainText('fruit picker');
   await expect(page.locator('.farm-panel')).toContainText('Visitors');
   await shot(page, 'life-08-farm-panel');
+
+  // Babies take at most two places in a pen: a third one waits, and the farm tab says why.
+  const now = await game(page);
+  const babies = [1, 2, 3, 4].map((k) => ({
+    id: 90_000 + k,
+    species: 'longneck',
+    meals: 0,
+    color: 'normal',
+    pen: null,
+    fullness: 1,
+    work: 0,
+    made: 0,
+  }));
+  await give(page, { dinos: [...now.dinos, ...babies] });
+  await dispatch(page, { type: 'leaveCity' });
+  await dispatch(page, { type: 'farmTick', seconds: 1 });
+  await dispatch(page, { type: 'enterCity' });
+  await dispatch(page, { type: 'cityTab', tab: 'farm' });
+  const housed = await game(page);
+  for (const pen of new Set(housed.dinos.map((d) => d.pen))) {
+    if (pen === null) continue;
+    const inside = housed.dinos.filter((d) => d.pen === pen);
+    expect(inside.filter((d) => d.meals < 3).length).toBeLessThanOrEqual(2);
+  }
+  await expect(page.locator('.farm-panel')).toContainText('at most 2 babies');
+  await page.locator('.farm-panel .waiting').scrollIntoViewIfNeeded();
+  await shot(page, 'life-09-baby-waits');
 
   expect(errors).toEqual([]);
 });
