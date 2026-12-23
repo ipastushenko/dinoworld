@@ -1,6 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { findBuilding, openGame, shot, teleport, waitForChunks, type Vec2 } from './helpers';
+import {
+  findBuilding,
+  findOpen,
+  openGame,
+  shot,
+  teleport,
+  waitForChunks,
+  type Vec2,
+} from './helpers';
 
 interface Wild extends Vec2 {
   id: string;
@@ -60,42 +68,6 @@ async function place(
     { id, species, ahead, side, extra, color },
   );
 }
-
-interface OpenWorld {
-  height: (x: number, z: number) => number;
-  biome: (x: number, z: number) => string;
-  chunksNear: (p: Vec2, r: number) => { trees: Vec2[]; buildings: Vec2[] }[];
-}
-
-/** A wide, open, gentle meadow with no trees or houses around: a clear view to hunt. */
-const findOpen = (page: Page, clearance: number) =>
-  page.evaluate((minGap) => {
-    const w = window.__dino?.world as OpenWorld;
-    const gentle = (p: Vec2, h: number) => {
-      for (let dx = -15; dx <= 15; dx += 5)
-        for (let dz = -15; dz <= 15; dz += 5) {
-          const y = w.height(p.x + dx, p.z + dz);
-          if (Math.abs(y - h) >= 3 || y <= 0.5) return false;
-        }
-      return true;
-    };
-    for (let r = 80; r < 1500; r += 15) {
-      for (let a = 0; a < 6.28; a += 0.15) {
-        const p = { x: Math.sin(a) * r, z: Math.cos(a) * r };
-        const h = w.height(p.x, p.z);
-        if (h < 1 || !gentle(p, h)) continue;
-        const clear = w
-          .chunksNear(p, 45)
-          .every(
-            (c) =>
-              c.trees.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > minGap) &&
-              c.buildings.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 40),
-          );
-        if (clear) return p;
-      }
-    }
-    return null;
-  }, clearance);
 
 /** Teleports the hero `back` metres behind a wild dinosaur, looking at it. */
 async function walkUpTo(page: Page, id: string, back: number) {

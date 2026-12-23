@@ -190,8 +190,11 @@ export function HomePage() {
   const world = useMemo(() => createWorld(state.worldSeed), [state.worldSeed]);
   const plot = world.landmarks.farm;
   const inForest = state.screen === 'forest';
-  useBuildKeys(inForest, setBuild);
-  useRideKey(inForest && build === null, dispatch);
+  // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
+  const overlay = state.field !== null || state.poachers.finale;
+  // Their keys stay with them: B and R do nothing behind a cage's lock.
+  useBuildKeys(inForest && !overlay, setBuild);
+  useRideKey(inForest && build === null && !overlay, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
   // The gamepad: walking goes to the 3D world, buttons for building, riding and menus come here.
@@ -203,7 +206,6 @@ export function HomePage() {
   useEffect(() => {
     fieldOpen.current = state.field !== null || state.poachers.finale;
   }, [state.field, state.poachers.finale]);
-  const overlay = state.field !== null || state.poachers.finale;
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {

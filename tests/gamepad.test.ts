@@ -103,4 +103,71 @@ describe('gamepad', () => {
     );
     expect(both).toMatchObject({ forward: 1, turn: -0.4, run: true, fire: true, interact: true });
   });
+
+  it('every button in every mode does exactly what the table says, and nothing else', () => {
+    type Effect = string;
+    /** What a single press shows up as, in short words. */
+    const effects = (mode: PadMode, button: number): Effect[] => {
+      const r = press(mode, [button]);
+      const out: Effect[] = [];
+      for (const [k, v] of Object.entries(r.presses)) if (v) out.push(k);
+      if (r.move.forward !== 0) out.push(r.move.forward > 0 ? 'forward' : 'back');
+      if (r.move.turn !== 0) out.push(r.move.turn > 0 ? 'left' : 'right');
+      if (r.move.run) out.push('run');
+      for (const c of r.commands)
+        out.push(
+          c.type === 'flip'
+            ? `flip${c.step}`
+            : c.type === 'focus'
+              ? `focus-${c.direction}`
+              : c.type,
+        );
+      return out;
+    };
+    const table: Record<PadMode, Partial<Record<number, Effect[]>>> = {
+      walk: {
+        [PAD.A]: ['interact'],
+        [PAD.RT]: ['fire'],
+        [PAD.RB]: ['fire'],
+        [PAD.X]: ['cloud'],
+        [PAD.DOWN]: ['trap'],
+        [PAD.Y]: ['ride'],
+        [PAD.START]: ['build'],
+        [PAD.LT]: ['run'],
+        [PAD.UP]: ['forward'],
+        [PAD.LEFT]: ['left'],
+        [PAD.RIGHT]: ['right'],
+      },
+      build: {
+        [PAD.A]: ['interact'],
+        [PAD.LB]: ['flip-1'],
+        [PAD.RB]: ['flip1'],
+        [PAD.X]: ['rotate'],
+        [PAD.Y]: ['remove'],
+        [PAD.B]: ['closeBuild'],
+        [PAD.START]: ['closeBuild'],
+        [PAD.LT]: ['run'],
+        [PAD.UP]: ['forward'],
+        [PAD.DOWN]: ['back'],
+        [PAD.LEFT]: ['left'],
+        [PAD.RIGHT]: ['right'],
+      },
+      menu: {
+        [PAD.A]: ['click'],
+        [PAD.B]: ['back'],
+        [PAD.BACK]: ['back'],
+        [PAD.UP]: ['focus-up'],
+        [PAD.DOWN]: ['focus-down'],
+        [PAD.LEFT]: ['focus-left'],
+        [PAD.RIGHT]: ['focus-right'],
+      },
+    };
+    for (const mode of ['walk', 'build', 'menu'] as const) {
+      for (let button = 0; button < 17; button++) {
+        expect(effects(mode, button), `${mode}: button ${button}`).toEqual(
+          table[mode][button] ?? [],
+        );
+      }
+    }
+  });
 });

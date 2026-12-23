@@ -1,51 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { openGame, shot, sim } from './helpers';
-
-declare global {
-  interface Window {
-    __pad?: { buttons: number[]; axes: number[] };
-  }
-}
-
-/** A pretend gamepad: the test sets which buttons are down and where the stick points. */
-async function fakePad(page: Page) {
-  await page.addInitScript(() => {
-    window.__pad = { buttons: [], axes: [0, 0, 0, 0] };
-    const read = () => {
-      const p = window.__pad ?? { buttons: [], axes: [0, 0, 0, 0] };
-      return {
-        id: 'Test pad',
-        index: 0,
-        connected: true,
-        mapping: 'standard',
-        timestamp: performance.now(),
-        axes: p.axes,
-        buttons: Array.from({ length: 17 }, (_, b) => {
-          const down = p.buttons.includes(b);
-          return { pressed: down, touched: down, value: down ? 1 : 0 };
-        }),
-      };
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [read()] });
-  });
-}
-
-const setPad = (page: Page, buttons: number[], axes: number[] = [0, 0, 0, 0]) =>
-  page.evaluate(
-    ([b, a]) => {
-      window.__pad = { buttons: b, axes: a };
-    },
-    [buttons, axes] as const,
-  );
-
-/** Presses a button and lets it go, slowly enough for a slow test browser to see it. */
-async function tap(page: Page, button: number) {
-  await setPad(page, [button]);
-  await page.waitForTimeout(1200);
-  await setPad(page, []);
-  await page.waitForTimeout(800);
-}
+import { fakePad, openGame, setPad, shot, sim, tap } from './helpers';
 
 test('gamepad: walk, build mode, the town menu', async ({ page }) => {
   test.setTimeout(300_000);
