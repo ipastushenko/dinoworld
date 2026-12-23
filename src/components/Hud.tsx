@@ -20,11 +20,13 @@ interface HudProps {
   building: boolean;
   /** The farm dinosaur the hero rides. */
   riding: Species | null;
+  /** A poacher is on the way to the farm. */
+  raid: boolean;
   /** A gamepad is plugged in: show its buttons in the help line. */
   pad: boolean;
 }
 
-export function Hud({ hud, stars, building, riding, pad }: HudProps) {
+export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
   const { t, dict } = useText();
   const night = hud.hour < 6 || hud.hour >= 20;
   return (
@@ -41,6 +43,7 @@ export function Hud({ hud, stars, building, riding, pad }: HudProps) {
           {t('ui.hud.courage')} {'❤️'.repeat(hud.courage)}
           {'🤍'.repeat(Math.max(0, COURAGE_MAX - hud.courage))}
         </div>
+        {raid && <div className="raid">{t('ui.hud.raid')}</div>}
         {riding && <div className="riding">{t('ui.hud.riding', { species: riding })}</div>}
         <div className={`heat heat-${hud.heat}`}>
           {t('ui.hud.detector', { heat: t(HEAT_KEY[hud.heat]) })}

@@ -2,12 +2,15 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
+import { FieldPuzzle } from '@/components/FieldPuzzle';
+import { Finale } from '@/components/Finale';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
 import { LangSwitch } from '@/components/LangSwitch';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
+import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
 import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
 import { FARM_ITEMS } from '@/game/farm/catalog';
@@ -50,9 +53,17 @@ function actionFor(event: SimEvent): GameAction {
     case 'food':
       return { type: 'pickupFood', kind: event.kind };
     case 'enter':
-      return event.place === 'home' ? { type: 'enterCity' } : note('msg.dark.locked');
+      return { type: 'enterCity' };
     case 'camp':
-      return note('msg.camp');
+      return { type: 'campVisit', camp: event.id, guards: event.guards };
+    case 'crateLocked':
+      return { type: 'crateLocked', id: event.id };
+    case 'nightfall':
+      return { type: 'nightfall' };
+    case 'raidStopped':
+      return { type: 'raidStopped', id: event.id };
+    case 'raidArrived':
+      return { type: 'raidArrived', id: event.id };
     case 'glowAppeared':
       return note('msg.glow.appeared');
     case 'glowMissed':
@@ -188,7 +199,12 @@ export function HomePage() {
   useEffect(() => {
     puzzleOpen.current = state.puzzle !== null;
   }, [state.puzzle]);
-  const padMode: PadMode = !inForest ? 'menu' : build ? 'build' : 'walk';
+  const fieldOpen = useRef(false);
+  useEffect(() => {
+    fieldOpen.current = state.field !== null || state.poachers.finale;
+  }, [state.field, state.poachers.finale]);
+  const overlay = state.field !== null || state.poachers.finale;
+  const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
       switch (c.type) {
@@ -217,7 +233,13 @@ export function HomePage() {
           clickFocused();
           break;
         case 'back':
-          dispatch(puzzleOpen.current ? { type: 'closePuzzle' } : { type: 'leaveCity' });
+          dispatch(
+            fieldOpen.current
+              ? { type: 'closeField' }
+              : puzzleOpen.current
+                ? { type: 'closePuzzle' }
+                : { type: 'leaveCity' },
+          );
           break;
       }
     },
@@ -264,6 +286,11 @@ export function HomePage() {
     const dinos = JSON.parse(dinoJson) as FarmDinoInfo[];
     return { buildings, eggs, dinos, riding: dinos.find((d) => d.id === ridingId) ?? null };
   }, [buildings, eggs, dinoJson, ridingId]);
+  const campJson = JSON.stringify({
+    camps: state.poachers.camps,
+    won: state.poachers.won,
+  });
+  const campScene = useMemo(() => JSON.parse(campJson) as CampScene, [campJson]);
   const onEvents = useCallback(
     (events: SimEvent[]) => {
       for (const e of events) dispatch(actionFor(e));
@@ -287,10 +314,11 @@ export function HomePage() {
         simRef={simRef}
         initialSim={initialSim}
         getGear={getGear}
-        active={inForest}
+        active={inForest && !overlay}
         onEvents={onEvents}
         onHud={setHud}
         farm={farmScene}
+        camps={campScene}
         farmRef={farmRef}
         build={inForest ? build : null}
         onBuildPress={onBuildPress}
@@ -318,6 +346,7 @@ export function HomePage() {
             stars={state.farm.stars}
             building={build !== null}
             riding={riding?.species ?? null}
+            raid={state.poachers.raid !== null}
             pad={pad.connected}
           />
           {build && (
@@ -333,6 +362,26 @@ export function HomePage() {
           )}
           <Navigator key={state.worldSeed} world={world} simRef={simRef} />
         </>
+      )}
+
+      {inForest && state.field && (
+        <FieldPuzzle
+          field={state.field}
+          onMove={(index) => {
+            dispatch({ type: 'fieldMove', index });
+          }}
+          onClose={() => {
+            dispatch({ type: 'closeField' });
+          }}
+        />
+      )}
+      {state.poachers.finale && !state.field && (
+        <Finale
+          state={state}
+          onClose={() => {
+            dispatch({ type: 'closeFinale' });
+          }}
+        />
       )}
 
       {!inForest && (

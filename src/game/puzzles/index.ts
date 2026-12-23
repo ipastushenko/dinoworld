@@ -1,3 +1,4 @@
+import { newLockPuzzle, pressLock, type LockPuzzle } from '@/game/puzzles/lock';
 import { flipCard, isPairsSolved, newPairs, type PairsPuzzle } from '@/game/puzzles/pairs';
 import { isSlideSolved, newSlide, slideTile, type SlidePuzzle } from '@/game/puzzles/slide';
 import {
@@ -6,11 +7,12 @@ import {
   pressVolcano,
   type VolcanoPuzzle,
 } from '@/game/puzzles/volcano';
+import { isWiresSolved, newWires, pressWire, type WiresPuzzle } from '@/game/puzzles/wires';
 import type { Rng } from '@/game/rng';
 
-export type PuzzleKind = 'slide' | 'pairs' | 'volcano';
+export type PuzzleKind = 'slide' | 'pairs' | 'volcano' | 'wires' | 'lock';
 export type Difficulty = 'easy' | 'hard';
-export type PuzzleBoard = SlidePuzzle | PairsPuzzle | VolcanoPuzzle;
+export type PuzzleBoard = SlidePuzzle | PairsPuzzle | VolcanoPuzzle | WiresPuzzle | LockPuzzle;
 
 export interface ActivePuzzle {
   difficulty: Difficulty;
@@ -23,6 +25,8 @@ export const PUZZLE_INFO: Record<PuzzleKind, { emoji: string }> = {
   slide: { emoji: '🔢' },
   pairs: { emoji: '🃏' },
   volcano: { emoji: '🌋' },
+  wires: { emoji: '🔌' },
+  lock: { emoji: '🔒' },
 };
 
 /** Up to this many moves earns a bonus. */
@@ -30,6 +34,8 @@ const GOOD_MOVES: Record<PuzzleKind, Record<Difficulty, number>> = {
   slide: { easy: 40, hard: 120 },
   pairs: { easy: 9, hard: 16 },
   volcano: { easy: 5, hard: 9 },
+  wires: { easy: 14, hard: 30 },
+  lock: { easy: 5, hard: 7 },
 };
 
 export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): ActivePuzzle {
@@ -37,7 +43,9 @@ export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): A
   let board: PuzzleBoard;
   if (kind === 'slide') board = newSlide(hard ? 4 : 3, rng);
   else if (kind === 'pairs') board = newPairs(hard ? 10 : 6, rng);
-  else board = newVolcano(hard ? 4 : 3, hard ? 6 : 3, rng);
+  else if (kind === 'volcano') board = newVolcano(hard ? 4 : 3, hard ? 6 : 3, rng);
+  else if (kind === 'wires') board = newWires(hard ? 5 : 4, rng);
+  else board = newLockPuzzle(rng, hard ? 4 : 3);
   return { difficulty, board, moves: 0, solved: false };
 }
 
@@ -49,7 +57,12 @@ export function puzzleMove(active: ActivePuzzle, index: number): ActivePuzzle {
   let counts = true;
   if (board.kind === 'slide') next = slideTile(board, index);
   else if (board.kind === 'volcano') next = pressVolcano(board, index);
-  else {
+  else if (board.kind === 'wires') next = pressWire(board, index);
+  else if (board.kind === 'lock') {
+    const pressed = pressLock(board, index);
+    next = pressed?.puzzle ?? null;
+    counts = pressed?.tried ?? false;
+  } else {
     const flipped = flipCard(board, index);
     next = flipped?.puzzle ?? null;
     counts = flipped?.turn ?? false;
@@ -66,6 +79,8 @@ export function puzzleMove(active: ActivePuzzle, index: number): ActivePuzzle {
 export function isBoardSolved(board: PuzzleBoard): boolean {
   if (board.kind === 'slide') return isSlideSolved(board);
   if (board.kind === 'pairs') return isPairsSolved(board);
+  if (board.kind === 'wires') return isWiresSolved(board);
+  if (board.kind === 'lock') return board.lock.open;
   return isVolcanoSolved(board);
 }
 

@@ -5,6 +5,7 @@ import { SAFE_RADIUS, type DinoSpot } from '@/game/world3d/chunk';
 import { dist } from '@/game/world3d/geometry';
 import {
   aimTarget,
+  campCenter,
   CLOUD_DARTS,
   COURAGE_MAX,
   createHunt,
@@ -20,6 +21,7 @@ import {
   type HuntInput,
   type HuntState,
   type WildDino,
+  NO_POACH,
 } from '@/game/world3d/hunt';
 import { createSim, nearestInteraction, NO_INPUT, stepSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
@@ -33,6 +35,7 @@ const GEAR: Gear = {
   nets: 2,
   upgrades: { range: false, cloud: true, net: true },
   mount: null,
+  poach: NO_POACH,
 };
 const NONE: HuntInput = { fire: false, cloud: false, trap: false };
 
@@ -250,17 +253,23 @@ describe('catching through the simulation', () => {
     expect(r.sim.hunt.caught[d.id]).toBeGreaterThan(r.sim.time);
   });
 
-  it('a golden crate opens once', () => {
+  it('a golden crate opens once, after its power is fixed', () => {
     const chunk = chunksAround(world, 8).find((c) => c.boxes.some((b) => b.gold))!;
     const crate = chunk.boxes.find((b) => b.gold)!;
     const b = chunk.buildings.find((x) => crate.id.startsWith(`${x.id}/`))!;
     const sim = createSim(world);
     const at = { ...sim, hero: { ...sim.hero, x: crate.x, z: crate.z + 0.3 * -b.doorSide } };
-    const r = stepSim(world, at, { ...NO_INPUT, interact: true }, 0.05, rng);
+    const press = { ...NO_INPUT, interact: true };
+    // No power: the safe asks for the "Fix the power" puzzle and stays shut.
+    const shut = stepSim(world, at, press, 0.05, rng);
+    expect(shut.events).toContainEqual({ type: 'crateLocked', id: crate.id });
+    expect(shut.events).not.toContainEqual({ type: 'goldCrate' });
+    const gear = { ...GEAR, poach: { ...NO_POACH, powered: { [crate.id]: true as const } } };
+    const r = stepSim(world, at, press, 0.05, rng, gear);
     expect(r.events).toContainEqual({ type: 'goldCrate' });
     // Once open, it is just a decoration: no prompt, nothing more inside.
     expect(nearestInteraction(world, r.sim)).toBeNull();
-    expect(stepSim(world, r.sim, { ...NO_INPUT, interact: true }, 0.05, rng).events).toEqual([]);
+    expect(stepSim(world, r.sim, press, 0.05, rng, gear).events).toEqual([]);
   });
 });
 
@@ -285,4 +294,60 @@ it('sleepiness wears off a point at a time, counted from the last dart', () => {
   expect(once.sleepiness).toBe(1);
   expect(step(once, 120).sleepiness).toBe(1);
   expect(step(once, 130.1).sleepiness).toBe(0);
+});
+
+describe('poachers in the forest', () => {
+  const camp = campCenter(world, 1);
+  const guarded = { ...NO_POACH, guarded: [1] };
+
+  it('guards with collars stand at a camp that is not freed yet', () => {
+    const h = syncWild(world, createHunt(), camp, 0, rng, guarded);
+    const guards = h.wild.filter((d) => d.guard === 1);
+    expect(guards.map((d) => d.id)).toEqual(['guard/1/0', 'guard/1/1']);
+    expect(guards.every((d) => dist(d, camp) < 8)).toBe(true);
+    // No guards once the camp is freed: awake ones leave, a sleeping one can still be caught.
+    const asleep = {
+      ...h,
+      wild: h.wild.map((d) => (d.id === 'guard/1/0' ? { ...d, mode: 'sleep' as const } : d)),
+    };
+    const freed = syncWild(world, asleep, camp, 1, rng, NO_POACH);
+    expect(freed.wild.filter((d) => d.guard === 1).map((d) => d.id)).toEqual(['guard/1/0']);
+    expect(
+      syncWild(world, createHunt(), camp, 0, rng, NO_POACH).wild.some((d) => d.guard !== undefined),
+    ).toBe(false);
+  });
+
+  it('a raid sends one predator to the farm gate, however far the hero is', () => {
+    const raid = { id: 40, species: 'raptor' as const, camp: 0 };
+    const poach = { ...NO_POACH, raid };
+    const h = syncWild(world, createHunt(), spot, 0, rng, poach);
+    const raider = h.wild.find((d) => d.raid === 40);
+    expect(raider?.mode).toBe('raid');
+    expect(h.raidSeen).toBe(40);
+    // Not twice, and it stays even when the hero is far away.
+    const again = syncWild(world, h, { x: spot.x + 900, z: spot.z }, 1, rng, poach);
+    expect(again.wild.filter((d) => d.raid === 40)).toHaveLength(1);
+  });
+
+  it('reaching the gate is an arrival; a sleeping raider stops the raid', () => {
+    const gate = world.landmarks.farm.entrance;
+    const base = {
+      ...dino('raptor', gate.x + 1, gate.z),
+      mode: 'raid' as const,
+      home: gate,
+      raid: 7,
+    };
+    const far = { x: gate.x + 50, z: gate.z + 50, angle: 0, running: false };
+    const step = (d: WildDino) =>
+      stepHunt(world, { ...createHunt(), wild: [d] }, far, home, NONE, GEAR, 0, 0.05, rng);
+    const arrived = step(base);
+    expect(arrived.events).toContainEqual({ type: 'raidArrived', id: 7 });
+    expect(arrived.hunt.wild).toHaveLength(0);
+    const away = { ...base, x: gate.x + 40 };
+    const slept = step({ ...away, mode: 'sleep', until: 999 });
+    expect(slept.events).toContainEqual({ type: 'raidStopped', id: 7 });
+    expect(slept.hunt.wild[0]?.raid).toBeUndefined();
+    expect(slept.hunt.wild[0]?.leaving).toBe(true);
+    expect(step(away).events).toEqual([]);
+  });
 });

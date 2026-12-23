@@ -20,7 +20,7 @@ docker compose run --rm e2e
 The tests open the game with `?hq` so the screenshots show the best graphics. Normally the game
 switches itself to simpler graphics if the first seconds are not smooth; `?lite` starts with them.
 
-The game is saved in `localStorage` (`dinoworld:save:v7`; v4–v6 saves from older versions are moved over); the "New game" button starts over.
+The game is saved in `localStorage` (`dinoworld:save:v8`; v4–v7 saves from older versions are moved over); the "New game" button starts over.
 
 ## Languages
 
@@ -40,6 +40,11 @@ dinosaur home), F for the sleep cloud and T for a net trap (both come from golde
 B opens build mode on the farm next to home: 1…0 pick a building, Z/C flip through the list, Q turns
 it, E builds, X picks "remove" (everything comes back), B or Esc closes it.
 
+Poachers' camps have collared guard predators: put them to sleep with darts, then E at the cage
+opens a code lock; solve it and the captives go to the farm. Golden crates sit in safes without
+power: E opens "Fix the power" (turn the wires from the battery to the door). Nobody shoots at
+people: poachers only run away.
+
 R climbs on a grown-up raptor (fast) or longneck (high, walks through water) from the farm, and
 off again. Wild predators leave a rider alone.
 
@@ -52,6 +57,9 @@ off again. Wild predators leave a rider alone.
 - `src/game/farm/`: the farm: catalogue of buildings, the 2 m grid and placement rules, pens,
   feeding, happiness, gardens, ponds, the incubator and farm stars; `jobs.ts` (what happy grown-ups
   bring), breeding, visitors and the ticket booth in `farm.ts`, the visitors' walk in `visitors.ts`
+- `src/game/poachers.ts`: the camps and their captives, freeing a camp, the safes' power, night
+  raids on the farm and its guards (🗼 tower, ankylosaurus, T-rex), the Dark Town and the finale
+- `src/game/puzzles/`: the puzzles (slide, pairs, volcanoes, the "Fix the power" wires, the code lock)
 - `src/game/quests.ts`: the quest board in town (counted from what the player does)
 - `src/i18n/`: the dictionaries, the message formatter (names, word forms, key hints) and the
   chosen language

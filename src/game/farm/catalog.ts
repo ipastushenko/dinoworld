@@ -13,7 +13,8 @@ export type FarmKind =
   | 'lantern'
   | 'fountain'
   | 'path'
-  | 'kassa';
+  | 'kassa'
+  | 'tower';
 
 export interface Cost {
   coins: number;
@@ -183,6 +184,17 @@ export const FARM_ITEMS: FarmItem[] = [
     solid: true,
     inPen: false,
     beauty: 2,
+  },
+  {
+    kind: 'tower',
+    emoji: '🗼',
+    w: 2,
+    d: 2,
+    cost: cost(20, 12, 6),
+    stars: 3,
+    solid: true,
+    inPen: false,
+    beauty: 0,
   },
 ];
 

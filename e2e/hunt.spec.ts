@@ -225,6 +225,20 @@ test('hunting: darts, sleep, catching, rare colours, crates, cloud, net, courage
   await waitForChunks(page);
   await page.waitForTimeout(1500);
   await shot(page, 'hunt-08-gold-crate');
+  // Its power is off: E opens "Fix the power" (solved in the poachers test); here we
+  // switch the power on by hand and press E again.
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.field-puzzle')).toBeVisible();
+  await page.getByRole('button', { name: /Walk away/ }).click();
+  await page.evaluate(
+    (id) => {
+      const d = window.__dino;
+      const s = (d?.state as () => { poachers: object })();
+      (d?.give as (p: object) => void)({ poachers: { ...s.poachers, powered: { [id]: true } } });
+    },
+    (crate as unknown as { id: string }).id,
+  );
+  await page.locator('.world-canvas canvas').click();
   await page.keyboard.press('KeyE');
   await page.waitForFunction(
     () => (window.__dino?.state as () => HuntGame)().upgrades.range,

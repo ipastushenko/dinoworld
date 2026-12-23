@@ -1,5 +1,6 @@
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
+import type { FieldPuzzle, Poachers } from '@/game/poachers';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
 import type { Msg } from '@/i18n/msg';
@@ -54,6 +55,8 @@ export interface Tally {
   hatched: number;
   built: Partial<Record<FarmKind, number>>;
   puzzles: number;
+  /** Poachers' camps freed. */
+  freed: number;
 }
 
 export interface Upgrades {
@@ -95,6 +98,9 @@ export interface GameState {
   riding: number | null;
   cityTab: CityTab;
   puzzle: ActivePuzzle | null;
+  poachers: Poachers;
+  /** A lock or a power puzzle out in the world (the forest waits while it is open). */
+  field: FieldPuzzle | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;

@@ -16,7 +16,16 @@ import type { World } from '@/game/world3d/world';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
 import { frameState } from './frameState';
+import { PoacherBody } from './Places';
 import { sleepTexture, sparkleTexture, zzzTexture } from './sprites';
+
+/** What the scene needs to draw a wild dinosaur. */
+export type WildView = Pick<WildDino, 'id' | 'species' | 'color' | 'baby'> & {
+  /** A poachers' predator (guard or raider) in a red harness. */
+  collar: boolean;
+  /** A poacher leads it on a raid. */
+  leash: boolean;
+};
 
 /** Plays the animation of one dinosaur from its state in the simulation. */
 function animate(
@@ -81,7 +90,7 @@ function DinoView({
   world,
   simRef,
 }: {
-  dino: Pick<WildDino, 'id' | 'species' | 'color' | 'baby'>;
+  dino: WildView;
   world: World;
   simRef: RefObject<SimState | null>;
 }) {
@@ -136,6 +145,19 @@ function DinoView({
       <sprite ref={dots} position={[0, top + 0.35, 0]} scale={[1, 0.5, 1]} visible={false}>
         <spriteMaterial transparent depthWrite={false} depthTest={false} />
       </sprite>
+      {dino.collar && (
+        // The poachers' trained predators wear a red harness.
+        <mesh position={[0, geometry.top * sizeOf(dino) * 0.62, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.42 * sizeOf(dino), 0.07 * Math.max(1, sizeOf(dino)), 6, 16]} />
+          <meshStandardMaterial color="#d32f2f" emissive="#5a0000" />
+        </mesh>
+      )}
+      {dino.leash && (
+        // The poacher walks behind, holding the leash.
+        <group position={[0.6, 0, -1.6 - sizeOf(dino)]}>
+          <PoacherBody />
+        </group>
+      )}
       {dino.color !== 'normal' && (
         <sprite position={[0, top + 0.95, 0]} scale={[0.6, 0.3, 1]}>
           <spriteMaterial map={sparkleTexture()} transparent depthWrite={false} />
@@ -269,7 +291,7 @@ export function WildDinos({
 }: {
   world: World;
   simRef: RefObject<SimState | null>;
-  wild: Pick<WildDino, 'id' | 'species' | 'color' | 'baby'>[];
+  wild: WildView[];
   traps: Trap[];
 }) {
   return (

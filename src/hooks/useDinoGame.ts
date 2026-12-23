@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
+import { guardedCamps } from '@/game/poachers';
 import { clearSave, loadSave, writeSave } from '@/game/save';
 import type { GameState } from '@/game/types';
 import type { Gear } from '@/game/world3d/hunt';
@@ -91,7 +92,13 @@ export function useDinoGame() {
   /** What the hero carries right now, for the 3D loop (darts, nets, upgrades). */
   const getGear = useCallback((): Gear => {
     const s = stateRef.current;
-    return { darts: s.darts, nets: s.nets, upgrades: s.upgrades, mount: mountOf(s) };
+    return {
+      darts: s.darts,
+      nets: s.nets,
+      upgrades: s.upgrades,
+      mount: mountOf(s),
+      poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
+    };
   }, []);
 
   const restart = useCallback(() => {

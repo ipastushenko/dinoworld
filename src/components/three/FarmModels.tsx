@@ -352,6 +352,43 @@ function Path({ mat }: { mat?: Material | undefined }) {
   );
 }
 
+/** The watchtower: four tall legs, a lookout with a bell and a lamp under a roof. */
+function Tower({ mat }: { mat?: Material | undefined }) {
+  const legs: [number, number][] = [
+    [-0.75, -0.75],
+    [0.75, -0.75],
+    [-0.75, 0.75],
+    [0.75, 0.75],
+  ];
+  return (
+    <group>
+      {legs.map(([x, z]) => (
+        <Box key={`${x}${z}`} p={[x, 2.2, z]} s={[0.22, 4.4, 0.22]} m={mat ?? FM.wood} />
+      ))}
+      <Box p={[0, 1.6, 0.76]} s={[1.6, 0.12, 0.08]} m={mat ?? FM.wood} />
+      <Box p={[0, 4.45, 0]} s={[2.1, 0.16, 2.1]} m={mat ?? FM.wood} />
+      {[-1, 1].map((side) => (
+        <Box key={side} p={[side * 1, 4.85, 0]} s={[0.08, 0.6, 2.1]} m={mat ?? FM.wood} />
+      ))}
+      <Box p={[0, 4.85, -1]} s={[2.1, 0.6, 0.08]} m={mat ?? FM.wood} />
+      <mesh
+        position={[0, 6.1, 0]}
+        rotation={[0, Math.PI / 4, 0]}
+        material={mat ?? FM.roofRed}
+        castShadow
+      >
+        <coneGeometry args={[1.8, 1.1, 4]} />
+      </mesh>
+      <mesh position={[0, 5.3, 0]} material={mat ?? FM.glow}>
+        <sphereGeometry args={[0.22, 10, 8]} />
+      </mesh>
+      <mesh position={[0.55, 5.15, 0.55]} material={mat ?? FM.stone}>
+        <coneGeometry args={[0.2, 0.32, 10, 1, true]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** The ticket booth: a little striped house with a window; coins wait in it. */
 function Kassa({ stock, mat }: { stock: number; mat?: Material | undefined }) {
   const kassaSign = useText().t('ui.kassa');
@@ -440,5 +477,7 @@ export function FarmModel({
       return <Path mat={mat} />;
     case 'kassa':
       return <Kassa stock={stock} mat={mat} />;
+    case 'tower':
+      return <Tower mat={mat} />;
   }
 }

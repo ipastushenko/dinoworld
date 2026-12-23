@@ -1,3 +1,4 @@
+import { CAMP_GUARDS } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import { dartsToSleep, SPECIES } from '@/game/species';
 import type { DinoColor, Species, Upgrades } from '@/game/types';
@@ -36,7 +37,13 @@ export const CLOUD_SECONDS = 2.5;
 export const NET_RADIUS = 1.4;
 export const FLY_HEIGHT = 3.2;
 
-export type DinoMode = 'wander' | 'idle' | 'flee' | 'chase' | 'retreat' | 'sleep';
+export type DinoMode = 'wander' | 'idle' | 'flee' | 'chase' | 'retreat' | 'sleep' | 'raid';
+
+/** A raid starts this far from the farm, on the side of its camp. */
+export const RAID_START = 70;
+export const RAID_SPEED = 3.2;
+/** Guards stay near their camp. */
+export const GUARD_RADIUS = 25;
 
 export interface WildDino extends Vec2 {
   /** Same as the id of its spot. */
@@ -57,6 +64,12 @@ export interface WildDino extends Vec2 {
   /** Caught in a net trap while it sleeps. */
   netted: boolean;
   home: Vec2;
+  /** A poachers' trained predator guarding camp number `guard`. */
+  guard?: number;
+  /** A poacher's predator on its way to the farm (raid id); `home` is the farm gate. */
+  raid?: number;
+  /** A stopped raider: it runs off for good when it wakes up. */
+  leaving?: boolean;
 }
 
 export interface Shot extends Vec2 {
@@ -90,6 +103,8 @@ export interface HuntState {
   nextShotId: number;
   /** Golden crates that were opened (once each). */
   gold: Record<string, true>;
+  /** The last raid that has set off (so it comes only once). */
+  raidSeen: number;
 }
 
 /** What the hero carries; read from the game state every frame. */
@@ -101,13 +116,26 @@ export interface Gear {
   upgrades: Upgrades;
   /** The farm dinosaur the hero rides: wild predators leave a rider alone. */
   mount: Mount | null;
+  poach: PoachGear;
 }
+
+/** What the forest needs to know about the poachers. */
+export interface PoachGear {
+  /** Camps whose guards are out. */
+  guarded: readonly number[];
+  raid: { id: number; species: Species; camp: number } | null;
+  /** Golden crates whose power was fixed. */
+  powered: Readonly<Record<string, true>>;
+}
+
+export const NO_POACH: PoachGear = { guarded: [], raid: null, powered: {} };
 
 export const NO_GEAR: Gear = {
   darts: 0,
   nets: 0,
   upgrades: { range: false, cloud: false, net: false },
   mount: null,
+  poach: NO_POACH,
 };
 
 export type HuntEvent =
@@ -122,7 +150,9 @@ export type HuntEvent =
   | { type: 'trapPlaced' }
   | { type: 'trapSprung'; species: Species }
   | { type: 'needUpgrade'; upgrade: keyof Upgrades }
-  | { type: 'noNets' };
+  | { type: 'noNets' }
+  | { type: 'raidStopped'; id: number }
+  | { type: 'raidArrived'; id: number };
 
 export const createHunt = (): HuntState => ({
   wild: [],
@@ -135,7 +165,62 @@ export const createHunt = (): HuntState => ({
   reloadAt: 0,
   nextShotId: 1,
   gold: {},
+  raidSeen: 0,
 });
+
+/** Where the guards of a camp stand: the camp itself, or outside the Dark Town gate. */
+export function campCenter(world: World, camp: number): Vec2 {
+  const c = world.landmarks.camps[camp];
+  if (c) return { x: c.x, z: c.z };
+  const { gate } = world.landmarks.dark;
+  return { x: gate.x - 9, z: gate.z };
+}
+
+function guardDino(
+  world: World,
+  camp: number,
+  i: number,
+  species: Species,
+  time: number,
+  rng: Rng,
+): WildDino {
+  const center = campCenter(world, camp);
+  const a = i * 2.1 + camp;
+  const at = { x: center.x + Math.sin(a) * 6, z: center.z + Math.cos(a) * 6 };
+  return {
+    ...spawnDino(
+      { id: `guard/${camp}/${i}`, species, color: 'normal', baby: false, ...at },
+      time,
+      rng,
+    ),
+    guard: camp,
+  };
+}
+
+function raider(
+  world: World,
+  raid: NonNullable<PoachGear['raid']>,
+  time: number,
+  rng: Rng,
+): WildDino {
+  const gate = world.landmarks.farm.entrance;
+  const from = campCenter(world, raid.camp);
+  const len = Math.hypot(from.x - gate.x, from.z - gate.z) || 1;
+  const at = {
+    x: gate.x + ((from.x - gate.x) / len) * RAID_START,
+    z: gate.z + ((from.z - gate.z) / len) * RAID_START,
+  };
+  return {
+    ...spawnDino(
+      { id: `raid/${raid.id}`, species: raid.species, color: 'normal', baby: false, ...at },
+      time,
+      rng,
+    ),
+    mode: 'raid',
+    home: gate,
+    raid: raid.id,
+  };
+}
 
 export const sizeOf = (d: Pick<WildDino, 'species' | 'baby'>) =>
   SPECIES[d.species].size * (d.baby ? 0.5 : 1);
@@ -175,10 +260,30 @@ export function syncWild(
   hero: Vec2,
   time: number,
   rng: Rng,
+  poach: PoachGear = NO_POACH,
 ): HuntState {
-  const kept = hunt.wild.filter((d) => dist(d, hero) < DESPAWN_RADIUS);
+  const kept = hunt.wild.filter(
+    (d) =>
+      d.raid !== undefined ||
+      (dist(d, hero) < DESPAWN_RADIUS &&
+        // Guards of a freed camp go away with their poachers (sleeping ones can still be caught).
+        (d.guard === undefined || d.mode === 'sleep' || poach.guarded.includes(d.guard))),
+  );
   const have = new Set(kept.map((d) => d.id));
   const added: WildDino[] = [];
+  for (const camp of poach.guarded) {
+    if (dist(campCenter(world, camp), hero) > SPAWN_RADIUS) continue;
+    (CAMP_GUARDS[camp] ?? []).forEach((species, i) => {
+      const id = `guard/${camp}/${i}`;
+      if (have.has(id) || (hunt.caught[id] ?? 0) > time) return;
+      added.push(guardDino(world, camp, i, species, time, rng));
+    });
+  }
+  let raidSeen = hunt.raidSeen;
+  if (poach.raid && poach.raid.id > raidSeen) {
+    added.push(raider(world, poach.raid, time, rng));
+    raidSeen = poach.raid.id;
+  }
   for (const chunk of world.chunksNear(hero, SPAWN_RADIUS)) {
     for (const spot of chunk.dinoSpots) {
       if (have.has(spot.id) || (hunt.caught[spot.id] ?? 0) > time) continue;
@@ -187,7 +292,7 @@ export function syncWild(
     }
   }
   if (added.length === 0 && kept.length === hunt.wild.length) return hunt;
-  return { ...hunt, wild: [...kept, ...added] };
+  return { ...hunt, wild: [...kept, ...added], raidSeen };
 }
 
 /** The dinosaur auto-aim would shoot at: awake, in range and in front of the hero. */
@@ -219,7 +324,8 @@ function moveDino(world: World, d: WildDino, angle: number, speed: number, dt: n
   const to = { x: d.x + Math.sin(angle) * speed * dt, z: d.z + Math.cos(angle) * speed * dt };
   if (!flies) {
     const h = world.height(to.x, to.z);
-    const swims = d.species === 'spino';
+    // Spinosaurs swim; a poacher leads his predator across streams.
+    const swims = d.species === 'spino' || d.raid !== undefined;
     if (h < WATER_LEVEL - 0.3 && !swims) return { ...d, angle, speed: 0, nextThink: 0 };
   }
   let p = to;
@@ -276,6 +382,15 @@ function stepDino(
   const drowsy = 1 - (0.6 * d.sleepiness) / needOf(d);
   const run = info.runSpeed * (d.baby ? 0.8 : 1) * drowsy;
   const toHero = dist(d, hero);
+
+  if (d.mode === 'raid') {
+    // A poacher leads his predator to the farm; it does not stop for the hero.
+    const drowsy = 1 - (0.6 * d.sleepiness) / needOf(d);
+    return {
+      dino: moveDino(world, d, headingTo(d, d.home), RAID_SPEED * drowsy, dt),
+      scared: false,
+    };
+  }
 
   if (d.mode === 'sleep') {
     if (time < d.until) return { dino: { ...d, speed: 0 }, scared: false };
@@ -336,8 +451,8 @@ export function addSleepiness(d: WildDino, amount: number, time: number): WildDi
   const sleepiness = d.sleepiness + amount;
   if (sleepiness >= needOf(d))
     return { ...d, sleepiness: needOf(d), mode: 'sleep', until: time + SLEEP_SECONDS, speed: 0 };
-  // A hit makes herbivores run away and predators come for the hero.
-  const mode = SPECIES[d.species].predator ? 'chase' : 'flee';
+  // A hit makes herbivores run away and predators come for the hero (a raider keeps going).
+  const mode = d.mode === 'raid' ? 'raid' : SPECIES[d.species].predator ? 'chase' : 'flee';
   return { ...d, sleepiness, mode, drowsyAt: time };
 }
 
@@ -500,6 +615,20 @@ export function stepHunt(
     h = { ...h, wild, traps };
   }
 
+  // A raider put to sleep: the raid is over, the poacher runs off.
+  if (h.wild.some((d) => d.raid !== undefined && d.mode === 'sleep')) {
+    h = {
+      ...h,
+      wild: h.wild.map((d) => {
+        if (d.raid === undefined || d.mode !== 'sleep') return d;
+        events.push({ type: 'raidStopped', id: d.raid });
+        const left: WildDino = { ...d, leaving: true };
+        delete left.raid;
+        return left;
+      }),
+    };
+  }
+
   // Wild dinosaurs.
   let courage = h.courage;
   let courageAt = h.courageAt;
@@ -524,7 +653,15 @@ export function stepHunt(
   } else if (courage >= COURAGE_MAX) {
     courageAt = time + COURAGE_REGEN_SECONDS;
   }
-  h = { ...h, wild, courage, courageAt };
+  // A raider at the farm gate; a stopped raider that woke up runs off for good.
+  const staying = wild.filter((d) => {
+    if (d.raid !== undefined && d.mode === 'raid' && dist(d, d.home) < 3) {
+      events.push({ type: 'raidArrived', id: d.raid });
+      return false;
+    }
+    return !(d.leaving && d.mode !== 'sleep');
+  });
+  h = { ...h, wild: staying, courage, courageAt };
 
   return { hunt: h, hero: heroAt, events };
 }

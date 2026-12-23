@@ -40,6 +40,7 @@ function markers(world: World, sim: SimState): Marker[] {
     ...camps.map((c) => ({ at: c, icon: '⛺' })),
   ];
   if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
+  for (const d of sim.hunt.wild) if (d.raid !== undefined) list.push({ at: d, icon: '🦹' });
   return list;
 }
 
