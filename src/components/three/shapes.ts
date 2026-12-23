@@ -3,9 +3,10 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
+  BufferGeometry,
   IcosahedronGeometry,
+  MeshLambertMaterial,
   MeshStandardMaterial,
-  type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -108,6 +109,34 @@ export const GRASS = (() => {
   }
   return shadeByHeight(merged(blades), 0, 0.7, 0.45);
 })();
+
+/**
+ * A cheap tuft for far away: five flat blades (one triangle each) instead of three cones.
+ * The normals point up, so the tuft is lit like the ground under it.
+ */
+export const GRASS_FAR = (() => {
+  const blades = 5;
+  const pos: number[] = [];
+  for (let i = 0; i < blades; i++) {
+    const a = (i / blades) * Math.PI * 2;
+    const lean = 0.12;
+    const w = 0.07;
+    const h = 0.5 + (i % 3) * 0.08;
+    const cx = Math.cos(a);
+    const sz = Math.sin(a);
+    // Base across the blade's direction, tip leaning outwards.
+    pos.push(-sz * w, 0, cx * w, sz * w, 0, -cx * w, cx * lean, h, sz * lean);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  const up = new Float32Array(pos.length);
+  for (let i = 1; i < up.length; i += 3) up[i] = 1;
+  g.setAttribute('normal', new BufferAttribute(up, 3));
+  return shadeByHeight(g, 0, 0.6, 0.5);
+})();
+
+/** Far grass: no wind (too far to see it) and a cheaper light model. */
+export const grassFarMaterial = new MeshLambertMaterial({ vertexColors: true, side: 2 });
 
 export const trunkMaterial = new MeshStandardMaterial({ roughness: 1 });
 trunkMaterial.onBeforeCompile = applySeeThrough;
