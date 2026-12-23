@@ -208,6 +208,8 @@ export const isPen = (kind: FarmKind) => kind === 'penPlants' || kind === 'penMe
 export const penFor = (diet: Diet): FarmKind => (diet === 'plants' ? 'penPlants' : 'penMeat');
 
 export const PEN_CAPACITY = 3;
+/** Babies in one pen at most: the last place is kept for a grown-up. */
+export const BABIES_PER_PEN = 2;
 
 export function costText(c: Cost): string {
   const parts = [

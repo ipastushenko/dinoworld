@@ -1,5 +1,6 @@
-import { isPen, ITEM, PEN_CAPACITY } from '@/game/farm/catalog';
+import { BABIES_PER_PEN, isPen, ITEM, PEN_CAPACITY, penFor } from '@/game/farm/catalog';
 import {
+  babyRoom,
   farmStats,
   happiness,
   homeText,
@@ -20,6 +21,15 @@ function jobStatus(dino: Dino, score: number): Msg {
   if (dino.pen === null) return msg('ui.job.homeless');
   if (score < WORK_HAPPY) return msg('ui.job.sad', { n: WORK_HAPPY });
   return dino.made > 0 ? msg('ui.job.made', { n: dino.made }) : msg('ui.job.working');
+}
+
+/** Why a dinosaur has no pen: none of its kind yet, or (for a baby) too many babies in it. */
+function homelessText(dino: Dino, state: GameState): Msg {
+  const item = penFor(SPECIES[dino.species].diet);
+  if (!isAdult(dino) && state.farm.buildings.some((b) => b.kind === item)) {
+    return msg('ui.farm.babyRoom', { n: BABIES_PER_PEN, item });
+  }
+  return msg('ui.farm.homeless', { home: homeText(dino, state.farm) });
 }
 
 function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
@@ -59,10 +69,7 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
             )}
           </>
         ) : (
-          <small className="needs">
-            {' '}
-            {t('ui.farm.homeless', { home: homeText(dino, state.farm) })}
-          </small>
+          <small className="needs"> {t(homelessText(dino, state))}</small>
         )}
         <small className="job">
           {t('ui.farm.job', { job: dino.species, status: jobStatus(dino, h.score) })}
@@ -126,7 +133,11 @@ export function FarmPanel({ state }: { state: GameState }) {
                 stock: pen.stock,
               })}
               {pen.timer > 0 &&
-                ` · ${t('ui.farm.egg', { pct: Math.round((pen.timer / BREED_SECONDS) * 100) })}`}
+                ` · ${
+                  babyRoom(state.dinos, pen.id)
+                    ? t('ui.farm.egg', { pct: Math.round((pen.timer / BREED_SECONDS) * 100) })
+                    : t('ui.farm.eggNoRoom')
+                }`}
             </h3>
             {living.length === 0 ? (
               <p className="empty">{t('ui.farm.penEmpty')}</p>

@@ -2,6 +2,7 @@ import {
   costText,
   isPen,
   ITEM,
+  BABIES_PER_PEN,
   PEN_CAPACITY,
   penFor,
   type Cost,
@@ -75,33 +76,53 @@ export const feederFood = (kind: FarmKind): 'veg' | 'food' =>
 
 /**
  * Gives every dinosaur without a home a pen that suits it: one with friends of its kind if
- * possible, otherwise the emptiest one.
+ * possible, otherwise the emptiest one. Grown-ups go first, and a pen takes at most
+ * BABIES_PER_PEN babies, so there is always room left for a grown-up.
  */
 export function assignPens(dinos: readonly Dino[], buildings: readonly FarmBuilding[]): Dino[] {
   const pens = buildings.filter((b) => isPen(b.kind));
   const count = new Map<number, number>();
-  const next = dinos.map((d) => {
+  const babies = new Map<number, number>();
+  const home = new Map<number, number | null>();
+  const fits = (pen: FarmBuilding, baby: boolean) =>
+    (count.get(pen.id) ?? 0) < PEN_CAPACITY &&
+    (!baby || (babies.get(pen.id) ?? 0) < BABIES_PER_PEN);
+  const settle = (d: Dino, pen: FarmBuilding) => {
+    count.set(pen.id, (count.get(pen.id) ?? 0) + 1);
+    if (!isAdult(d)) babies.set(pen.id, (babies.get(pen.id) ?? 0) + 1);
+    home.set(d.id, pen.id);
+  };
+  const grownFirst = [...dinos].sort((a, b) => Number(isAdult(b)) - Number(isAdult(a)));
+  // Who stays where they are: every grown-up, and babies while there is room for them.
+  for (const d of grownFirst) {
     const pen = pens.find((p) => p.id === d.pen);
-    if (pen?.kind === penFor(SPECIES[d.species].diet)) {
-      count.set(pen.id, (count.get(pen.id) ?? 0) + 1);
-      return d;
-    }
-    return d.pen === null ? d : { ...d, pen: null };
-  });
-  return next.map((d) => {
-    if (d.pen !== null) return d;
+    const right = pen?.kind === penFor(SPECIES[d.species].diet);
+    if (pen && right && (isAdult(d) || fits(pen, true))) settle(d, pen);
+    else home.set(d.id, null);
+  }
+  // Then the ones without a home move in.
+  for (const d of grownFirst) {
+    if (home.get(d.id) !== null) continue;
     const kind = penFor(SPECIES[d.species].diet);
-    const free = pens.filter((p) => p.kind === kind && (count.get(p.id) ?? 0) < PEN_CAPACITY);
-    if (free.length === 0) return d;
+    const free = pens.filter((p) => p.kind === kind && fits(p, !isAdult(d)));
     const friends = (p: FarmBuilding) =>
-      next.filter((o) => o.pen === p.id && o.species === d.species).length;
+      dinos.filter((o) => home.get(o.id) === p.id && o.species === d.species).length;
     const best = [...free].sort(
       (a, b) => friends(b) - friends(a) || (count.get(a.id) ?? 0) - (count.get(b.id) ?? 0),
     )[0];
-    if (!best) return d;
-    count.set(best.id, (count.get(best.id) ?? 0) + 1);
-    return { ...d, pen: best.id, fullness: Math.max(d.fullness, 0.6) };
+    if (best) settle(d, best);
+  }
+  return dinos.map((d) => {
+    const pen = home.get(d.id) ?? null;
+    if (pen === d.pen) return d;
+    return pen === null ? { ...d, pen: null } : { ...d, pen, fullness: Math.max(d.fullness, 0.6) };
   });
+}
+
+/** Room for one more baby in this pen: a free place, and fewer than BABIES_PER_PEN babies. */
+export function babyRoom(dinos: readonly Dino[], pen: number): boolean {
+  const inside = dinos.filter((d) => d.pen === pen);
+  return inside.length < PEN_CAPACITY && inside.filter((d) => !isAdult(d)).length < BABIES_PER_PEN;
 }
 
 export interface Happiness {
@@ -476,7 +497,8 @@ function breed(state: GameState, seconds: number, rng: Rng, messages: Msg[]): Ga
     const pair = [...bySpecies.values()].find((list) => list.length >= 2);
     if (!pair) return pen.timer === 0 ? pen : { ...pen, timer: 0 };
     const timer = pen.timer + seconds;
-    if (timer < BREED_SECONDS || next.eggs.length >= MAX_EGGS)
+    // No room for a baby in the pen: the parents wait until there is.
+    if (timer < BREED_SECONDS || next.eggs.length >= MAX_EGGS || !babyRoom(next.dinos, pen.id))
       return { ...pen, timer: Math.min(timer, BREED_SECONDS) };
     const [first] = pair;
     if (!first) return pen;

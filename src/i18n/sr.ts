@@ -283,6 +283,7 @@ export const sr: Dict = {
       'Farma je za sada prazna. Izađi u šumu, priđi farmi pored kuće i pritisni {@B} — napravi tor 🌿.',
     'ui.farm.pen': '{item:emoji} {item} · {n}/{cap} · hranilica {food} {stock}',
     'ui.farm.egg': '💕 uskoro jaje {pct}%',
+    'ui.farm.eggNoRoom': '💕 nema mesta za mladunče',
     'ui.farm.penEmpty': 'Prazno. Uhvati dinosaurusa — sam će doći ovde.',
     'ui.farm.waiting': '🧺 Čekaju svoj tor',
     'ui.farm.about':
@@ -292,6 +293,8 @@ export const sr: Dict = {
     'ui.farm.fullness': 'Sitost {n}%',
     'ui.farm.riding': '🏇 jašeš ga',
     'ui.farm.homeless': '{home} — napravi ga na farmi ({@B})',
+    'ui.farm.babyRoom':
+      '🐣 nema mesta u toru {item:emoji} — napravi još jedan ({@B}). U toru najviše {n} mladunca',
     'ui.farm.job': '{job:emoji} {job}: {job:about} — {status}',
     'ui.need.food': 'gladan je — stavi hranu u hranilicu',
     'ui.need.water': 'želi pojilo 💧',
