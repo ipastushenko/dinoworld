@@ -67,6 +67,7 @@ test('the game speaks English, Russian and Serbian and remembers the choice', as
     await expect(page.locator('.newgame')).toContainText(says.newGame);
     await expect(page.locator('.hud-help')).toContainText(says.help, { timeout: 30_000 });
     // The welcome message changes language too: the game keeps only its key.
+    await dispatch(page, { type: 'note', message: { key: 'msg.welcome' } });
     await expect(page.locator('.hud-message')).toContainText(says.welcome);
 
     // Build mode at the farm entrance.
