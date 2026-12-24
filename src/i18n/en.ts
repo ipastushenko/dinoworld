@@ -232,6 +232,9 @@ export const EN_TEXT = {
   'ui.heat.none': '🤷 No eggs around',
   'ui.hud.glow': '✨ A glowing egg is near! It disappears in {n} s',
   'ui.hud.target': '{@FIRE} — dart',
+  'ui.pad.on': '🎮 Gamepad connected — play with the buttons!',
+  'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
+  'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
     'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride',
   'ui.help.pad':

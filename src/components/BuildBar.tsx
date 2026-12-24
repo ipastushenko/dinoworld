@@ -3,6 +3,8 @@ import { costText, FARM_ITEMS, type FarmKind } from '@/game/farm/catalog';
 import { useText } from '@/i18n/lang';
 import type { Msg } from '@/i18n/msg';
 
+import { KeyLine, KeyText } from './KeyText';
+
 interface BuildBarProps {
   mode: BuildMode;
   stars: number;
@@ -14,7 +16,7 @@ interface BuildBarProps {
 
 /** The list of farm buildings shown while building (B). */
 export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) {
-  const { t, dict } = useText();
+  const { t, rt, dict } = useText();
   return (
     <div
       className="build-bar"
@@ -60,8 +62,10 @@ export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) 
         </button>
       </div>
       <div className={`build-status ${status?.ok ? 'ok' : 'bad'}`}>
-        {status ? t(status.text) : ''}
-        <span className="build-keys">{t(pad ? 'ui.build.pad' : 'ui.build.keys')}</span>
+        {status ? <KeyText text={rt(status.text)} /> : ''}
+        <span className="build-keys">
+          <KeyLine text={t(pad ? 'ui.build.pad' : 'ui.build.keys')} />
+        </span>
       </div>
     </div>
   );

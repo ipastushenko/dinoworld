@@ -54,11 +54,17 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+type Translate = (key: TextKey | Msg, params?: Readonly<Record<string, MsgParam>>) => string;
+
 export interface Text {
   lang: Lang;
   dict: Dict;
+  /** Keys or gamepad: which one the hints talk about. */
+  controls: Controls;
   /** A sentence from the dictionary, by its key and parameters or as a whole message. */
-  t: (key: TextKey | Msg, params?: Readonly<Record<string, MsgParam>>) => string;
+  t: Translate;
+  /** The same with key names marked, for `<KeyText>` to draw them as buttons. */
+  rt: Translate;
 }
 
 const cache = new Map<string, Text>();
@@ -68,11 +74,15 @@ export function textFor(l: Lang, c: Controls = 'keys'): Text {
   let text = cache.get(id);
   if (!text) {
     const ctx = { dict: DICTS[l], lang: l, controls: c };
+    const rich = { ...ctx, rich: true };
+    const asMsg = (key: TextKey | Msg, params?: Readonly<Record<string, MsgParam>>): Msg =>
+      typeof key === 'string' ? (params ? { key, params } : { key }) : key;
     text = {
       lang: l,
       dict: ctx.dict,
-      t: (key, params) =>
-        formatMsg(ctx, typeof key === 'string' ? (params ? { key, params } : { key }) : key),
+      controls: c,
+      t: (key, params) => formatMsg(ctx, asMsg(key, params)),
+      rt: (key, params) => formatMsg(rich, asMsg(key, params)),
     };
     cache.set(id, text);
   }

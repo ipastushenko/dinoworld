@@ -6,9 +6,11 @@ import { FieldPuzzle } from '@/components/FieldPuzzle';
 import { Finale } from '@/components/Finale';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
+import { KeyText } from '@/components/KeyText';
 import { LangSwitch } from '@/components/LangSwitch';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
+import { PadBadge, PadNote } from '@/components/PadNote';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
@@ -299,17 +301,17 @@ export function HomePage() {
     },
     [dispatch],
   );
-  const { t } = useText();
+  const { t, rt } = useText();
   useEffect(() => {
     setControls(pad.connected ? 'pad' : 'keys');
   }, [pad.connected]);
   const newGame = () => {
     if (window.confirm(t('ui.newGameConfirm'))) restart();
   };
-  const message = state.message ? t(state.message) : '';
+  const message = state.message ? rt(state.message) : '';
 
   return (
-    <main className="game">
+    <main className={`game ${pad.connected ? 'pad-mode' : ''}`}>
       <Scene
         key={state.worldSeed}
         world={world}
@@ -330,6 +332,7 @@ export function HomePage() {
       <div className="hud-top">
         <h1>DinoWorld</h1>
         <Inventory {...state} />
+        <PadBadge />
         <LangSwitch />
         <button type="button" className="newgame" onClick={newGame}>
           {t('ui.newGame')}
@@ -337,9 +340,10 @@ export function HomePage() {
       </div>
       {message && (
         <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
-          {message}
+          <KeyText text={message} />
         </p>
       )}
+      <PadNote />
 
       {inForest && (
         <>
