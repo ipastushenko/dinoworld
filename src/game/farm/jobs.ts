@@ -1,5 +1,5 @@
 import { SPECIES, ALL_SPECIES, type Role } from '@/game/species';
-import type { Species } from '@/game/types';
+import type { Dino, Species } from '@/game/types';
 
 export interface Job {
   emoji: string;
@@ -26,6 +26,27 @@ export const ROLES: Record<Role, Job> = {
 };
 
 export const roleOf = (species: Species): Role => SPECIES[species].role;
+
+/** A lab kind does the jobs of both its halves. */
+export const rolesOf = (d: Pick<Dino, 'species' | 'hybrid'>): Role[] =>
+  d.hybrid && roleOf(d.hybrid.parts) !== roleOf(d.species)
+    ? [roleOf(d.species), roleOf(d.hybrid.parts)]
+    : [roleOf(d.species)];
+
+export const hasRole = (d: Pick<Dino, 'species' | 'hybrid'>, role: Role) =>
+  rolesOf(d).includes(role);
+
+/** The role that brings things now and then (its timer is `work`), if any. */
+export const workRole = (d: Pick<Dino, 'species' | 'hybrid'>): Role | null =>
+  rolesOf(d).find((r) => ROLES[r].every !== null) ?? null;
+
+/** The job shown for a dinosaur: the one that brings things, or its first. */
+export const jobOf = (d: Pick<Dino, 'species' | 'hybrid'>): Job =>
+  ROLES[workRole(d) ?? roleOf(d.species)];
+
+/** Visitors pay more to see a star — and every new kind from the lab. */
+export const isStar = (d: Pick<Dino, 'species' | 'hybrid'>) =>
+  d.hybrid !== undefined || rolesOf(d).some((r) => ROLES[r].star);
 
 /** The job of each species. */
 export const JOBS = Object.fromEntries(

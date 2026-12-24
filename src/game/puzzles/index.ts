@@ -1,3 +1,4 @@
+import { isDnaSolved, newDna, pressDna, type DnaPuzzle } from '@/game/puzzles/dna';
 import { newLockPuzzle, pressLock, type LockPuzzle } from '@/game/puzzles/lock';
 import { flipCard, isPairsSolved, newPairs, type PairsPuzzle } from '@/game/puzzles/pairs';
 import { isSlideSolved, newSlide, slideTile, type SlidePuzzle } from '@/game/puzzles/slide';
@@ -10,9 +11,10 @@ import {
 import { isWiresSolved, newWires, pressWire, type WiresPuzzle } from '@/game/puzzles/wires';
 import type { Rng } from '@/game/rng';
 
-export type PuzzleKind = 'slide' | 'pairs' | 'volcano' | 'wires' | 'lock';
+export type PuzzleKind = 'slide' | 'pairs' | 'volcano' | 'wires' | 'lock' | 'dna';
 export type Difficulty = 'easy' | 'hard';
-export type PuzzleBoard = SlidePuzzle | PairsPuzzle | VolcanoPuzzle | WiresPuzzle | LockPuzzle;
+export type PuzzleBoard =
+  SlidePuzzle | PairsPuzzle | VolcanoPuzzle | WiresPuzzle | LockPuzzle | DnaPuzzle;
 
 export interface ActivePuzzle {
   difficulty: Difficulty;
@@ -27,6 +29,7 @@ export const PUZZLE_INFO: Record<PuzzleKind, { emoji: string }> = {
   volcano: { emoji: '🌋' },
   wires: { emoji: '🔌' },
   lock: { emoji: '🔒' },
+  dna: { emoji: '🧬' },
 };
 
 /** Up to this many moves earns a bonus. */
@@ -36,6 +39,7 @@ const GOOD_MOVES: Record<PuzzleKind, Record<Difficulty, number>> = {
   volcano: { easy: 5, hard: 9 },
   wires: { easy: 14, hard: 30 },
   lock: { easy: 5, hard: 7 },
+  dna: { easy: 3, hard: 4 },
 };
 
 export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): ActivePuzzle {
@@ -45,6 +49,7 @@ export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): A
   else if (kind === 'pairs') board = newPairs(hard ? 10 : 6, rng);
   else if (kind === 'volcano') board = newVolcano(hard ? 4 : 3, hard ? 6 : 3, rng);
   else if (kind === 'wires') board = newWires(hard ? 5 : 4, rng);
+  else if (kind === 'dna') board = newDna(hard ? 8 : 6, hard ? 6 : 4, rng);
   else board = newLockPuzzle(rng, hard ? 4 : 3);
   return { difficulty, board, moves: 0, solved: false };
 }
@@ -58,7 +63,11 @@ export function puzzleMove(active: ActivePuzzle, index: number): ActivePuzzle {
   if (board.kind === 'slide') next = slideTile(board, index);
   else if (board.kind === 'volcano') next = pressVolcano(board, index);
   else if (board.kind === 'wires') next = pressWire(board, index);
-  else if (board.kind === 'lock') {
+  else if (board.kind === 'dna') {
+    const pressed = pressDna(board, index);
+    next = pressed?.puzzle ?? null;
+    counts = pressed?.check ?? false;
+  } else if (board.kind === 'lock') {
     const pressed = pressLock(board, index);
     next = pressed?.puzzle ?? null;
     counts = pressed?.tried ?? false;
@@ -81,6 +90,7 @@ export function isBoardSolved(board: PuzzleBoard): boolean {
   if (board.kind === 'pairs') return isPairsSolved(board);
   if (board.kind === 'wires') return isWiresSolved(board);
   if (board.kind === 'lock') return board.lock.open;
+  if (board.kind === 'dna') return isDnaSolved(board);
   return isVolcanoSolved(board);
 }
 

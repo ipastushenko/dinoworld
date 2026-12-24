@@ -10,7 +10,9 @@ export interface FarmLive {
   build: BuildMode | null;
 }
 
-export type FarmDinoInfo = Pick<Dino, 'id' | 'species' | 'color' | 'pen'> & { baby: boolean };
+export type FarmDinoInfo = Pick<Dino, 'id' | 'species' | 'color' | 'pen' | 'hybrid'> & {
+  baby: boolean;
+};
 
 /** What the farm scene draws; it only changes when something is built or someone moves in. */
 export interface FarmSceneData {

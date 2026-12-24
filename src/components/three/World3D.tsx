@@ -407,7 +407,13 @@ function GameLoop({
     <>
       <Hero ref={heroRef} />
       {mount && mountKind && (
-        <Mount key={mount.id} ref={mountRef} species={mountKind} color={mount.color} />
+        <Mount
+          key={mount.id}
+          ref={mountRef}
+          species={mountKind}
+          color={mount.color}
+          parts={mount.hybrid?.parts}
+        />
       )}
       <SkyDome />
       <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />

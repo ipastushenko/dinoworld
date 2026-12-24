@@ -1,10 +1,11 @@
 import { habitatText } from '@/game/guide';
+import type { Hybrid } from '@/game/lab';
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, SPECIES } from '@/game/species';
 import type { Dinopedia as Pedia } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 /** Album of every species and colour: filled in when you catch, hatch or breed one. */
-export function Dinopedia({ pedia }: { pedia: Pedia }) {
+export function Dinopedia({ pedia, hybrids }: { pedia: Pedia; hybrids: readonly Hybrid[] }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
   return (
@@ -42,6 +43,25 @@ export function Dinopedia({ pedia }: { pedia: Pedia }) {
           );
         })}
       </div>
+      <h3>{t('ui.pedia.mine')}</h3>
+      {hybrids.length === 0 ? (
+        <p className="about">{t('ui.pedia.mine.none')}</p>
+      ) : (
+        <div className="pedia-grid">
+          {hybrids.map((h) => (
+            <div key={h.id} className="card discovery">
+              <span className="big">
+                {SPECIES[h.body].emoji}
+                {SPECIES[h.parts].emoji}
+              </span>
+              <strong>{h.name}</strong>
+              <span className="about">
+                {t('ui.pedia.hybrid', { body: h.body, parts: h.parts })}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

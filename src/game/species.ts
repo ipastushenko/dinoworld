@@ -640,6 +640,9 @@ export const COLOR_INFO: Record<DinoColor, { emoji: string }> = {
   striped: { emoji: '🦓' },
   spotted: { emoji: '🐆' },
   black: { emoji: '🖤' },
+  rainbow: { emoji: '🌈' },
+  crystal: { emoji: '💎' },
+  glow: { emoji: '💡' },
 };
 
 /** Rare colours of wild dinosaurs and of rare eggs. */

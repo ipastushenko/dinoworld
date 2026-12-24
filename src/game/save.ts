@@ -1,5 +1,6 @@
 import { createFarm } from '@/game/farm/farm';
 import { START_COINS, START_PLANKS } from '@/game/game';
+import { createLab } from '@/game/lab';
 import { createPoachers } from '@/game/poachers';
 import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
@@ -118,6 +119,9 @@ export function decodeSave(text: string | null): SaveData | null {
       data.game = fromVersion6(data.game as unknown as GameState);
     }
     if (data.version !== SAVE_VERSION) return null;
+    // Saves from before the lab get an empty one.
+    if (isObject(data.game) && !isObject(data.game.lab))
+      data.game = { ...data.game, lab: createLab() };
     const { game, sim } = data;
     if (!isObject(game) || !isObject(sim) || !isObject(sim.hero)) return null;
     if (typeof game.worldSeed !== 'number' || typeof sim.time !== 'number') return null;

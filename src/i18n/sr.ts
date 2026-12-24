@@ -7,6 +7,44 @@ export const sr: Dict = {
 
     'msg.welcome':
       'Ti si čuvar doline! Napravi tor na farmi pored kuće ({@B}), a onda uhvati dinosaurusa: uspavaj ga strelicom ({@FIRE}) i povedi ga ({@E}).',
+    'msg.lab.studied':
+      '🧬 DNK {species:acc} je proučen iz {moves} {moves#provere|provere|provera}! Sada može da se ukršta u laboratoriji.',
+    'msg.lab.new':
+      '🥚 U laboratoriji je nastalo jaje potpuno nove vrste — „{name}“! Već je u gnezdu.',
+    'msg.lab.again': '🥚 Još jedno jaje vrste „{name}“ je u gnezdu!',
+    'msg.lab.hatched':
+      '🐣 Izlegla se beba nove vrste — „{name}“! Takvu još niko na svetu nije video!',
+    'ui.tab.lab': '🧪 Laboratorija',
+    'ui.lab.intro':
+      'Ovde naučnici proučavaju DNK dinosaurusa. Prouči DNK dve vrste i ukrsti ih: dobićeš jaje POTPUNO NOVE vrste koje nema nigde drugde na svetu!',
+    'ui.lab.build': 'Prvo izgradi 🧪 laboratoriju na farmi (otvara se sa 3 ⭐).',
+    'ui.lab.study.title': '🧬 Prouči DNK',
+    'ui.lab.study.none':
+      'Nađi još dinosaurusa u dolini: proučavati možeš samo one koji su u Dinopediji.',
+    'ui.lab.studying': '🧬 DNK: {species:emoji} {species}',
+    'ui.lab.studied.title': '✅ Proučeni DNK',
+    'ui.lab.dnaHelp':
+      'Svaki obojeni znak ima tačno jednog druga. Pritiskaj donja polja da menjaš znak, pa pritisni „Proveri“: ✅ — par je tačan, ❌ — nije. Isti znak gore uvek želi istog druga dole!',
+    'ui.lab.check': '🔬 Proveri',
+    'ui.lab.slot': 'Donje polje {n}',
+    'ui.lab.close': 'Zatvori',
+    'ui.lab.solved': '🎉 DNK je proučen!',
+    'ui.lab.cross.title': '🥚 Ukrsti dve vrste',
+    'ui.lab.cross.need': 'Prouči DNK bar dve vrste da bi ih ukrstio.',
+    'ui.lab.body': 'Telo od:',
+    'ui.lab.parts': 'Glava, kreste, rogovi i rep od:',
+    'ui.lab.name': 'Ime nove vrste:',
+    'ui.lab.cross.button': '🧪 Napravi jaje — 🪙{coins}',
+    'ui.lab.problem.same': 'Izaberi dve različite vrste.',
+    'ui.lab.problem.water': 'Morski gmizavac može da se ukrsti samo sa morskim gmizavcem.',
+    'ui.lab.problem.coins': 'Treba ti 🪙{coins}.',
+    'ui.lab.known': 'Ova vrsta je već otkrivena: „{name}“. Dobićeš još jedno njeno jaje.',
+    'ui.lab.jobs': 'Radiće oba posla: {a:emoji} {a} i {b:emoji} {b}.',
+    'ui.lab.colors':
+      'Ponekad jaje ispadne posebne boje: 🌈 dugina, 💎 kristalna ili 💡 svetleća — takve postoje samo u laboratoriji!',
+    'ui.pedia.mine': '🔬 Moja otkrića',
+    'ui.pedia.mine.none': 'Još nema. Nove vrste se prave u 🧪 laboratoriji.',
+    'ui.pedia.hybrid': 'telo: {body:emoji} {body} · glava: {parts:emoji} {parts}',
     'msg.hatched': 'Iz jajeta se izlegla beba {species:emoji}! Nahrani je u gnezdu.',
     'msg.puzzleSolved': '🎉 Rešeno u {moves} {moves#potez|poteza|poteza}! Zaradio si 🪙{coins}.',
     'msg.materials': 'Rastavio si olupinu: {found}!',
@@ -638,6 +676,9 @@ export const sr: Dict = {
     striped: 'prugasti',
     spotted: 'pegavi',
     black: 'crni',
+    rainbow: 'dugin',
+    crystal: 'kristalni',
+    glow: 'svetleći',
   },
   item: {
     penPlants: { name: 'Tor za biljojede', about: 'dom za 3 biljojeda' },
@@ -655,6 +696,7 @@ export const sr: Dict = {
     pond: { name: 'Riblje jezerce', about: 'riba — hrana za mesojede' },
     fountain: { name: 'Fontana', about: 'veoma lepo!' },
     tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
+    lab: { name: 'Laboratorija', about: 'proučavaj DNK i pravi nove vrste' },
   },
   job: {
     fruit: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },
@@ -689,6 +731,7 @@ export const sr: Dict = {
     },
   },
   puzzle: {
+    dna: { name: 'Lestvica DNK', goal: 'Nađi druga svakog znaka: popuni donji lanac i proveri.' },
     slide: { name: 'Petnaestica', goal: 'Poređaj brojeve redom: 1, 2, 3…' },
     pairs: { name: 'Nađi parove', goal: 'Otvaraj po dve kartice i nađi iste.' },
     wires: {

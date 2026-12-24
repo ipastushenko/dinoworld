@@ -184,7 +184,7 @@ export async function measureFps(page: Page, ms = 2000) {
 interface OpenWorld {
   height: (x: number, z: number) => number;
   biome: (x: number, z: number) => string;
-  chunksNear: (p: Vec2, r: number) => { trees: Vec2[]; buildings: Vec2[] }[];
+  chunksNear: (p: Vec2, r: number) => { trees: Vec2[]; rocks: Vec2[]; buildings: Vec2[] }[];
 }
 
 /** A wide, open, gentle meadow with no trees or houses around: a clear view to hunt. */
@@ -209,6 +209,7 @@ export const findOpen = (page: Page, clearance: number) =>
           .every(
             (c) =>
               c.trees.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > minGap) &&
+              c.rocks.every((t) => Math.hypot(t.x - p.x, t.z - p.z) > minGap) &&
               c.buildings.every((b) => Math.hypot(b.x - p.x, b.z - p.z) > 40),
           );
         if (clear) return p;

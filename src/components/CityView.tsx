@@ -1,10 +1,12 @@
 import { Dinopedia } from '@/components/Dinopedia';
 import { FarmPanel } from '@/components/FarmPanel';
+import { LabPanel } from '@/components/LabPanel';
 import { Nest } from '@/components/Nest';
 import { PuzzleBoard } from '@/components/PuzzleBoard';
 import { QuestBoard } from '@/components/QuestBoard';
 import { Shop } from '@/components/Shop';
 import { HOME_PRICE_FACTOR } from '@/game/city';
+import { ITEM } from '@/game/farm/catalog';
 import type { GameAction } from '@/game/game';
 import type { CityTab, GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
@@ -17,7 +19,11 @@ const TABS: { tab: CityTab; label: TextKey }[] = [
   { tab: 'shop', label: 'ui.tab.shop' },
   { tab: 'work', label: 'ui.tab.work' },
   { tab: 'pedia', label: 'ui.tab.pedia' },
+  { tab: 'lab', label: 'ui.tab.lab' },
 ];
+
+/** The lab tab shows up once the lab can be built. */
+const LAB_STARS = ITEM.lab.stars;
 
 interface CityViewProps {
   state: GameState;
@@ -30,7 +36,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
     <section className="city">
       <h2>{t('ui.city.title')}</h2>
       <nav className="tabs">
-        {TABS.map((tab) => (
+        {TABS.filter((tab) => tab.tab !== 'lab' || state.farm.stars >= LAB_STARS).map((tab) => (
           <button
             key={tab.tab}
             type="button"
@@ -56,6 +62,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
         <Nest
           eggs={state.eggs}
           dinos={state.dinos}
+          hybrids={state.lab.hybrids}
           feasts={state.feasts}
           onFeed={(dinoId) => {
             dispatch({ type: 'feed', dinoId });
@@ -74,7 +81,10 @@ export function CityView({ state, dispatch }: CityViewProps) {
           }}
         />
       )}
-      {state.cityTab === 'pedia' && <Dinopedia pedia={state.dinopedia} />}
+      {state.cityTab === 'pedia' && (
+        <Dinopedia pedia={state.dinopedia} hybrids={state.lab.hybrids} />
+      )}
+      {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
       {state.cityTab === 'farm' && <FarmPanel state={state} />}
       {state.cityTab === 'quests' && (
         <QuestBoard

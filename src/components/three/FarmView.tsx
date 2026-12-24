@@ -5,7 +5,7 @@ import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
 import { isPen, PEN_CAPACITY, PEN_EMOJI } from '@/game/farm/catalog';
 import { happiness, moodEmoji } from '@/game/farm/farm';
-import { JOBS } from '@/game/farm/jobs';
+import { isStar, jobOf } from '@/game/farm/jobs';
 import { centerOf, gridSize, isInside, worldRect, type FarmBuilding } from '@/game/farm/layout';
 import { visitorRoute } from '@/game/farm/visitors';
 import { SPECIES } from '@/game/species';
@@ -194,7 +194,7 @@ function FarmDino({
   const mood = useRef<Sprite>(null);
   const pop = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
-  const geometry = dinoGeometry(dino.species, dino.color);
+  const geometry = dinoGeometry(dino.species, dino.color, dino.hybrid?.parts);
   const material = dinoMaterial(dino.color);
   const size = SPECIES[dino.species].size * (dino.baby ? 0.5 : 1);
 
@@ -293,7 +293,7 @@ function FarmDino({
   });
 
   const top = geometry.top * size;
-  const popMap = labelTexture(JOBS[dino.species].popup || '+');
+  const popMap = labelTexture(jobOf(dino).popup || '+');
   return (
     <group ref={group}>
       <group ref={body}>
@@ -392,7 +392,7 @@ function penFeeling(live: FarmLive, penId: number): string {
   const avg =
     dinos.reduce((s, d) => s + happiness(d, live.state.farm, live.state.dinos).score, 0) /
     dinos.length;
-  const star = dinos.some((d) => JOBS[d.species].star);
+  const star = dinos.some((d) => isStar(d));
   if (star && avg >= 50) return '🤩';
   return avg >= 65 ? '😍' : avg >= 45 ? '🙂' : '😕';
 }

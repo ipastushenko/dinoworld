@@ -15,11 +15,13 @@ import {
   GUARD_BONUS,
   MUSIC_BONUS,
   NANNY_SPEED,
-  JOBS,
   MAX_EGGS,
   PLOUGH_SPEED,
   PTERO_COINS,
-  roleOf,
+  hasRole,
+  isStar,
+  ROLES,
+  workRole,
   WORK_HAPPY,
 } from '@/game/farm/jobs';
 import {
@@ -33,10 +35,17 @@ import {
   type FarmBuilding,
   type Rot,
 } from '@/game/farm/layout';
-import { isAdult, recordDino, tickEggs } from '@/game/nest';
+import { kindKey } from '@/game/lab';
+import { hatchNote, isAdult, recordHatched, tickEggs } from '@/game/nest';
 import { pick, type Rng } from '@/game/rng';
-import { COMMON_SPECIES, HATCH_STEPS, MEALS_TO_GROW, type Role } from '@/game/species';
-import type { Dino, DinoColor, Egg, FarmState, GameState, Species } from '@/game/types';
+import {
+  COMMON_SPECIES,
+  HATCH_STEPS,
+  MEALS_TO_GROW,
+  WILD_RARE_COLORS,
+  type Role,
+} from '@/game/species';
+import type { Dino, DinoColor, Egg, FarmState, GameState, HybridTag, Species } from '@/game/types';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
 import type { FarmPlot } from '@/game/world3d/landmarks';
 import { joinMsgs, msg, type Msg } from '@/i18n/msg';
@@ -144,9 +153,7 @@ export interface Happiness {
 
 /** A grown-up of this role in a pen and fed (a guard on watch, a musician trumpeting). */
 const onDuty = (dinos: readonly Dino[], role: Role) =>
-  dinos.some(
-    (d) => roleOf(d.species) === role && d.pen !== null && isAdult(d) && d.fullness >= 0.2,
-  );
+  dinos.some((d) => hasRole(d, role) && d.pen !== null && isAdult(d) && d.fullness >= 0.2);
 
 /** How happy a dinosaur in a pen is (0…100), and why. */
 export function happiness(dino: Dino, farm: FarmState, dinos: readonly Dino[]): Happiness {
@@ -167,7 +174,7 @@ export function happiness(dino: Dino, farm: FarmState, dinos: readonly Dino[]): 
   const water = inside.some((b) => b.kind === 'trough');
   const play = inside.some((b) => b.kind === 'playground');
   const friend = dinos.some(
-    (o) => o.id !== dino.id && o.pen === pen.id && o.species === dino.species,
+    (o) => o.id !== dino.id && o.pen === pen.id && kindKey(o) === kindKey(dino),
   );
   const beauty = Math.min(
     2,
@@ -215,7 +222,7 @@ export function farmStats(state: Pick<GameState, 'farm' | 'dinos'>): FarmStats {
   const total = housed.reduce((s, d) => s + happiness(d, state.farm, state.dinos).score, 0);
   return {
     dinos: housed.length,
-    species: new Set(housed.map((d) => d.species)).size,
+    species: new Set(housed.map(kindKey)).size,
     // Paths are cheap: they do not count as buildings.
     buildings: state.farm.buildings.filter((b) => b.kind !== 'path').length,
     happy: housed.length === 0 ? 0 : Math.round(total / housed.length),
@@ -458,29 +465,30 @@ function babyColor(parents: readonly Dino[], rng: Rng): DinoColor {
   const rare = parents.map((p) => p.color).filter((c) => c !== 'normal');
   const inherited = pick(rng, rare);
   if (inherited && rng.next() < PARENT_COLOR_CHANCE) return inherited;
-  if (rng.next() < RARE_EGG_CHANCE)
-    return pick(rng, ['gold', 'white', 'striped'] as const) ?? 'gold';
+  if (rng.next() < RARE_EGG_CHANCE) return pick(rng, WILD_RARE_COLORS) ?? 'gold';
   return 'normal';
 }
 
-const newEgg = (id: number, species: Species, color: DinoColor): Egg => ({
+const newEgg = (id: number, species: Species, color: DinoColor, hybrid?: HybridTag): Egg => ({
   id,
   species,
   stepsLeft: HATCH_STEPS,
   rare: false,
   color,
+  ...(hybrid ? { hybrid } : {}),
 });
 
 /** What happy dinosaurs earn with their jobs during these seconds. */
 function doJobs(state: GameState, seconds: number, rng: Rng, messages: Msg[]): GameState {
   let next = state;
   const dinos = state.dinos.map((d) => {
-    const job = JOBS[d.species];
-    if (job.every === null || !wellOff(d, state, WORK_HAPPY)) return d;
+    const role = workRole(d);
+    const every = role ? ROLES[role].every : null;
+    if (!role || every === null || !wellOff(d, state, WORK_HAPPY)) return d;
+    const job = { every };
     const work = d.work + seconds;
     if (work < job.every) return { ...d, work };
     const made = { ...d, work: work - job.every, made: d.made + 1 };
-    const role = roleOf(d.species);
     if (role === 'fruit') next = { ...next, veg: next.veg + 1 };
     else if (role === 'mail') next = { ...next, coins: next.coins + PTERO_COINS };
     else if (role === 'dig') next = { ...next, coins: next.coins + DIG_COINS };
@@ -503,25 +511,24 @@ function doJobs(state: GameState, seconds: number, rng: Rng, messages: Msg[]): G
 }
 
 /** An egg of this kind in the nest, or one of this kind without a pen. */
-export function homelessOf(state: GameState, species: Species): boolean {
+export function homelessOf(state: GameState, kind: Pick<Dino, 'species' | 'hybrid'>): boolean {
+  const key = kindKey(kind);
   return (
-    state.eggs.some((e) => e.species === species) ||
-    state.dinos.some((d) => d.species === species && d.pen === null)
+    state.eggs.some((e) => kindKey(e) === key) ||
+    state.dinos.some((d) => kindKey(d) === key && d.pen === null)
   );
 }
 
 /** Two happy grown-ups of one kind in one pen sometimes lay an egg. */
 function breed(state: GameState, seconds: number, rng: Rng, messages: Msg[]): GameState {
   let next = state;
-  const nanny = state.dinos.some(
-    (d) => roleOf(d.species) === 'nanny' && wellOff(d, state, WORK_HAPPY),
-  );
+  const nanny = state.dinos.some((d) => hasRole(d, 'nanny') && wellOff(d, state, WORK_HAPPY));
   const buildings = state.farm.buildings.map((pen) => {
     if (!isPen(pen.kind)) return pen;
     const happy = state.dinos.filter((d) => d.pen === pen.id && wellOff(d, state, BREED_HAPPY));
-    const bySpecies = new Map<Species, Dino[]>();
-    for (const d of happy) bySpecies.set(d.species, [...(bySpecies.get(d.species) ?? []), d]);
-    const pair = [...bySpecies.values()].find((list) => list.length >= 2);
+    const byKind = new Map<string, Dino[]>();
+    for (const d of happy) byKind.set(kindKey(d), [...(byKind.get(kindKey(d)) ?? []), d]);
+    const pair = [...byKind.values()].find((list) => list.length >= 2);
     if (!pair) return pen.timer === 0 ? pen : { ...pen, timer: 0 };
     const timer = pen.timer + seconds * (nanny ? NANNY_SPEED : 1);
     // No room for a baby in the pen: the parents wait until there is.
@@ -531,11 +538,11 @@ function breed(state: GameState, seconds: number, rng: Rng, messages: Msg[]): Ga
     if (!first) return pen;
     // One baby at a time: while an egg of this kind waits in the nest or one of its kind has
     // no home yet, the parents wait (or the farm fills up with homeless babies).
-    if (homelessOf(next, first.species)) return { ...pen, timer: BREED_SECONDS };
+    if (homelessOf(next, first)) return { ...pen, timer: BREED_SECONDS };
     const color = babyColor(pair, rng);
     next = {
       ...next,
-      eggs: [...next.eggs, newEgg(next.nextId, first.species, color)],
+      eggs: [...next.eggs, newEgg(next.nextId, first.species, color, first.hybrid)],
       nextId: next.nextId + 1,
     };
     const colorTag = color === 'normal' ? '' : msg('msg.breed.color', { color });
@@ -557,7 +564,7 @@ function visitors(state: GameState, seconds: number): GameState {
   let till = kassa.stock;
   const stars = Math.min(
     2,
-    state.dinos.filter((d) => d.pen !== null && JOBS[d.species].star && isAdult(d)).length,
+    state.dinos.filter((d) => d.pen !== null && isStar(d) && isAdult(d)).length,
   );
   while (visitAt >= every) {
     visitAt -= every;
@@ -579,9 +586,7 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
   if (seconds <= 0) return state;
   const messages: Msg[] = [];
   const clock = state.farm.clock + seconds;
-  const ploughing = state.dinos.some(
-    (d) => roleOf(d.species) === 'plow' && wellOff(d, state, WORK_HAPPY),
-  );
+  const ploughing = state.dinos.some((d) => hasRole(d, 'plow') && wellOff(d, state, WORK_HAPPY));
   let buildings = state.farm.buildings.map((b) => {
     if (b.kind === 'garden')
       return grow(b, seconds * (ploughing ? PLOUGH_SPEED : 1), GARDEN_SECONDS, GARDEN_MAX);
@@ -614,8 +619,8 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
       Math.floor(state.farm.clock / INCUBATOR_STEP_SECONDS);
     for (let t = 0; t < ticks && next.eggs.length > 0; t++) {
       const { eggs, hatched } = tickEggs(next.eggs);
-      for (const h of hatched) messages.push(msg('msg.incubator.hatched', { species: h.species }));
-      const dinopedia = hatched.reduce((p, d) => recordDino(p, d.species, d.color), next.dinopedia);
+      for (const h of hatched) messages.push(hatchNote(next, h, 'msg.incubator.hatched'));
+      const dinopedia = recordHatched(next.dinopedia, hatched);
       next = { ...next, eggs, dinos: [...next.dinos, ...hatched], dinopedia };
     }
   }

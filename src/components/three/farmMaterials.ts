@@ -30,6 +30,9 @@ export const FM = {
   glow: std('#ffd27a', { emissive: new Color('#ffb347'), emissiveIntensity: 0.4 }),
   sign: std('#e8d2a0'),
   path: std('#c9b48a'),
+  /** The lab's flasks and its glass dome. */
+  potion: std('#7dff8a', { emissive: new Color('#3aff7a'), emissiveIntensity: 0.8 }),
+  glass: std('#bfe8ff', { roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55 }),
 };
 
 export const PETALS = ['#ff6fa8', '#ffd23f', '#b48cff', '#ff8a3d', '#ffffff'].map((c) => std(c));

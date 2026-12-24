@@ -1,3 +1,4 @@
+import type { Hybrid } from '@/game/lab';
 import { isAdult } from '@/game/nest';
 import { COLOR_INFO, MEALS_TO_GROW, SPECIES } from '@/game/species';
 import type { Dino, Egg } from '@/game/types';
@@ -6,12 +7,14 @@ import { useText } from '@/i18n/lang';
 interface NestProps {
   eggs: readonly Egg[];
   dinos: readonly Dino[];
+  /** New kinds from the lab, for their names. */
+  hybrids: readonly Hybrid[];
   feasts: number;
   onFeed: (dinoId: number) => void;
   onFeast: (dinoId: number) => void;
 }
 
-export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
+export function Nest({ eggs, dinos, hybrids, feasts, onFeed, onFeast }: NestProps) {
   const { t, dict } = useText();
   if (eggs.length === 0 && dinos.length === 0) {
     return <p className="empty">{t('ui.nest.empty')}</p>;
@@ -36,9 +39,14 @@ export function Nest({ eggs, dinos, feasts, onFeed, onFeast }: NestProps) {
             key={dino.id}
             className={`card ${adult ? 'adult' : 'baby'} ${info.rare || dino.color !== 'normal' ? 'rare' : ''}`}
           >
-            <span className="big">{info.emoji}</span>
+            <span className="big">
+              {info.emoji}
+              {dino.hybrid && SPECIES[dino.hybrid.parts].emoji}
+            </span>
             <strong>
-              {dict.species[dino.species].name} {adult ? '' : t('ui.nest.baby')}
+              {hybrids.find((h) => h.id === dino.hybrid?.id)?.name ??
+                dict.species[dino.species].name}{' '}
+              {adult ? '' : t('ui.nest.baby')}
             </strong>
             {dino.color !== 'normal' && (
               <span className="color-badge">

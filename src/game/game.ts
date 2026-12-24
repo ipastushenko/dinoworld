@@ -10,7 +10,17 @@ import {
   operateBuilding,
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
-import { addEgg, feastDino, feedDino, isAdult, recordDino, tickEggs } from '@/game/nest';
+import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
+import {
+  addEgg,
+  feastDino,
+  feedDino,
+  hatchNote,
+  isAdult,
+  recordDino,
+  recordHatched,
+  tickEggs,
+} from '@/game/nest';
 import {
   createPoachers,
   fieldMove,
@@ -54,6 +64,10 @@ export type GameAction =
   | { type: 'buy'; item: ShopItemId }
   | { type: 'startPuzzle'; kind: PuzzleKind; difficulty: Difficulty }
   | { type: 'puzzleMove'; index: number }
+  | { type: 'labStudy'; species: Species }
+  | { type: 'labMove'; index: number }
+  | { type: 'labClose' }
+  | { type: 'labCross'; body: Species; parts: Species; name: string }
   | { type: 'closePuzzle' }
   | { type: 'claimQuest'; id: number }
   | { type: 'ride' }
@@ -106,6 +120,7 @@ export function newGame(seed: number): GameState {
     riding: null,
     cityTab: 'farm',
     puzzle: null,
+    lab: createLab(),
     poachers: createPoachers(seed),
     field: null,
     screen: 'forest',
@@ -126,10 +141,8 @@ function walk(state: GameState, steps: number): GameState {
   const messages: Msg[] = [];
   for (let i = 0; i < steps; i++) {
     const { eggs, hatched } = tickEggs(next.eggs);
-    for (const h of hatched) {
-      messages.push(msg('msg.hatched', { species: h.species }));
-    }
-    const dinopedia = hatched.reduce((p, d) => recordDino(p, d.species, d.color), next.dinopedia);
+    for (const h of hatched) messages.push(hatchNote(next, h, 'msg.hatched'));
+    const dinopedia = recordHatched(next.dinopedia, hatched);
     next = { ...next, steps: next.steps + 1, eggs, dinos: [...next.dinos, ...hatched], dinopedia };
   }
   if (messages.length === 0) return next;
@@ -365,6 +378,18 @@ function reduce(state: GameState, action: GameAction): GameState {
       return inCity ? solvePuzzleStep(state, action.index) : state;
     case 'closePuzzle':
       return inCity ? { ...state, puzzle: null, message: null } : state;
+    case 'labStudy':
+      return inCity ? withRng(state, (rng) => startStudy(state, action.species, rng)) : state;
+    case 'labMove':
+      return inCity ? studyMove(state, action.index) : state;
+    case 'labClose':
+      return inCity ? closeStudy(state) : state;
+    case 'labCross':
+      return inCity
+        ? refreshFarm(
+            withRng(state, (rng) => cross(state, action.body, action.parts, action.name, rng)),
+          )
+        : state;
     case 'claimQuest':
       return inCity ? withRng(state, (rng) => claimQuest(state, action.id, rng)) : state;
     case 'ride':

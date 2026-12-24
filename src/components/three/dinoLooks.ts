@@ -71,6 +71,19 @@ const look = (l: Partial<Look> & Pick<Look, 'stance' | 'palette'>): Look => ({
 
 const pal = (main: string, light: string, accent: string): Palette => ({ main, light, accent });
 
+/**
+ * A lab kind: the body (stance, size, neck, legs) of one look with the head, crests, horns,
+ * plates and tail decorations of the other. Its colours: the body's, with the other's accent.
+ */
+export function mixLook(body: Look, parts: Look): Look {
+  return {
+    ...body,
+    head: parts.head,
+    features: parts.features,
+    palette: { main: body.palette.main, light: body.palette.light, accent: parts.palette.main },
+  };
+}
+
 export const LOOKS: Record<Species, Look> = {
   trex: look({
     stance: 'biped',

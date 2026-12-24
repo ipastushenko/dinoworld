@@ -149,13 +149,19 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   });
 
   // Two happy longnecks in one pen lay an egg 💕.
-  // (The nest holds 6 eggs at most: empty it first.)
-  await give(page, { eggs: [] });
+  // (The nest holds 6 eggs at most: empty it first. A pen holds 3: the triceratops moves out
+  // to leave room for the baby.)
+  await give(page, {
+    eggs: [],
+    dinos: (await game(page)).dinos.filter((d) => d.species !== 'triceratops'),
+  });
   await fillFeeders(page);
   const eggs = 0;
-  for (let k = 0; k < 4; k++) {
+  // Up to 6 rounds: the herding raptor may bring an egg of another kind first.
+  for (let k = 0; k < 6; k++) {
     await farmTime(page, 40);
     await fillFeeders(page);
+    if ((await game(page)).eggs.some((e) => e.species === 'longneck')) break;
   }
   state = await game(page);
   expect(state.eggs.length).toBeGreaterThan(eggs);

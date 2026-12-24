@@ -186,7 +186,7 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
   );
   expect(freed.coins).toBeGreaterThan(before.coins);
   await shot(page, 'poachers-06-lock-open');
-  await page.getByRole('button', { name: /Done/ }).click();
+  await closeSolvedField(page);
   await focusWorld(page);
   await teleport(page, look.x, look.z, facing(look, camp), 300);
   await page.waitForTimeout(400);
@@ -222,7 +222,7 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
     for (let k = 0; k < n; k++) await cells.nth(i).click();
   expect((await game(page)).field?.puzzle.solved).toBe(true);
   await shot(page, 'poachers-09-wires-on');
-  await page.getByRole('button', { name: /Done/ }).click();
+  await closeSolvedField(page);
   await focusWorld(page);
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => (window.__dino?.state as () => PoachGame)().upgrades.range);
@@ -326,3 +326,10 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
 
   expect(errors).toEqual([]);
 });
+
+/** A solved field puzzle closes by itself after a few seconds; "Done" closes it at once. */
+async function closeSolvedField(page: Page) {
+  const done = page.getByRole('button', { name: /Done/ });
+  if (await done.isVisible()) await done.click({ timeout: 2000 }).catch(() => undefined);
+  await expect(page.locator('.field-overlay')).toBeHidden({ timeout: 10_000 });
+}

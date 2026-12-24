@@ -1,3 +1,4 @@
+import { hybridOf } from '@/game/lab';
 import { pick, type Rng } from '@/game/rng';
 import {
   BUSH_RARE_CHANCE,
@@ -35,6 +36,7 @@ export function tickEggs(eggs: readonly Egg[]): { eggs: Egg[]; hatched: Dino[] }
         fullness: 1,
         work: 0,
         made: 0,
+        ...(egg.hybrid ? { hybrid: egg.hybrid } : {}),
       });
     else remaining.push({ ...egg, stepsLeft });
   }
@@ -78,6 +80,22 @@ export function feastDino(state: GameState, dinoId: number): GameState {
 }
 
 /** Adds an egg to the nest. A rare egg always holds a rare dinosaur; bush eggs sometimes do. */
+/** The message for a hatched baby (a lab egg says the new kind's name). */
+export function hatchNote(
+  state: Pick<GameState, 'lab'>,
+  baby: Dino,
+  key: 'msg.hatched' | 'msg.incubator.hatched',
+): Msg {
+  const hybrid = hybridOf(state, baby);
+  return hybrid
+    ? msg('msg.lab.hatched', { name: hybrid.name })
+    : msg(key, { species: baby.species });
+}
+
+/** Records hatched babies in the Dinopedia (lab kinds have their own page). */
+export const recordHatched = (pedia: Dinopedia, babies: readonly Dino[]): Dinopedia =>
+  babies.reduce((p, d) => (d.hybrid ? p : recordDino(p, d.species, d.color)), pedia);
+
 /** Remembers a species and colour in the Dinopedia. */
 export function recordDino(pedia: Dinopedia, species: Species, color: DinoColor): Dinopedia {
   const known = pedia[species] ?? [];
