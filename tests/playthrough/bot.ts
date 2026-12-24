@@ -1,0 +1,1119 @@
+/**
+ * A robot player for the on-demand playthrough (PLAYTHROUGH=1). It plays the real game:
+ * the real 3D world simulation (walking, darts, dinosaurs running away, nights) and the
+ * real game reducer (farm, town, quests, camps). Only its "hands" are simplified: it walks
+ * in straight lines towards its goals and knows the answers to puzzles, so it adds a
+ * child's thinking time for every puzzle and every menu instead.
+ *
+ * It plays like a sensible child: hunt what the farm lacks, build what the next star needs,
+ * pick up darts and materials when short, go to town to buy, claim and work, free camps.
+ */
+import { SHOP_ITEMS, type ShopItemId } from '@/game/city';
+import { previewBuild } from '@/game/farm/buildMode';
+import { isPen, ITEM, PEN_CAPACITY, type FarmKind } from '@/game/farm/catalog';
+import { farmLink, farmStats, MAX_STARS, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
+import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
+import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
+import { isAdult } from '@/game/nest';
+import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
+import type { PuzzleBoard, PuzzleKind } from '@/game/puzzles';
+import { questDone } from '@/game/quests';
+import { createRng } from '@/game/rng';
+import { encodeSave } from '@/game/save';
+import { actionFor } from '@/game/simActions';
+import { SPECIES } from '@/game/species';
+import type { GameState, Species } from '@/game/types';
+import { CHUNK_SIZE, type DinoSpot } from '@/game/world3d/chunk';
+import { hourAt } from '@/game/world3d/dayNight';
+import type { Vec2 } from '@/game/world3d/geometry';
+import {
+  catchDistance,
+  DART_RANGE,
+  LONG_RANGE,
+  needOf,
+  type Gear,
+  type WildDino,
+} from '@/game/world3d/hunt';
+import {
+  createSim,
+  eggHeat,
+  NO_INPUT,
+  stepSim,
+  type SimInput,
+  type SimState,
+} from '@/game/world3d/sim';
+import { CAMP_RADIUS, createWorld, type World } from '@/game/world3d/world';
+
+import { solution } from '../../e2e/solvers';
+
+import { findPath, pathState } from './path';
+
+/** One step of the world, as small as the real game's steps on a slow computer. */
+declare const process: { env: Record<string, string | undefined> };
+
+const DT = 1 / 20;
+/** A child's thinking time, in seconds. */
+const THINK = {
+  menu: 4,
+  puzzle: { easy: 70, hard: 150 },
+  lock: { easy: 80, hard: 160 },
+  wires: 60,
+};
+
+export interface Milestone {
+  /** Time played so far (forest time + thinking in menus and puzzles), in seconds. */
+  at: number;
+  what: string;
+  state: Snapshot;
+}
+
+export interface Snapshot {
+  coins: number;
+  darts: number;
+  planks: number;
+  metal: number;
+  food: number;
+  veg: number;
+  eggs: number;
+  dinos: number;
+  stars: number;
+  stats: FarmStats;
+  hour: number;
+}
+
+export interface Report {
+  seed: number;
+  finished: boolean;
+  /** Seconds played in total, in the forest, and thinking in menus and puzzles. */
+  played: number;
+  forest: number;
+  thinking: number;
+  milestones: Milestone[];
+  /** Things that went wrong or took long, in time order. */
+  troubles: { at: number; what: string }[];
+  /** How many times each thing happened. */
+  counts: Record<string, number>;
+  /** Seconds spent on each kind of task. */
+  taskTime: Record<string, number>;
+  /** Snapshots every 5 minutes, for graphs. */
+  timeline: Snapshot[];
+}
+
+interface Task {
+  kind: string;
+  /** What to walk to, refreshed each step (a dinosaur moves). */
+  target: () => Vec2 | null;
+  /** How close is close enough. */
+  near: number;
+  /** Called every step once the target is near; returns true when the task is over. */
+  arrived: () => boolean;
+  started: number;
+  limit: number;
+  /** Look straight at the target while walking. */
+  run?: boolean;
+}
+
+const dist = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const heading = (from: Vec2, to: Vec2) => Math.atan2(to.x - from.x, to.z - from.z);
+
+export class Bot {
+  readonly world: World;
+  state: GameState;
+  sim: SimState;
+  private readonly rng;
+  private forest = 0;
+  private thinking = 0;
+  private task: Task | null = null;
+  private input: SimInput = NO_INPUT;
+  private stuck = { at: { x: 0, z: 0 }, since: 0, dodge: 0, dodgeTurn: 1, tries: 0 };
+  private route: { goal: Vec2; points: Vec2[]; made: number } | null = null;
+  private lastTown = -999;
+  private lastFarm = -999;
+  private explore: Vec2 | null = null;
+  private visited = new Set<string>();
+  private spotScanAt = 0;
+  private campPause = 0;
+  private spotCache = new Map<string, DinoSpot[]>();
+  private buildPause = 0;
+  private given = new Map<string, number>();
+  readonly report: Report;
+  /** Saves at the big moments (stars, camps). */
+  readonly saves: { label: string; text: string }[] = [];
+
+  constructor(seed: number) {
+    this.world = createWorld(seed);
+    this.state = newGame(seed);
+    this.sim = createSim(this.world);
+    this.rng = createRng(seed * 31 + 7);
+    this.report = {
+      seed,
+      finished: false,
+      played: 0,
+      forest: 0,
+      thinking: 0,
+      milestones: [],
+      troubles: [],
+      counts: {},
+      taskTime: {},
+      timeline: [],
+    };
+  }
+
+  get played() {
+    return this.forest + this.thinking;
+  }
+
+  private count(what: string, n = 1) {
+    this.report.counts[what] = (this.report.counts[what] ?? 0) + n;
+  }
+
+  private trouble(what: string) {
+    this.report.troubles.push({ at: Math.round(this.played), what });
+  }
+
+  snapshot(): Snapshot {
+    const s = this.state;
+    return {
+      coins: s.coins,
+      darts: s.darts,
+      planks: s.planks,
+      metal: s.metal,
+      food: s.food,
+      veg: s.veg,
+      eggs: s.eggs.length,
+      dinos: s.dinos.length,
+      stars: s.farm.stars,
+      stats: farmStats(s),
+      hour: Math.round(hourAt(this.sim.time) * 10) / 10,
+    };
+  }
+
+  private milestone(what: string) {
+    this.report.milestones.push({ at: Math.round(this.played), what, state: this.snapshot() });
+    // A save of this moment, so the browser tour can show the very same game.
+    if (/⭐|camp|Dark/.test(what))
+      this.saves.push({ label: what, text: encodeSave(this.state, this.sim, Date.now()) });
+  }
+
+  private dispatch(action: GameAction) {
+    const before = this.state;
+    this.state = gameReducer(this.state, action);
+    this.watch(before, action);
+  }
+
+  /** Notes the moments worth telling about. */
+  private watch(before: GameState, action: GameAction) {
+    const s = this.state;
+    if (s.farm.stars > before.farm.stars) this.milestone(`⭐ ${s.farm.stars}`);
+    if (action.type === 'caught') {
+      this.count(`caught ${action.species}${action.baby ? ' (baby)' : ''}`);
+      if (!before.dinos.some((d) => d.species === action.species))
+        this.milestone(`first ${action.species}`);
+      if (action.color !== 'normal') this.milestone(`rare ${action.color} ${action.species}`);
+    }
+    for (const c of FOREST_CAMPS)
+      if (s.poachers.camps[c]?.freed && !before.poachers.camps[c]?.freed)
+        this.milestone(`camp ${c} freed`);
+    if (s.poachers.won && !before.poachers.won) this.milestone('Dark Town freed 🏆');
+    if (action.type === 'raidArrived') {
+      this.count('raid arrived');
+      this.trouble('a poacher took a dinosaur from the farm');
+    }
+    if (action.type === 'raidStopped') this.count('raid stopped');
+    if (action.type === 'foundEgg') this.count(action.rare ? 'rare egg found' : 'egg found');
+    if (action.type === 'goldCrate') this.count('gold crate');
+    if (action.type === 'note' && action.message.key === 'msg.fainted') {
+      this.count('fainted');
+      this.trouble('got scared and fainted');
+      // Scared at a camp: a child would leave it for later.
+      if (this.task?.kind === 'camp') {
+        this.campPause = this.played + 900;
+        this.task = null;
+      }
+    }
+    if (action.type === 'note' && action.message.key === 'msg.noDarts') this.count('no darts');
+    const grown = s.dinos.filter(isAdult).length - before.dinos.filter(isAdult).length;
+    if (grown > 0) this.count('baby grew up', grown);
+  }
+
+  private gear(): Gear {
+    const s = this.state;
+    return {
+      darts: s.darts,
+      nets: s.nets,
+      upgrades: s.upgrades,
+      mount: mountOf(s),
+      poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
+    };
+  }
+
+  private think(seconds: number) {
+    this.thinking += seconds;
+  }
+
+  // ------------------------------------------------------------------ the main loop
+
+  /** Plays until the trophy or until `limit` seconds of play. */
+  play(limit: number): Report {
+    let nextShot = 0;
+    let idle = 0;
+    let last = -1;
+    while (this.played < limit && !this.report.finished) {
+      // A guard against a robot loop that never lets the clock move.
+      idle = this.played === last ? idle + 1 : 0;
+      last = this.played;
+      if (idle > 100000)
+        throw new Error(
+          `robot loop at ${Math.round(this.played)} s: task ${this.task?.kind ?? '-'}, screen ${this.state.screen}, field ${this.state.field ? 'open' : '-'}`,
+        );
+      if (this.played >= nextShot) {
+        this.report.timeline.push(this.snapshot());
+        if (process.env.BOT_DEBUG) {
+          const sn = this.snapshot();
+          console.log(
+            `[${Math.round(this.played / 60)} min] ⭐${sn.stars} dinos ${sn.dinos} kinds ${sn.stats.species} buildings ${sn.stats.buildings} happy ${sn.stats.happy} visitors ${sn.stats.visitors} 🪙${sn.coins} 💉${sn.darts} task ${this.task?.kind ?? '-'}`,
+          );
+        }
+        nextShot += 300;
+      }
+      const s = this.state;
+      if (s.poachers.finale) {
+        this.report.finished = true;
+        this.dispatch({ type: 'closeFinale' });
+        break;
+      }
+      if (s.field) {
+        this.solveField();
+        continue;
+      }
+      if (s.screen === 'city') {
+        this.town();
+        continue;
+      }
+      this.step();
+    }
+    this.report.played = Math.round(this.played);
+    this.report.forest = Math.round(this.forest);
+    this.report.thinking = Math.round(this.thinking);
+    return this.report;
+  }
+
+  /** One small step in the forest. */
+  private step() {
+    if (!this.task || this.played - this.task.started > this.task.limit) {
+      if (this.task) {
+        const to = this.task.target();
+        const h = this.sim.hero;
+        this.trouble(`gave up: ${this.task.kind} (took over ${this.task.limit} s)`);
+        if (process.env.BOT_DEBUG)
+          console.log(
+            `gave up ${this.task.kind} at ${Math.round(this.played)}: hero ${h.x.toFixed(1)},${h.z.toFixed(1)} target ${to ? `${to.x.toFixed(1)},${to.z.toFixed(1)} d=${dist(h, to).toFixed(1)}` : '-'}`,
+          );
+        this.count(`gave up ${this.task.kind}`);
+        if (this.task.kind === 'build') this.buildPause = this.played + 600;
+      }
+      this.task = this.plan();
+    }
+    const task = this.task;
+    const hero = this.sim.hero;
+    const to = task.target();
+    let input: SimInput = { ...NO_INPUT };
+    if (!to) {
+      this.task = null;
+    } else if (dist(hero, to) > task.near) {
+      input = this.walk(to, task.run ?? false);
+    } else {
+      // At the target: face it (for darts and building) and let the task act.
+      const turn = wrap(heading(hero, to) - hero.angle);
+      input = { ...NO_INPUT, turn: Math.max(-1, Math.min(1, turn * 3)) };
+      this.input = input;
+      if (task.arrived()) this.task = null;
+      input = this.input;
+    }
+    const kind = task.kind;
+    this.report.taskTime[kind] = (this.report.taskTime[kind] ?? 0) + DT;
+    this.advance(input);
+  }
+
+  private advance(input: SimInput) {
+    const result = stepSim(
+      this.world,
+      this.sim,
+      input,
+      DT,
+      this.rng,
+      this.gear(),
+      farmLink(this.state, this.world.landmarks.farm),
+    );
+    this.sim = result.sim;
+    this.forest += DT;
+    for (const e of result.events) this.dispatch(actionFor(e));
+  }
+
+  /** Walking towards a point along a found path; a sidestep when stuck all the same. */
+  private walk(to: Vec2, run: boolean): SimInput {
+    const hero = this.sim.hero;
+    const st = this.stuck;
+    if (dist(hero, st.at) > 1.5) {
+      st.at = { x: hero.x, z: hero.z };
+      st.since = this.forest;
+      st.tries = 0;
+    }
+    const stuck = this.forest - st.since > 3;
+    if (stuck) {
+      st.since = this.forest;
+      st.tries++;
+      this.count('replan (stuck)');
+      // Stuck in one spot for long at the farm: the way the map shows is too narrow to walk.
+      if (st.tries >= 8) {
+        st.tries = 0;
+        this.walledIn();
+      }
+      if (st.tries >= 3) {
+        st.dodge = this.forest + 1.5;
+        st.dodgeTurn = this.rng.next() < 0.5 ? 1 : -1;
+        this.count('dodge');
+      }
+    }
+    if (st.dodge > this.forest) return { ...NO_INPUT, forward: 1, turn: st.dodgeTurn };
+    const r = this.route;
+    const old = !r || r.points.length === 0 || this.forest - r.made > 20;
+    const moved = r !== null && dist(r.goal, to) > 3 && this.forest - r.made > 1;
+    if (old || moved || stuck) {
+      this.route = {
+        goal: { x: to.x, z: to.z },
+        points: findPath(
+          this.world,
+          hero,
+          to,
+          farmLink(this.state, this.world.landmarks.farm).rects,
+        ),
+        made: this.forest,
+      };
+      this.count('paths planned');
+      if (pathState.failed) this.walledIn();
+    }
+    const points = this.route?.points ?? [to];
+    while (points.length > 1 && dist(hero, points[0] ?? to) < 0.7) points.shift();
+    const wp = points[0] ?? to;
+    const turn = wrap(heading(hero, wp) - hero.angle);
+    const forward = Math.abs(turn) > 1.2 ? 0.15 : 1;
+    return { ...NO_INPUT, forward, turn: Math.max(-1, Math.min(1, turn * 2.5)), run };
+  }
+
+  /** No way out: like a child, take away the nearest farm building (build mode, Remove). */
+  private walledIn() {
+    const plot = this.world.landmarks.farm;
+    const hero = this.sim.hero;
+    if (Math.abs(hero.x - plot.x) > plot.half + 6 || Math.abs(hero.z - plot.z) > plot.half + 6)
+      return;
+    const link = farmLink(this.state, plot);
+    const loose = this.state.farm.buildings.filter((b) => !isPen(b.kind) && !ITEM[b.kind].inPen);
+    // Only pens around: then a pen has to go (its dinosaurs become homeless).
+    const pool = loose.length > 0 ? loose : this.state.farm.buildings.filter((b) => isPen(b.kind));
+    const near = pool
+      .map((b) => {
+        const spot = link.spots.find((f) => f.id === b.id);
+        const a = spot?.area;
+        const c = a
+          ? {
+              x: Math.max(a.minX, Math.min(a.maxX, hero.x)),
+              z: Math.max(a.minZ, Math.min(a.maxZ, hero.z)),
+            }
+          : hero;
+        return { b, d: dist(c, hero) };
+      })
+      .sort((x, y) => x.d - y.d)[0];
+    if (!near) return;
+    this.think(THINK.menu * 3);
+    this.dispatch({ type: 'demolish', id: near.b.id });
+    this.count(`walled in: removed ${near.b.kind}`);
+    this.trouble(`walled in by own buildings — removed a ${near.b.kind} to get out`);
+    this.route = null;
+  }
+
+  private press(extra: Partial<SimInput>) {
+    this.input = { ...this.input, ...extra };
+  }
+
+  // ------------------------------------------------------------------ choosing what to do
+
+  private newTask(kind: string, partial: Omit<Task, 'kind' | 'started'>): Task {
+    this.count(`task ${kind}`);
+    return { kind, started: this.played, ...partial };
+  }
+
+  private plan(): Task {
+    const s = this.state;
+    const home = this.world.landmarks.home;
+    const hero = this.sim.hero;
+
+    // The trophy: the Dark Town opens at five stars.
+    if (s.farm.stars >= MAX_STARS && !s.poachers.won) {
+      const t = this.campTask(DARK_CAMP);
+      if (t) return t;
+    }
+    // Build what the next star needs, if we can pay for it.
+    const build = this.played < this.buildPause ? null : this.nextBuild();
+    if (build && this.canPay(build)) return this.buildTask(build);
+    // A new kind is what the next star waits for: look for one that is close.
+    const goal = STAR_GOALS.find((g) => g.stars === s.farm.stars + 1);
+    if (goal && this.stats().species < goal.need.species) {
+      const prey = this.prey();
+      if (prey && this.wanted(prey) >= 3 && dist(prey, hero) < 90) return this.huntTask(prey);
+    }
+    // Collect from the farm now and then (ticket booth, garden, pond) and fill the feeders.
+    if (this.played - this.lastFarm > 240 && s.farm.buildings.length > 0) return this.farmRound();
+    // The town: buy, claim quests, feed babies, work for coins.
+    if (this.wantsTown()) {
+      return this.newTask('town', {
+        target: () => home.gate,
+        near: 2.5,
+        limit: 600,
+        arrived: () => {
+          this.press({ interact: true });
+          return true;
+        },
+      });
+    }
+    // Short of darts or materials.
+    if (s.darts < 6) {
+      const t = this.boxTask();
+      if (t) return t;
+    }
+    if (build && (s.planks < ITEM[build].cost.planks || s.metal < ITEM[build].cost.metal)) {
+      const t = this.debrisTask();
+      if (t) return t;
+    }
+    // Free a camp once the farm has room and we have darts.
+    if (s.farm.stars >= 1 && s.darts >= 10 && this.played >= this.campPause) {
+      const camp = FOREST_CAMPS.filter((c) => !s.poachers.camps[c]?.freed)
+        .map((c) => this.world.landmarks.camps[c])
+        .filter((c) => c !== undefined)
+        .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+      if (camp) {
+        const t = this.campTask(camp.id);
+        if (t) return t;
+      }
+    }
+    // An egg is near (the detector is hot): search the bushes around.
+    const heat = eggHeat(this.world, this.sim);
+    if (heat === 'hot' || this.sim.glow) {
+      const t = this.bushTask();
+      if (t) return t;
+    }
+    // Hunt what the farm needs.
+    const prey = this.prey();
+    if (prey) return this.huntTask(prey);
+    if (s.darts < 12) {
+      const t = this.boxTask();
+      if (t) return t;
+    }
+    return this.exploreTask();
+  }
+
+  // ------------------------------------------------------------------ hunting
+
+  /** Kinds the farm still wants: missing kinds first, then rare colours, then friends. */
+  private wanted(d: WildDino): number {
+    const s = this.state;
+    if (d.guard !== undefined || d.raid !== undefined) return 0;
+    const have = s.dinos.filter((x) => x.species === d.species).length;
+    if (!this.roomFor(d.species)) return 0;
+    if (have === 0) return 3;
+    if (d.color !== 'normal') return 3;
+    if (have === 1) return 2;
+    return s.dinos.length < (STAR_GOALS[MAX_STARS - 1]?.need.dinos ?? 10) + 2 ? 1 : 0;
+  }
+
+  /** A pen of its kind with a free place (or one we could build). */
+  private roomFor(species: Species): boolean {
+    const kind = SPECIES[species].diet === 'plants' ? 'penPlants' : 'penMeat';
+    const s = this.state;
+    if (s.farm.stars < ITEM[kind].stars) return false;
+    const pens = s.farm.buildings.filter((b) => b.kind === kind);
+    // A new kind is always welcome (a child would build another pen for it).
+    if (!s.dinos.some((d) => d.species === species)) return true;
+    const living = s.dinos.filter((d) => pens.some((p) => p.id === d.pen)).length;
+    return living < pens.length * PEN_CAPACITY;
+  }
+
+  private prey(): WildDino | null {
+    const hero = this.sim.hero;
+    let best: WildDino | null = null;
+    let score = 0;
+    for (const d of this.sim.hunt.wild) {
+      if (d.mode === 'sleep') continue;
+      const w = this.wanted(d);
+      if (w === 0 || needOf(d) > this.state.darts) continue;
+      if ((this.given.get(d.id) ?? 0) > this.played) continue;
+      const sc = w / (20 + dist(hero, d));
+      if (sc > score) {
+        score = sc;
+        best = d;
+      }
+    }
+    return best;
+  }
+
+  private huntTask(prey: WildDino): Task {
+    const id = prey.id;
+    const find = () => this.sim.hunt.wild.find((d) => d.id === id) ?? null;
+    const range = () => (this.state.upgrades.range ? LONG_RANGE : DART_RANGE) - 4;
+    let shots = 0;
+    const task = this.newTask('hunt', {
+      target: () => find(),
+      near: 0,
+      limit: 150,
+      arrived: () => false,
+    });
+    // Walk up to dart range (a running hero scares them off), then shoot; once asleep, catch.
+    task.target = () => {
+      const d = find();
+      if (!d) {
+        this.given.set(id, this.played + 120);
+        return null;
+      }
+      task.near = d.mode === 'sleep' ? catchDistance(d) - 0.3 : range();
+      return d;
+    };
+    task.arrived = () => {
+      const d = find();
+      if (!d) return true;
+      if (d.mode === 'sleep') {
+        this.press({ interact: true });
+        return !this.sim.hunt.wild.some((w) => w.id === id && w.mode === 'sleep');
+      }
+      const off = Math.abs(wrap(heading(this.sim.hero, d) - this.sim.hero.angle));
+      if (off < 0.3) {
+        this.press({ fire: true });
+        shots++;
+        if (shots > 400) {
+          this.given.set(id, this.played + 300);
+          return true;
+        }
+      }
+      return false;
+    };
+    return task;
+  }
+
+  // ------------------------------------------------------------------ things in the world
+
+  private nearest<T extends Vec2>(list: T[]): T | null {
+    const hero = this.sim.hero;
+    let best: T | null = null;
+    for (const x of list) if (!best || dist(hero, x) < dist(hero, best)) best = x;
+    return best;
+  }
+
+  /** The way into a building: a point in front of its door, then the box. */
+  private viaDoor(p: Vec2): Vec2 {
+    const b = this.world.buildingAt(p);
+    if (!b) return p;
+    const hero = this.sim.hero;
+    const inside =
+      hero.x > b.rect.minX && hero.x < b.rect.maxX && hero.z > b.rect.minZ && hero.z < b.rect.maxZ;
+    if (inside) return p;
+    const door = { x: b.x, z: b.z + b.doorSide * (b.d / 2 + 1.2) };
+    return dist(hero, door) < 1.2 ? { x: b.x, z: b.z + b.doorSide * (b.d / 2 - 1) } : door;
+  }
+
+  private boxTask(): Task | null {
+    const t = this.sim.time;
+    const boxes = this.world
+      .chunksNear(this.sim.hero, 200)
+      .flatMap((c) => c.boxes)
+      .filter(
+        (b) =>
+          !b.gold && (this.sim.boxes[b.id] ?? 0) <= t && (this.given.get(b.id) ?? 0) <= this.played,
+      );
+    const box = this.nearest(boxes);
+    if (!box) return null;
+    return this.newTask('darts', {
+      target: () => this.viaDoor(box),
+      near: 1.9,
+      limit: 240,
+      arrived: () => {
+        if (dist(this.sim.hero, box) > 2.1) return false;
+        this.given.set(box.id, this.played + 30);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  private debrisTask(): Task | null {
+    const t = this.sim.time;
+    const piles = this.world
+      .chunksNear(this.sim.hero, 220)
+      .flatMap((c) => c.debris)
+      .filter(
+        (d) => (this.sim.debris[d.id] ?? 0) <= t && (this.given.get(d.id) ?? 0) <= this.played,
+      );
+    const pile = this.nearest(piles);
+    if (!pile) return null;
+    return this.newTask('materials', {
+      target: () => pile,
+      near: 1.9,
+      limit: 240,
+      arrived: () => {
+        this.given.set(pile.id, this.played + 30);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  private bushTask(): Task | null {
+    const glow = this.sim.glow;
+    if (glow) {
+      return this.newTask('glowing egg', {
+        target: () => this.sim.glow,
+        near: 1.2,
+        limit: 40,
+        run: true,
+        arrived: () => true,
+      });
+    }
+    const bushes = this.world
+      .chunksNear(this.sim.hero, 40)
+      .flatMap((c) => c.bushes)
+      .filter((b) => !this.sim.searched[b.id] && dist(b, this.sim.hero) < 40);
+    const bush = this.nearest(bushes);
+    if (!bush) return null;
+    return this.newTask('search bushes', {
+      target: () => bush,
+      near: bush.r + 1.2,
+      limit: 60,
+      arrived: () => {
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /**
+   * Where a kind the farm still lacks (or a rare colour) lives: the Dinopedia tells a child
+   * "lives by the water", "far from home", so they head for such a place.
+   */
+  private wantedSpot(): Vec2 | null {
+    const s = this.state;
+    const hero = this.sim.hero;
+    const goal = STAR_GOALS.find((g) => g.stars === s.farm.stars + 1);
+    if (!goal) return null;
+    const stats = this.stats();
+    const missing = (Object.keys(SPECIES) as Species[]).filter(
+      (k) => !s.dinos.some((d) => d.species === k) && this.roomFor(k),
+    );
+    const rare = stats.rare < goal.need.rare;
+    if (stats.species >= goal.need.species && !rare) return null;
+    // Looking far is slow (the world is made chunk by chunk): not more than every 20 s.
+    if (this.played < this.spotScanAt) return null;
+    this.spotScanAt = this.played + 20;
+    let best: (Vec2 & { id: string }) | null = null;
+    for (const d of this.spotsNear(hero, 420)) {
+      if (this.visited.has(d.id)) continue;
+      if (!missing.includes(d.species) && !(rare && d.color !== 'normal')) continue;
+      if (!best || dist(d, hero) < dist(best, hero)) best = d;
+    }
+    if (best) this.visited.add(best.id);
+    return best;
+  }
+
+  /** Dinosaur places around (they never change, so each chunk is read once). */
+  private spotsNear(p: Vec2, r: number): DinoSpot[] {
+    const out: DinoSpot[] = [];
+    const lo = (v: number) => Math.floor((v - r) / CHUNK_SIZE);
+    const hi = (v: number) => Math.floor((v + r) / CHUNK_SIZE);
+    for (let cx = lo(p.x); cx <= hi(p.x); cx++)
+      for (let cz = lo(p.z); cz <= hi(p.z); cz++) {
+        const key = `${cx},${cz}`;
+        let spots = this.spotCache.get(key);
+        if (!spots) {
+          spots = this.world.chunk(cx, cz).dinoSpots;
+          this.spotCache.set(key, spots);
+        }
+        out.push(...spots);
+      }
+    return out;
+  }
+
+  private exploreTask(): Task {
+    const hero = this.sim.hero;
+    const spot = this.wantedSpot();
+    if (spot) {
+      this.explore = { x: spot.x, z: spot.z };
+      return this.newTask('explore', {
+        target: () => spot,
+        near: 20,
+        limit: 90 + dist(hero, spot) / 2,
+        arrived: () => true,
+      });
+    }
+    if (!this.explore || dist(hero, this.explore) < 10) {
+      const a = this.rng.next() * Math.PI * 2;
+      const r = 120 + this.rng.next() * 150;
+      // Stay within half a kilometre of home, like a child would.
+      const home = this.world.landmarks.home;
+      const p = { x: hero.x + Math.sin(a) * r, z: hero.z + Math.cos(a) * r };
+      const far = dist(p, home);
+      this.explore =
+        far > 500
+          ? { x: home.x + ((p.x - home.x) * 400) / far, z: home.z + ((p.z - home.z) * 400) / far }
+          : p;
+    }
+    const goal = this.explore;
+    return this.newTask('explore', {
+      target: () => goal,
+      near: 8,
+      limit: 60 + dist(hero, goal) / 2,
+      arrived: () => true,
+    });
+  }
+
+  // ------------------------------------------------------------------ poachers' camps
+
+  private campTask(camp: number): Task | null {
+    const { camps, dark } = this.world.landmarks;
+    const where = camp === DARK_CAMP ? dark.gate : camps[camp];
+    if (!where) return null;
+    if (process.env.BOT_DEBUG && (this.report.counts['task camp'] ?? 0) % 500 === 3)
+      console.log(
+        'CAMP',
+        camp,
+        JSON.stringify(where),
+        JSON.stringify(this.sim.hero),
+        this.state.message?.key,
+        JSON.stringify(
+          this.sim.hunt.wild
+            .filter((d) => d.guard !== undefined)
+            .map((d) => [d.guard, d.mode, Math.round(dist(d, where))]),
+        ),
+      );
+    // Guards first: put every awake guard of this camp to sleep.
+    const guard = this.sim.hunt.wild.find(
+      (d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60,
+    );
+    if (guard && dist(this.sim.hero, where) < 70) {
+      if (this.state.darts < needOf(guard)) return this.boxTask();
+      const t = this.huntTask(guard);
+      t.kind = 'camp guard';
+      t.arrived = (() => {
+        const id = guard.id;
+        return () => {
+          const d = this.sim.hunt.wild.find((w) => w.id === id);
+          if (!d || d.mode === 'sleep') return true;
+          const off = Math.abs(wrap(heading(this.sim.hero, d) - this.sim.hero.angle));
+          if (off < 0.3) this.press({ fire: true });
+          return false;
+        };
+      })();
+      return t;
+    }
+    return this.newTask(camp === DARK_CAMP ? 'dark town' : 'camp', {
+      target: () => where,
+      near: camp === DARK_CAMP ? 2.5 : CAMP_RADIUS + 2.6,
+      limit: 400,
+      arrived: () => {
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ the farm
+
+  private stats(): FarmStats {
+    return farmStats(this.state);
+  }
+
+  /** The next building to put up, by what the next star (and the dinosaurs) need. */
+  private nextBuild(): FarmKind | null {
+    const s = this.state;
+    const b = s.farm.buildings;
+    const count = (k: FarmKind) => b.filter((x) => x.kind === k).length;
+    const unlocked = (k: FarmKind) => s.farm.stars >= ITEM[k].stars;
+    // Grown-ups and babies in pens; homeless babies are left out (a child would not build
+    // pen after pen for a heap of babies), and at most four pens of a kind.
+    const diet = (d: 'plants' | 'meat') =>
+      s.dinos.filter((x) => SPECIES[x.species].diet === d && (isAdult(x) || x.pen !== null)).length;
+    const goal = STAR_GOALS.find((g) => g.stars === s.farm.stars + 1);
+    // The next star wants visitors: the ticket booth comes before more pens.
+    const firstPens = count('penPlants') > 0 && (count('penMeat') > 0 || diet('meat') === 0);
+    if (goal && goal.need.visitors > 0 && firstPens && unlocked('kassa') && count('kassa') === 0)
+      return 'kassa';
+    // Pens for everyone, with a free place.
+    for (const [kind, n] of [
+      ['penPlants', diet('plants')],
+      ['penMeat', diet('meat')],
+    ] as const) {
+      if (!unlocked(kind)) continue;
+      if (count(kind) === 0 && (kind === 'penPlants' || n > 0)) return kind;
+      if (n >= count(kind) * PEN_CAPACITY && n > 0 && count(kind) < 4) return kind;
+    }
+    // Water and toys in every pen.
+    for (const pen of b.filter((x) => isPen(x.kind))) {
+      const inside = b.filter((x) => x !== pen && isInside(x, pen));
+      if (!inside.some((x) => x.kind === 'trough') && unlocked('trough')) return 'trough';
+      if (!inside.some((x) => x.kind === 'playground') && unlocked('playground'))
+        return 'playground';
+    }
+    if (!goal || this.stats().buildings >= goal.need.buildings) {
+      if (unlocked('kassa') && count('kassa') === 0) return 'kassa';
+      return null;
+    }
+    // Useful things first, then pretty ones (they also make dinosaurs happier).
+    const order: FarmKind[] = [
+      'garden',
+      'kassa',
+      'incubator',
+      'flowers',
+      'tree',
+      'pond',
+      'lantern',
+      'fountain',
+      'tower',
+      'garden',
+      'flowers',
+      'tree',
+    ];
+    const wantedOnce = new Set<FarmKind>(['kassa', 'incubator', 'pond', 'tower', 'fountain']);
+    for (const k of order) {
+      if (!unlocked(k)) continue;
+      if (wantedOnce.has(k) && count(k) > 0) continue;
+      if (count(k) >= 3) continue;
+      return k;
+    }
+    return 'flowers';
+  }
+
+  private canPay(kind: FarmKind): boolean {
+    const { cost } = ITEM[kind];
+    const s = this.state;
+    return s.coins >= cost.coins && s.planks >= cost.planks && s.metal >= cost.metal;
+  }
+
+  /** Where to stand to build `kind`: tried on a grid over the farm, like a child would. */
+  private buildSpot(
+    kind: FarmKind,
+  ): { hero: Vec2 & { angle: number }; rot: Rot; spot: Spot } | null {
+    const plot = this.world.landmarks.farm;
+    const s = this.state;
+    const inPen = ITEM[kind].inPen;
+    const pens = s.farm.buildings.filter((b) => isPen(b.kind));
+    const step = 2;
+    let best: { hero: Vec2 & { angle: number }; rot: Rot; spot: Spot; score: number } | null = null;
+    for (let x = -plot.half + 2; x <= plot.half - 2; x += step) {
+      for (let z = -plot.half + 2; z <= plot.half - 2; z += step) {
+        for (let a = 0; a < 4; a++) {
+          const hero = { x: plot.x + x, z: plot.z + z, angle: (a * Math.PI) / 2 };
+          for (const rot of [0, 1] as Rot[]) {
+            const p = previewBuild(s, plot, { kind, rot }, hero);
+            if (!p.ok || !p.spot) continue;
+            const spot = p.spot;
+            let score = -Math.hypot(x, z) * 0.1;
+            // Keep a lane of one cell around every building, or the hero gets walled in.
+            if (!inPen) {
+              const c = cellsOf(spot);
+              const crowded = s.farm.buildings.some((o) => {
+                if (ITEM[o.kind].inPen) return false;
+                const oc = cellsOf(o);
+                return c.i0 - 1 < oc.i1 && oc.i0 < c.i1 + 1 && c.j0 - 1 < oc.j1 && oc.j0 < c.j1 + 1;
+              });
+              if (crowded) continue;
+            }
+            if (inPen) {
+              const pen = pens.find(
+                (pn) =>
+                  isInside(spot, pn) &&
+                  !s.farm.buildings.some((o) => o.kind === kind && isInside(o, pn)),
+              );
+              if (!pen) continue;
+              score += 100;
+            }
+            if (!best || score > best.score) best = { hero, rot, spot, score };
+          }
+        }
+      }
+    }
+    return best ? { hero: best.hero, rot: best.rot, spot: best.spot } : null;
+  }
+
+  private buildTask(kind: FarmKind): Task {
+    const spot = this.buildSpot(kind);
+    if (!spot) {
+      this.trouble(`no room on the farm for ${kind}`);
+      this.count(`no room ${kind}`);
+      return this.exploreTask();
+    }
+    const goal = spot.hero;
+    return this.newTask('build', {
+      target: () => goal,
+      near: 0.8,
+      limit: 300,
+      arrived: () => {
+        // Pressing E here builds on the spot that was chosen (as the preview showed it).
+        const hero = { ...this.sim.hero };
+        this.think(THINK.menu);
+        const before = this.state.farm.buildings.length;
+        const { i, j, rot } = spot.spot;
+        this.dispatch({ type: 'build', kind, i, j, rot, hero });
+        if (this.state.farm.buildings.length > before) {
+          this.count(`built ${kind}`);
+          if (before === 0) this.milestone('first building');
+        } else {
+          this.count(`build failed ${kind}`);
+          this.trouble(`could not build ${kind}`);
+        }
+        return true;
+      },
+    });
+  }
+
+  /** Walk past every farm building: fill the feeders, pick the garden, empty the booth. */
+  private farmRound(): Task {
+    this.lastFarm = this.played;
+    const spots = farmLink(this.state, this.world.landmarks.farm).spots;
+    let i = 0;
+    const hero = () => this.sim.hero;
+    return this.newTask('farm round', {
+      // The nearest point of the building: E works within reach of its edge.
+      target: () => {
+        const a = spots[i]?.area;
+        if (!a) return null;
+        const h = hero();
+        return {
+          x: Math.max(a.minX, Math.min(a.maxX, h.x)),
+          z: Math.max(a.minZ, Math.min(a.maxZ, h.z)),
+        };
+      },
+      near: 1.9,
+      limit: 200,
+      arrived: () => {
+        const spot = spots[i];
+        if (spot) this.dispatch({ type: 'farmUse', id: spot.id });
+        i++;
+        return i >= spots.length;
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ the town
+
+  private wantsTown(): boolean {
+    const s = this.state;
+    if (this.played - this.lastTown < 180) return false;
+    const claim = s.quests.some((q) => questDone(s, q));
+    const babies = s.dinos.some((d) => !isAdult(d));
+    const hungry = s.farm.buildings.some((b) => isPen(b.kind) && b.stock < 3);
+    const poorDarts = s.darts < 6 && s.coins >= 5;
+    const build = this.nextBuild();
+    const needCoins = build !== null && s.coins < ITEM[build].cost.coins;
+    return (
+      claim ||
+      babies ||
+      (hungry && s.coins >= 6) ||
+      poorDarts ||
+      needCoins ||
+      this.played - this.lastTown > 900
+    );
+  }
+
+  private town() {
+    this.lastTown = this.played;
+    this.count('town visit');
+    const act = (a: GameAction) => {
+      this.dispatch(a);
+      this.think(THINK.menu);
+    };
+    // Quests.
+    for (const q of this.state.quests)
+      if (questDone(this.state, q)) act({ type: 'claimQuest', id: q.id });
+    // Babies: feed them up.
+    for (const d of this.state.dinos.filter((x) => !isAdult(x))) {
+      for (let k = 0; k < 6 && !isAdult(this.state.dinos.find((x) => x.id === d.id) ?? d); k++) {
+        const kind = SPECIES[d.species].diet === 'plants' ? 'veg' : 'food';
+        if (this.state[kind] < 1) {
+          const item = kind === 'veg' ? 'veg' : 'meat';
+          if (this.state.coins < (SHOP_ITEMS.find((x) => x.id === item)?.price ?? 99)) break;
+          act({ type: 'buy', item });
+        }
+        act({ type: 'feed', dinoId: d.id });
+      }
+    }
+    // Food for the feeders, darts.
+    const pens = this.state.farm.buildings.filter((b) => isPen(b.kind));
+    const meat = pens.filter((b) => b.kind === 'penMeat').length;
+    const plants = pens.filter((b) => b.kind === 'penPlants').length;
+    const reserve = () => {
+      const b = this.nextBuild();
+      return b ? ITEM[b].cost.coins : 0;
+    };
+    // Buy while the shop sells and the money for the next building stays.
+    const buy = (item: ShopItemId, more: () => boolean) => {
+      const price = SHOP_ITEMS.find((x) => x.id === item)?.price ?? 99;
+      for (let n = 0; n < 60 && more() && this.state.coins - price >= reserve(); n++) {
+        const before = this.state.coins;
+        act({ type: 'buy', item });
+        if (this.state.coins === before) break;
+      }
+    };
+    buy('darts', () => this.state.darts < 25);
+    // Rich and the next star wants rare dinosaurs: a rare egg from the shop.
+    const goal = STAR_GOALS.find((g) => g.stars === this.state.farm.stars + 1);
+    if (goal && this.stats().rare < goal.need.rare && this.state.coins > 120)
+      buy('rareEgg', () => this.state.coins > 120);
+    buy('meat', () => meat > 0 && this.state.food < 6 * meat);
+    buy('veg', () => plants > 0 && this.state.veg < 6 * plants);
+    // Work for coins when the next building costs more than we have.
+    const build = this.nextBuild();
+    let jobs = 0;
+    while (build && this.state.coins < ITEM[build].cost.coins && jobs < 4) {
+      this.work(jobs % 2 === 0 ? 'easy' : 'hard');
+      jobs++;
+    }
+    act({ type: 'leaveCity' });
+    if (this.state.screen === 'city') this.state = { ...this.state, screen: 'forest' };
+  }
+
+  private work(difficulty: 'easy' | 'hard') {
+    const kinds: PuzzleKind[] = ['slide', 'pairs', 'volcano', 'wires', 'lock'];
+    const kind = kinds[Math.floor(this.rng.next() * kinds.length)] ?? 'pairs';
+    this.dispatch({ type: 'startPuzzle', kind, difficulty });
+    const before = this.state.coins;
+    this.solve(
+      () => this.state.puzzle?.board ?? null,
+      (index) => {
+        this.dispatch({ type: 'puzzleMove', index });
+      },
+    );
+    this.think(THINK.puzzle[difficulty]);
+    this.count(`work ${kind} ${difficulty}`);
+    this.count('coins from work', this.state.coins - before);
+    if (this.state.coins === before) this.count(`robot could not solve ${kind} ${difficulty}`);
+    this.dispatch({ type: 'closePuzzle' });
+  }
+
+  private solve(board: () => PuzzleBoard | null, move: (index: number) => void) {
+    const b = board();
+    if (!b) return;
+    for (const index of solution(b as never)) move(index);
+  }
+
+  private solveField() {
+    const field = this.state.field;
+    if (!field) return;
+    const kind = field.puzzle.board.kind;
+    this.solve(
+      () => this.state.field?.puzzle.board ?? null,
+      (index) => {
+        this.dispatch({ type: 'fieldMove', index });
+      },
+    );
+    this.think(kind === 'wires' ? THINK.wires : THINK.lock[field.puzzle.difficulty]);
+    this.count(`field ${kind}`);
+    if (this.state.field) this.dispatch({ type: 'closeField' });
+  }
+}
