@@ -91,6 +91,7 @@ export const EN_TEXT = {
   'msg.built': '{item:emoji} Built: {item}!',
   'msg.built.inPen': 'Better put this inside a pen!',
   'msg.demolished': '🧹 Removed: {item:emoji} {item}. You got everything back: {cost}.',
+  'msg.moved': '✋ Moved: {item:emoji} {item}. Everyone and everything inside came along.',
   'msg.feeder.full': 'The feeder is full {food}!',
   'msg.feeder.noVeg': 'No 🥕! Pick carrots in the garden, berries 🍓 in the forest, or buy some.',
   'msg.feeder.noFood': 'No 🍖! Catch fish in the pond, find meat in the forest, or buy some.',
@@ -157,6 +158,9 @@ export const EN_TEXT = {
 
   // Build mode.
   'build.removeWhat': 'Walk up to the building you want to remove',
+  'build.moveWhat': 'Walk up to the building you want to move',
+  'build.pick': '{@E} — pick up {item:emoji} {item}',
+  'build.put': '{@E} — put {item:emoji} {item} here ({@Q} — turn)',
   'build.remove': '{@E} — remove {item:emoji} {item} (you get back {cost})',
   'build.locked': 'Opens when the farm has {stars} ⭐',
   'build.noMoney': 'Not enough: you need {cost}',
@@ -331,8 +335,16 @@ export const EN_TEXT = {
   'ui.build.toolbar': 'Building',
   'ui.build.remove': 'Remove',
   'ui.build.removeCost': 'all comes back',
-  'ui.build.keys': 'Q — turn · Z/C — flip through · B — stop building',
-  'ui.build.pad': '🎮 A — build · LB/RB — flip through · X — turn · Y — remove · B — stop',
+  'ui.build.move': 'Move',
+  'ui.build.moveCost': 'free',
+  'ui.build.group.pens': 'Pens',
+  'ui.build.group.care': 'Food and care',
+  'ui.build.group.beauty': 'Beauty',
+  'ui.build.group.special': 'Special',
+  'ui.build.keys':
+    'Tab — tabs · 1…9 — pick · Z/C — flip through · Q — turn · X — remove · M — move · B — stop building',
+  'ui.build.pad':
+    '🎮 A — build · LB/RB — tabs · RT — next · X — turn · Y — remove · Back — move · B — stop',
   'ui.build.stars': '{stars} ⭐',
   'key.space': 'Space',
   'ui.compass': 'Compass',

@@ -2,8 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
-import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
-import { isPen, PEN_CAPACITY, PEN_EMOJI } from '@/game/farm/catalog';
+import { isTool, previewBuild, type BuildMode } from '@/game/farm/buildMode';
+import { isPen, PEN_CAPACITY, PEN_EMOJI, type FarmKind } from '@/game/farm/catalog';
 import { happiness, moodEmoji } from '@/game/farm/farm';
 import { isStar, jobOf } from '@/game/farm/jobs';
 import { centerOf, gridSize, isInside, worldRect, type FarmBuilding } from '@/game/farm/layout';
@@ -109,12 +109,15 @@ function BuildGhost({
   world,
   plot,
   mode,
+  ghostKind,
   simRef,
   farmRef,
 }: {
   world: World;
   plot: FarmPlot;
   mode: BuildMode;
+  /** What is about to be built or put down (nothing while removing or picking up). */
+  ghostKind: FarmKind | null;
   simRef: RefObject<SimState | null>;
   farmRef: RefObject<FarmLive | null>;
 }) {
@@ -152,7 +155,7 @@ function BuildGhost({
   return (
     <>
       <group ref={ghost}>
-        {mode.kind !== 'remove' && <FarmModel kind={mode.kind} mat={GHOST_OK} />}
+        {ghostKind && <FarmModel key={ghostKind} kind={ghostKind} mat={GHOST_OK} />}
       </group>
       <mesh ref={marker} material={GHOST_BAD} visible={false}>
         <boxGeometry args={[1, 1, 1]} />
@@ -571,7 +574,20 @@ export function FarmView({
           <FarmDino key={d.id} world={world} plot={plot} dino={d} farmRef={farmRef} />
         ))}
       {build && (
-        <BuildGhost world={world} plot={plot} mode={build} simRef={simRef} farmRef={farmRef} />
+        <BuildGhost
+          world={world}
+          plot={plot}
+          mode={build}
+          ghostKind={
+            build.kind === 'move'
+              ? (scene.buildings.find((b) => b.id === build.carry)?.kind ?? null)
+              : isTool(build.kind)
+                ? null
+                : build.kind
+          }
+          simRef={simRef}
+          farmRef={farmRef}
+        />
       )}
       <Visitors world={world} plot={plot} buildings={scene.buildings} farmRef={farmRef} />
       <FarmNight />

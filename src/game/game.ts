@@ -4,6 +4,7 @@ import {
   build,
   createFarm,
   demolish,
+  relocate,
   homeText,
   refreshFarm,
   tickFarm,
@@ -53,6 +54,7 @@ export type GameAction =
   | { type: 'goldCrate' }
   | { type: 'build'; kind: FarmKind; i: number; j: number; rot: Rot; hero?: Vec2 }
   | { type: 'demolish'; id: number }
+  | { type: 'relocate'; id: number; i: number; j: number; rot: Rot; hero?: Vec2 }
   | { type: 'farmUse'; id: number }
   | { type: 'farmTick'; seconds: number }
   | { type: 'enterCity' }
@@ -339,6 +341,18 @@ function reduce(state: GameState, action: GameAction): GameState {
         : state;
     case 'demolish':
       return inForest ? demolish(state, action.id) : state;
+    case 'relocate':
+      return inForest
+        ? relocate(
+            state,
+            farmPlot(state.worldSeed),
+            action.id,
+            action.i,
+            action.j,
+            action.rot,
+            action.hero,
+          )
+        : state;
     case 'farmUse':
       return inForest ? operateBuilding(state, action.id) : state;
     case 'farmTick':

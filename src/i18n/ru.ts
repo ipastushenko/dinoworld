@@ -85,6 +85,8 @@ export const ru: Dict = {
     'msg.built': '{item:emoji} Построено: {item}!',
     'msg.built.inPen': 'Лучше поставь это в загон!',
     'msg.demolished': '🧹 Убрал: {item:emoji} {item}. Всё вернулось: {cost}.',
+    'msg.moved':
+      '✋ Передвинул: {item:emoji} {item}. Все, кто был внутри, и всё, что там стояло, переехали вместе с ним.',
     'msg.feeder.full': 'Кормушка полная {food}!',
     'msg.feeder.noVeg': 'Нет 🥕! Собери морковку на грядке, ягоды 🍓 в лесу или купи в магазине.',
     'msg.feeder.noFood': 'Нет 🍖! Налови рыбы в пруду, найди мясо в лесу или купи в магазине.',
@@ -148,6 +150,9 @@ export const ru: Dict = {
     'prompt.kassa.waiting': '🎟️ Касса ждёт посетителей',
 
     'build.removeWhat': 'Подойди к постройке, которую хочешь убрать',
+    'build.moveWhat': 'Подойди к постройке, которую хочешь передвинуть',
+    'build.pick': '{@E} — поднять {item:emoji} {item}',
+    'build.put': '{@E} — поставить {item:emoji} {item} сюда ({@Q} — повернуть)',
     'build.remove': '{@E} — убрать {item:emoji} {item} (вернётся {cost})',
     'build.locked': 'Откроется, когда у фермы будет {stars} ⭐',
     'build.noMoney': 'Не хватает: нужно {cost}',
@@ -321,9 +326,16 @@ export const ru: Dict = {
     'ui.build.toolbar': 'Стройка',
     'ui.build.remove': 'Убрать',
     'ui.build.removeCost': 'всё вернётся',
-    'ui.build.keys': 'Q — повернуть · Z/C — листать · B — закончить стройку',
+    'ui.build.move': 'Передвинуть',
+    'ui.build.moveCost': 'бесплатно',
+    'ui.build.group.pens': 'Загоны',
+    'ui.build.group.care': 'Еда и уход',
+    'ui.build.group.beauty': 'Красота',
+    'ui.build.group.special': 'Особые',
+    'ui.build.keys':
+      'Tab — вкладки · 1…9 — выбрать · Z/C — листать · Q — повернуть · X — убрать · M — передвинуть · B — закончить стройку',
     'ui.build.pad':
-      '🎮 A — построить · LB/RB — листать · X — повернуть · Y — убрать · B — закончить',
+      '🎮 A — построить · LB/RB — вкладки · RT — дальше · X — повернуть · Y — убрать · Back — передвинуть · B — закончить',
     'ui.build.stars': '{stars} ⭐',
     'key.space': 'пробел',
     'ui.compass': 'Компас',

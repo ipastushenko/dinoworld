@@ -1,7 +1,7 @@
-import type { BuildMode } from '@/game/farm/buildMode';
-import { costText, FARM_ITEMS, type FarmKind } from '@/game/farm/catalog';
+import type { BuildMode, BuildTool } from '@/game/farm/buildMode';
+import { costText, FARM_GROUPS, itemsIn, type FarmGroup, type FarmKind } from '@/game/farm/catalog';
 import { useText } from '@/i18n/lang';
-import type { Msg } from '@/i18n/msg';
+import type { Msg, TextKey } from '@/i18n/msg';
 
 import { KeyLine, KeyText } from './KeyText';
 
@@ -9,13 +9,32 @@ interface BuildBarProps {
   mode: BuildMode;
   stars: number;
   status: { ok: boolean; text: Msg } | null;
-  onSelect: (kind: FarmKind | 'remove') => void;
+  onSelect: (kind: FarmKind | BuildTool) => void;
+  onGroup: (group: FarmGroup) => void;
   /** A gamepad is plugged in: show its buttons. */
   pad: boolean;
 }
 
-/** The list of farm buildings shown while building (B). */
-export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) {
+const GROUP_NAME = {
+  pens: 'ui.build.group.pens',
+  care: 'ui.build.group.care',
+  beauty: 'ui.build.group.beauty',
+  special: 'ui.build.group.special',
+} as const satisfies Record<FarmGroup, TextKey>;
+
+const TOOLS = [
+  { tool: 'remove', key: 'X', emoji: '🧹', name: 'ui.build.remove', cost: 'ui.build.removeCost' },
+  { tool: 'move', key: 'M', emoji: '✋', name: 'ui.build.move', cost: 'ui.build.moveCost' },
+] as const satisfies {
+  tool: BuildTool;
+  key: string;
+  emoji: string;
+  name: TextKey;
+  cost: TextKey;
+}[];
+
+/** The farm buildings shown while building (B): tabs, the buildings of one tab, and tools. */
+export function BuildBar({ mode, stars, status, onSelect, onGroup, pad }: BuildBarProps) {
   const { t, rt, dict } = useText();
   return (
     <div
@@ -24,21 +43,38 @@ export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) 
       aria-label={t('ui.build.toolbar')}
       data-rot={mode.rot}
     >
+      <div className="build-tabs">
+        {FARM_GROUPS.map(({ group, emoji }) => (
+          <button
+            key={group}
+            type="button"
+            className="build-tab"
+            data-group={group}
+            aria-pressed={mode.group === group}
+            onClick={() => {
+              onGroup(group);
+            }}
+          >
+            {emoji} {t(GROUP_NAME[group])}
+          </button>
+        ))}
+      </div>
       <div className="build-items">
-        {FARM_ITEMS.map((item, index) => {
+        {itemsIn(mode.group).map((item, index) => {
           const locked = stars < item.stars;
           return (
             <button
               key={item.kind}
               type="button"
               className={`build-item ${locked ? 'locked' : ''}`}
+              data-kind={item.kind}
               aria-pressed={mode.kind === item.kind}
               title={dict.item[item.kind].about}
               onClick={() => {
                 onSelect(item.kind);
               }}
             >
-              <span className="key">{index < 9 ? index + 1 : index === 9 ? 0 : ''}</span>
+              <span className="key">{index + 1}</span>
               <span className="big">{locked ? '🔒' : item.emoji}</span>
               <span className="name">{dict.item[item.kind].name}</span>
               <span className="cost">
@@ -47,19 +83,22 @@ export function BuildBar({ mode, stars, status, onSelect, pad }: BuildBarProps) 
             </button>
           );
         })}
-        <button
-          type="button"
-          className="build-item remove"
-          aria-pressed={mode.kind === 'remove'}
-          onClick={() => {
-            onSelect('remove');
-          }}
-        >
-          <span className="key">X</span>
-          <span className="big">🧹</span>
-          <span className="name">{t('ui.build.remove')}</span>
-          <span className="cost">{t('ui.build.removeCost')}</span>
-        </button>
+        {TOOLS.map((tool) => (
+          <button
+            key={tool.tool}
+            type="button"
+            className={`build-item tool ${tool.tool}`}
+            aria-pressed={mode.kind === tool.tool}
+            onClick={() => {
+              onSelect(tool.tool);
+            }}
+          >
+            <span className="key">{tool.key}</span>
+            <span className="big">{tool.emoji}</span>
+            <span className="name">{t(tool.name)}</span>
+            <span className="cost">{t(tool.cost)}</span>
+          </button>
+        ))}
       </div>
       <div className={`build-status ${status?.ok ? 'ok' : 'bad'}`}>
         {status ? <KeyText text={rt(status.text)} /> : ''}

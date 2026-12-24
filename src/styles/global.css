@@ -872,6 +872,38 @@ button:disabled {
   opacity: 0.5;
 }
 
+.build-item.tool {
+  background: #f4f0e6;
+  border-style: dashed;
+}
+
+.build-item.tool.remove {
+  margin-left: 0.6rem;
+}
+
+/* The tabs above the buildings: pens, food and care, beauty, special. */
+.build-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.build-tab {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2f4a22;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid #d9e6c9;
+  border-radius: 12px 12px 6px 6px;
+  cursor: pointer;
+}
+
+.build-tab[aria-pressed='true'] {
+  color: #fff;
+  background: #2f6b1f;
+  border-color: #2f6b1f;
+}
+
 .build-status {
   padding: 0.45rem 1rem;
   font-size: 1.05rem;

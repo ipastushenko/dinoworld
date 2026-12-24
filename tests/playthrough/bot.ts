@@ -9,7 +9,7 @@
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
 import { SHOP_ITEMS, type ShopItemId } from '@/game/city';
-import { previewBuild } from '@/game/farm/buildMode';
+import { openBuild, previewBuild } from '@/game/farm/buildMode';
 import { isPen, ITEM, PEN_CAPACITY, penFor, type FarmKind } from '@/game/farm/catalog';
 import { DARK_STARS, farmLink, farmStats, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
 import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
@@ -931,7 +931,7 @@ export class Bot {
         for (let a = 0; a < 4; a++) {
           const hero = { x: plot.x + x, z: plot.z + z, angle: (a * Math.PI) / 2 };
           for (const rot of [0, 1] as Rot[]) {
-            const p = previewBuild(s, plot, { kind, rot }, hero);
+            const p = previewBuild(s, plot, { ...openBuild(), kind, rot }, hero);
             if (!p.ok || !p.spot) continue;
             const spot = p.spot;
             let score = -Math.hypot(x, z) * 0.1;

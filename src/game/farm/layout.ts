@@ -400,3 +400,33 @@ export function cutsOffWay(
   }
   return false;
 }
+
+/** A quarter turn of a thing inside a square pen of `size` cells (gate +z turns to +x). */
+function turnInside(b: FarmBuilding, size: number): FarmBuilding {
+  const { w } = sizeOf(b.kind, b.rot);
+  return { ...b, i: b.j, j: size - (b.i + w), rot: ((b.rot + 1) % 4) as Rot };
+}
+
+/**
+ * A building put down at `spot`, and what moves along with it: water and toys inside a pen
+ * keep their places in it (turned with it). `rest` is every other building.
+ */
+export function movedTogether(
+  buildings: readonly FarmBuilding[],
+  carry: FarmBuilding,
+  spot: Spot,
+): { moved: FarmBuilding[]; rest: FarmBuilding[] } {
+  const inside = isPen(carry.kind)
+    ? buildings.filter((b) => b.id !== carry.id && !isPen(b.kind) && isInside(b, carry))
+    : [];
+  const size = ITEM[carry.kind].w;
+  const turns = (spot.rot - carry.rot + 4) % 4;
+  const contents = inside.map((b) => {
+    let local: FarmBuilding = { ...b, i: b.i - carry.i, j: b.j - carry.j };
+    for (let k = 0; k < turns; k++) local = turnInside(local, size);
+    return { ...local, i: local.i + spot.i, j: local.j + spot.j };
+  });
+  const moved = [{ ...carry, i: spot.i, j: spot.j, rot: spot.rot }, ...contents];
+  const ids = new Set(moved.map((b) => b.id));
+  return { moved, rest: buildings.filter((b) => !ids.has(b.id)) };
+}

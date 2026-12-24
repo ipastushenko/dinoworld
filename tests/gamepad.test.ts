@@ -49,12 +49,14 @@ describe('gamepad', () => {
     expect(press('walk', [PAD.START]).commands).toEqual([{ type: 'build' }]);
     const b = press('build', [PAD.LB, PAD.X, PAD.B]);
     expect(b.commands).toEqual([
-      { type: 'flip', step: -1 },
+      { type: 'group', step: -1 },
       { type: 'rotate' },
       { type: 'closeBuild' },
     ]);
-    expect(press('build', [PAD.RB]).commands).toEqual([{ type: 'flip', step: 1 }]);
+    expect(press('build', [PAD.RB]).commands).toEqual([{ type: 'group', step: 1 }]);
+    expect(press('build', [PAD.RT]).commands).toEqual([{ type: 'flip', step: 1 }]);
     expect(press('build', [PAD.Y]).commands).toEqual([{ type: 'remove' }]);
+    expect(press('build', [PAD.BACK]).commands).toEqual([{ type: 'move' }]);
     // No darts while building.
     expect(press('build', [PAD.RT]).presses.fire).toBe(false);
     expect(press('build', [PAD.A]).presses.interact).toBe(true);
@@ -118,9 +120,11 @@ describe('gamepad', () => {
         out.push(
           c.type === 'flip'
             ? `flip${c.step}`
-            : c.type === 'focus'
-              ? `focus-${c.direction}`
-              : c.type,
+            : c.type === 'group'
+              ? `group${c.step}`
+              : c.type === 'focus'
+                ? `focus-${c.direction}`
+                : c.type,
         );
       return out;
     };
@@ -140,10 +144,12 @@ describe('gamepad', () => {
       },
       build: {
         [PAD.A]: ['interact'],
-        [PAD.LB]: ['flip-1'],
-        [PAD.RB]: ['flip1'],
+        [PAD.LB]: ['group-1'],
+        [PAD.RB]: ['group1'],
+        [PAD.RT]: ['flip1'],
         [PAD.X]: ['rotate'],
         [PAD.Y]: ['remove'],
+        [PAD.BACK]: ['move'],
         [PAD.B]: ['closeBuild'],
         [PAD.START]: ['closeBuild'],
         [PAD.LT]: ['run'],

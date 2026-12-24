@@ -83,6 +83,13 @@ function detailsFor(
     }
     case 'demolish':
       return { kind: prev.farm.buildings.find((b) => b.id === action.id)?.kind };
+    case 'relocate':
+      return {
+        kind: prev.farm.buildings.find((b) => b.id === action.id)?.kind,
+        i: action.i,
+        j: action.j,
+        rot: action.rot,
+      };
     case 'farmUse':
       return { kind: prev.farm.buildings.find((b) => b.id === action.id)?.kind };
     case 'farmTick': {

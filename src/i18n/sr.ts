@@ -86,6 +86,8 @@ export const sr: Dict = {
     'msg.built': '{item:emoji} Napravljeno: {item}!',
     'msg.built.inPen': 'Bolje je stavi u tor!',
     'msg.demolished': '🧹 Uklonio si: {item:emoji} {item}. Sve se vratilo: {cost}.',
+    'msg.moved':
+      '✋ Pomerio si: {item:emoji} {item}. Svi koji su bili unutra i sve što je tu stajalo preselili su se zajedno.',
     'msg.feeder.full': 'Hranilica je puna {food}!',
     'msg.feeder.noVeg': 'Nema 🥕! Uberi šargarepu u leji, bobice 🍓 u šumi ili kupi u prodavnici.',
     'msg.feeder.noFood':
@@ -150,6 +152,9 @@ export const sr: Dict = {
     'prompt.kassa.waiting': '🎟️ Blagajna čeka posetioce',
 
     'build.removeWhat': 'Priđi građevini koju želiš da ukloniš',
+    'build.moveWhat': 'Priđi građevini koju želiš da pomeriš',
+    'build.pick': '{@E} — podigni {item:emoji} {item}',
+    'build.put': '{@E} — postavi {item:emoji} {item} ovde ({@Q} — okreni)',
     'build.remove': '{@E} — ukloni {item:emoji} {item} (vraća se {cost})',
     'build.locked': 'Otvara se kad farma ima {stars} ⭐',
     'build.noMoney': 'Nije dovoljno: treba {cost}',
@@ -321,8 +326,16 @@ export const sr: Dict = {
     'ui.build.toolbar': 'Gradnja',
     'ui.build.remove': 'Ukloni',
     'ui.build.removeCost': 'sve se vraća',
-    'ui.build.keys': 'Q — okreni · Z/C — listaj · B — završi gradnju',
-    'ui.build.pad': '🎮 A — napravi · LB/RB — listaj · X — okreni · Y — ukloni · B — završi',
+    'ui.build.move': 'Pomeri',
+    'ui.build.moveCost': 'besplatno',
+    'ui.build.group.pens': 'Torovi',
+    'ui.build.group.care': 'Hrana i nega',
+    'ui.build.group.beauty': 'Lepota',
+    'ui.build.group.special': 'Posebno',
+    'ui.build.keys':
+      'Tab — kartice · 1…9 — izaberi · Z/C — listaj · Q — okreni · X — ukloni · M — pomeri · B — završi gradnju',
+    'ui.build.pad':
+      '🎮 A — napravi · LB/RB — kartice · RT — dalje · X — okreni · Y — ukloni · Back — pomeri · B — završi',
     'ui.build.stars': '{stars} ⭐',
     'key.space': 'Razmak',
     'ui.compass': 'Kompas',

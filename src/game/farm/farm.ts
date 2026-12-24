@@ -28,6 +28,7 @@ import {
   cellGap,
   gatePoint,
   isInside,
+  movedTogether,
   placementProblem,
   PROBLEM_KEY,
   solidRects,
@@ -389,6 +390,41 @@ export function demolish(state: GameState, id: number): GameState {
     dinos: left,
     farm: { ...state.farm, buildings: state.farm.buildings.filter((x) => x.id !== id) },
     message: msg('msg.demolished', { item: b.kind, cost: costText(item.cost) }),
+  });
+}
+
+/**
+ * Moves a building to a new place for free: everything stays with it (dinosaurs, food,
+ * an egg in the nest, and the water and toys inside a pen).
+ */
+export function relocate(
+  state: GameState,
+  plot: FarmPlot,
+  id: number,
+  i: number,
+  j: number,
+  rot: Rot,
+  hero?: Vec2,
+): GameState {
+  const carry = state.farm.buildings.find((x) => x.id === id);
+  if (!carry) return state;
+  const spot = { kind: carry.kind, i, j, rot };
+  const { moved, rest } = movedTogether(state.farm.buildings, carry, spot);
+  const problem = placementProblem(plot, rest, spot, hero);
+  if (problem) return { ...state, message: msg(PROBLEM_KEY[problem]) };
+  if (
+    moved.some((b) => b.id !== id && placementProblem(plot, [...rest, { ...carry, ...spot }], b))
+  ) {
+    return { ...state, message: msg('problem.blocked') };
+  }
+  const byId = new Map(moved.map((b) => [b.id, b]));
+  return refreshFarm({
+    ...state,
+    farm: {
+      ...state.farm,
+      buildings: state.farm.buildings.map((b) => byId.get(b.id) ?? b),
+    },
+    message: msg('msg.moved', { item: carry.kind }),
   });
 }
 
