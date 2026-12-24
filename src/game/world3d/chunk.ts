@@ -1,8 +1,9 @@
 import { createRng, pick, type Rng } from '@/game/rng';
+import { ALL_SPECIES, SPECIES, WILD_RARE_COLORS } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 import { dist, distToSegment, type Circle, type Rect, type Vec2 } from '@/game/world3d/geometry';
 import type { Landmarks, Segment } from '@/game/world3d/landmarks';
-import { WATER_LEVEL, type Biome, type TerrainNoise } from '@/game/world3d/noise';
+import { BIOME_INFO, WATER_LEVEL, type Biome, type TerrainNoise } from '@/game/world3d/noise';
 
 export const CHUNK_SIZE = 64;
 export const WALL_HEIGHT = 2.6;
@@ -50,8 +51,12 @@ export interface Tree extends Circle {
   y: number;
   scale: number;
   tone: number;
-  pine: boolean;
+  kind: TreeKind;
+  biome: Biome;
 }
+
+/** How a tree (or a rock, for `kind: 'rock'`) looks. */
+export type TreeKind = 'leafy' | 'pine' | 'palm' | 'cactus' | 'dead' | 'rock';
 
 export interface FoodSpot extends Vec2 {
   id: string;
@@ -219,6 +224,11 @@ const TREE_DENSITY: Record<Biome, number> = {
   meadow: 0.025,
   rocky: 0.15,
   lake: 0,
+  desert: 0.08,
+  swamp: 0.45,
+  jungle: 0.95,
+  snow: 0.3,
+  volcano: 0.06,
 };
 const ROCK_DENSITY: Record<Biome, number> = {
   forest: 0.1,
@@ -226,6 +236,11 @@ const ROCK_DENSITY: Record<Biome, number> = {
   meadow: 0.08,
   rocky: 0.9,
   lake: 0,
+  desert: 0.35,
+  swamp: 0.05,
+  jungle: 0.1,
+  snow: 0.5,
+  volcano: 0.8,
 };
 const BUSH_DENSITY: Record<Biome, number> = {
   forest: 0.8,
@@ -233,6 +248,11 @@ const BUSH_DENSITY: Record<Biome, number> = {
   meadow: 0.6,
   rocky: 0.2,
   lake: 0,
+  desert: 0.12,
+  swamp: 0.7,
+  jungle: 0.9,
+  snow: 0.15,
+  volcano: 0.08,
 };
 const FLOWER_DENSITY: Record<Biome, number> = {
   forest: 0.12,
@@ -240,7 +260,46 @@ const FLOWER_DENSITY: Record<Biome, number> = {
   meadow: 0.9,
   rocky: 0.05,
   lake: 0,
+  desert: 0.04,
+  swamp: 0.25,
+  jungle: 0.5,
+  snow: 0.02,
+  volcano: 0,
 };
+const FOOD_DENSITY: Record<Biome, number> = {
+  forest: 0.6,
+  pine: 0.4,
+  meadow: 0.8,
+  rocky: 0.3,
+  lake: 0,
+  desert: 0.3,
+  swamp: 0.5,
+  jungle: 0.8,
+  snow: 0.3,
+  volcano: 0.2,
+};
+
+/** Which tree grows in a biome. */
+function treeKind(biome: Biome, roll: number): TreeKind {
+  switch (biome) {
+    case 'pine':
+      return 'pine';
+    case 'snow':
+      return roll < 0.85 ? 'pine' : 'dead';
+    case 'desert':
+      return roll < 0.7 ? 'cactus' : 'palm';
+    case 'jungle':
+      return roll < 0.45 ? 'palm' : 'leafy';
+    case 'swamp':
+      return roll < 0.35 ? 'dead' : 'leafy';
+    case 'volcano':
+      return 'dead';
+    case 'meadow':
+      return 'leafy';
+    default:
+      return roll < 0.35 ? 'pine' : 'leafy';
+  }
+}
 const EGG_CHANCE = 0.16;
 
 function boxesAndDebris(b: Building, rng: Rng): { boxes: BoxSpot[]; debris: DebrisSpot[] } {
@@ -335,8 +394,17 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     true,
   ).map((t) => {
     const scale = t.r / 0.45;
-    const pine = t.biome === 'pine' || (t.biome !== 'meadow' && rng.next() < 0.35);
-    return { x: t.x, z: t.z, r: t.r, y: ctx.height(t.x, t.z), scale, tone: rng.next(), pine };
+    const kind = treeKind(t.biome, rng.next());
+    return {
+      x: t.x,
+      z: t.z,
+      r: t.r,
+      y: ctx.height(t.x, t.z),
+      scale,
+      tone: rng.next(),
+      kind,
+      biome: t.biome,
+    };
   });
   const rocks: Tree[] = place(45, ROCK_DENSITY, (r) => 0.7 * (0.6 + r.next() * 1.1), 2, true).map(
     (t) => ({
@@ -346,7 +414,8 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       y: ctx.height(t.x, t.z),
       scale: t.r / 0.7,
       tone: rng.next(),
-      pine: false,
+      kind: 'rock' as const,
+      biome: t.biome,
     }),
   );
   const bushes: Bush[] = place(40, BUSH_DENSITY, () => 0.7, 1.4, false).map((b, i) => ({
@@ -356,13 +425,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     id: `${key}/u${i}`,
     egg: rng.next() < EGG_CHANCE,
   }));
-  const food: FoodSpot[] = place(
-    5,
-    { forest: 0.6, pine: 0.4, meadow: 0.8, rocky: 0.3, lake: 0 },
-    () => 0.4,
-    0,
-    false,
-  ).map((f, i) => ({
+  const food: FoodSpot[] = place(5, FOOD_DENSITY, () => 0.4, 0, false).map((f, i) => ({
     x: f.x,
     z: f.z,
     id: `${key}/f${i}`,
@@ -400,43 +463,22 @@ const HERD_CHANCE = 0.55;
 export const RARE_COLOR_CHANCE = 0.06;
 export const BABY_CHANCE = 0.2;
 
-/** Who lives where: [species, weight]. Rare species only far from home. */
-const BIOME_DINOS: Record<Biome, [Species, number][]> = {
-  meadow: [
-    ['longneck', 4],
-    ['triceratops', 3],
-    ['ptero', 1],
-    ['raptor', 1],
-  ],
-  forest: [
-    ['raptor', 3],
-    ['triceratops', 2],
-    ['ankylo', 2],
-    ['longneck', 1],
-    ['trex', 1],
-  ],
-  pine: [
-    ['raptor', 3],
-    ['ankylo', 2],
-    ['trex', 2],
-  ],
-  rocky: [
-    ['ptero', 3],
-    ['trex', 2],
-    ['ankylo', 2],
-  ],
-  lake: [
-    ['spino', 3],
-    ['ptero', 3],
-    ['longneck', 1],
-  ],
-};
+/** Who lives where: [species, weight], from the species table. */
+const BIOME_DINOS = (() => {
+  const table = {} as Record<Biome, [Species, number][]>;
+  for (const b of Object.keys(BIOME_INFO) as Biome[]) table[b] = [];
+  for (const s of ALL_SPECIES) for (const [b, w] of SPECIES[s].live) table[b].push([s, w]);
+  return table;
+})();
 
-function pickSpecies(rng: Rng, biome: Biome, fromHome: number): Species | null {
-  const options = BIOME_DINOS[biome].filter(([s]) => {
-    const info = SPECIES_RULES[s];
-    return fromHome >= (info.predator ? SAFE_RADIUS : 0) && fromHome >= info.minDistance;
-  });
+/** How far from home a species starts to appear (predators never near home). */
+const fromOf = (species: Species) =>
+  Math.max(SPECIES[species].from, SPECIES[species].predator ? SAFE_RADIUS : 0);
+
+function pickSpecies(rng: Rng, biome: Biome, fromHome: number, water: boolean): Species | null {
+  const options = BIOME_DINOS[biome].filter(
+    ([s]) => SPECIES[s].water === water && fromHome >= fromOf(s),
+  );
   const total = options.reduce((n, [, w]) => n + w, 0);
   let roll = rng.next() * total;
   for (const [s, w] of options) {
@@ -446,29 +488,14 @@ function pickSpecies(rng: Rng, biome: Biome, fromHome: number): Species | null {
   return null;
 }
 
-/** How far from home each species starts to appear. */
-const SPECIES_RULES: Record<Species, { predator: boolean; minDistance: number }> = {
-  trex: { predator: true, minDistance: 250 },
-  longneck: { predator: false, minDistance: 0 },
-  raptor: { predator: true, minDistance: 130 },
-  triceratops: { predator: false, minDistance: 60 },
-  ptero: { predator: false, minDistance: 150 },
-  ankylo: { predator: false, minDistance: 150 },
-  spino: { predator: true, minDistance: 300 },
-};
-
 /** Where a species lives: its biomes, and how far from home it starts to appear. */
 export function habitat(species: Species): { biomes: Biome[]; from: number } {
-  const biomes = (Object.keys(BIOME_DINOS) as Biome[]).filter((b) =>
-    BIOME_DINOS[b].some(([s]) => s === species),
-  );
-  const rule = SPECIES_RULES[species];
-  return { biomes, from: Math.max(rule.minDistance, rule.predator ? SAFE_RADIUS : 0) };
+  return { biomes: SPECIES[species].live.map(([b]) => b), from: fromOf(species) };
 }
 
 function rollColor(rng: Rng): DinoColor {
   if (rng.next() >= RARE_COLOR_CHANCE) return 'normal';
-  return pick(rng, ['gold', 'white', 'striped'] as const) ?? 'gold';
+  return pick(rng, WILD_RARE_COLORS) ?? 'gold';
 }
 
 function placeDinos(ctx: WorldContext, cx: number, cz: number, taken: Circle[]): DinoSpot[] {
@@ -486,14 +513,15 @@ function placeDinos(ctx: WorldContext, cx: number, cz: number, taken: Circle[]):
       };
       const h = ctx.height(p.x, p.z);
       const biome = ctx.noise.biome(p.x, p.z, h);
-      // Lake animals stand on the shore.
-      if (h < WATER_LEVEL + 0.3) continue;
+      // Sea reptiles swim in deep water; lake animals stand on the shore.
+      const deep = h < WATER_LEVEL - 0.8;
+      if (!deep && h < WATER_LEVEL + 0.3) continue;
       if (zones.some((z) => dist(z, p) < z.r + 4)) continue;
       if (taken.some((t) => dist(t, p) < t.r + 1.5)) continue;
       const near = h < WATER_LEVEL + 2 ? 'lake' : biome;
-      const species = pickSpecies(rng, near, Math.hypot(p.x, p.z));
+      const species = pickSpecies(rng, near, Math.hypot(p.x, p.z), deep);
       if (!species) break;
-      const herd = !SPECIES_RULES[species].predator || species === 'raptor';
+      const herd = SPECIES[species].herd;
       const count = herd && rng.next() < HERD_CHANCE ? 2 + Math.floor(rng.next() * 2) : 1;
       for (let i = 0; i < count; i++) {
         spots.push({

@@ -2,6 +2,7 @@ import type { ShopItemId } from '@/game/city';
 import type { FarmKind } from '@/game/farm/catalog';
 import type { PuzzleKind } from '@/game/puzzles';
 import type { PersonId } from '@/game/quests';
+import type { Role } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 import type { Biome } from '@/game/world3d/noise';
 import type { TextKey } from '@/i18n/en';
@@ -27,7 +28,7 @@ export interface Dict {
   biome: Record<Biome, string>;
   color: Record<DinoColor, string>;
   item: Record<FarmKind, Named>;
-  job: Record<Species, Named>;
+  job: Record<Role, Named>;
   person: Record<PersonId, string>;
   shop: Record<ShopItemId, Named>;
   puzzle: Record<PuzzleKind, { name: string; goal: string }>;

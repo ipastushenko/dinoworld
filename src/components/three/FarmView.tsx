@@ -3,7 +3,7 @@ import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
 import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
-import { isPen, PEN_CAPACITY } from '@/game/farm/catalog';
+import { isPen, PEN_CAPACITY, PEN_EMOJI } from '@/game/farm/catalog';
 import { happiness, moodEmoji } from '@/game/farm/farm';
 import { JOBS } from '@/game/farm/jobs';
 import { centerOf, gridSize, isInside, worldRect, type FarmBuilding } from '@/game/farm/layout';
@@ -253,7 +253,9 @@ function FarmDino({
           Math.atan2(Math.sin(want - w.angle), Math.cos(want - w.angle)) * Math.min(1, dt * 5);
       }
     }
-    g.position.set(w.x, world.height(w.x, w.z), w.z);
+    // Sea reptiles swim half under the water of their pool.
+    const sink = SPECIES[dino.species].water ? -0.3 * size : 0;
+    g.position.set(w.x, world.height(w.x, w.z) + sink, w.z);
     g.rotation.y = w.angle;
     b.scale.setScalar(size);
     w.phase += speed * dt * (3.2 / Math.max(0.6, size));
@@ -390,7 +392,7 @@ function penFeeling(live: FarmLive, penId: number): string {
   const avg =
     dinos.reduce((s, d) => s + happiness(d, live.state.farm, live.state.dinos).score, 0) /
     dinos.length;
-  const star = dinos.some((d) => d.species === 'trex' || d.species === 'spino');
+  const star = dinos.some((d) => JOBS[d.species].star);
   if (star && avg >= 50) return '🤩';
   return avg >= 65 ? '😍' : avg >= 45 ? '🙂' : '😕';
 }
@@ -560,11 +562,7 @@ export function FarmView({
           plot={plot}
           b={b}
           eggs={scene.eggs}
-          label={
-            isPen(b.kind)
-              ? `${b.kind === 'penPlants' ? '🌿' : '🥩'} ${living(b.id)}/${PEN_CAPACITY}`
-              : ''
-          }
+          label={isPen(b.kind) ? `${PEN_EMOJI[b.kind] ?? ''} ${living(b.id)}/${PEN_CAPACITY}` : ''}
         />
       ))}
       {scene.dinos

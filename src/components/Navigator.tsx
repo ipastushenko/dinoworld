@@ -24,6 +24,11 @@ const BIOME_COLORS: Record<Biome, string> = {
   meadow: '#8cc152',
   rocky: '#8d8f80',
   lake: '#d8c48a',
+  desert: '#e0c080',
+  swamp: '#5d6e3a',
+  jungle: '#2f8a2c',
+  snow: '#eef3f6',
+  volcano: '#4a403a',
 };
 
 interface Marker {

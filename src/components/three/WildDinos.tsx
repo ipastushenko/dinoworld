@@ -11,6 +11,7 @@ import {
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { flyHeight, needOf, sizeOf, type Trap, type WildDino } from '@/game/world3d/hunt';
+import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
@@ -40,7 +41,9 @@ function animate(
 ) {
   const size = sizeOf(d);
   const sleeping = d.mode === 'sleep';
-  const ground = world.height(d.x, d.z);
+  const land = world.height(d.x, d.z);
+  // Sea reptiles float with their backs out of the water.
+  const ground = SPECIES[d.species].water ? Math.max(land, WATER_LEVEL - 0.3 * size) : land;
   group.position.set(d.x, ground + flyHeight(d, time), d.z);
   const turn = Math.atan2(
     Math.sin(d.angle - group.rotation.y),

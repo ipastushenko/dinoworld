@@ -338,15 +338,17 @@ describe('night raids', () => {
     expect(after.dinos).toHaveLength(2);
   });
 
-  it('a watchtower, an ankylosaurus or a T-rex guards the farm', () => {
+  it('a watchtower, a guard or a farm star guards the farm', () => {
     const tower = nightFalls(sadFarm(['tower', 8, 2]), fixed(0));
     const t = gameReducer(tower, { type: 'raidArrived', id: tower.poachers.raid?.id ?? -1 });
     expect(t.message?.key).toBe('msg.raid.tower');
     expect(t.dinos).toHaveLength(2);
 
     for (const [species, key] of [
-      ['ankylo', 'msg.raid.ankylo'],
-      ['trex', 'msg.raid.trex'],
+      ['ankylo', 'msg.raid.guard'],
+      ['stegosaurus', 'msg.raid.guard'],
+      ['trex', 'msg.raid.star'],
+      ['giganoto', 'msg.raid.star'],
     ] as const) {
       const farm = sadFarm();
       const pen = farm.dinos[0]?.pen ?? null;

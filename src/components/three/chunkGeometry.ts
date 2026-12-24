@@ -15,7 +15,14 @@ const BIOME_GRASS: Record<Biome, Color> = {
   meadow: new Color('#8fc34e'),
   rocky: new Color('#8d8f7e'),
   lake: new Color('#c8b47c'),
+  desert: new Color('#e0c080'),
+  swamp: new Color('#5d6e3a'),
+  jungle: new Color('#3f9a34'),
+  snow: new Color('#eef3f6'),
+  volcano: new Color('#4a403a'),
 };
+/** Glowing lava cracks on volcano ground (only to look at). */
+const LAVA = new Color('#ff6a1a');
 const DRY = new Color('#b4b45a');
 const ROCK = new Color('#8b8a84');
 const SAND = new Color('#d8c48a');
@@ -27,7 +34,9 @@ function groundColor(world: World, x: number, z: number, y: number, slope: numbe
   const biome = world.biome(x, z, y);
   const c = BIOME_GRASS[biome].clone();
   const patch = hash(Math.floor(x / 5), Math.floor(z / 5));
-  c.lerp(DRY, patch * 0.18);
+  if (biome === 'volcano') {
+    if (patch > 0.86) c.lerp(LAVA, 0.85);
+  } else if (biome !== 'snow' && biome !== 'desert') c.lerp(DRY, patch * 0.18);
   c.multiplyScalar(0.92 + hash(Math.floor(x), Math.floor(z)) * 0.1);
   if (slope > 0.55) c.lerp(ROCK, Math.min(1, (slope - 0.55) * 2.2));
   if (y < WATER_LEVEL + 1.2) c.lerp(SAND, Math.min(1, (WATER_LEVEL + 1.2 - y) / 0.8));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { isPen, penFor } from '@/game/farm/catalog';
 import {
   farmStats,
   GARDEN_SECONDS,
@@ -9,7 +10,15 @@ import {
   starsFor,
   tickFarm,
 } from '@/game/farm/farm';
-import { BREED_SECONDS, GUARD_BONUS, JOBS, MAX_EGGS, PTERO_COINS } from '@/game/farm/jobs';
+import {
+  BREED_SECONDS,
+  DIG_COINS,
+  GUARD_BONUS,
+  JOBS,
+  MAX_EGGS,
+  MUSIC_BONUS,
+  PTERO_COINS,
+} from '@/game/farm/jobs';
 import { worldRect, type Rot } from '@/game/farm/layout';
 import { visitorRoute } from '@/game/farm/visitors';
 import { farmPlot, gameReducer, mountOf } from '@/game/game';
@@ -68,9 +77,7 @@ const fill = (state: GameState): GameState => ({
   ...state,
   farm: {
     ...state.farm,
-    buildings: state.farm.buildings.map((b) =>
-      b.kind === 'penPlants' || b.kind === 'penMeat' ? { ...b, stock: 10 } : b,
-    ),
+    buildings: state.farm.buildings.map((b) => (isPen(b.kind) ? { ...b, stock: 10 } : b)),
   },
 });
 
@@ -81,8 +88,37 @@ function live(state: GameState, seconds: number, rng: Rng = fixed(0.5)): GameSta
 }
 
 /** A pen with water and toys: dinosaurs in it are happy. */
-const happyPen = (kind: 'penPlants' | 'penMeat' = 'penPlants') =>
+const happyPen = (kind: 'penPlants' | 'penMeat' | 'penPool' = 'penPlants') =>
   farm([kind, 2, 2], ['trough', 3, 3], ['playground', 4, 4]);
+
+describe('jobs of the new kinds', () => {
+  it('sea reptiles live in a pool, others by what they eat', () => {
+    expect(penFor('plesio')).toBe('penPool');
+    expect(penFor('mosa')).toBe('penPool');
+    expect(penFor('stegosaurus')).toBe('penPlants');
+    expect(penFor('baryonyx')).toBe('penMeat');
+    const pool = withDinos(happyPen('penPool'), grownUp('ichthyo'));
+    expect(pool.dinos[0]?.pen).toBe(pool.farm.buildings[0]?.id);
+  });
+
+  it('a fisher brings fish 🍖, a digger finds coins 🪙', () => {
+    const fisher = withDinos(happyPen('penPool'), grownUp('plesio'));
+    const fished = live(fisher, JOBS.plesio.every ?? 0);
+    expect(fished.food).toBeGreaterThanOrEqual(fisher.food + 1);
+    const digger = withDinos(happyPen(), grownUp('pachy'));
+    const dug = live(digger, JOBS.pachy.every ?? 0);
+    expect(dug.coins).toBe(digger.coins + DIG_COINS);
+  });
+
+  it('a musician cheers everybody up 🎺', () => {
+    const quiet = withDinos(happyPen(), grownUp('longneck'), grownUp('longneck'));
+    const before = happiness(quiet.dinos[0]!, quiet.farm, quiet.dinos).score;
+    const loud = withDinos(quiet, grownUp('paraso'));
+    const h = happiness(loud.dinos[0]!, loud.farm, loud.dinos);
+    expect(h.music).toBe(true);
+    expect(h.score).toBe(Math.min(100, before + MUSIC_BONUS));
+  });
+});
 
 describe('dinosaur jobs', () => {
   it('a happy longneck picks fruit 🥕, a hungry one does not', () => {
@@ -253,7 +289,7 @@ describe('visitors', () => {
   });
 
   it('count for the farm stars from the third star on', () => {
-    const stats = { dinos: 5, species: 4, buildings: 9, happy: 60, rare: 0, visitors: 0 };
+    const stats = { dinos: 5, species: 5, buildings: 9, happy: 60, rare: 0, visitors: 0 };
     expect(starsFor(stats)).toBe(2);
     expect(starsFor({ ...stats, visitors: 5 })).toBe(3);
     expect(nextStarGoals(stats, 2).some((g) => ru(g.text).includes('Посетителей') && !g.done)).toBe(

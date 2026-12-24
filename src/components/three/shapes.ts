@@ -81,6 +81,52 @@ export const PINE_CROWN_FAR = shadeByHeight(
   1,
   4.9,
 );
+/** A palm: a bent, tall trunk with a fan of long leaves on top (one geometry, crown colour). */
+export const PALM_CROWN = (() => {
+  const parts: BufferGeometry[] = [];
+  for (let i = 0; i < 7; i++) {
+    const leaf = new ConeGeometry(0.28, 2.2, 4).rotateX(Math.PI / 2).scale(1, 0.25, 1);
+    leaf
+      .translate(0, 0, 1.05)
+      .rotateX(0.35)
+      .rotateY((i / 7) * Math.PI * 2);
+    parts.push(leaf.translate(0, 4.1, 0));
+  }
+  parts.push(new IcosahedronGeometry(0.35, 0).translate(0, 4.0, 0));
+  return shadeByHeight(merged(parts), 3.4, 4.4, 0.7);
+})();
+export const PALM_TRUNK = new CylinderGeometry(0.12, 0.2, 4.1, 6).translate(0, 2.05, 0);
+
+/** A cactus: a column with two arms. */
+export const CACTUS = shadeByHeight(
+  merged([
+    new CylinderGeometry(0.32, 0.36, 2.4, 8).translate(0, 1.2, 0),
+    new IcosahedronGeometry(0.32, 1).translate(0, 2.4, 0),
+    new CylinderGeometry(0.18, 0.18, 0.8, 6).rotateZ(Math.PI / 2).translate(0.5, 1.1, 0),
+    new CylinderGeometry(0.18, 0.18, 0.9, 6).translate(0.85, 1.5, 0),
+    new IcosahedronGeometry(0.18, 1).translate(0.85, 1.95, 0),
+    new CylinderGeometry(0.16, 0.16, 0.6, 6).rotateZ(Math.PI / 2).translate(-0.45, 1.5, 0),
+    new CylinderGeometry(0.16, 0.16, 0.6, 6).translate(-0.72, 1.8, 0),
+    new IcosahedronGeometry(0.16, 1).translate(-0.72, 2.1, 0),
+  ]),
+  0,
+  2.6,
+  0.7,
+);
+
+/** Bare branches for a dead tree (on a normal trunk). */
+export const DEAD_BRANCHES = shadeByHeight(
+  merged([
+    new CylinderGeometry(0.05, 0.1, 1.4, 5).rotateZ(0.7).translate(0.45, 2.3, 0),
+    new CylinderGeometry(0.05, 0.1, 1.2, 5).rotateZ(-0.8).translate(-0.4, 2.0, 0.1),
+    new CylinderGeometry(0.04, 0.08, 1.0, 5).rotateX(0.7).translate(0, 2.5, 0.35),
+    new CylinderGeometry(0.04, 0.07, 0.9, 5).translate(0.05, 2.6, 0),
+  ]),
+  1.5,
+  3,
+  0.75,
+);
+
 export const ROCK = new DodecahedronGeometry(0.8, 1);
 export const ROCK_FAR = new DodecahedronGeometry(0.8, 0);
 export const BUSH = shadeByHeight(

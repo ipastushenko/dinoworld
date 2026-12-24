@@ -9,7 +9,7 @@ import {
   nextStarGoals,
   STAR_GOALS,
 } from '@/game/farm/farm';
-import { BREED_SECONDS, WORK_HAPPY } from '@/game/farm/jobs';
+import { BREED_SECONDS, roleOf, WORK_HAPPY } from '@/game/farm/jobs';
 import { habitatText, missingSpecies } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { farmGuard } from '@/game/poachers';
@@ -29,7 +29,7 @@ function jobStatus(dino: Dino, score: number): Msg {
 
 /** Why a dinosaur has no pen: none of its kind yet, or (for a baby) too many babies in it. */
 function homelessText(dino: Dino, state: GameState): Msg {
-  const item = penFor(SPECIES[dino.species].diet);
+  const item = penFor(dino.species);
   if (!isAdult(dino) && state.farm.buildings.some((b) => b.kind === item)) {
     return msg('ui.farm.babyRoom', { n: BABIES_PER_PEN, item });
   }
@@ -79,7 +79,7 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
           </small>
         )}
         <small className="job">
-          {t('ui.farm.job', { job: dino.species, status: jobStatus(dino, h.score) })}
+          {t('ui.farm.job', { job: roleOf(dino.species), status: jobStatus(dino, h.score) })}
         </small>
       </span>
     </li>
@@ -158,7 +158,7 @@ export function FarmPanel({ state }: { state: GameState }) {
                 item: pen.kind,
                 n: living.length,
                 cap: PEN_CAPACITY,
-                food: pen.kind === 'penPlants' ? '🥕' : '🍖',
+                food: pen.kind === 'penPlants' ? '🥕' : pen.kind === 'penPool' ? '🐟' : '🍖',
                 stock: pen.stock,
               })}
               {pen.timer > 0 &&

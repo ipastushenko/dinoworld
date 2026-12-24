@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CHUNK_SIZE, WALL_HEIGHT } from '@/game/world3d/chunk';
 import { dist, rectOverlapsCircle } from '@/game/world3d/geometry';
+import { BIOME_INFO, EXOTIC_FROM } from '@/game/world3d/noise';
 import { createWorld } from '@/game/world3d/world';
 
 import { chunksAround, findBuilding } from './helpers';
@@ -39,12 +40,18 @@ describe('infinite chunked world', () => {
     }
   });
 
-  it('has all the biomes somewhere near home', () => {
+  it('has all the biomes, and only the familiar ones near home', () => {
     const seen = new Set<string>();
+    const near = new Set<string>();
     for (let x = -1500; x <= 1500; x += 30) {
-      for (let z = -1500; z <= 1500; z += 30) seen.add(world.biome(x, z));
+      for (let z = -1500; z <= 1500; z += 30) {
+        const b = world.biome(x, z);
+        seen.add(b);
+        if (Math.hypot(x, z) < EXOTIC_FROM) near.add(b);
+      }
     }
-    expect([...seen].sort()).toEqual(['forest', 'lake', 'meadow', 'pine', 'rocky']);
+    expect([...seen].sort()).toEqual(Object.keys(BIOME_INFO).sort());
+    for (const b of near) expect(['forest', 'lake', 'meadow', 'pine', 'rocky']).toContain(b);
   });
 
   it('places abandoned houses and centres, each with dart boxes and debris', () => {
