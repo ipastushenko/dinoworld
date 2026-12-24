@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import type { Group } from 'three';
 
 import { SPECIES } from '@/game/species';
-import type { DinoColor } from '@/game/types';
+import type { DinoColor, Species } from '@/game/types';
 import type { Mount as MountKind } from '@/game/world3d/hunt';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
@@ -11,11 +11,13 @@ import { MOUNT_FORWARD, MOUNT_SCALE } from './mountSeat';
 interface MountProps {
   species: MountKind;
   color: DinoColor;
+  /** A lab kind with this body: the head and features of `parts`. */
+  parts?: Species | undefined;
 }
 
 /** The farm dinosaur under the hero. Its parent moves it; legs are named "leg0"… */
-export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color }, ref) {
-  const geometry = dinoGeometry(species, color);
+export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color, parts }, ref) {
+  const geometry = dinoGeometry(species, color, parts);
   const material = dinoMaterial(color);
   const scale = SPECIES[species].size * MOUNT_SCALE[species];
   return (

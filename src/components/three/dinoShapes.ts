@@ -12,18 +12,27 @@ import {
 
 import type { DinoColor, Species } from '@/game/types';
 
-import { LOOKS, type Feature, type Look, type Palette } from './dinoLooks';
+import { LOOKS, mixLook, type Feature, type Look, type Palette } from './dinoLooks';
 import { mergeParts, type Part } from './mergeParts';
 
 const COLOR_PALETTES: Partial<Record<DinoColor, Palette>> = {
   gold: { main: '#e8b923', light: '#fff0a0', accent: '#c98a10' },
   white: { main: '#eef2f6', light: '#ffffff', accent: '#a8c8e8' },
   black: { main: '#26262c', light: '#4a4a55', accent: '#9a40c0' },
+  rainbow: { main: '#ff6a5a', light: '#fff3a8', accent: '#5a8aff' },
+  crystal: { main: '#a8ecff', light: '#ffffff', accent: '#d4b8ff' },
+  glow: { main: '#7dff8a', light: '#eaffe0', accent: '#30ffd0' },
 };
 
-export function paletteFor(species: Species, color: DinoColor): Palette {
-  return COLOR_PALETTES[color] ?? LOOKS[species].palette;
+const RAINBOW = ['#ff4a4a', '#ffa03a', '#ffe14a', '#4ad65a', '#4aa8ff', '#9a5aff'];
+
+export function paletteFor(look: Look, color: DinoColor): Palette {
+  return COLOR_PALETTES[color] ?? look.palette;
 }
+
+/** The look of a species, or of a lab kind (body + parts). */
+export const lookOf = (species: Species, parts?: Species): Look =>
+  parts ? mixLook(LOOKS[species], LOOKS[parts]) : LOOKS[species];
 
 /** Model parts in metres for a dinosaur of size 1; the whole model is then scaled. */
 export interface DinoGeometry {
@@ -421,6 +430,14 @@ function pattern(f: Frame, color: DinoColor): Part[] {
       look.r * 1.03,
     );
   }
+  if (color === 'rainbow') {
+    return RAINBOW.map((c, i) => ({
+      geometry: new CylinderGeometry(look.r * 1.03, look.r * 1.03, 0.1, 10, 1, true),
+      position: [0, bodyY, bodyZ - half + (i / (RAINBOW.length - 1)) * look.len],
+      rotation: [HALF_PI, 0, 0],
+      color: c,
+    }));
+  }
   if (color === 'spotted') {
     return Array.from({ length: 10 }, (_, i): Part => {
       const a = 0.5 + (i % 3) * 0.7;
@@ -757,11 +774,12 @@ export function buildDino(look: Look, p: Palette, color: DinoColor): DinoGeometr
 
 const cache = new Map<string, DinoGeometry>();
 
-export function dinoGeometry(species: Species, color: DinoColor): DinoGeometry {
-  const key = `${species}/${color}`;
+export function dinoGeometry(species: Species, color: DinoColor, parts?: Species): DinoGeometry {
+  const key = `${species}/${color}/${parts ?? ''}`;
   const cached = cache.get(key);
   if (cached) return cached;
-  const g = buildDino(LOOKS[species], paletteFor(species, color), color);
+  const look = lookOf(species, parts);
+  const g = buildDino(look, paletteFor(look, color), color);
   cache.set(key, g);
   return g;
 }
@@ -780,6 +798,17 @@ export function dinoMaterial(color: DinoColor): MeshStandardMaterial {
   } else if (color === 'white') {
     m.emissive = new Color('#9fc8ff');
     m.emissiveIntensity = 0.55;
+  } else if (color === 'crystal') {
+    m.emissive = new Color('#5ab8ff');
+    m.emissiveIntensity = 0.45;
+    m.roughness = 0.12;
+    m.metalness = 0.35;
+  } else if (color === 'glow') {
+    m.emissive = new Color('#3aff7a');
+    m.emissiveIntensity = 1.1;
+  } else if (color === 'rainbow') {
+    m.emissive = new Color('#ffffff');
+    m.emissiveIntensity = 0.12;
   } else if (color === 'black') {
     m.emissive = new Color('#4a1870');
     m.emissiveIntensity = 0.12;

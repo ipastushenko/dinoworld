@@ -230,8 +230,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdKeys(page, ['KeyS'], 8),
       left: () => holdKeys(page, ['KeyA'], 6),
       right: () => holdKeys(page, ['KeyD'], 6),
-      walk: () => holdKeys(page, ['KeyW'], 6),
-      run: () => holdKeys(page, ['ShiftLeft', 'KeyW'], 6),
+      walk: () => holdKeys(page, ['KeyW'], 10),
+      run: () => holdKeys(page, ['ShiftLeft', 'KeyW'], 10),
     },
     {
       name: 'keyboard arrows',
@@ -239,8 +239,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdKeys(page, ['ArrowDown'], 8),
       left: () => holdKeys(page, ['ArrowLeft'], 6),
       right: () => holdKeys(page, ['ArrowRight'], 6),
-      walk: () => holdKeys(page, ['ArrowUp'], 6),
-      run: () => holdKeys(page, ['ShiftRight', 'ArrowUp'], 6),
+      walk: () => holdKeys(page, ['ArrowUp'], 10),
+      run: () => holdKeys(page, ['ShiftRight', 'ArrowUp'], 10),
     },
     {
       name: 'gamepad stick',
@@ -248,8 +248,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdPad(page, [], [0, 1, 0, 0], 8),
       left: () => holdPad(page, [], [-1, 0, 0, 0], 6),
       right: () => holdPad(page, [], [1, 0, 0, 0], 6),
-      walk: () => holdPad(page, [], [0, -1, 0, 0], 6),
-      run: () => holdPad(page, [PAD.LT], [0, -1, 0, 0], 6),
+      walk: () => holdPad(page, [], [0, -1, 0, 0], 10),
+      run: () => holdPad(page, [PAD.LT], [0, -1, 0, 0], 10),
     },
   ];
   for (const w of ways) {
@@ -539,6 +539,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     await page.keyboard.press('KeyE');
     await expect(page.locator('.field-puzzle')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
+  await frames(page, 3);
+  await expect(page.locator('.field-puzzle')).toBeVisible();
   await page.keyboard.press('KeyB');
   await page.keyboard.press('KeyR');
   await frames(page, 3);
@@ -550,8 +552,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     await padClick(page, page.locator('.lock-keys button').nth(sym));
   await page.waitForFunction(() => (window.__dino?.state as () => CtlGame)().field?.puzzle.solved);
   await shot(page, 'controls-06-cage-open');
-  await padClick(page, page.locator('.field-puzzle button', { hasText: 'Done' }));
-  await expect(page.locator('.field-puzzle')).toBeHidden();
+  // A solved lock closes by itself after a short look.
+  await expect(page.locator('.field-puzzle')).toBeHidden({ timeout: 15_000 });
 
   expect(errors).toEqual([]);
 });

@@ -14,6 +14,44 @@ export const EN_TEXT = {
   // Messages from the game.
   'msg.welcome':
     'You are the keeper of the valley! Build a pen on the farm next to home ({@B}), then catch a dinosaur: put it to sleep with a dart ({@FIRE}) and take it home ({@E}).',
+  'msg.lab.studied':
+    '🧬 The DNA of the {species} is studied in {moves} {moves#check|checks}! Now it can be crossed in the lab.',
+  'msg.lab.new':
+    '🥚 An egg of a brand-new kind — “{name}” — came out of the lab! It is in the nest.',
+  'msg.lab.again': '🥚 One more egg of the “{name}” kind is in the nest!',
+  'msg.lab.hatched':
+    '🐣 A baby of the new kind “{name}” hatched! Nobody in the world has seen it before!',
+  'ui.tab.lab': '🧪 Lab',
+  'ui.lab.intro':
+    'Scientists study dinosaur DNA here. Study the DNA of two kinds and cross them: you get an egg of a BRAND-NEW kind that lives nowhere else in the world!',
+  'ui.lab.build': 'Build a 🧪 lab on the farm first (it opens with 3 ⭐).',
+  'ui.lab.study.title': '🧬 Study DNA',
+  'ui.lab.study.none':
+    'Find more dinosaurs in the valley: you can only study kinds that are in the Dinopedia.',
+  'ui.lab.studying': '🧬 DNA of the {species:emoji} {species}',
+  'ui.lab.studied.title': '✅ Studied DNA',
+  'ui.lab.dnaHelp':
+    'Every coloured sign has exactly one friend. Press the lower cells to change the sign, then press “Check”: ✅ — the pair is right, ❌ — it is not. The same sign above always wants the same friend below!',
+  'ui.lab.check': '🔬 Check',
+  'ui.lab.slot': 'Lower cell {n}',
+  'ui.lab.close': 'Close',
+  'ui.lab.solved': '🎉 The DNA is studied!',
+  'ui.lab.cross.title': '🥚 Cross two kinds',
+  'ui.lab.cross.need': 'Study the DNA of at least two kinds to cross them.',
+  'ui.lab.body': 'Body from:',
+  'ui.lab.parts': 'Head, crests, horns and tail from:',
+  'ui.lab.name': 'Name of the new kind:',
+  'ui.lab.cross.button': '🧪 Make an egg — 🪙{coins}',
+  'ui.lab.problem.same': 'Choose two different kinds.',
+  'ui.lab.problem.water': 'A sea reptile can only be crossed with another sea reptile.',
+  'ui.lab.problem.coins': 'You need 🪙{coins}.',
+  'ui.lab.known': 'This kind is already discovered: “{name}”. You will get one more egg of it.',
+  'ui.lab.jobs': 'It will do both jobs: {a:emoji} {a} and {b:emoji} {b}.',
+  'ui.lab.colors':
+    'Sometimes the egg comes out in a special colour: 🌈 rainbow, 💎 crystal or 💡 glowing — they only come from the lab!',
+  'ui.pedia.mine': '🔬 My discoveries',
+  'ui.pedia.mine.none': 'None yet. New kinds are made in the 🧪 lab.',
+  'ui.pedia.hybrid': 'body: {body:emoji} {body} · head: {parts:emoji} {parts}',
   'msg.hatched': 'A baby {species:emoji} hatched from an egg! Feed it in the nest.',
   'msg.puzzleSolved': '🎉 Solved in {moves} {moves#move|moves}! You earned 🪙{coins}.',
   'msg.materials': 'You took apart the wreckage: {found}!',
@@ -659,6 +697,9 @@ export const en: Dict = {
     striped: 'striped',
     spotted: 'spotted',
     black: 'black',
+    rainbow: 'rainbow',
+    crystal: 'crystal',
+    glow: 'glowing',
   },
   item: {
     penPlants: { name: 'Plant-eaters’ pen', about: 'a home for 3 plant-eaters' },
@@ -676,6 +717,7 @@ export const en: Dict = {
     pond: { name: 'Fish pond', about: 'fish — food for meat-eaters' },
     fountain: { name: 'Fountain', about: 'very pretty!' },
     tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
+    lab: { name: 'Lab', about: 'study DNA and make new kinds' },
   },
   job: {
     fruit: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },
@@ -713,6 +755,10 @@ export const en: Dict = {
     },
   },
   puzzle: {
+    dna: {
+      name: 'DNA ladder',
+      goal: 'Find the friend of every sign: fill the lower strand and check.',
+    },
     slide: { name: 'Fifteen', goal: 'Put the numbers in order: 1, 2, 3…' },
     pairs: { name: 'Find pairs', goal: 'Open two cards at a time and find the same ones.' },
     wires: {

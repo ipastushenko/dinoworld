@@ -1,5 +1,5 @@
 import { happiness, MAX_STARS, refreshFarm } from '@/game/farm/farm';
-import { roleOf } from '@/game/farm/jobs';
+import { hasRole } from '@/game/farm/jobs';
 import { isAdult, recordDino } from '@/game/nest';
 import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
 import { createRng, pick, type Rng } from '@/game/rng';
@@ -202,7 +202,7 @@ export function farmGuard(state: GameState): Msg | null {
   if (state.farm.buildings.some((b) => b.kind === 'tower')) return msg('msg.raid.tower');
   const housed = (role: 'guard' | 'star') =>
     state.dinos.find(
-      (d) => roleOf(d.species) === role && d.pen !== null && isAdult(d) && d.id !== state.riding,
+      (d) => hasRole(d, role) && d.pen !== null && isAdult(d) && d.id !== state.riding,
     );
   const guard = housed('guard');
   if (guard) return msg('msg.raid.guard', { species: guard.species });

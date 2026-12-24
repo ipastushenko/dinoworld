@@ -9,8 +9,9 @@ import {
   nextStarGoals,
   STAR_GOALS,
 } from '@/game/farm/farm';
-import { BREED_SECONDS, roleOf, WORK_HAPPY } from '@/game/farm/jobs';
+import { BREED_SECONDS, rolesOf, WORK_HAPPY } from '@/game/farm/jobs';
 import { habitatText, missingSpecies } from '@/game/guide';
+import { hybridOf } from '@/game/lab';
 import { isAdult } from '@/game/nest';
 import { farmGuard } from '@/game/poachers';
 import { COLOR_INFO, SPECIES } from '@/game/species';
@@ -53,10 +54,13 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
   const fullness = Math.round(dino.fullness * 100);
   return (
     <li className="farm-dino">
-      <span className="big">{info.emoji}</span>
+      <span className="big">
+        {info.emoji}
+        {dino.hybrid && SPECIES[dino.hybrid.parts].emoji}
+      </span>
       <span>
         <strong>
-          {dict.species[dino.species].name}
+          {hybridOf(state, dino)?.name ?? dict.species[dino.species].name}
           {isAdult(dino) ? '' : ` ${t('ui.farm.baby')}`}
         </strong>
         {dino.color !== 'normal' && ` ${COLOR_INFO[dino.color].emoji}`}
@@ -78,9 +82,11 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
             <KeyText text={rt(homelessText(dino, state))} />
           </small>
         )}
-        <small className="job">
-          {t('ui.farm.job', { job: roleOf(dino.species), status: jobStatus(dino, h.score) })}
-        </small>
+        {rolesOf(dino).map((job) => (
+          <small key={job} className="job">
+            {t('ui.farm.job', { job, status: jobStatus(dino, h.score) })}
+          </small>
+        ))}
       </span>
     </li>
   );

@@ -1402,3 +1402,88 @@ main.pad-mode .build-bar button:focus {
   color: #a0522d;
   text-align: center;
 }
+
+/* The lab: DNA ladder, studied list, crossing form. */
+.lab section {
+  margin: 0.8rem 0;
+}
+.lab h3 {
+  margin: 0.4rem 0;
+}
+.lab-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.lab-studied {
+  line-height: 1.6;
+}
+.lab-cross {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+}
+.lab-pick {
+  display: grid;
+  gap: 0.2rem;
+}
+.lab-pick select,
+.lab-pick input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  border: 2px solid #8bb874;
+}
+.lab-mix {
+  font-size: 1.6rem;
+  margin: 0;
+}
+.lab-mix .about {
+  font-size: 0.95rem;
+}
+.lab-go {
+  justify-self: start;
+}
+.lab-solved {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #2e7d32;
+}
+.lab .warn {
+  color: #b3261e;
+  margin: 0;
+}
+.dna {
+  --p-cell: 54px;
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+.dna-ladder {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+}
+.dna-top {
+  background: #eef6ff;
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+}
+.dna-rung {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.dna-bottom {
+  font-size: 1.8rem;
+}
+.dna-bottom.matched {
+  background: #d8f5d0;
+}
+.dna-check {
+  font-size: 1.1rem;
+}
+.pedia .card.discovery {
+  border-color: #b38cff;
+  background: #f6f0ff;
+}

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { PUZZLE_REWARD, PUZZLE_BONUS } from '@/game/city';
 import { PUZZLE_INFO, type ActivePuzzle, type Difficulty, type PuzzleKind } from '@/game/puzzles';
+import { DNA_CHECK, DNA_SYMBOLS, type DnaPuzzle } from '@/game/puzzles/dna';
 import { LOCK_ERASE, LOCK_SYMBOLS, type LockPuzzle } from '@/game/puzzles/lock';
 import { E, N, poweredTiles, S, W, type WiresPuzzle } from '@/game/puzzles/wires';
 import { useText } from '@/i18n/lang';
@@ -194,6 +195,66 @@ function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: numbe
   );
 }
 
+/** The DNA ladder: the upper strand is given, the child fills the lower one and checks. */
+function DnaCells({
+  board,
+  solved,
+  onMove,
+}: {
+  board: DnaPuzzle;
+  solved: boolean;
+  onMove: (index: number) => void;
+}) {
+  const { t } = useText();
+  const full = board.bottom.every((b) => b !== null);
+  return (
+    <div className="dna">
+      <div
+        className="dna-ladder"
+        style={{ gridTemplateColumns: `repeat(${board.top.length}, var(--p-cell))` }}
+      >
+        {board.top.map((s, i) => (
+          <span key={`t${i}`} className="p-cell dna-top" aria-hidden="true">
+            {DNA_SYMBOLS[s]}
+          </span>
+        ))}
+        {board.top.map((_, i) => (
+          <span key={`r${i}`} className="dna-rung" aria-hidden="true">
+            {board.marks[i] === true ? '✅' : board.marks[i] === false ? '❌' : '┃'}
+          </span>
+        ))}
+        {board.bottom.map((b, i) => (
+          <button
+            key={`b${i}`}
+            type="button"
+            className={`p-cell dna-bottom ${board.marks[i] === true ? 'matched' : ''}`}
+            aria-label={t('ui.lab.slot', { n: i + 1 })}
+            disabled={solved || board.marks[i] === true}
+            onClick={() => {
+              onMove(i);
+            }}
+          >
+            {b === null ? '❔' : DNA_SYMBOLS[b]}
+          </button>
+        ))}
+      </div>
+      {!solved && (
+        <button
+          type="button"
+          className="dna-check"
+          disabled={!full}
+          onClick={() => {
+            onMove(DNA_CHECK);
+          }}
+        >
+          {t('ui.lab.check')}
+        </button>
+      )}
+      <p className="about">{t('ui.lab.dnaHelp')}</p>
+    </div>
+  );
+}
+
 /** The board of any puzzle (at work in town, or out in the world). */
 export function PuzzleCells({
   puzzle,
@@ -207,6 +268,8 @@ export function PuzzleCells({
   if (board.kind === 'wires')
     return <WiresCells board={board} solved={puzzle.solved} onMove={onMove} />;
   if (board.kind === 'lock') return <LockCells board={board} onMove={onMove} />;
+  if (board.kind === 'dna')
+    return <DnaCells board={board} solved={puzzle.solved} onMove={onMove} />;
   let size: number;
   let cells: { label: string; className: string; aria: string }[];
   if (board.kind === 'slide') {

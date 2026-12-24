@@ -355,6 +355,32 @@ function Path({ mat }: { mat?: Material | undefined }) {
   );
 }
 
+/** The lab: a white house with a glass dome, a chimney and glowing flasks at the window. */
+function Lab({ mat }: { mat?: Material | undefined }) {
+  const size = CELL * 3 - 0.6;
+  return (
+    <group>
+      <Box p={[0, 1.3, 0]} s={[size, 2.6, size]} m={mat ?? FM.white} />
+      <Box p={[0, 2.65, 0]} s={[size + 0.3, 0.15, size + 0.3]} m={mat ?? FM.metal} />
+      <mesh position={[0, 2.7, 0]} material={mat ?? FM.glass}>
+        <sphereGeometry args={[1.9, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
+      <Box p={[1.8, 3.4, -1.6]} s={[0.5, 1.6, 0.5]} m={mat ?? FM.metal} />
+      {/* Door and a window with flasks. */}
+      <Box p={[-1.2, 0.9, size / 2 + 0.02]} s={[1.1, 1.8, 0.06]} m={mat ?? FM.darkWood} />
+      <Box p={[1.2, 1.5, size / 2 + 0.02]} s={[1.8, 1, 0.06]} m={mat ?? FM.glow} />
+      {[0.7, 1.2, 1.7].map((x, i) => (
+        <mesh key={x} position={[x, 1.25 + i * 0.05, size / 2 + 0.2]} material={mat ?? FM.potion}>
+          <sphereGeometry args={[0.16, 8, 6]} />
+        </mesh>
+      ))}
+      <mesh position={[0, 3.2, 0]} material={mat ?? FM.potion}>
+        <cylinderGeometry args={[0.25, 0.4, 0.9, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
 /** The watchtower: four tall legs, a lookout with a bell and a lamp under a roof. */
 function Tower({ mat }: { mat?: Material | undefined }) {
   const legs: [number, number][] = [
@@ -484,5 +510,7 @@ export function FarmModel({
       return <Kassa stock={stock} mat={mat} />;
     case 'tower':
       return <Tower mat={mat} />;
+    case 'lab':
+      return <Lab mat={mat} />;
   }
 }

@@ -228,6 +228,7 @@ export function HomePage() {
       color: d.color,
       pen: d.pen,
       baby: !isAdult(d),
+      ...(d.hybrid ? { hybrid: d.hybrid } : {}),
     })),
   );
   const { buildings } = state.farm;

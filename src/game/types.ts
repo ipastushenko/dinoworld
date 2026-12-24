@@ -1,5 +1,6 @@
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
+import type { LabState } from '@/game/lab';
 import type { FieldPuzzle, Poachers } from '@/game/poachers';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
@@ -44,8 +45,26 @@ export type Species =
   | 'therizino'
   | 'giganoto';
 export type Screen = 'forest' | 'city';
-export type CityTab = 'farm' | 'quests' | 'nest' | 'shop' | 'work' | 'pedia';
-export type DinoColor = 'normal' | 'gold' | 'white' | 'striped' | 'spotted' | 'black';
+export type CityTab = 'farm' | 'quests' | 'nest' | 'shop' | 'work' | 'pedia' | 'lab';
+export type DinoColor =
+  | 'normal'
+  | 'gold'
+  | 'white'
+  | 'striped'
+  | 'spotted'
+  | 'black'
+  // Only from the lab:
+  | 'rainbow'
+  | 'crystal'
+  | 'glow';
+
+/** A new kind made in the lab: the body of one species with the head and features of another. */
+export interface HybridTag {
+  /** Which discovery it is (GameState.lab.hybrids). */
+  id: number;
+  /** The species that gave the head, crests, horns and plates. */
+  parts: Species;
+}
 
 export interface Egg {
   id: number;
@@ -54,6 +73,8 @@ export interface Egg {
   rare: boolean;
   /** Eggs laid on the farm may hold a rare colour. */
   color: DinoColor;
+  /** An egg from the lab: a new kind (`species` is its body). */
+  hybrid?: HybridTag;
 }
 
 /** A dinosaur in our nest; it is grown up once it has eaten MEALS_TO_GROW meals. */
@@ -70,6 +91,8 @@ export interface Dino {
   work: number;
   /** How many times its job brought something (the farm shows a little "+🥕"). */
   made: number;
+  /** A new kind from the lab (`species` is its body). */
+  hybrid?: HybridTag;
 }
 
 export interface FarmState {
@@ -135,6 +158,8 @@ export interface GameState {
   riding: number | null;
   cityTab: CityTab;
   puzzle: ActivePuzzle | null;
+  /** The lab: studied DNA, the puzzle on the table, the new kinds made. */
+  lab: LabState;
   poachers: Poachers;
   /** A lock or a power puzzle out in the world (the forest waits while it is open). */
   field: FieldPuzzle | null;

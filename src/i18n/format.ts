@@ -12,6 +12,10 @@ import type { Dict, Lang } from '@/i18n/types';
 const TABLES = {
   species: 'species',
   finder: 'species',
+  body: 'species',
+  parts: 'species',
+  a: 'job',
+  b: 'job',
   item: 'item',
   items: 'item',
   color: 'color',
