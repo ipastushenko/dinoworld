@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { Color, MeshStandardMaterial } from 'three';
 
 import type { ChunkData } from '@/game/world3d/chunk';
+import type { Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
 import { BuildingView, BoxView, DebrisView } from './Buildings';
@@ -12,11 +13,15 @@ import { placement, type Placement } from './placement';
 import {
   BUSH,
   bushMaterial,
+  CACTUS,
+  DEAD_BRANCHES,
   crownMaterial,
   FLOWER,
   flowerMaterial,
   LEAFY_CROWN,
   LEAFY_CROWN_FAR,
+  PALM_CROWN,
+  PALM_TRUNK,
   PINE_CROWN,
   PINE_CROWN_FAR,
   ROCK,
@@ -46,30 +51,68 @@ const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
   return <mesh geometry={geometry} material={terrainMaterial} receiveShadow />;
 });
 
+/** Crown colours of each biome (pines and leafy trees). */
+const PINE_BY_BIOME: Partial<Record<Biome, Color[]>> = {
+  snow: ['#dfe9ef', '#c9dbe3', '#eef4f7', '#b9d0d6'].map((c) => new Color(c)),
+};
+const LEAFY_BY_BIOME: Partial<Record<Biome, Color[]>> = {
+  swamp: ['#5f7a35', '#4d6a2e', '#6d7f3a', '#56702f'].map((c) => new Color(c)),
+  jungle: ['#2f9a3a', '#21883a', '#3fae3f', '#1f7a32'].map((c) => new Color(c)),
+};
+const PALM = ['#4fae3a', '#5fbe44', '#3f9a33'].map((c) => new Color(c));
+const CACTI = ['#5f9a4a', '#4f8a42', '#6fa858'].map((c) => new Color(c));
+const DEAD = ['#6b5a4a', '#5a4c40', '#7a6a58'].map((c) => new Color(c));
+const ROCK_TINT: Partial<Record<Biome, Color>> = {
+  desert: new Color('#d8a868'),
+  volcano: new Color('#3a3330'),
+  snow: new Color('#e8eef2'),
+  swamp: new Color('#7a8068'),
+};
+
 const ChunkPlants = memo(function ChunkPlants({ world, chunk, lod }: StaticProps & { lod: 0 | 1 }) {
   const plants = useMemo(() => {
     const trunks: Placement[] = [];
+    const palmTrunks: Placement[] = [];
     const pines: Placement[] = [];
     const leafy: Placement[] = [];
+    const palms: Placement[] = [];
+    const cacti: Placement[] = [];
+    const dead: Placement[] = [];
     chunk.trees.forEach((t, i) => {
       const s = t.scale;
       const rot = hash(t.x, t.z) * 6.3;
-      trunks.push(
-        placement(t.x, t.y - 0.1, t.z, s, rot, pick(TRUNK_COLORS, t.tone), s * (t.pine ? 1 : 1.05)),
-      );
-      const crown = placement(
-        t.x,
-        t.y - 0.1,
-        t.z,
-        s,
-        rot,
-        pick(t.pine ? PINE : LEAFY, hash(i, t.tone)),
-        s * (0.9 + t.tone * 0.35),
-      );
-      (t.pine ? pines : leafy).push(crown);
+      const tone = hash(i, t.tone);
+      const at = (list: Placement[], colors: Color[], sy = s) =>
+        list.push(placement(t.x, t.y - 0.1, t.z, s, rot, pick(colors, tone), sy));
+      const trunkColor = pick(TRUNK_COLORS, t.tone);
+      switch (t.kind) {
+        case 'cactus':
+          at(cacti, CACTI, s * (0.8 + t.tone * 0.5));
+          return;
+        case 'palm':
+          palmTrunks.push(placement(t.x, t.y - 0.1, t.z, s, rot, trunkColor, s));
+          at(palms, PALM);
+          return;
+        case 'dead':
+          trunks.push(placement(t.x, t.y - 0.1, t.z, s, rot, pick(DEAD, t.tone), s * 1.1));
+          at(dead, DEAD);
+          return;
+        default: {
+          const pine = t.kind === 'pine';
+          trunks.push(placement(t.x, t.y - 0.1, t.z, s, rot, trunkColor, s * (pine ? 1 : 1.05)));
+          const colors = pine
+            ? (PINE_BY_BIOME[t.biome] ?? PINE)
+            : (LEAFY_BY_BIOME[t.biome] ?? LEAFY);
+          at(pine ? pines : leafy, colors, s * (0.9 + t.tone * 0.35));
+        }
+      }
     });
     const rocks = chunk.rocks.map((r) => {
       const g = 0.5 + r.tone * 0.22;
+      const tint = ROCK_TINT[r.biome];
+      const color = tint
+        ? tint.clone().multiplyScalar(0.8 + r.tone * 0.3)
+        : new Color(g, g, g * 1.04);
       return {
         ...placement(
           r.x,
@@ -77,7 +120,7 @@ const ChunkPlants = memo(function ChunkPlants({ world, chunk, lod }: StaticProps
           r.z,
           r.scale,
           r.tone * 6,
-          new Color(g, g, g * 1.04),
+          color,
           r.scale * (0.55 + r.tone * 0.4),
         ),
         sz: r.scale * (0.8 + hash(r.x) * 0.4),
@@ -93,12 +136,23 @@ const ChunkPlants = memo(function ChunkPlants({ world, chunk, lod }: StaticProps
         new Color('#4a9a34').lerp(new Color('#2f7228'), hash(i, 13)),
       ),
     );
-    return { trunks, pines, leafy, rocks, bushes: lod === 0 ? bushes : [] };
+    return {
+      trunks,
+      palmTrunks,
+      pines,
+      leafy,
+      palms,
+      cacti,
+      dead,
+      rocks,
+      bushes: lod === 0 ? bushes : [],
+    };
   }, [world, chunk, lod]);
   const far = lod === 1;
   return (
     <>
       <Instances items={plants.trunks} geometry={TRUNK} material={trunkMaterial} />
+      <Instances items={plants.palmTrunks} geometry={PALM_TRUNK} material={trunkMaterial} />
       <Instances
         items={plants.pines}
         geometry={far ? PINE_CROWN_FAR : PINE_CROWN}
@@ -109,6 +163,9 @@ const ChunkPlants = memo(function ChunkPlants({ world, chunk, lod }: StaticProps
         geometry={far ? LEAFY_CROWN_FAR : LEAFY_CROWN}
         material={crownMaterial}
       />
+      <Instances items={plants.palms} geometry={PALM_CROWN} material={crownMaterial} />
+      <Instances items={plants.cacti} geometry={CACTUS} material={crownMaterial} />
+      <Instances items={plants.dead} geometry={DEAD_BRANCHES} material={trunkMaterial} />
       <Instances items={plants.rocks} geometry={far ? ROCK_FAR : ROCK} material={rockMaterial} />
       <Instances items={plants.bushes} geometry={BUSH} material={bushMaterial} />
     </>

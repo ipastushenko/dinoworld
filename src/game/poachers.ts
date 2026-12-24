@@ -1,8 +1,9 @@
 import { happiness, MAX_STARS, refreshFarm } from '@/game/farm/farm';
+import { roleOf } from '@/game/farm/jobs';
 import { isAdult, recordDino } from '@/game/nest';
 import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
 import { createRng, pick, type Rng } from '@/game/rng';
-import { ALL_SPECIES, MEALS_TO_GROW, RARE_SPECIES } from '@/game/species';
+import { ALL_SPECIES, MEALS_TO_GROW, RARE_SPECIES, SPECIES } from '@/game/species';
 import type { Dino, DinoColor, GameState, Species } from '@/game/types';
 import { createLandmarks } from '@/game/world3d/landmarks';
 import { msg, type Msg } from '@/i18n/msg';
@@ -197,14 +198,17 @@ export function fieldMove(state: GameState, index: number): GameState {
 }
 
 /** Housed grown-ups that keep poachers away, and the watchtower. */
-export function farmGuard(state: GameState): 'tower' | 'ankylo' | 'trex' | null {
-  if (state.farm.buildings.some((b) => b.kind === 'tower')) return 'tower';
-  const housed = (s: Species) =>
-    state.dinos.some(
-      (d) => d.species === s && d.pen !== null && isAdult(d) && d.id !== state.riding,
+export function farmGuard(state: GameState): Msg | null {
+  if (state.farm.buildings.some((b) => b.kind === 'tower')) return msg('msg.raid.tower');
+  const housed = (role: 'guard' | 'star') =>
+    state.dinos.find(
+      (d) => roleOf(d.species) === role && d.pen !== null && isAdult(d) && d.id !== state.riding,
     );
-  if (housed('ankylo')) return 'ankylo';
-  if (housed('trex')) return 'trex';
+  const guard = housed('guard');
+  if (guard) return msg('msg.raid.guard', { species: guard.species });
+  const star = housed('star');
+  if (star && SPECIES[star.species].predator)
+    return msg('msg.raid.star', { species: star.species });
   return null;
 }
 
@@ -256,7 +260,7 @@ export function raidArrived(state: GameState, id: number): GameState {
   if (raid?.id !== id) return state;
   const done = { ...state.poachers, raid: null };
   const guard = farmGuard(state);
-  if (guard) return { ...state, poachers: done, message: msg(`msg.raid.${guard}`) };
+  if (guard) return { ...state, poachers: done, message: guard };
   const sad = state.dinos.find(
     (d) =>
       d.pen !== null &&

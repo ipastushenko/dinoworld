@@ -70,6 +70,6 @@ describe('habitats', () => {
     const list = missingSpecies(openForest());
     expect(list).toHaveLength(ALL_SPECIES.length);
     expect(list[0]).toBe('longneck');
-    expect(list.at(-1)).toBe('spino');
+    expect(list.at(-1)).toBe('giganoto');
   });
 });

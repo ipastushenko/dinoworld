@@ -35,6 +35,7 @@ function Pen({
   w,
   d,
   meat,
+  pool = false,
   stock,
   label,
   mat,
@@ -42,6 +43,8 @@ function Pen({
   w: number;
   d: number;
   meat: boolean;
+  /** A pool for sea reptiles: water inside the fence. */
+  pool?: boolean;
   stock: number;
   label: string;
   mat?: Material | undefined;
@@ -75,7 +78,7 @@ function Pen({
       <mesh
         position={[0, 0.04, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
-        material={mat ?? FM.dirt}
+        material={mat ?? (pool ? FM.water : FM.dirt)}
         receiveShadow
       >
         <planeGeometry args={[W - 0.3, D - 0.3]} />
@@ -445,11 +448,13 @@ export function FarmModel({
   switch (kind) {
     case 'penPlants':
     case 'penMeat':
+    case 'penPool':
       return (
         <Pen
           w={item.w}
           d={item.d}
-          meat={kind === 'penMeat'}
+          meat={kind !== 'penPlants'}
+          pool={kind === 'penPool'}
           stock={stock}
           label={label || item.emoji}
           mat={mat}

@@ -5,10 +5,47 @@ import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
 import type { Msg } from '@/i18n/msg';
 
-export type Species = 'trex' | 'longneck' | 'raptor' | 'triceratops' | 'ptero' | 'ankylo' | 'spino';
+export type Species =
+  | 'trex'
+  | 'longneck'
+  | 'raptor'
+  | 'triceratops'
+  | 'ptero'
+  | 'ankylo'
+  | 'spino'
+  | 'iguanodon'
+  | 'gallimimus'
+  | 'maiasaura'
+  | 'stegosaurus'
+  | 'allosaurus'
+  | 'microraptor'
+  | 'pachy'
+  | 'deinonychus'
+  | 'troodon'
+  | 'quetzal'
+  | 'rhampho'
+  | 'styraco'
+  | 'plesio'
+  | 'mosa'
+  | 'ichthyo'
+  | 'protocera'
+  | 'oviraptor'
+  | 'carno'
+  | 'argentino'
+  | 'paraso'
+  | 'baryonyx'
+  | 'edmonto'
+  | 'diplodocus'
+  | 'compy'
+  | 'dilopho'
+  | 'cryolopho'
+  | 'leaellyna'
+  | 'edmontonia'
+  | 'therizino'
+  | 'giganoto';
 export type Screen = 'forest' | 'city';
 export type CityTab = 'farm' | 'quests' | 'nest' | 'shop' | 'work' | 'pedia';
-export type DinoColor = 'normal' | 'gold' | 'white' | 'striped';
+export type DinoColor = 'normal' | 'gold' | 'white' | 'striped' | 'spotted' | 'black';
 
 export interface Egg {
   id: number;

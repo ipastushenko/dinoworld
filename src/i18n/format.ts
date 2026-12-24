@@ -1,6 +1,6 @@
 import { SHOP_ITEMS } from '@/game/city';
 import { ITEM } from '@/game/farm/catalog';
-import { JOBS } from '@/game/farm/jobs';
+import { ROLES } from '@/game/farm/jobs';
 import { PUZZLE_INFO } from '@/game/puzzles';
 import { PEOPLE } from '@/game/quests';
 import { COLOR_INFO, SPECIES } from '@/game/species';
@@ -11,6 +11,7 @@ import type { Dict, Lang } from '@/i18n/types';
 /** Which table a parameter's id is looked up in, by the parameter's name. */
 const TABLES = {
   species: 'species',
+  finder: 'species',
   item: 'item',
   items: 'item',
   color: 'color',
@@ -31,7 +32,7 @@ const EMOJI: Record<Table, EmojiTable> = {
   item: ITEM,
   color: COLOR_INFO,
   person: PEOPLE,
-  job: JOBS,
+  job: ROLES,
   shop: byId(SHOP_ITEMS),
   puzzle: PUZZLE_INFO,
   biome: BIOME_INFO,

@@ -1,8 +1,10 @@
-import type { Diet } from '@/game/species';
+import { SPECIES } from '@/game/species';
+import type { Species } from '@/game/types';
 
 export type FarmKind =
   | 'penPlants'
   | 'penMeat'
+  | 'penPool'
   | 'garden'
   | 'trough'
   | 'playground'
@@ -164,6 +166,17 @@ export const FARM_ITEMS: FarmItem[] = [
     beauty: 0,
   },
   {
+    kind: 'penPool',
+    emoji: '🌊',
+    w: 5,
+    d: 5,
+    cost: cost(20, 4, 6),
+    stars: 2,
+    solid: true,
+    inPen: false,
+    beauty: 0,
+  },
+  {
     kind: 'pond',
     emoji: '🐟',
     w: 4,
@@ -202,10 +215,22 @@ export const ITEM: Record<FarmKind, FarmItem> = Object.fromEntries(
   FARM_ITEMS.map((i) => [i.kind, i]),
 ) as Record<FarmKind, FarmItem>;
 
-export const isPen = (kind: FarmKind) => kind === 'penPlants' || kind === 'penMeat';
+export const isPen = (kind: FarmKind) =>
+  kind === 'penPlants' || kind === 'penMeat' || kind === 'penPool';
 
-/** Which pen a dinosaur with this diet lives in. */
-export const penFor = (diet: Diet): FarmKind => (diet === 'plants' ? 'penPlants' : 'penMeat');
+/** Which pen a dinosaur lives in: sea reptiles in a pool, others by what they eat. */
+export function penFor(species: Species): FarmKind {
+  const info = SPECIES[species];
+  if (info.water) return 'penPool';
+  return info.diet === 'plants' ? 'penPlants' : 'penMeat';
+}
+
+/** The food sign of a pen. */
+export const PEN_EMOJI: Partial<Record<FarmKind, string>> = {
+  penPlants: '🌿',
+  penMeat: '🥩',
+  penPool: '🌊',
+};
 
 export const PEN_CAPACITY = 3;
 /** Babies in one pen at most: the last place is kept for a grown-up. */

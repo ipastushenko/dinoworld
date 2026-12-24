@@ -6,6 +6,7 @@ import {
   MEALS_TO_GROW,
   RARE_SPECIES,
   SPECIES,
+  WILD_RARE_COLORS,
 } from '@/game/species';
 import type { Dino, DinoColor, Dinopedia, Egg, GameState, Species } from '@/game/types';
 import { msg, type Msg } from '@/i18n/msg';
@@ -84,7 +85,7 @@ export function recordDino(pedia: Dinopedia, species: Species, color: DinoColor)
 }
 
 /** Colours a rare egg may hatch in. */
-export const RARE_COLORS = ['gold', 'white', 'striped'] as const satisfies readonly DinoColor[];
+export const RARE_COLORS = WILD_RARE_COLORS;
 
 export function addEgg(state: GameState, rng: Rng, rare: boolean): GameState {
   const rareInside = rng.next() < BUSH_RARE_CHANCE || rare;

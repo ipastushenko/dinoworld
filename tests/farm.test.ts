@@ -356,10 +356,10 @@ describe('stars', () => {
     expect(starsFor({ ...none, dinos: 1, species: 1, buildings: 1 })).toBe(1);
     // Lots of dinosaurs but sad ones: still one star.
     expect(
-      starsFor({ dinos: 20, species: 7, buildings: 30, happy: 10, rare: 5, visitors: 99 }),
+      starsFor({ dinos: 20, species: 12, buildings: 30, happy: 10, rare: 5, visitors: 99 }),
     ).toBe(1);
     expect(
-      starsFor({ dinos: 20, species: 7, buildings: 30, happy: 90, rare: 5, visitors: 99 }),
+      starsFor({ dinos: 20, species: 12, buildings: 30, happy: 90, rare: 5, visitors: 99 }),
     ).toBe(5);
     const goals = nextStarGoals({ ...none, dinos: 1, species: 1, buildings: 1 }, 1);
     expect(goals.map((g) => g.done)).toEqual([false, false, false, false]);

@@ -66,7 +66,7 @@ export const EN_TEXT = {
   'msg.incubator.eggs': '🥚 The incubator warms {n} {n#egg|eggs}. They hatch by themselves!',
   'msg.incubator.empty': '🥚 The incubator is empty. Find eggs in the bushes — it will warm them.',
   'msg.incubator.hatched': '🥚 A baby {species:emoji} hatched in the incubator!',
-  'msg.job.raptorEgg': '🐕 The herding raptor found an egg {species:emoji} in the valley!',
+  'msg.job.egg': '🐕 The herder {finder:emoji} found an egg {species:emoji} in the valley!',
   'msg.breed': '💕 Two {species:emoji} laid an egg! {colorTag} It is in the nest.',
   'msg.breed.color': 'It is {color:emoji} {color}!',
   'msg.grownFarm': 'Hooray! {species:emoji} {species} grew up on the farm!',
@@ -184,8 +184,8 @@ export const EN_TEXT = {
   'msg.raid.stopped':
     '😴 The poacher’s {species:emoji} fell asleep, and the poacher ran away! 🏃💨 You can take the {species:acc} to the farm ({@E}).',
   'msg.raid.tower': '🗼 The watchman on the tower rang the bell — the poacher ran away!',
-  'msg.raid.ankylo': '🛡️ The ankylosaurus guard chased the poacher away!',
-  'msg.raid.trex': '🦖 The T-rex roared — the poacher ran away in fright!',
+  'msg.raid.guard': '🛡️ The guard {species:emoji} {species} chased the poacher away!',
+  'msg.raid.star': '{species:emoji} The farm star roared — the poacher ran away in fright!',
   'msg.raid.happy':
     '🦹 A poacher came to the farm, but your dinosaurs are happy and did not go with him!',
   'dir.n': 'to the north',
@@ -213,7 +213,7 @@ export const EN_TEXT = {
   'ui.finale.stats': 'Dinosaurs: {dinos} · Farm: {stars} ⭐ · Camps freed: {freed}',
   'ui.finale.go': 'Play on 🦕',
   'ui.farm.night':
-    '🌙 At night poachers may come for a sad dinosaur. A 🗼 watchtower, an 🛡️ ankylosaurus or a 🦖 T-rex keeps them away — or put their predator to sleep.',
+    '🌙 At night poachers may come for a sad dinosaur. A 🗼 watchtower, a 🛡️ guard dinosaur (ankylosaurus, stegosaurus…) or a 🌟 big predator star keeps them away — or put their predator to sleep.',
   'ui.farm.guarded': '✅ The farm is guarded.',
 
   // Screen texts.
@@ -290,7 +290,7 @@ export const EN_TEXT = {
   'ui.nest.feed': 'Feed {food}',
   'ui.nest.feast': 'Big meal 🥩',
   'ui.pedia.found':
-    'Kinds found: {have} of {need}. Rare colours ✨❄️🦓 are very rare in the valley!',
+    'Kinds found: {have} of {need}. Rare colours ✨❄️🦓🐆🖤 are very rare in the valley!',
   'ui.pedia.unknown': '???',
   'ui.work.intro':
     'Solve a puzzle and earn coins! Easy — 🪙{easy}, hard — 🪙{hard}, and if you solve it in few moves, +🪙{bonus} more.',
@@ -393,6 +393,186 @@ export const en: Dict = {
       ins: 'spinosaurus',
       about: 'a sail on its back, lives by water',
     },
+    iguanodon: {
+      name: 'Iguanodon',
+      acc: 'iguanodon',
+      ins: 'iguanodon',
+      about: 'has spikes on its thumbs instead of claws',
+    },
+    gallimimus: {
+      name: 'Gallimimus',
+      acc: 'gallimimus',
+      ins: 'gallimimus',
+      about: 'runs as fast as an ostrich',
+    },
+    maiasaura: {
+      name: 'Maiasaura',
+      acc: 'maiasaura',
+      ins: 'maiasaura',
+      about: '“good mother lizard”: looks after the little ones',
+    },
+    stegosaurus: {
+      name: 'Stegosaurus',
+      acc: 'stegosaurus',
+      ins: 'stegosaurus',
+      about: 'big plates on its back and spikes on its tail',
+    },
+    allosaurus: {
+      name: 'Allosaurus',
+      acc: 'allosaurus',
+      ins: 'allosaurus',
+      about: 'a big hunter with little horns over its eyes',
+    },
+    microraptor: {
+      name: 'Microraptor',
+      acc: 'microraptor',
+      ins: 'microraptor',
+      about: 'a little dinosaur with four feathered wings',
+    },
+    pachy: {
+      name: 'Pachycephalosaurus',
+      acc: 'pachycephalosaurus',
+      ins: 'pachycephalosaurus',
+      about: 'has a thick bony dome on its head',
+    },
+    deinonychus: {
+      name: 'Deinonychus',
+      acc: 'deinonychus',
+      ins: 'deinonychus',
+      about: '“terrible claw”: a big sickle claw on each foot',
+    },
+    troodon: {
+      name: 'Troodon',
+      acc: 'troodon',
+      ins: 'troodon',
+      about: 'one of the cleverest dinosaurs, with big eyes',
+    },
+    quetzal: {
+      name: 'Quetzalcoatlus',
+      acc: 'quetzalcoatlus',
+      ins: 'quetzalcoatlus',
+      about: 'a giant flyer as big as a small plane',
+    },
+    rhampho: {
+      name: 'Rhamphorhynchus',
+      acc: 'rhamphorhynchus',
+      ins: 'rhamphorhynchus',
+      about: 'a little flyer with a long tail and a diamond on its tip',
+    },
+    styraco: {
+      name: 'Styracosaurus',
+      acc: 'styracosaurus',
+      ins: 'styracosaurus',
+      about: 'a crown of spikes on its collar and a big nose horn',
+    },
+    plesio: {
+      name: 'Plesiosaurus',
+      acc: 'plesiosaurus',
+      ins: 'plesiosaurus',
+      about: 'a sea reptile with a long neck and four flippers',
+    },
+    mosa: {
+      name: 'Mosasaurus',
+      acc: 'mosasaurus',
+      ins: 'mosasaurus',
+      about: 'a giant sea lizard, king of the water',
+    },
+    ichthyo: {
+      name: 'Ichthyosaurus',
+      acc: 'ichthyosaurus',
+      ins: 'ichthyosaurus',
+      about: 'a sea reptile that looks like a dolphin',
+    },
+    protocera: {
+      name: 'Protoceratops',
+      acc: 'protoceratops',
+      ins: 'protoceratops',
+      about: 'small, with a beak and a little collar',
+    },
+    oviraptor: {
+      name: 'Oviraptor',
+      acc: 'oviraptor',
+      ins: 'oviraptor',
+      about: 'a feathered dinosaur with a crest; sits on its nest',
+    },
+    carno: {
+      name: 'Carnotaurus',
+      acc: 'carnotaurus',
+      ins: 'carnotaurus',
+      about: '“meat-eating bull”: horns like a bull, tiny arms',
+    },
+    argentino: {
+      name: 'Argentinosaurus',
+      acc: 'argentinosaurus',
+      ins: 'argentinosaurus',
+      about: 'one of the biggest animals that ever walked on land',
+    },
+    paraso: {
+      name: 'Parasaurolophus',
+      acc: 'parasaurolophus',
+      ins: 'parasaurolophus',
+      about: 'trumpets through the long tube on its head',
+    },
+    baryonyx: {
+      name: 'Baryonyx',
+      acc: 'baryonyx',
+      ins: 'baryonyx',
+      about: 'catches fish with a big claw and long jaws',
+    },
+    edmonto: {
+      name: 'Edmontosaurus',
+      acc: 'edmontosaurus',
+      ins: 'edmontosaurus',
+      about: 'a duck-billed dinosaur with hundreds of teeth',
+    },
+    diplodocus: {
+      name: 'Diplodocus',
+      acc: 'diplodocus',
+      ins: 'diplodocus',
+      about: 'a very long neck and a tail like a whip',
+    },
+    compy: {
+      name: 'Compsognathus',
+      acc: 'compsognathus',
+      ins: 'compsognathus',
+      about: 'as small as a chicken, runs in little groups',
+    },
+    dilopho: {
+      name: 'Dilophosaurus',
+      acc: 'dilophosaurus',
+      ins: 'dilophosaurus',
+      about: 'two thin crests on its head',
+    },
+    cryolopho: {
+      name: 'Cryolophosaurus',
+      acc: 'cryolophosaurus',
+      ins: 'cryolophosaurus',
+      about: '“frozen crest lizard”: a crest like a quiff',
+    },
+    leaellyna: {
+      name: 'Leaellynasaura',
+      acc: 'leaellynasaura',
+      ins: 'leaellynasaura',
+      about: 'small, big-eyed, sees well in the long winter night',
+    },
+    edmontonia: {
+      name: 'Edmontonia',
+      acc: 'edmontonia',
+      ins: 'edmontonia',
+      about: 'armour and big spikes on its shoulders',
+    },
+    therizino: {
+      name: 'Therizinosaurus',
+      acc: 'therizinosaurus',
+      ins: 'therizinosaurus',
+      about: 'claws as long as swords, but eats only plants',
+    },
+    giganoto: {
+      name: 'Giganotosaurus',
+      acc: 'giganotosaurus',
+      ins: 'giganotosaurus',
+      about: 'a giant hunter even bigger than the T-rex',
+    },
   },
   riddle: {
     trex: 'I am the king of the far pine woods and rocks. My teeth are as long as bananas, but my arms are too short to clap!',
@@ -407,6 +587,58 @@ export const en: Dict = {
       'My back is armour and my tail is a club. Nobody bites me in the forests and pine woods.',
     spino:
       'I have a sail on my back and I catch fish with my long jaws. I live by big water, very far from home.',
+    iguanodon:
+      'My thumbs are sharp spikes, like little daggers! I graze on the meadows not far from home.',
+    gallimimus:
+      'I look like an ostrich and I am the fastest runner of all! Catch me on the meadows and in the desert, if you can.',
+    maiasaura:
+      'My name means “good mother”. I build nests and look after babies. Look for me on meadows and in swamps.',
+    stegosaurus:
+      'I have big plates along my back and four spikes on my tail, but my brain is as small as a walnut. I live in forests and jungles.',
+    allosaurus:
+      'I am a big hunter with little horns above my eyes. I lived long before the T-rex. Look for me deep in the forests, far from home.',
+    microraptor:
+      'I have feathers on my arms AND my legs — four wings! I glide between the trees of forests and jungles.',
+    pachy:
+      'My head is a hard dome, like a helmet — bonk! I live in the pine woods and snowy mountains.',
+    deinonychus:
+      'My name means “terrible claw”. I hunt with my family in the pine woods. Watch out!',
+    troodon:
+      'I have big eyes and a big brain — I am one of the cleverest dinosaurs! I live in the pine woods and in the snow.',
+    quetzal:
+      'My wings are as wide as a small plane! I am very rare and live on the rocks far, far away.',
+    rhampho:
+      'I have a long tail with a little diamond at the end. I catch fish over lakes and swamps.',
+    styraco: 'I wear a crown of spikes and a big horn on my nose. I walk among rocks and meadows.',
+    plesio:
+      'I swim with four flippers and have a long, long neck. Look in the deep water of lakes! At the farm I need a pool.',
+    mosa: 'I am the king of the water — huge, with a big mouth. I am very rare and swim in lakes far from home.',
+    ichthyo: 'I look like a dolphin, but I am a reptile! I jump in the deep water of lakes.',
+    protocera:
+      'I am small, with a parrot beak and a little collar. I dig in the sand of the desert.',
+    oviraptor:
+      'People thought I steal eggs, but I was keeping my own eggs warm! I live in the desert and in forests.',
+    carno:
+      'I have horns like a bull and the tiniest arms of all. I run fast across the desert, far from home.',
+    argentino:
+      'I am as long as three buses! The ground shakes when I walk. I am very rare and live in the desert, very far away.',
+    paraso: 'I have a long tube on my head and I trumpet like a horn: tu-tuuu! I live in swamps.',
+    baryonyx: 'I catch fish with a huge claw and a long mouth like a crocodile. I wade in swamps.',
+    edmonto:
+      'My mouth is like a duck’s beak, but I have hundreds of teeth! I walk in swamps and even in the snow.',
+    diplodocus: 'My tail is like a long whip — crack! I eat leaves in the jungle.',
+    compy:
+      'I am as small as a chicken and I run with my friends. Look for us in the jungle and forests.',
+    dilopho: 'I have two thin crests on my head, like two fans. I hide in the jungle.',
+    cryolopho: 'My crest looks like a funny hairdo. I hunt in the snowy mountains, far from home.',
+    leaellyna:
+      'I am small, with big eyes and a very long tail. I am not afraid of the long winter night in the snow.',
+    edmontonia:
+      'I am covered in armour and have big spikes on my shoulders. I walk in pine woods, forests and snow.',
+    therizino:
+      'My claws are as long as swords, but I only eat leaves! I am rare and live near volcanoes.',
+    giganoto:
+      'I am even bigger than the T-rex! I am very rare and walk among the volcanoes, very far from home.',
   },
   biome: {
     meadow: 'meadows',
@@ -414,8 +646,20 @@ export const en: Dict = {
     pine: 'pine woods',
     rocky: 'rocks',
     lake: 'lakes',
+    desert: 'deserts',
+    swamp: 'swamps',
+    jungle: 'jungles',
+    snow: 'snowy mountains',
+    volcano: 'volcanoes',
   },
-  color: { normal: 'ordinary', gold: 'golden', white: 'white', striped: 'striped' },
+  color: {
+    normal: 'ordinary',
+    gold: 'golden',
+    white: 'white',
+    striped: 'striped',
+    spotted: 'spotted',
+    black: 'black',
+  },
   item: {
     penPlants: { name: 'Plant-eaters’ pen', about: 'a home for 3 plant-eaters' },
     garden: { name: 'Garden bed', about: 'grows carrots' },
@@ -423,6 +667,7 @@ export const en: Dict = {
     tree: { name: 'Tree', about: 'pretty next to a pen' },
     flowers: { name: 'Flower bed', about: 'pretty next to a pen' },
     penMeat: { name: 'Meat-eaters’ pen', about: 'a strong home for 3 meat-eaters' },
+    penPool: { name: 'Sea reptiles’ pool', about: 'a home for 3 sea reptiles' },
     playground: { name: 'Playground', about: 'put it in a pen' },
     incubator: { name: 'Incubator', about: 'eggs hatch by themselves' },
     lantern: { name: 'Lantern', about: 'shines at night' },
@@ -433,13 +678,19 @@ export const en: Dict = {
     tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
   },
   job: {
-    longneck: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },
-    ptero: { name: 'postman', about: 'carries letters to people: +🪙3' },
-    raptor: { name: 'herder', about: 'finds lost eggs in the valley: +🥚' },
-    triceratops: { name: 'ploughman', about: 'ploughs the garden: carrots grow faster' },
-    ankylo: { name: 'guard', about: 'guards the farm: all dinosaurs feel calmer' },
-    trex: { name: 'farm star', about: 'visitors pay more to see a T-rex' },
-    spino: { name: 'farm star', about: 'visitors pay more to see a spinosaurus' },
+    fruit: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },
+    mail: { name: 'postman', about: 'carries letters to people: +🪙3' },
+    eggs: { name: 'herder', about: 'finds lost eggs in the valley: +🥚' },
+    plow: { name: 'ploughman', about: 'ploughs the garden: carrots grow faster' },
+    guard: {
+      name: 'guard',
+      about: 'guards the farm: all dinosaurs feel calmer, poachers run away',
+    },
+    star: { name: 'farm star', about: 'visitors pay more to see such a wonder' },
+    music: { name: 'musician', about: 'trumpets songs: all dinosaurs are happier' },
+    fish: { name: 'fisher', about: 'catches fish for the meat-eaters: +🍖' },
+    dig: { name: 'treasure digger', about: 'digs up old coins: +🪙5' },
+    nanny: { name: 'nanny', about: 'looks after the young: pairs lay eggs faster' },
   },
   person: {
     zoya: 'Granny Zoya',
@@ -456,7 +707,10 @@ export const en: Dict = {
     veg: { name: 'Carrots ×3', about: 'food for plant-eaters' },
     feast: { name: 'Big meal', about: 'a baby grows up at once' },
     darts: { name: 'Darts ×20', about: 'for the sleep-dart gun' },
-    rareEgg: { name: 'Rare egg', about: 'a rare kind in a rare colour — gold, white or striped!' },
+    rareEgg: {
+      name: 'Rare egg',
+      about: 'a rare kind and a rare colour — golden, white, striped, spotted or black!',
+    },
   },
   puzzle: {
     slide: { name: 'Fifteen', goal: 'Put the numbers in order: 1, 2, 3…' },

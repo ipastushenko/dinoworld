@@ -62,7 +62,7 @@ export const sr: Dict = {
     'msg.incubator.eggs': '🥚 Inkubator greje jaja: {n}. Izleći će se sama!',
     'msg.incubator.empty': '🥚 Inkubator je prazan. Nađi jaja u žbunju — on će ih zagrejati.',
     'msg.incubator.hatched': '🥚 U inkubatoru se izlegla beba {species:emoji}!',
-    'msg.job.raptorEgg': '🐕 Raptor-pastir je našao jaje {species:emoji} u dolini!',
+    'msg.job.egg': '🐕 Pastir {finder:emoji} je našao jaje {species:emoji} u dolini!',
     'msg.breed': '💕 Dva {species:emoji} su snela jaje! {colorTag} U gnezdu je.',
     'msg.breed.color': 'Ono je {color:emoji} {color}!',
     'msg.grownFarm': 'Bravo! {species:emoji} {species} je porastao na farmi!',
@@ -176,8 +176,8 @@ export const sr: Dict = {
     'msg.raid.stopped':
       '😴 {species:emoji} krivolovca je zaspao, a krivolovac je pobegao! 🏃💨 Možeš da odvedeš {species:acc} na farmu ({@E}).',
     'msg.raid.tower': '🗼 Čuvar na kuli je zazvonio zvonom — krivolovac je pobegao!',
-    'msg.raid.ankylo': '🛡️ Ankilosaurus-čuvar je oterao krivolovca!',
-    'msg.raid.trex': '🦖 T-reks je zaričao — krivolovac je u strahu pobegao!',
+    'msg.raid.guard': '🛡️ Čuvar {species:emoji} {species} je oterao krivolovca!',
+    'msg.raid.star': '{species:emoji} Zvezda farme je zarikala — krivolovac je u strahu pobegao!',
     'msg.raid.happy':
       '🦹 Krivolovac je došao na farmu, ali tvoji dinosaurusi su srećni i nisu pošli s njim!',
     'dir.n': 'na severu',
@@ -205,7 +205,7 @@ export const sr: Dict = {
     'ui.finale.stats': 'Dinosaurusa: {dinos} · Farma: {stars} ⭐ · Oslobođenih logora: {freed}',
     'ui.finale.go': 'Igraj dalje 🦕',
     'ui.farm.night':
-      '🌙 Noću krivolovci mogu doći po tužnog dinosaurusa. Oteraće ih 🗼 osmatračnica, 🛡️ ankilosaurus ili 🦖 T-reks — ili sam uspavaj njihovog grabljivca.',
+      '🌙 Noću krivolovci mogu doći po tužnog dinosaurusa. Oteraće ih 🗼 osmatračnica, 🛡️ dinosaurus-čuvar (ankilosaurus, stegosaurus…) ili 🌟 veliki grabljivac — zvezda farme — ili sam uspavaj njihovog grabljivca.',
     'ui.farm.guarded': '✅ Farma je čuvana.',
 
     'ui.newGame': '🔄 Nova igra',
@@ -281,7 +281,7 @@ export const sr: Dict = {
     'ui.nest.feed': 'Nahrani {food}',
     'ui.nest.feast': 'Veliki obrok 🥩',
     'ui.pedia.found':
-      'Pronađeno vrsta: {have} od {need}. Retke boje ✨❄️🦓 su u dolini veoma retke!',
+      'Pronađeno vrsta: {have} od {need}. Retke boje ✨❄️🦓🐆🖤 su u dolini veoma retke!',
     'ui.pedia.unknown': '???',
     'ui.work.intro':
       'Reši zagonetku i dobij novčiće! Laka — 🪙{easy}, teška — 🪙{hard}, a ako je rešiš u malo poteza, još +🪙{bonus}.',
@@ -383,6 +383,186 @@ export const sr: Dict = {
       ins: 'spinosaurusom',
       about: 'jedro na leđima, živi kraj vode',
     },
+    iguanodon: {
+      name: 'Iguanodon',
+      acc: 'iguanodona',
+      ins: 'iguanodonom',
+      about: 'umesto kandže na palcu ima šiljak',
+    },
+    gallimimus: {
+      name: 'Galimimus',
+      acc: 'galimimusa',
+      ins: 'galimimusom',
+      about: 'trči brzo kao noj',
+    },
+    maiasaura: {
+      name: 'Majasaura',
+      acc: 'majasauru',
+      ins: 'majasaurom',
+      about: '„gušter dobra mama“: brine o mališanima',
+    },
+    stegosaurus: {
+      name: 'Stegosaurus',
+      acc: 'stegosaurusa',
+      ins: 'stegosaurusom',
+      about: 'velike ploče na leđima i šiljci na repu',
+    },
+    allosaurus: {
+      name: 'Alosaurus',
+      acc: 'alosaurusa',
+      ins: 'alosaurusom',
+      about: 'veliki lovac sa rožićima iznad očiju',
+    },
+    microraptor: {
+      name: 'Mikroraptor',
+      acc: 'mikroraptora',
+      ins: 'mikroraptorom',
+      about: 'mali dinosaurus sa četiri krila od perja',
+    },
+    pachy: {
+      name: 'Pahicefalosaurus',
+      acc: 'pahicefalosaurusa',
+      ins: 'pahicefalosaurusom',
+      about: 'ima debelu koštanu kupolu na glavi',
+    },
+    deinonychus: {
+      name: 'Dejnonihus',
+      acc: 'dejnonihusa',
+      ins: 'dejnonihusom',
+      about: '„strašna kandža“: velika kandža-srp na svakoj nozi',
+    },
+    troodon: {
+      name: 'Troodon',
+      acc: 'troodona',
+      ins: 'troodonom',
+      about: 'jedan od najpametnijih dinosaurusa, velike oči',
+    },
+    quetzal: {
+      name: 'Kecalkoatlus',
+      acc: 'kecalkoatlusa',
+      ins: 'kecalkoatlusom',
+      about: 'leteći džin veličine malog aviona',
+    },
+    rhampho: {
+      name: 'Ramforinhus',
+      acc: 'ramforinhusa',
+      ins: 'ramforinhusom',
+      about: 'mali letač sa dugim repom i rombom na vrhu',
+    },
+    styraco: {
+      name: 'Stirakosaurus',
+      acc: 'stirakosaurusa',
+      ins: 'stirakosaurusom',
+      about: 'kruna od šiljaka na okovratniku i veliki rog na nosu',
+    },
+    plesio: {
+      name: 'Pleziosaurus',
+      acc: 'pleziosaurusa',
+      ins: 'pleziosaurusom',
+      about: 'morski gmizavac sa dugim vratom i četiri peraja',
+    },
+    mosa: {
+      name: 'Mozasaurus',
+      acc: 'mozasaurusa',
+      ins: 'mozasaurusom',
+      about: 'džinovski morski gušter, kralj vode',
+    },
+    ichthyo: {
+      name: 'Ihtiosaurus',
+      acc: 'ihtiosaurusa',
+      ins: 'ihtiosaurusom',
+      about: 'morski gmizavac koji liči na delfina',
+    },
+    protocera: {
+      name: 'Protoceratops',
+      acc: 'protoceratopsa',
+      ins: 'protoceratopsom',
+      about: 'mali, sa kljunom i malim okovratnikom',
+    },
+    oviraptor: {
+      name: 'Oviraptor',
+      acc: 'oviraptora',
+      ins: 'oviraptorom',
+      about: 'pernati dinosaurus sa krestom, leži na jajima',
+    },
+    carno: {
+      name: 'Karnotaurus',
+      acc: 'karnotaurusa',
+      ins: 'karnotaurusom',
+      about: '„bik mesojed“: rogovi kao kod bika, sićušne ruke',
+    },
+    argentino: {
+      name: 'Argentinosaurus',
+      acc: 'argentinosaurusa',
+      ins: 'argentinosaurusom',
+      about: 'jedna od najvećih životinja koje su hodale po zemlji',
+    },
+    paraso: {
+      name: 'Parasaurolofus',
+      acc: 'parasaurolofusa',
+      ins: 'parasaurolofusom',
+      about: 'trubi kroz dugu cev na glavi',
+    },
+    baryonyx: {
+      name: 'Barioniks',
+      acc: 'barioniksa',
+      ins: 'barioniksom',
+      about: 'lovi ribu velikom kandžom i dugim čeljustima',
+    },
+    edmonto: {
+      name: 'Edmontosaurus',
+      acc: 'edmontosaurusa',
+      ins: 'edmontosaurusom',
+      about: 'dinosaurus pačjeg kljuna sa stotinama zuba',
+    },
+    diplodocus: {
+      name: 'Diplodokus',
+      acc: 'diplodokusa',
+      ins: 'diplodokusom',
+      about: 'veoma dug vrat i rep kao bič',
+    },
+    compy: {
+      name: 'Kompsognatus',
+      acc: 'kompsognatusa',
+      ins: 'kompsognatusom',
+      about: 'veličine kokoške, trči u malim grupama',
+    },
+    dilopho: {
+      name: 'Dilofosaurus',
+      acc: 'dilofosaurusa',
+      ins: 'dilofosaurusom',
+      about: 'dve tanke kreste na glavi',
+    },
+    cryolopho: {
+      name: 'Kriolofosaurus',
+      acc: 'kriolofosaurusa',
+      ins: 'kriolofosaurusom',
+      about: '„gušter sa ledenom krestom“: kresta kao perčin',
+    },
+    leaellyna: {
+      name: 'Lejelinasaura',
+      acc: 'lejelinasauru',
+      ins: 'lejelinasaurom',
+      about: 'mala, okata, vidi u dugoj zimskoj noći',
+    },
+    edmontonia: {
+      name: 'Edmontonija',
+      acc: 'edmontoniju',
+      ins: 'edmontonijom',
+      about: 'oklop i veliki šiljci na ramenima',
+    },
+    therizino: {
+      name: 'Terizinosaurus',
+      acc: 'terizinosaurusa',
+      ins: 'terizinosaurusom',
+      about: 'kandže duge kao mač, ali jede samo biljke',
+    },
+    giganoto: {
+      name: 'Giganotosaurus',
+      acc: 'giganotosaurusa',
+      ins: 'giganotosaurusom',
+      about: 'džinovski lovac, veći čak i od T-reksa',
+    },
   },
   riddle: {
     trex: 'Ja sam kralj dalekih borova i stena. Zubi su mi kao banane, a ruke tako kratke da ne mogu da tapšem!',
@@ -394,6 +574,50 @@ export const sr: Dict = {
     ankylo: 'Leđa su mi oklop, a rep buzdovan. U šumama i borovima niko me ne grize.',
     spino:
       'Imam jedro na leđima i lovim ribu dugim čeljustima. Živim kraj velike vode, veoma daleko od kuće.',
+    iguanodon:
+      'Na palčevima imam oštre šiljke, kao male bodeže! Pasem na livadama nedaleko od kuće.',
+    gallimimus:
+      'Ličim na noja i trčim najbrže od svih! Uhvati me na livadama ili u pustinji — ako možeš.',
+    maiasaura:
+      'Moje ime znači „dobra mama“. Pravim gnezda i brinem o bebama. Traži me na livadama i u močvarama.',
+    stegosaurus:
+      'Imam velike ploče duž leđa i četiri šiljka na repu, a mozak mi je kao orah. Živim u šumama i džunglama.',
+    allosaurus:
+      'Ja sam veliki lovac sa rožićima iznad očiju i živeo sam mnogo pre T-reksa. Traži me u šumama, daleko od kuće.',
+    microraptor:
+      'Imam perje i na rukama i na nogama — čak četiri krila! Jedrim između drveća u šumama i džunglama.',
+    pachy: 'Glava mi je tvrda kupola, kao šlem — bum! Živim u borovima i snežnim planinama.',
+    deinonychus: 'Moje ime znači „strašna kandža“. Lovim sa porodicom u borovim šumama. Pazi!',
+    troodon:
+      'Imam velike oči i veliki mozak — jedan sam od najpametnijih dinosaurusa! Živim u borovima i u snegu.',
+    quetzal:
+      'Krila su mi široka kao kod malog aviona! Veoma sam redak i živim na stenama daleko, daleko.',
+    rhampho: 'Imam dug rep sa malim rombom na kraju. Lovim ribu iznad jezera i močvara.',
+    styraco: 'Nosim krunu od šiljaka i veliki rog na nosu. Šetam među stenama i livadama.',
+    plesio:
+      'Plivam sa četiri peraja i imam dug, dug vrat. Traži u dubokoj vodi jezera! Na farmi mi treba bazen.',
+    mosa: 'Ja sam kralj vode — ogroman i zubat. Veoma sam redak i plivam u jezerima daleko od kuće.',
+    ichthyo: 'Ličim na delfina, ali sam gmizavac! Skačem u dubokoj vodi jezera.',
+    protocera: 'Mali sam, sa kljunom kao papagaj i malim okovratnikom. Kopam po pesku pustinje.',
+    oviraptor: 'Mislili su da kradem jaja, a ja sam grejao svoja! Živim u pustinji i u šumama.',
+    carno:
+      'Imam rogove kao bik i najsićušnije ruke od svih. Brzo trčim po pustinji, daleko od kuće.',
+    argentino:
+      'Dug sam kao tri autobusa! Zemlja se trese kad hodam. Veoma sam redak i živim u pustinji, veoma daleko.',
+    paraso: 'Imam dugu cev na glavi i trubim kao truba: tu-tuuu! Živim u močvarama.',
+    baryonyx: 'Lovim ribu ogromnom kandžom i dugim čeljustima kao krokodil. Gazim po močvarama.',
+    edmonto:
+      'Usta su mi kao pačji kljun, ali imam stotine zuba! Hodam po močvarama, pa čak i po snegu.',
+    diplodocus: 'Rep mi je kao dug bič — pucc! Jedem lišće u džungli.',
+    compy: 'Veličine sam kokoške i trčim sa drugarima. Traži nas u džungli i šumama.',
+    dilopho: 'Na glavi imam dve tanke kreste, kao dve lepeze. Krijem se u džungli.',
+    cryolopho: 'Moja kresta liči na smešnu frizuru. Lovim u snežnim planinama, daleko od kuće.',
+    leaellyna: 'Mala sam, velikih očiju i veoma dugog repa. Ne bojim se duge zimske noći u snegu.',
+    edmontonia:
+      'Sva sam u oklopu, a na ramenima imam velike šiljke. Hodam po borovima, šumama i snegu.',
+    therizino: 'Kandže su mi duge kao mač, ali jedem samo lišće! Redak sam i živim kod vulkana.',
+    giganoto:
+      'Veći sam čak i od T-reksa! Veoma sam redak i hodam među vulkanima, veoma daleko od kuće.',
   },
   biome: {
     meadow: 'na livadama',
@@ -401,8 +625,20 @@ export const sr: Dict = {
     pine: 'u borovima',
     rocky: 'na stenama',
     lake: 'kraj jezera',
+    desert: 'u pustinji',
+    swamp: 'u močvarama',
+    jungle: 'u džungli',
+    snow: 'u snežnim planinama',
+    volcano: 'kod vulkana',
   },
-  color: { normal: 'običan', gold: 'zlatni', white: 'beli', striped: 'prugasti' },
+  color: {
+    normal: 'običan',
+    gold: 'zlatni',
+    white: 'beli',
+    striped: 'prugasti',
+    spotted: 'pegavi',
+    black: 'crni',
+  },
   item: {
     penPlants: { name: 'Tor za biljojede', about: 'dom za 3 biljojeda' },
     garden: { name: 'Leja', about: 'gaji šargarepu' },
@@ -410,6 +646,7 @@ export const sr: Dict = {
     tree: { name: 'Drvo', about: 'lepota pored tora' },
     flowers: { name: 'Cvetna leja', about: 'lepota pored tora' },
     penMeat: { name: 'Tor za mesojede', about: 'čvrst dom za 3 mesojeda' },
+    penPool: { name: 'Bazen', about: 'dom za 3 morska gmizavca' },
     playground: { name: 'Igralište', about: 'stavi ga u tor' },
     incubator: { name: 'Inkubator', about: 'jaja se sama izležu' },
     lantern: { name: 'Fenjer', about: 'svetli noću' },
@@ -420,13 +657,16 @@ export const sr: Dict = {
     tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
   },
   job: {
-    longneck: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },
-    ptero: { name: 'poštar', about: 'raznosi pisma stanovnicima: +🪙3' },
-    raptor: { name: 'pastir', about: 'nalazi izgubljena jaja u dolini: +🥚' },
-    triceratops: { name: 'orač', about: 'ore leje: šargarepa raste brže' },
-    ankylo: { name: 'čuvar', about: 'čuva farmu: svim dinosaurusima je mirnije' },
-    trex: { name: 'zvezda farme', about: 'posetioci plaćaju više da vide T-reksa' },
-    spino: { name: 'zvezda farme', about: 'posetioci plaćaju više da vide spinosaurusa' },
+    fruit: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },
+    mail: { name: 'poštar', about: 'raznosi pisma stanovnicima: +🪙3' },
+    eggs: { name: 'pastir', about: 'nalazi izgubljena jaja u dolini: +🥚' },
+    plow: { name: 'orač', about: 'ore leje: šargarepa raste brže' },
+    guard: { name: 'čuvar', about: 'čuva farmu: svim dinosaurusima je mirnije, krivolovci beže' },
+    star: { name: 'zvezda farme', about: 'posetioci plaćaju više da vide takvo čudo' },
+    music: { name: 'muzičar', about: 'trubi pesme: svim dinosaurusima je veselije' },
+    fish: { name: 'ribar', about: 'lovi ribu za mesojede: +🍖' },
+    dig: { name: 'tragač za blagom', about: 'iskopava stare novčiće: +🪙5' },
+    nanny: { name: 'dadilja', about: 'brine o mladima: parovi brže nose jaja' },
   },
   person: {
     zoya: 'Baka Zoja',
@@ -443,7 +683,10 @@ export const sr: Dict = {
     veg: { name: 'Šargarepa ×3', about: 'hrana za biljojede' },
     feast: { name: 'Veliki obrok', about: 'beba odmah odraste' },
     darts: { name: 'Strelice ×20', about: 'za pušku sa uspavljujućim strelicama' },
-    rareEgg: { name: 'Retko jaje', about: 'retka vrsta i retka boja — zlatna, bela ili prugasta!' },
+    rareEgg: {
+      name: 'Retko jaje',
+      about: 'retka vrsta i retka boja — zlatna, bela, prugasta, pegava ili crna!',
+    },
   },
   puzzle: {
     slide: { name: 'Petnaestica', goal: 'Poređaj brojeve redom: 1, 2, 3…' },

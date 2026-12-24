@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buy, PUZZLE_BONUS, PUZZLE_REWARD, puzzleReward } from '@/game/city';
 import { newPuzzle } from '@/game/puzzles';
 import { createRng } from '@/game/rng';
+import { WILD_RARE_COLORS } from '@/game/species';
 
 import { openForest } from './helpers';
 
@@ -29,7 +30,7 @@ describe('shop', () => {
     // A rare egg keeps its promise: a rare colour, whatever the luck.
     for (let seed = 1; seed < 30; seed++) {
       const e = buy(openForest({ coins: 60 }), 'rareEgg', 1, createRng(seed)).eggs[0];
-      expect(['gold', 'white', 'striped']).toContain(e?.color);
+      expect(WILD_RARE_COLORS).toContain(e?.color);
     }
     expect(buy(openForest({ coins: 5 }), 'meat', 1.5, createRng(1)).coins).toBe(5);
     expect(buy(openForest({ coins: 6 }), 'meat', 1.5, createRng(1)).coins).toBe(0);

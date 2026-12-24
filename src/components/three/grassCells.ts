@@ -1,11 +1,22 @@
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
-import { WATER_LEVEL } from '@/game/world3d/noise';
+import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
 import { hash } from './util';
 
 /** How much grass each biome has, from 0 (none) to 1 (every cell). */
-export const GRASS_DENSITY = { meadow: 1, forest: 0.7, pine: 0.35, rocky: 0.12, lake: 0 } as const;
+export const GRASS_DENSITY: Record<Biome, number> = {
+  meadow: 1,
+  forest: 0.7,
+  pine: 0.35,
+  rocky: 0.12,
+  lake: 0,
+  desert: 0.03,
+  swamp: 0.8,
+  jungle: 0.9,
+  snow: 0,
+  volcano: 0,
+};
 
 /**
  * The grass around the hero: one even grid of tufts, equally thick everywhere in the

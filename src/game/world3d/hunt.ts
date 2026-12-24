@@ -324,8 +324,11 @@ function moveDino(world: World, d: WildDino, angle: number, speed: number, dt: n
   const to = { x: d.x + Math.sin(angle) * speed * dt, z: d.z + Math.cos(angle) * speed * dt };
   if (!flies) {
     const h = world.height(to.x, to.z);
-    // Spinosaurs swim; a poacher leads his predator across streams.
-    const swims = d.species === 'spino' || d.raid !== undefined;
+    const info = SPECIES[d.species];
+    // Sea reptiles never leave deep water.
+    if (info.water && h > WATER_LEVEL - 0.6) return { ...d, angle, speed: 0, nextThink: 0 };
+    // Waders (spinosaurus, baryonyx) swim; a poacher leads his predator across streams.
+    const swims = info.water || info.wades || d.raid !== undefined;
     if (h < WATER_LEVEL - 0.3 && !swims) return { ...d, angle, speed: 0, nextThink: 0 };
   }
   let p = to;

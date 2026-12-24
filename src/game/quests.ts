@@ -3,7 +3,7 @@ import { happiness } from '@/game/farm/farm';
 import { isAdult } from '@/game/nest';
 import { FOREST_CAMPS } from '@/game/poachers';
 import { pick, randomInt, type Rng } from '@/game/rng';
-import { RARE_SPECIES } from '@/game/species';
+import { ALL_SPECIES, RARE_SPECIES, SPECIES } from '@/game/species';
 import type { GameState, Species, Tally } from '@/game/types';
 import { msg, type Msg } from '@/i18n/msg';
 
@@ -35,8 +35,12 @@ export interface Quest {
 export const QUEST_COUNT = 3;
 export const HAPPY_QUEST_SCORE = 70;
 /** Dinosaurs a beginner can catch; the big ones come once the farm has two stars. */
-const EASY_CATCH: readonly Species[] = ['longneck', 'raptor', 'triceratops', 'ankylo'];
-const HARD_CATCH: readonly Species[] = ['trex', 'spino', 'ptero'];
+const EASY_CATCH: readonly Species[] = ALL_SPECIES.filter(
+  (s) => !SPECIES[s].rare && SPECIES[s].from <= 160 && !SPECIES[s].water,
+);
+const HARD_CATCH: readonly Species[] = ALL_SPECIES.filter(
+  (s) => (SPECIES[s].rare || SPECIES[s].predator) && SPECIES[s].from <= 320,
+);
 
 export type PersonId = 'zoya' | 'petr' | 'masha' | 'lev' | 'ivan' | 'nina' | 'vanya' | 'misha';
 

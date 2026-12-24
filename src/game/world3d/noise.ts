@@ -4,7 +4,17 @@ import { createRng } from '@/game/rng';
 
 export const WATER_LEVEL = 0;
 
-export type Biome = 'forest' | 'pine' | 'meadow' | 'rocky' | 'lake';
+export type Biome =
+  | 'forest'
+  | 'pine'
+  | 'meadow'
+  | 'rocky'
+  | 'lake'
+  | 'desert'
+  | 'swamp'
+  | 'jungle'
+  | 'snow'
+  | 'volcano';
 
 /** A sign for each biome, for texts like "lives in 🌾 meadows". */
 export const BIOME_INFO: Record<Biome, { emoji: string }> = {
@@ -13,7 +23,16 @@ export const BIOME_INFO: Record<Biome, { emoji: string }> = {
   pine: { emoji: '🌲' },
   rocky: { emoji: '⛰️' },
   lake: { emoji: '💧' },
+  desert: { emoji: '🏜️' },
+  swamp: { emoji: '🐸' },
+  jungle: { emoji: '🌴' },
+  snow: { emoji: '🏔️' },
+  volcano: { emoji: '🌋' },
 };
+
+/** New biomes start this far from home and are everywhere past `EXOTIC_FULL`. */
+export const EXOTIC_FROM = 170;
+export const EXOTIC_FULL = 320;
 
 export interface TerrainNoise {
   /** Natural ground height before roads and buildings flatten it. */
@@ -48,9 +67,24 @@ export function createTerrainNoise(seed: number): TerrainNoise {
 
   const biome = (x: number, z: number, h: number): Biome => {
     if (h < WATER_LEVEL + 0.7) return 'lake';
-    if (rocks(x * 0.0028, z * 0.0028) > 0.33) return 'rocky';
-    if (temperature(x * 0.0019, z * 0.0019) < -0.22) return 'pine';
-    if (moisture(x * 0.0023, z * 0.0023) < -0.12) return 'meadow';
+    const t = temperature(x * 0.0019, z * 0.0019);
+    const m = moisture(x * 0.0023, z * 0.0023);
+    // Near home the land is familiar; the new biomes grow in further away.
+    const far = Math.hypot(x, z);
+    const exotic = Math.min(1, Math.max(0, (far - EXOTIC_FROM) / (EXOTIC_FULL - EXOTIC_FROM)));
+    // A biome needs a stronger "push" (hotter, wetter...) the less exotic the place is.
+    const shift = (1 - exotic) * 2;
+    if (rocks(x * 0.0028, z * 0.0028) > 0.33) {
+      if (t > 0.32 + shift) return 'volcano';
+      if (t < -0.3 - shift) return 'snow';
+      return 'rocky';
+    }
+    if (t < -0.55 - shift) return 'snow';
+    if (m > 0.22 + shift && t > -0.15 && h < WATER_LEVEL + 6) return 'swamp';
+    if (t > 0.2 + shift && m < 0) return 'desert';
+    if (t > 0.18 + shift && m > 0.05) return 'jungle';
+    if (t < -0.22) return 'pine';
+    if (m < -0.12) return 'meadow';
     return 'forest';
   };
 

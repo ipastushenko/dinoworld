@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+
+import { LOOKS } from '@/components/three/dinoLooks';
+import { buildDino } from '@/components/three/dinoShapes';
+import { ALL_SPECIES, COMMON_SPECIES, RARE_SPECIES, SPECIES } from '@/game/species';
+import { BIOME_INFO } from '@/game/world3d/noise';
+import { en } from '@/i18n/en';
+import { ru } from '@/i18n/ru';
+import { sr } from '@/i18n/sr';
+
+describe('the 37 kinds', () => {
+  it('has 37 species, a few of them rare', () => {
+    expect(ALL_SPECIES).toHaveLength(37);
+    expect(RARE_SPECIES.length).toBeGreaterThanOrEqual(6);
+    expect(COMMON_SPECIES.length).toBeGreaterThan(RARE_SPECIES.length);
+  });
+
+  it('every kind lives somewhere, has a look, a model and texts in three languages', () => {
+    for (const s of ALL_SPECIES) {
+      const info = SPECIES[s];
+      expect(info.live.length).toBeGreaterThan(0);
+      for (const [biome] of info.live) expect(BIOME_INFO[biome]).toBeDefined();
+      if (info.water) expect(info.live.map(([b]) => b)).toEqual(['lake']);
+      const look = LOOKS[s];
+      expect(look.stance === 'flyer').toBe(info.flies);
+      expect(look.stance === 'swimmer').toBe(info.water);
+      const model = buildDino(look, look.palette, 'spotted');
+      expect(model.top).toBeGreaterThan(0.3);
+      expect(model.body.getAttribute('position').count).toBeGreaterThan(100);
+      for (const dict of [en, ru, sr]) {
+        expect(dict.species[s].name.length).toBeGreaterThan(2);
+        expect(dict.species[s].about.length).toBeGreaterThan(5);
+        expect(dict.riddle[s].length).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('the rare giants live far away', () => {
+    for (const s of ['argentino', 'giganoto', 'quetzal', 'mosa'] as const) {
+      expect(SPECIES[s].rare).toBe(true);
+      expect(SPECIES[s].from).toBeGreaterThanOrEqual(350);
+    }
+  });
+});

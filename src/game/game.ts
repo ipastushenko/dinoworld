@@ -23,7 +23,7 @@ import {
 import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/puzzles';
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
-import { MEALS_TO_GROW, SPECIES } from '@/game/species';
+import { MEALS_TO_GROW } from '@/game/species';
 import type { CityTab, DinoColor, GameState, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
@@ -304,7 +304,7 @@ function reduce(state: GameState, action: GameAction): GameState {
       const settled = next.dinos.find((d) => d.id === dino.id) ?? dino;
       const where =
         settled.pen === null
-          ? msg('msg.caught.build', { item: penFor(SPECIES[action.species].diet) })
+          ? msg('msg.caught.build', { item: penFor(action.species) })
           : msg('msg.caught.home', { home: homeText(settled, next.farm) });
       const caught = joinMsgs(caughtMessage(action.species, action.color, action.baby), where);
       // A new star is bigger news than the catch.
