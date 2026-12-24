@@ -457,6 +457,15 @@ const SPECIES_RULES: Record<Species, { predator: boolean; minDistance: number }>
   spino: { predator: true, minDistance: 300 },
 };
 
+/** Where a species lives: its biomes, and how far from home it starts to appear. */
+export function habitat(species: Species): { biomes: Biome[]; from: number } {
+  const biomes = (Object.keys(BIOME_DINOS) as Biome[]).filter((b) =>
+    BIOME_DINOS[b].some(([s]) => s === species),
+  );
+  const rule = SPECIES_RULES[species];
+  return { biomes, from: Math.max(rule.minDistance, rule.predator ? SAFE_RADIUS : 0) };
+}
+
 function rollColor(rng: Rng): DinoColor {
   if (rng.next() >= RARE_COLOR_CHANCE) return 'normal';
   return pick(rng, ['gold', 'white', 'striped'] as const) ?? 'gold';

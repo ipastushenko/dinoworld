@@ -1,0 +1,47 @@
+import { isPen, ITEM } from '@/game/farm/catalog';
+import { farmStats, MAX_STARS, STAR_GOALS } from '@/game/farm/farm';
+import { ALL_SPECIES } from '@/game/species';
+import type { GameState, Species } from '@/game/types';
+import { habitat } from '@/game/world3d/chunk';
+import { msg, type Msg } from '@/i18n/msg';
+
+/** "lives in meadows and forests, from 150 m from home". */
+export function habitatText(species: Species): Msg {
+  const { biomes, from } = habitat(species);
+  return from > 0 ? msg('ui.habitat', { biomes, dist: from }) : msg('ui.habitat.near', { biomes });
+}
+
+/** Kinds the farm does not have yet, the nearest to home first. */
+export function missingSpecies(state: GameState): Species[] {
+  const housed = new Set(state.dinos.filter((d) => d.pen !== null).map((d) => d.species));
+  return ALL_SPECIES.filter((s) => !housed.has(s)).sort(
+    (a, b) => habitat(a).from - habitat(b).from,
+  );
+}
+
+/** The one next thing to do, for the line under the farm stars. */
+export function nextGoal(state: GameState): Msg {
+  const { stars } = state.farm;
+  if (state.poachers.won) return msg('guide.done');
+  if (stars >= MAX_STARS) return msg('guide.dark');
+  if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
+  if (state.dinos.length === 0) return msg('guide.catch');
+  const goal = STAR_GOALS.find((g) => g.stars === stars + 1);
+  if (!goal) return msg('guide.done');
+  const have = farmStats(state);
+  const { need } = goal;
+  if (have.species < need.species) {
+    const species = missingSpecies(state)[0];
+    if (species) return msg('guide.species', { species, where: habitatText(species) });
+  }
+  if (have.dinos < need.dinos) return msg('guide.dinos', { n: need.dinos - have.dinos });
+  if (have.buildings < need.buildings)
+    return msg('guide.buildings', { n: need.buildings - have.buildings });
+  if (have.visitors < need.visitors) {
+    const kassa = state.farm.buildings.some((b) => b.kind === 'kassa');
+    if (!kassa && stars >= ITEM.kassa.stars) return msg('guide.kassa');
+    return msg('guide.visitors', { n: need.visitors - have.visitors });
+  }
+  if (have.rare < need.rare) return msg('guide.rare', { n: need.rare - have.rare });
+  return msg('guide.happy');
+}

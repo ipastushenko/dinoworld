@@ -3,6 +3,7 @@ import type { FarmKind } from '@/game/farm/catalog';
 import type { PuzzleKind } from '@/game/puzzles';
 import type { PersonId } from '@/game/quests';
 import type { DinoColor, Species } from '@/game/types';
+import type { Biome } from '@/game/world3d/noise';
 import type { TextKey } from '@/i18n/en';
 
 export type Lang = 'en' | 'ru' | 'sr';
@@ -20,6 +21,10 @@ export interface Dict {
    * in Russian and Serbian these are other word forms.
    */
   species: Record<Species, Named & { acc: string; ins: string }>;
+  /** A riddle about a species the child has not found yet. */
+  riddle: Record<Species, string>;
+  /** Biome names as in "lives in {biomes}". */
+  biome: Record<Biome, string>;
   color: Record<DinoColor, string>;
   item: Record<FarmKind, Named>;
   job: Record<Species, Named>;

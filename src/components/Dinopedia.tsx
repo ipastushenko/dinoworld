@@ -1,3 +1,4 @@
+import { habitatText } from '@/game/guide';
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, SPECIES } from '@/game/species';
 import type { Dinopedia as Pedia } from '@/game/types';
 import { useText } from '@/i18n/lang';
@@ -18,7 +19,14 @@ export function Dinopedia({ pedia }: { pedia: Pedia }) {
             <div key={s} className={`card ${known ? '' : 'unknown'}`}>
               <span className="big">{known ? info.emoji : '❓'}</span>
               <strong>{known ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
-              {known && <span className="about">{dict.species[s].about}</span>}
+              {known ? (
+                <span className="about">{dict.species[s].about}</span>
+              ) : (
+                <>
+                  <span className="riddle">«{dict.riddle[s]}»</span>
+                  <span className="about">{t(habitatText(s))}</span>
+                </>
+              )}
               <span className="pedia-colors">
                 {DINO_COLORS.map((c) => (
                   <span

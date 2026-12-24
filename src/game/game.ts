@@ -67,7 +67,7 @@ export type GameAction =
   | { type: 'closeFinale' }
   | { type: 'restart'; seed: number };
 
-export const START_DARTS = 10;
+export const START_DARTS = 20;
 /** Enough for the first pen, so the farm can start right away. */
 export const START_COINS = 10;
 export const START_PLANKS = 8;

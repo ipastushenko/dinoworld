@@ -20,6 +20,7 @@ import { farmLink } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
+import { nextGoal } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import type { SimEvent } from '@/game/world3d/sim';
@@ -134,6 +135,9 @@ export function HomePage() {
   const world = useMemo(() => createWorld(state.worldSeed), [state.worldSeed]);
   const plot = world.landmarks.farm;
   const inForest = state.screen === 'forest';
+  const goal = useMemo(() => nextGoal(state), [state]);
+  const campStates = state.poachers.camps;
+  const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
   const overlay = state.field !== null || state.poachers.finale;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
@@ -297,6 +301,7 @@ export function HomePage() {
             riding={riding?.species ?? null}
             raid={state.poachers.raid !== null}
             pad={pad.connected}
+            goal={goal}
           />
           {build && (
             <BuildBar
@@ -309,7 +314,7 @@ export function HomePage() {
               }}
             />
           )}
-          <Navigator key={state.worldSeed} world={world} simRef={simRef} />
+          <Navigator key={state.worldSeed} world={world} simRef={simRef} freed={freed} />
         </>
       )}
 
