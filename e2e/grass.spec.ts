@@ -42,6 +42,15 @@ test('grass reaches far without a visible edge, and the game stays smooth', asyn
   const fps = await measureFps(page, 4000);
   console.log(`grass ${TAG}: FPS ${fps.toFixed(1)}`);
 
+  // Walking across the meadow: pictures one after another, the grass must not grow in.
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(1200);
+    await page.keyboard.up('KeyW');
+    await page.waitForTimeout(600);
+    await shot(page, `grass-${TAG}-walk-${i + 1}`);
+  }
+
   // Running across the meadow: the grass keeps up.
   await page.keyboard.down('ShiftLeft');
   await page.keyboard.down('KeyW');

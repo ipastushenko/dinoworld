@@ -61,7 +61,7 @@ import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
 import { frameState } from './frameState';
 import { Grass } from './Grass';
-import type { GrassRing } from './grassCells';
+import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
@@ -464,23 +464,18 @@ const params =
 const START_QUALITY: Quality = params.has('lite') ? 'low' : 'high';
 const AUTO_QUALITY = !params.has('hq') && !params.has('lite');
 
-/** Dense small grass near the hero, a coarser ring of bigger tufts further out. */
-const ring = (near: number, far: number) =>
-  ({
-    near: { cell: 0.7, fadeIn: [0, 0], fadeOut: [near * 0.7, near], scale: 1, step: 6 },
-    far: {
-      cell: 1.6,
-      fadeIn: [near * 0.7, near],
-      fadeOut: [far * 0.72, far],
-      scale: 1.8,
-      step: 15,
-      simple: true,
-    },
-  }) satisfies Record<string, GrassRing>;
+/** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
+const field = (near: number, radius: number): GrassField => ({
+  cell: 1.1,
+  scale: 1.35,
+  near,
+  radius,
+  step: 6,
+});
 
 const QUALITY = {
-  high: { view: 210, fog: 0.0085, grass: ring(26, 70), effects: true },
-  low: { view: 150, fog: 0.012, grass: ring(13, 35), effects: false },
+  high: { view: 210, fog: 0.0085, grass: field(26, 70), effects: true },
+  low: { view: 150, fog: 0.012, grass: field(13, 35), effects: false },
 };
 
 /** Switches to simple graphics once if the first seconds of play are not smooth. */
@@ -560,8 +555,7 @@ export function World3D({
       ))}
       <Places world={world} camps={camps} />
       <Water followRef={followRef} />
-      <Grass world={world} followRef={followRef} ring={q.grass.near} farm={farm.buildings} />
-      <Grass world={world} followRef={followRef} ring={q.grass.far} farm={farm.buildings} />
+      <Grass world={world} followRef={followRef} field={q.grass} farm={farm.buildings} />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
       {view.glow && <GlowEgg world={world} at={view.glow} />}

@@ -8,23 +8,21 @@ import { hash } from './util';
 export const GRASS_DENSITY = { meadow: 1, forest: 0.7, pine: 0.35, rocky: 0.12, lake: 0 } as const;
 
 /**
- * One ring of grass around the hero. Near the hero the grass is dense and small; further
- * away a second ring has bigger tufts on a coarser grid, so the grass reaches far without
- * costing much. Where two rings meet, one thins out while the other thickens.
+ * The grass around the hero: one even grid of tufts, equally thick everywhere in the
+ * circle. Nothing fades or thins out, so walking never makes grass grow in front of you:
+ * a tuft only comes or goes at the far edge, which the fog hides.
  */
-export interface GrassRing {
+export interface GrassField {
   /** Size of a grid cell in metres; each cell holds at most one tuft. */
   cell: number;
-  /** Tufts grow from 0 at `fadeIn[0]` to full at `fadeIn[1]` metres from the centre. */
-  fadeIn: readonly [number, number];
-  /** And thin out again from full at `fadeOut[0]` to none at `fadeOut[1]` (the radius). */
-  fadeOut: readonly [number, number];
-  /** Size of the tufts. */
-  scale: number;
-  /** The ring is laid out again after the hero walks this far. */
+  /** The grass reaches this far from the centre. */
+  radius: number;
+  /** Closer than this the tufts are full tufts with wind; further, cheap flat ones. */
+  near: number;
+  /** The field is laid out again after the hero walks this far. */
   step: number;
-  /** Cheap tufts (flat blades, no wind) for the far ring. */
-  simple?: boolean;
+  /** Size of the tufts (bigger tufts on a coarser grid look just as thick). */
+  scale: number;
 }
 
 export interface Tuft {
@@ -38,66 +36,87 @@ export interface Tuft {
   shade: number;
 }
 
-const ramp = (d: number, [a, b]: readonly [number, number]) =>
-  b <= a ? (d >= b ? 1 : 0) : Math.min(1, Math.max(0, (d - a) / (b - a)));
+/** Grid rows of the field, from the first to the last (inclusive). */
+export const fieldRows = (field: GrassField) => Math.ceil(field.radius / field.cell) + 1;
 
-/** How full of grass the ring is at `d` metres from its centre (0…1). */
-export function ringWeight(ring: GrassRing, d: number): number {
-  return ramp(d, ring.fadeIn) * (1 - ramp(d, ring.fadeOut));
+/** What the world puts in each cell: the same answer every time, so it can be kept. */
+export type TuftCache = Map<number, Tuft | null>;
+
+const cellKey = (gx: number, gz: number) => (gx + 32768) * 65536 + (gz + 32768);
+
+/** The tuft of world cell (gx, gz), or null if the ground there has no grass. */
+export function tuftAt(
+  world: World,
+  { cell, scale }: Pick<GrassField, 'cell' | 'scale'>,
+  gx: number,
+  gz: number,
+): Tuft | null {
+  const x = (gx + hash(gx, gz)) * cell;
+  const z = (gz + hash(gz, gx)) * cell;
+  const y = world.height(x, z);
+  if (y < WATER_LEVEL + 0.9) return null;
+  if (hash(gx * 3.1, gz * 7.7) > GRASS_DENSITY[world.biome(x, z, y)]) return null;
+  if (world.roadDistance({ x, z }) < 2.3 || world.buildingAt({ x, z })) return null;
+  const size = (0.45 + hash(gx, gz * 2.3) * 0.4) * scale;
+  return {
+    x,
+    y,
+    z,
+    turn: hash(gx * 1.7, gz) * 6.3,
+    size,
+    height: size * (0.8 + hash(gz, gx * 5.1) * 0.6),
+    shade: hash(gx * 9.3, gz * 1.1),
+  };
 }
 
-/** Grid rows of a ring, from the first to the last (inclusive). */
-export const ringRows = (ring: GrassRing) => Math.ceil(ring.fadeOut[1] / ring.cell);
-
 /**
- * Calls `visit` for every tuft of the ring around `center` in grid rows `from`…`to`.
- * A world cell always gets the same tuft, so the grass does not jump when the ring moves.
+ * Calls `visit` for every tuft within the field's radius around `center`, in grid rows
+ * `from`…`to`. `far` tells whether the tuft is beyond `field.near`. A world cell always
+ * gets the same tuft, so the grass never moves when the field is laid out again.
  */
 export function forEachTuft(
   world: World,
-  ring: GrassRing,
+  field: GrassField,
   center: Vec2,
   bare: readonly Rect[],
   from: number,
   to: number,
-  visit: (t: Tuft) => void,
+  visit: (t: Tuft, far: boolean) => void,
+  cache?: TuftCache,
 ) {
-  const { cell } = ring;
-  const cells = ringRows(ring);
+  const { cell, radius, near } = field;
+  const rows = fieldRows(field);
   const ci = Math.round(center.x / cell);
   const cj = Math.round(center.z / cell);
-  // Different rings must not share a pattern, or their tufts would line up.
-  const salt = cell * 13.7;
-  for (let i = Math.max(from, -cells); i <= Math.min(to, cells); i++) {
-    for (let j = -cells; j <= cells; j++) {
+  for (let i = Math.max(from, -rows); i <= Math.min(to, rows); i++) {
+    // Only the cells of this row that can lie inside the circle.
+    const edge = Math.max(0, Math.abs(i) - 1);
+    const half = Math.min(rows, Math.ceil(Math.sqrt(Math.max(0, rows * rows - edge * edge))));
+    for (let j = -half; j <= half; j++) {
       const gx = ci + i;
       const gz = cj + j;
-      const x = (gx + hash(gx + salt, gz)) * cell;
-      const z = (gz + hash(gz, gx + salt)) * cell;
-      const weight = ringWeight(ring, Math.hypot(x - center.x, z - center.z));
-      if (weight <= 0) continue;
-      const y = world.height(x, z);
-      if (y < WATER_LEVEL + 0.9) continue;
-      if (hash(gx * 3.1 + salt, gz * 7.7) > GRASS_DENSITY[world.biome(x, z, y)] * weight) continue;
-      if (world.roadDistance({ x, z }) < 2.3 || world.buildingAt({ x, z })) continue;
+      let t: Tuft | null | undefined;
+      if (cache) {
+        const key = cellKey(gx, gz);
+        t = cache.get(key);
+        if (t === undefined) {
+          t = tuftAt(world, field, gx, gz);
+          cache.set(key, t);
+        }
+      } else t = tuftAt(world, field, gx, gz);
+      if (!t) continue;
+      const d = Math.hypot(t.x - center.x, t.z - center.z);
+      if (d > radius) continue;
+      const { x, z } = t;
       if (bare.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ)) continue;
-      const size = (0.45 + hash(gx, gz * 2.3 + salt) * 0.4) * ring.scale;
-      visit({
-        x,
-        y,
-        z,
-        turn: hash(gx * 1.7, gz + salt) * 6.3,
-        size,
-        height: size * (0.8 + hash(gz, gx * 5.1 + salt) * 0.6),
-        shade: hash(gx * 9.3 + salt, gz * 1.1),
-      });
+      visit(t, d > near);
     }
   }
 }
 
-/** The most tufts a ring can hold (its area in cells), to size the buffers. */
-export function ringCapacity(ring: GrassRing): number {
-  const outer = ring.fadeOut[1] + ring.cell;
-  const inner = Math.max(0, ring.fadeIn[0] - ring.cell);
-  return Math.ceil((Math.PI * (outer * outer - inner * inner)) / (ring.cell * ring.cell));
+/** The most tufts one part of the field can hold (its area in cells), to size buffers. */
+export function fieldCapacity(field: GrassField, part: 'near' | 'far'): number {
+  const outer = (part === 'near' ? field.near : field.radius) + 2 * field.cell;
+  const inner = part === 'near' ? 0 : Math.max(0, field.near - 2 * field.cell);
+  return Math.ceil((Math.PI * (outer * outer - inner * inner)) / (field.cell * field.cell));
 }

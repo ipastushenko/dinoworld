@@ -111,16 +111,16 @@ export const GRASS = (() => {
 })();
 
 /**
- * A cheap tuft for far away: five flat blades (one triangle each) instead of three cones.
+ * A cheap tuft for far away: three flat blades (one triangle each) instead of three cones.
  * The normals point up, so the tuft is lit like the ground under it.
  */
 export const GRASS_FAR = (() => {
-  const blades = 5;
+  const blades = 3;
   const pos: number[] = [];
   for (let i = 0; i < blades; i++) {
     const a = (i / blades) * Math.PI * 2;
     const lean = 0.12;
-    const w = 0.07;
+    const w = 0.09;
     const h = 0.5 + (i % 3) * 0.08;
     const cx = Math.cos(a);
     const sz = Math.sin(a);
