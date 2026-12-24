@@ -34,6 +34,7 @@ import { nextGoal } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import type { Vec2 } from '@/game/world3d/geometry';
+import { grownPlot } from '@/game/world3d/landmarks';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
@@ -148,7 +149,8 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const world = useMemo(() => createWorld(state.worldSeed), [state.worldSeed]);
-  const plot = world.landmarks.farm;
+  const grow = state.farm.grow;
+  const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
   const goal = useMemo(() => nextGoal(state), [state]);
   const campStates = state.poachers.camps;
@@ -232,6 +234,7 @@ export function HomePage() {
     farmRef.current = {
       state,
       link: farmLink(state, plot),
+      plot,
       build: inForest ? build : null,
       dinoPos: dinoPos.current,
     };
@@ -283,8 +286,14 @@ export function HomePage() {
   const ridingId = state.riding;
   const farmScene = useMemo<FarmSceneData>(() => {
     const dinos = JSON.parse(dinoJson) as FarmDinoInfo[];
-    return { buildings, eggs, dinos, riding: dinos.find((d) => d.id === ridingId) ?? null };
-  }, [buildings, eggs, dinoJson, ridingId]);
+    return {
+      plot,
+      buildings,
+      eggs,
+      dinos,
+      riding: dinos.find((d) => d.id === ridingId) ?? null,
+    };
+  }, [plot, buildings, eggs, dinoJson, ridingId]);
   const campJson = JSON.stringify({
     camps: state.poachers.camps,
     won: state.poachers.won,

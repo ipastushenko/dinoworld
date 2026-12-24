@@ -25,6 +25,30 @@ export interface FarmPlot extends Vec2 {
 }
 
 export const FARM_HALF = 24;
+/** The farm grows by up to this many cells on every side (stars and the shop). */
+export const FARM_GROW_MAX = 3;
+const GROW_CELL = 2;
+/** Half the side of the farm at its biggest: the land around is kept flat and clear for it. */
+export const FARM_HALF_MAX = FARM_HALF + FARM_GROW_MAX * GROW_CELL;
+
+/** The farm plot after growing `grow` cells on every side (the middle stays where it was). */
+export function grownPlot(base: FarmPlot, grow: number): FarmPlot {
+  if (grow <= 0) return base;
+  const d = grow * GROW_CELL;
+  const out = { x: Math.sign(base.entrance.x - base.x), z: Math.sign(base.entrance.z - base.z) };
+  return {
+    x: base.x,
+    z: base.z,
+    half: base.half + d,
+    rect: {
+      minX: base.rect.minX - d,
+      maxX: base.rect.maxX + d,
+      minZ: base.rect.minZ - d,
+      maxZ: base.rect.maxZ + d,
+    },
+    entrance: { x: base.entrance.x + out.x * d, z: base.entrance.z + out.z * d },
+  };
+}
 
 export interface Landmarks {
   home: City;

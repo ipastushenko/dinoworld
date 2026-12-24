@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { METAL_MAX_PRICE, shopPrice } from '@/game/city';
 import {
   openBuild,
   pickIndex,
@@ -11,13 +12,32 @@ import {
   turn,
 } from '@/game/farm/buildMode';
 import { FARM_GROUPS, FARM_ITEMS, groupOf, itemsIn } from '@/game/farm/catalog';
-import { farmDinoSpots, farmLink, moveTargets, penAlerts } from '@/game/farm/farm';
-import { cellsOf, isInside, movedTogether, type FarmBuilding, type Rot } from '@/game/farm/layout';
-import { farmPlot, gameReducer } from '@/game/game';
+import {
+  farmDinoSpots,
+  farmLink,
+  growByStars,
+  growFarm,
+  moveTargets,
+  penAlerts,
+  refreshFarm,
+} from '@/game/farm/farm';
+import {
+  cellsOf,
+  gridSize,
+  isInside,
+  movedTogether,
+  worldRect,
+  type FarmBuilding,
+  type Rot,
+} from '@/game/farm/layout';
+import { farmPlot, farmPlotOf, gameReducer } from '@/game/game';
+import { nextGoal } from '@/game/guide';
 import { encodeSave, decodeSave } from '@/game/save';
 import { actionFor } from '@/game/simActions';
 import { MEALS_TO_GROW } from '@/game/species';
 import type { Dino, GameState, Species } from '@/game/types';
+import { FAR_METAL_DISTANCE } from '@/game/world3d/chunk';
+import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { createSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 
@@ -306,5 +326,98 @@ describe('pen alerts', () => {
     expect(penAlerts(full, { ...fed, timer: 5 })).toContain('room');
     // A pen with nobody in it needs nothing.
     expect(penAlerts({ ...state, dinos: [] }, a!)).toEqual([]);
+  });
+});
+
+describe('the farm grows', () => {
+  it('more stars make it bigger; buildings stay where they stand in the world', () => {
+    let state = built(rich(), 'penPlants', 2, 2);
+    state = built(state, 'garden', 10, 10);
+    const before = state.farm.buildings.map((b) => worldRect(farmPlotOf(state), b));
+    expect(growByStars(1)).toBe(0);
+    expect(growByStars(2)).toBe(1);
+    expect(growByStars(4)).toBe(2);
+    const grown = growFarm(state, 2);
+    expect(grown.farm.grow).toBe(2);
+    expect(gridSize(farmPlotOf(grown))).toBe(gridSize(plot) + 4);
+    expect(grown.farm.buildings.map((b) => worldRect(farmPlotOf(grown), b))).toEqual(before);
+    // Never beyond the biggest farm, never smaller.
+    expect(growFarm(grown, 99).farm.grow).toBe(FARM_GROW_MAX);
+    expect(growFarm(grown, 1)).toBe(grown);
+  });
+
+  it('a star that grows the farm says so', () => {
+    const state = { ...rich(), farm: { ...rich().farm, stars: 1 } };
+    const next = refreshFarm({
+      ...state,
+      farm: { ...state.farm },
+      dinos: [],
+    });
+    expect(next.farm.grow).toBe(0);
+    const two = growFarm({ ...state, farm: { ...state.farm, stars: 2 } }, growByStars(2));
+    expect(two.farm.grow).toBe(1);
+  });
+
+  it('the shop sells land from one star, dearer each time, until the farm is biggest', () => {
+    const start = rich();
+    let city: GameState = { ...start, screen: 'city', coins: 5000 };
+    expect(shopPrice(city, 'land', 1)).toBeNull();
+    city = { ...city, farm: { ...city.farm, stars: 1 } };
+    const prices: number[] = [];
+    for (let k = 0; k < FARM_GROW_MAX; k++) {
+      prices.push(shopPrice(city, 'land', 1) ?? 0);
+      city = gameReducer(city, { type: 'buy', item: 'land' });
+    }
+    expect(city.farm.grow).toBe(FARM_GROW_MAX);
+    expect(prices[1]).toBeGreaterThan(prices[0]!);
+    expect(shopPrice(city, 'land', 1)).toBeNull();
+    const coins = city.coins;
+    city = gameReducer(city, { type: 'buy', item: 'land' });
+    expect(city.coins).toBe(coins);
+    expect(ru(city.message)).toContain('самая большая');
+  });
+
+  it('a building can stand on the new land', () => {
+    const state = growFarm(rich(), 2);
+    const next = built(state, 'penPlants', 0, 0);
+    expect(next.farm.buildings).toHaveLength(1);
+    expect(built(rich(), 'penPlants', gridSize(plot), 0).farm.buildings).toHaveLength(0);
+  });
+});
+
+describe('metal', () => {
+  it('the shop sells metal, a little dearer every three packs', () => {
+    let city: GameState = { ...rich(), screen: 'city', coins: 5000, metal: 0 };
+    const first = shopPrice(city, 'metal', 1)!;
+    for (let k = 0; k < 3; k++) city = gameReducer(city, { type: 'buy', item: 'metal' });
+    expect(city.metal).toBe(9);
+    expect(shopPrice(city, 'metal', 1)).toBe(first + 2);
+    for (let k = 0; k < 60; k++) city = gameReducer(city, { type: 'buy', item: 'metal' });
+    expect(shopPrice(city, 'metal', 1)).toBe(METAL_MAX_PRICE);
+  });
+
+  it('ruins far from home have more metal', () => {
+    const world = createWorld(SEED);
+    const { home } = world.landmarks;
+    const piles = (near: boolean) =>
+      world
+        .chunksNear(home, 900)
+        .flatMap((c) => c.debris)
+        .filter((d) => Math.hypot(d.x - home.x, d.z - home.z) > FAR_METAL_DISTANCE + 20 !== near);
+    const avg = (list: { metal: number }[]) =>
+      list.reduce((s, d) => s + d.metal, 0) / Math.max(1, list.length);
+    const near = piles(true);
+    const far = piles(false);
+    expect(near.length).toBeGreaterThan(3);
+    expect(far.length).toBeGreaterThan(3);
+    expect(avg(far)).toBeGreaterThan(avg(near) + 0.5);
+  });
+
+  it('the guide says where homeless dinosaurs live and where to get metal', () => {
+    let state = built(starred(), 'penPlants', 1, 1);
+    state = { ...state, farm: { ...state.farm, stars: 2 }, dinos: [dino(300, 'trex')], metal: 0 };
+    expect(ru(nextGoal(state))).toContain('металла');
+    state = { ...state, metal: 50 };
+    expect(ru(nextGoal(state))).toContain('без дома');
   });
 });

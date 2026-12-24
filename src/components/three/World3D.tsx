@@ -369,9 +369,7 @@ function GameLoop({
     state.scene.background = skyColors.horizon;
 
     const live = farmRef.current;
-    const preview = live?.build
-      ? previewBuild(live.state, world.landmarks.farm, live.build, hero)
-      : null;
+    const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
     const build = preview ? { ok: preview.ok, text: preview.text } : null;
     const prompt = build ? null : interactionLabel(nearestInteraction(world, sim, liveLink(live)));
     const heat = eggHeat(world, sim);
@@ -558,7 +556,13 @@ export function World3D({
       ))}
       <Places world={world} camps={camps} />
       <Water followRef={followRef} />
-      <Grass world={world} followRef={followRef} field={q.grass} farm={farm.buildings} />
+      <Grass
+        world={world}
+        followRef={followRef}
+        field={q.grass}
+        farm={farm.buildings}
+        plot={farm.plot}
+      />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
       {view.glow && <GlowEgg world={world} at={view.glow} />}

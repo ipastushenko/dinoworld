@@ -39,7 +39,7 @@ import { MEALS_TO_GROW } from '@/game/species';
 import type { CityTab, Dino, DinoColor, FarmMenu, GameState, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
-import { createLandmarks, type FarmPlot } from '@/game/world3d/landmarks';
+import { createLandmarks, grownPlot, type FarmPlot } from '@/game/world3d/landmarks';
 import { joinMsgs, msg, type Msg } from '@/i18n/msg';
 
 export type GameAction =
@@ -101,6 +101,10 @@ export function farmPlot(worldSeed: number): FarmPlot {
   }
   return plot;
 }
+
+/** The farm as big as it has grown. */
+export const farmPlotOf = (state: Pick<GameState, 'worldSeed' | 'farm'>): FarmPlot =>
+  grownPlot(farmPlot(state.worldSeed), state.farm.grow);
 
 export function newGame(seed: number): GameState {
   const state: GameState = {
@@ -350,29 +354,13 @@ function reduce(state: GameState, action: GameAction): GameState {
       return inForest ? openGoldCrate(state) : state;
     case 'build':
       return inForest
-        ? build(
-            state,
-            farmPlot(state.worldSeed),
-            action.kind,
-            action.i,
-            action.j,
-            action.rot,
-            action.hero,
-          )
+        ? build(state, farmPlotOf(state), action.kind, action.i, action.j, action.rot, action.hero)
         : state;
     case 'demolish':
       return inForest ? demolish(state, action.id) : state;
     case 'relocate':
       return inForest
-        ? relocate(
-            state,
-            farmPlot(state.worldSeed),
-            action.id,
-            action.i,
-            action.j,
-            action.rot,
-            action.hero,
-          )
+        ? relocate(state, farmPlotOf(state), action.id, action.i, action.j, action.rot, action.hero)
         : state;
     case 'farmUse':
       return inForest ? operateBuilding(state, action.id) : state;

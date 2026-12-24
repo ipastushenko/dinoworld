@@ -629,7 +629,7 @@ export function FarmView({
   simRef: RefObject<SimState | null>;
   farmRef: RefObject<FarmLive | null>;
 }) {
-  const plot = world.landmarks.farm;
+  const { plot } = scene;
   const living = (penId: number) => scene.dinos.filter((d) => d.pen === penId).length;
   return (
     <>

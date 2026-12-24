@@ -49,7 +49,7 @@ import {
 } from '@/game/species';
 import type { Dino, DinoColor, Egg, FarmState, GameState, HybridTag, Species } from '@/game/types';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
-import type { FarmPlot } from '@/game/world3d/landmarks';
+import { FARM_GROW_MAX, type FarmPlot } from '@/game/world3d/landmarks';
 import { joinMsgs, msg, type Msg } from '@/i18n/msg';
 
 /** Seconds for a full dinosaur to become very hungry. */
@@ -80,7 +80,31 @@ export const createFarm = (): FarmState => ({
   clock: 0,
   visitors: 0,
   visitAt: 0,
+  grow: 0,
 });
+
+/** How much the farm has grown by its stars alone: ⭐2 and ⭐4 make it bigger. */
+export function growByStars(stars: number): number {
+  return stars >= 4 ? 2 : stars >= 2 ? 1 : 0;
+}
+
+/**
+ * The farm grows to `to` cells on every side. Nothing moves in the world: buildings only
+ * count their cells from the new corner.
+ */
+export function growFarm(state: GameState, to: number): GameState {
+  const grow = Math.min(FARM_GROW_MAX, to);
+  const d = grow - state.farm.grow;
+  if (d <= 0) return state;
+  return {
+    ...state,
+    farm: {
+      ...state.farm,
+      grow,
+      buildings: state.farm.buildings.map((b) => ({ ...b, i: b.i + d, j: b.j + d })),
+    },
+  };
+}
 
 const penOf = (farm: FarmState, dino: Dino) =>
   dino.pen === null ? undefined : farm.buildings.find((b) => b.id === dino.pen);
@@ -326,12 +350,14 @@ export function refreshFarm(state: GameState): GameState {
   const stars = Math.max(next.farm.stars, starsFor(farmStats(next), next.poachers.won));
   if (stars > next.farm.stars) {
     const opened = unlockedBy(stars);
+    const grown = growFarm(next, growByStars(stars));
     next = {
-      ...next,
-      farm: { ...next.farm, stars },
+      ...grown,
+      farm: { ...grown.farm, stars },
       message: joinMsgs(
         msg(stars === MAX_STARS ? 'msg.star.dream' : 'msg.star', { stars }),
         opened.length > 0 ? msg('msg.star.opened', { items: opened }) : null,
+        grown !== next ? msg('msg.farm.grew') : null,
       ),
     };
   }

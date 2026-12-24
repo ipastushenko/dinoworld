@@ -83,6 +83,11 @@ export const EN_TEXT = {
   'msg.shop.veg': 'You bought 🥕 ×3!',
   'msg.shop.feast': 'You bought 🥩 a big meal!',
   'msg.shop.darts': 'You bought 💉 20 darts!',
+  'msg.shop.metal': 'You bought 🔩 ×3 metal!',
+  'msg.shop.land': '🗺️ The farm has grown! There is more room for pens and gardens now.',
+  'msg.shop.landMax': '🗺️ The farm is as big as it can be.',
+  'msg.shop.landLocked': '🗺️ Land is sold once the farm has {stars} ⭐.',
+  'msg.farm.grew': '🗺️ And the farm has grown: more room for new pens!',
   'msg.shop.rareEgg': 'You bought a rare egg 🥚! It hatches while you walk, or in the incubator.',
   'msg.star': '⭐ The farm got star number {stars}!',
   'msg.star.opened': 'Now you can build: {items:list}.',
@@ -178,6 +183,10 @@ export const EN_TEXT = {
   'guide.species': 'Find a new kind: {species:emoji} {species} — {where}',
   'guide.buildings': 'Build {n} more {n#building|buildings} on the farm',
   'guide.happy': 'Make the dinosaurs happier: food, water, toys and friends',
+  'guide.homeless':
+    'Dinosaurs without a home: {n}. Build {item:emoji} {item:lc} for them ({@B}) — only dinosaurs in pens count for stars',
+  'guide.metal':
+    'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the town shop, or find it in ruins (far from home there is more)',
   'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
   'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
   'guide.visitors': 'Wait for visitors 🎟️: {n} more to come',
@@ -361,6 +370,8 @@ export const EN_TEXT = {
   'ui.m': '{n}m',
   'ui.shop.buy': 'Buy for 🪙{price}',
   'ui.shop.short': 'short of 🪙{n} — earn some at Work 🧩',
+  'ui.shop.landMax': 'the farm is as big as it gets',
+  'ui.shop.landLocked': 'on sale from {stars} ⭐',
   'ui.quests.hint': 'People in town need help. Do a quest and get a reward!',
   'ui.quests.progress': '{have} of {need}',
   'ui.quests.reward': 'Reward: {reward}',
@@ -824,9 +835,17 @@ export const en: Dict = {
     veg: { name: 'Carrots ×3', about: 'food for plant-eaters' },
     feast: { name: 'Big meal', about: 'a baby grows up at once' },
     darts: { name: 'Darts ×20', about: 'for the sleep-dart gun' },
+    metal: {
+      name: 'Metal ×3',
+      about: 'for pens, the pool and the lab — it gets a little dearer each time',
+    },
     rareEgg: {
       name: 'Rare egg',
       about: 'a rare kind and a rare colour — golden, white, striped, spotted or black!',
+    },
+    land: {
+      name: 'More land',
+      about: 'the farm grows by one row of cells on every side — room for new pens',
     },
   },
   puzzle: {

@@ -3,11 +3,14 @@ import { farmDinoSpots, NO_FARM, type FarmLink } from '@/game/farm/farm';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { Dino, GameState } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
+import type { FarmPlot } from '@/game/world3d/landmarks';
 
 /** The farm as the 3D loop sees it every frame (kept in a ref by the page). */
 export interface FarmLive {
   state: GameState;
   link: FarmLink;
+  /** The farm as big as it has grown. */
+  plot: FarmPlot;
   build: BuildMode | null;
   /** Where each farm dinosaur strolls right now (the 3D farm writes it every frame). */
   dinoPos: Map<number, Vec2>;
@@ -25,6 +28,7 @@ export type FarmDinoInfo = Pick<Dino, 'id' | 'species' | 'color' | 'pen' | 'hybr
 
 /** What the farm scene draws; it only changes when something is built or someone moves in. */
 export interface FarmSceneData {
+  plot: FarmPlot;
   buildings: FarmBuilding[];
   dinos: FarmDinoInfo[];
   eggs: number;

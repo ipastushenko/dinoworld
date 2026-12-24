@@ -77,6 +77,11 @@ export const sr: Dict = {
     'msg.shop.veg': 'Kupio si 🥕 ×3!',
     'msg.shop.feast': 'Kupio si 🥩 veliki obrok!',
     'msg.shop.darts': 'Kupio si 💉 20 strelica!',
+    'msg.shop.metal': 'Kupio si 🔩 ×3 metala!',
+    'msg.shop.land': '🗺️ Farma je porasla! Sada ima mesta za nove torove i leje.',
+    'msg.shop.landMax': '🗺️ Farma je već najveća.',
+    'msg.shop.landLocked': '🗺️ Zemlja se prodaje kada farma ima {stars} ⭐.',
+    'msg.farm.grew': '🗺️ I farma je porasla: ima mesta za nove torove!',
     'msg.shop.rareEgg':
       'Kupio si retko jaje 🥚! Izleći će se dok šetaš, ili u inkubatoru na farmi.',
     'msg.star': '⭐ Farma je dobila {stars}. zvezdu!',
@@ -172,6 +177,10 @@ export const sr: Dict = {
     'guide.species': 'Nađi novu vrstu: {species:emoji} {species} — {where}',
     'guide.buildings': 'Napravi na farmi još {n} {n#građevinu|građevine|građevina}',
     'guide.happy': 'Usreći dinosauruse: hrana, voda, igračke i prijatelji',
+    'guide.homeless':
+      'Dinosaurusa bez doma: {n}. Napravi za njih {item:emoji} {item:lc} ({@B}) — zvezde broje samo one koji žive u toru',
+    'guide.metal':
+      'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u prodavnici u gradu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
     'guide.rare':
       'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (svetleće jaje ili prodavnica)',
     'guide.kassa': 'Napravi blagajnu 🎟️ — doći će posetioci',
@@ -352,6 +361,8 @@ export const sr: Dict = {
     'ui.m': '{n}m',
     'ui.shop.buy': 'Kupi za 🪙{price}',
     'ui.shop.short': 'nedostaje 🪙{n} — zaradi na Poslu 🧩',
+    'ui.shop.landMax': 'farma je već najveća',
+    'ui.shop.landLocked': 'prodaje se od {stars} ⭐',
     'ui.quests.hint': 'Stanovnici grada traže pomoć. Ispuni zadatak — i dobićeš nagradu!',
     'ui.quests.progress': '{have} od {need}',
     'ui.quests.reward': 'Nagrada: {reward}',
@@ -799,9 +810,14 @@ export const sr: Dict = {
     veg: { name: 'Šargarepa ×3', about: 'hrana za biljojede' },
     feast: { name: 'Veliki obrok', about: 'beba odmah odraste' },
     darts: { name: 'Strelice ×20', about: 'za pušku sa uspavljujućim strelicama' },
+    metal: { name: 'Metal ×3', about: 'za torove, bazen i laboratoriju — svaki put malo skuplji' },
     rareEgg: {
       name: 'Retko jaje',
       about: 'retka vrsta i retka boja — zlatna, bela, prugasta, pegava ili crna!',
+    },
+    land: {
+      name: 'Još zemlje',
+      about: 'farma raste za jedno polje sa svake strane — mesto za nove torove',
     },
   },
   puzzle: {

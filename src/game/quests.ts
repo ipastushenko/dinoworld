@@ -167,7 +167,7 @@ function drafts(state: GameState, rng: Rng): Draft[] {
     kind: 'catch',
     species,
     amount: 1,
-    reward: reward(10 + randomInt(rng, 6), { darts: 4 }),
+    reward: reward(10 + randomInt(rng, 6), { darts: 4, metal: 1 }),
   });
   list.push({
     ...base,
@@ -179,7 +179,7 @@ function drafts(state: GameState, rng: Rng): Draft[] {
     ...base,
     kind: 'food',
     amount: 3 + randomInt(rng, 3),
-    reward: reward(14, { metal: 2 }),
+    reward: reward(14, { metal: 3 }),
   });
   list.push({
     ...base,
@@ -201,7 +201,7 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       kind: 'build',
       building: item.kind,
       amount: 1,
-      reward: reward(item.cost.coins + 6, { planks: 2 }),
+      reward: reward(item.cost.coins + 6, { planks: 2, metal: item.cost.metal > 0 ? 2 : 0 }),
     });
   }
   if (stars >= 1) {
@@ -209,18 +209,23 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       ...base,
       kind: 'happy',
       amount: Math.min(6, 2 + stars),
-      reward: reward(15, { metal: 2 }),
+      reward: reward(15, { metal: 3 }),
     });
   }
   if (stars >= 1 && FOREST_CAMPS.some((c) => !state.poachers.camps[c]?.freed)) {
-    list.push({ ...base, kind: 'free', amount: 1, reward: reward(20, { egg: true }) });
+    list.push({
+      ...base,
+      kind: 'free',
+      amount: 1,
+      reward: reward(20, { egg: true, metal: 3 }),
+    });
   }
   if (stars >= 2) {
     list.push({
       ...base,
       kind: 'visitors',
       amount: 3 + stars * 2,
-      reward: reward(10, { egg: true }),
+      reward: reward(10, { egg: true, metal: 2 }),
     });
     const rare = pick(rng, HARD_CATCH) ?? 'trex';
     list.push({

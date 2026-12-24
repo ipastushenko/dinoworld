@@ -107,6 +107,11 @@ export interface FarmState {
   visitors: number;
   /** Seconds towards the next visitor. */
   visitAt: number;
+  /**
+   * Cells the farm has grown on every side (0…FARM_GROW_MAX). Buildings count their cells
+   * from the corner of the grown farm, so growing shifts every building's i and j.
+   */
+  grow: number;
 }
 
 /** Things the player has done, counted for the quests. */
@@ -118,6 +123,8 @@ export interface Tally {
   puzzles: number;
   /** Poachers' camps freed. */
   freed: number;
+  /** Packs of metal bought in the shop (it gets dearer). */
+  metal?: number;
 }
 
 export interface Upgrades {

@@ -2,7 +2,7 @@ import { createRng, pick, type Rng } from '@/game/rng';
 import { ALL_SPECIES, SPECIES, WILD_RARE_COLORS } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 import { dist, distToSegment, type Circle, type Rect, type Vec2 } from '@/game/world3d/geometry';
-import type { Landmarks, Segment } from '@/game/world3d/landmarks';
+import { FARM_HALF_MAX, type Landmarks, type Segment } from '@/game/world3d/landmarks';
 import { BIOME_INFO, WATER_LEVEL, type Biome, type TerrainNoise } from '@/game/world3d/noise';
 
 export const CHUNK_SIZE = 64;
@@ -124,7 +124,7 @@ export interface WorldContext {
 export function landmarkZones(landmarks: Landmarks): Circle[] {
   return [
     { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 10 },
-    { x: landmarks.farm.x, z: landmarks.farm.z, r: landmarks.farm.half * 1.45 + 3 },
+    { x: landmarks.farm.x, z: landmarks.farm.z, r: FARM_HALF_MAX * 1.45 + 3 },
     { x: landmarks.dark.x, z: landmarks.dark.z, r: landmarks.dark.half * 1.6 + 6 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 14 })),
   ];
@@ -302,7 +302,14 @@ function treeKind(biome: Biome, roll: number): TreeKind {
 }
 const EGG_CHANCE = 0.16;
 
-function boxesAndDebris(b: Building, rng: Rng): { boxes: BoxSpot[]; debris: DebrisSpot[] } {
+/** Ruins this far from home have one more piece of metal in every pile. */
+export const FAR_METAL_DISTANCE = 300;
+
+function boxesAndDebris(
+  b: Building,
+  rng: Rng,
+  far: boolean,
+): { boxes: BoxSpot[]; debris: DebrisSpot[] } {
   const inset = 0.9;
   const backZ = b.doorSide === 1 ? b.z - b.d / 2 + inset : b.z + b.d / 2 - inset;
   const left = b.x - b.w / 2 + inset;
@@ -327,7 +334,9 @@ function boxesAndDebris(b: Building, rng: Rng): { boxes: BoxSpot[]; debris: Debr
     z: b.z,
     id: `${b.id}/d${i}`,
     planks: 2 + Math.floor(rng.next() * 3),
-    metal: b.kind === 'center' ? 1 + Math.floor(rng.next() * 3) : Math.floor(rng.next() * 2),
+    metal:
+      (b.kind === 'center' ? 1 + Math.floor(rng.next() * 3) : Math.floor(rng.next() * 2)) +
+      (far ? 1 : 0),
   });
   const debris =
     b.kind === 'center' ? [pile(b.x - b.w / 4, 0), pile(b.x + b.w / 4, 1)] : [pile(b.x + 1, 0)];
@@ -355,7 +364,9 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   const boxes: BoxSpot[] = [];
   const debris: DebrisSpot[] = [];
   for (const b of buildings) {
-    const inside = boxesAndDebris(b, rng);
+    const { home } = ctx.landmarks;
+    const far = Math.hypot(b.x - home.x, b.z - home.z) > FAR_METAL_DISTANCE;
+    const inside = boxesAndDebris(b, rng, far);
     boxes.push(...inside.boxes);
     debris.push(...inside.debris);
   }

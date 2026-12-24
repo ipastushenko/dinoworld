@@ -13,7 +13,7 @@ import { openBuild, previewBuild } from '@/game/farm/buildMode';
 import { isPen, ITEM, PEN_CAPACITY, penFor, type FarmKind } from '@/game/farm/catalog';
 import { DARK_STARS, farmLink, farmStats, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
 import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
-import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
+import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { isAdult } from '@/game/nest';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
@@ -355,7 +355,7 @@ export class Bot {
       DT,
       this.rng,
       this.gear(),
-      farmLink(this.state, this.world.landmarks.farm),
+      farmLink(this.state, farmPlotOf(this.state)),
     );
     this.sim = result.sim;
     this.forest += DT;
@@ -399,12 +399,7 @@ export class Bot {
     if (old || moved || stuck) {
       this.route = {
         goal: { x: to.x, z: to.z },
-        points: findPath(
-          this.world,
-          hero,
-          to,
-          farmLink(this.state, this.world.landmarks.farm).rects,
-        ),
+        points: findPath(this.world, hero, to, farmLink(this.state, farmPlotOf(this.state)).rects),
         made: this.forest,
       };
       this.count('paths planned');
@@ -420,7 +415,7 @@ export class Bot {
 
   /** No way out: like a child, take away the nearest farm building (build mode, Remove). */
   private walledIn() {
-    const plot = this.world.landmarks.farm;
+    const plot = farmPlotOf(this.state);
     const hero = this.sim.hero;
     if (Math.abs(hero.x - plot.x) > plot.half + 6 || Math.abs(hero.z - plot.z) > plot.half + 6)
       return;
@@ -927,7 +922,7 @@ export class Bot {
   private buildSpot(
     kind: FarmKind,
   ): { hero: Vec2 & { angle: number }; rot: Rot; spot: Spot } | null {
-    const plot = this.world.landmarks.farm;
+    const plot = farmPlotOf(this.state);
     const s = this.state;
     const inPen = ITEM[kind].inPen;
     const pens = s.farm.buildings.filter((b) => isPen(b.kind));
@@ -1003,7 +998,7 @@ export class Bot {
   /** Walk past every farm building: fill the feeders, pick the garden, empty the booth. */
   private farmRound(): Task {
     this.lastFarm = this.played;
-    const spots = farmLink(this.state, this.world.landmarks.farm).spots.filter(
+    const spots = farmLink(this.state, farmPlotOf(this.state)).spots.filter(
       (f) => f.use === 'building',
     );
     let i = 0;

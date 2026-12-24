@@ -74,7 +74,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
       )}
       {state.cityTab === 'shop' && (
         <Shop
-          coins={state.coins}
+          state={state}
           priceFactor={HOME_PRICE_FACTOR}
           onBuy={(item) => {
             dispatch({ type: 'buy', item });
