@@ -14,6 +14,8 @@ const ON = Boolean(process.env.PLAYTHROUGH);
 interface Fs {
   mkdirSync: (path: string, options: { recursive: boolean }) => void;
   writeFileSync: (path: string, text: string) => void;
+  readdirSync: (path: string) => string[];
+  unlinkSync: (path: string) => void;
 }
 /** Node's file system, loaded only when the robot runs (the project has no Node types). */
 const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as Fs;
@@ -69,8 +71,11 @@ function summarise(list: Report['troubles']): string[] {
 
 describe.skipIf(!ON)('playthrough robot', () => {
   it('plays the whole game on several worlds', async () => {
-    const { mkdirSync, writeFileSync } = await nodeFs();
+    const { mkdirSync, writeFileSync, readdirSync, unlinkSync } = await nodeFs();
     mkdirSync(OUT, { recursive: true });
+    // Old saves of these worlds go, or the tour would mix two different games.
+    for (const f of readdirSync(OUT))
+      if (SEEDS.some((seed) => f.startsWith(`save-${seed}-`))) unlinkSync(`${OUT}/${f}`);
     const parts: string[] = ['# Robot playthrough', ''];
     for (const seed of SEEDS) {
       const bot = new Bot(seed);
