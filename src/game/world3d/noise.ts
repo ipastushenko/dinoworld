@@ -6,6 +6,15 @@ export const WATER_LEVEL = 0;
 
 export type Biome = 'forest' | 'pine' | 'meadow' | 'rocky' | 'lake';
 
+/** A sign for each biome, for texts like "lives in 🌾 meadows". */
+export const BIOME_INFO: Record<Biome, { emoji: string }> = {
+  meadow: { emoji: '🌾' },
+  forest: { emoji: '🌳' },
+  pine: { emoji: '🌲' },
+  rocky: { emoji: '⛰️' },
+  lake: { emoji: '💧' },
+};
+
 export interface TerrainNoise {
   /** Natural ground height before roads and buildings flatten it. */
   base: (x: number, z: number) => number;

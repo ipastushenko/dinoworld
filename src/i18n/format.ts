@@ -4,6 +4,7 @@ import { JOBS } from '@/game/farm/jobs';
 import { PUZZLE_INFO } from '@/game/puzzles';
 import { PEOPLE } from '@/game/quests';
 import { COLOR_INFO, SPECIES } from '@/game/species';
+import { BIOME_INFO } from '@/game/world3d/noise';
 import type { Msg, MsgParam } from '@/i18n/msg';
 import type { Dict, Lang } from '@/i18n/types';
 
@@ -17,6 +18,7 @@ const TABLES = {
   job: 'job',
   shop: 'shop',
   puzzle: 'puzzle',
+  biomes: 'biome',
 } as const;
 type Table = (typeof TABLES)[keyof typeof TABLES];
 
@@ -32,6 +34,7 @@ const EMOJI: Record<Table, EmojiTable> = {
   job: JOBS,
   shop: byId(SHOP_ITEMS),
   puzzle: PUZZLE_INFO,
+  biome: BIOME_INFO,
 };
 
 /** How keys and buttons are called in hints like "{@E} — open". */

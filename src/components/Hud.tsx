@@ -6,6 +6,7 @@ import { clockLabel } from '@/game/world3d/dayNight';
 import { COURAGE_MAX } from '@/game/world3d/hunt';
 import type { Heat } from '@/game/world3d/sim';
 import { useText } from '@/i18n/lang';
+import { msg, type Msg } from '@/i18n/msg';
 
 import { KeyLine, KeyText } from './KeyText';
 
@@ -15,6 +16,9 @@ const HEAT_KEY = {
   cold: 'ui.heat.cold',
   none: 'ui.heat.none',
 } as const satisfies Record<Heat, string>;
+
+/** How many bars of the thermometer glow. */
+const HEAT_LEVEL: Record<Heat, number> = { none: 0, cold: 1, warm: 2, hot: 3 };
 
 interface HudProps {
   hud: HudInfo;
@@ -26,9 +30,11 @@ interface HudProps {
   raid: boolean;
   /** A gamepad is plugged in: show its buttons in the help line. */
   pad: boolean;
+  /** The next thing to do. */
+  goal: Msg;
 }
 
-export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
+export function Hud({ hud, stars, building, riding, raid, pad, goal }: HudProps) {
   const { t, rt, dict } = useText();
   const night = hud.hour < 6 || hud.hour >= 20;
   return (
@@ -41,6 +47,9 @@ export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
           {t('ui.hud.farm')} {'⭐'.repeat(stars)}
           {'☆'.repeat(Math.max(0, MAX_STARS - stars))}
         </div>
+        <div className="goal-line">
+          <KeyText text={rt(msg('goal.next', { goal }))} />
+        </div>
         <div className="courage" title={t('ui.hud.courage')}>
           {t('ui.hud.courage')} {'❤️'.repeat(hud.courage)}
           {'🤍'.repeat(Math.max(0, COURAGE_MAX - hud.courage))}
@@ -49,6 +58,11 @@ export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
         {riding && <div className="riding">{t('ui.hud.riding', { species: riding })}</div>}
         <div className={`heat heat-${hud.heat}`}>
           {t('ui.hud.detector', { heat: t(HEAT_KEY[hud.heat]) })}
+          <div className="heat-bar" aria-hidden="true">
+            {[1, 2, 3].map((n) => (
+              <span key={n} className={n <= HEAT_LEVEL[hud.heat] ? 'on' : ''} />
+            ))}
+          </div>
         </div>
         {hud.glowLeft !== null && (
           <div className="glow-timer">{t('ui.hud.glow', { n: hud.glowLeft })}</div>

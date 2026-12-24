@@ -7,8 +7,10 @@ import {
   MAX_STARS,
   moodEmoji,
   nextStarGoals,
+  STAR_GOALS,
 } from '@/game/farm/farm';
 import { BREED_SECONDS, WORK_HAPPY } from '@/game/farm/jobs';
+import { habitatText, missingSpecies } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { farmGuard } from '@/game/poachers';
 import { COLOR_INFO, SPECIES } from '@/game/species';
@@ -85,10 +87,13 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
 }
 
 export function FarmPanel({ state }: { state: GameState }) {
-  const { t, rt } = useText();
+  const { t, rt, dict } = useText();
   const stats = farmStats(state);
   const { stars } = state.farm;
   const goals = nextStarGoals(stats, stars);
+  const goalSpecies = STAR_GOALS.find((g) => g.stars === stars + 1)?.need.species;
+  // Many pens: each one folds into its title line (open it to see who lives there).
+  const fold = state.farm.buildings.filter((b) => isPen(b.kind)).length > 3;
   const pens = state.farm.buildings.filter((b) => isPen(b.kind));
   const waiting = state.dinos.filter((d) => d.pen === null);
   const kassa = state.farm.buildings.find((b) => b.kind === 'kassa');
@@ -108,6 +113,21 @@ export function FarmPanel({ state }: { state: GameState }) {
               </li>
             ))}
           </ul>
+          {stats.species < (goalSpecies ?? 0) && (
+            <div className="missing">
+              <h4>{t('ui.farm.missing')}</h4>
+              <ul>
+                {missingSpecies(state)
+                  .slice(0, 3)
+                  .map((s) => (
+                    <li key={s}>
+                      {SPECIES[s].emoji} <strong>{dict.species[s].name}</strong> —{' '}
+                      {t(habitatText(s))}
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : (
         <p className="goals">{t('ui.farm.allStars')}</p>
@@ -132,8 +152,8 @@ export function FarmPanel({ state }: { state: GameState }) {
       {pens.map((pen) => {
         const living = state.dinos.filter((d) => d.pen === pen.id);
         return (
-          <section key={pen.id} className="pen-card">
-            <h3>
+          <details key={pen.id} className="pen-card" open={!fold}>
+            <summary>
               {t('ui.farm.pen', {
                 item: pen.kind,
                 n: living.length,
@@ -147,7 +167,8 @@ export function FarmPanel({ state }: { state: GameState }) {
                     ? t('ui.farm.egg', { pct: Math.round((pen.timer / BREED_SECONDS) * 100) })
                     : t('ui.farm.eggNoRoom')
                 }`}
-            </h3>
+              {fold && ` · ${living.map((d) => SPECIES[d.species].emoji).join('')}`}
+            </summary>
             {living.length === 0 ? (
               <p className="empty">{t('ui.farm.penEmpty')}</p>
             ) : (
@@ -157,7 +178,7 @@ export function FarmPanel({ state }: { state: GameState }) {
                 ))}
               </ul>
             )}
-          </section>
+          </details>
         );
       })}
       {waiting.length > 0 && (

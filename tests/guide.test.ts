@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { MAX_STARS } from '@/game/farm/farm';
+import type { FarmBuilding } from '@/game/farm/layout';
+import { habitatText, missingSpecies, nextGoal } from '@/game/guide';
+import { ALL_SPECIES } from '@/game/species';
+import type { GameState } from '@/game/types';
+import { habitat } from '@/game/world3d/chunk';
+
+import { adult, openForest } from './helpers';
+import { ru } from './text';
+
+const pen = (id: number, kind: FarmBuilding['kind'] = 'penPlants'): FarmBuilding => ({
+  id,
+  kind,
+  i: 2 + id * 6,
+  j: 2,
+  rot: 0,
+  stock: 3,
+  timer: 0,
+});
+
+const withFarm = (state: GameState, buildings: FarmBuilding[]): GameState => ({
+  ...state,
+  farm: { ...state.farm, buildings },
+});
+
+describe('the next goal', () => {
+  it('starts with a pen, then a dinosaur', () => {
+    const start = openForest();
+    expect(nextGoal(start).key).toBe('guide.pen');
+    const built = withFarm(start, [pen(1)]);
+    expect(nextGoal(built).key).toBe('guide.catch');
+  });
+
+  it('asks for a missing kind and says where it lives', () => {
+    const state = {
+      ...withFarm(openForest(), [pen(1)]),
+      dinos: [{ ...adult(1, 'longneck'), pen: 1 }],
+      farm: { ...openForest().farm, buildings: [pen(1)], stars: 1 },
+    };
+    const goal = nextGoal(state);
+    expect(goal.key).toBe('guide.species');
+    const text = ru(goal);
+    expect(text).toContain('Найди новый вид');
+    expect(text).toMatch(/живёт .* от \d+ м от дома|прямо у дома/);
+  });
+
+  it('points to the Dark Town at five stars, and to the Dinopedia after the win', () => {
+    const five = { ...openForest(), farm: { ...openForest().farm, stars: MAX_STARS } };
+    expect(nextGoal(five).key).toBe('guide.dark');
+    const won = { ...five, poachers: { ...five.poachers, won: true } };
+    expect(nextGoal(won).key).toBe('guide.done');
+  });
+});
+
+describe('habitats', () => {
+  it('every kind lives somewhere', () => {
+    for (const s of ALL_SPECIES) expect(habitat(s).biomes.length).toBeGreaterThan(0);
+  });
+
+  it('the longneck lives right next to home, the spinosaurus far away by lakes', () => {
+    expect(ru(habitatText('longneck'))).toContain('прямо у дома');
+    const spino = ru(habitatText('spino'));
+    expect(spino).toContain('у озёр');
+    expect(spino).toContain('300 м');
+  });
+
+  it('missing kinds come nearest first', () => {
+    const list = missingSpecies(openForest());
+    expect(list).toHaveLength(ALL_SPECIES.length);
+    expect(list[0]).toBe('longneck');
+    expect(list.at(-1)).toBe('spino');
+  });
+});

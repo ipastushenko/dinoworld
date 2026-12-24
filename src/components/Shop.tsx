@@ -27,6 +27,9 @@ export function Shop({ coins, priceFactor, onBuy }: ShopProps) {
             >
               {t('ui.shop.buy', { price })}
             </button>
+            {coins < price && (
+              <span className="short">{t('ui.shop.short', { n: price - coins })}</span>
+            )}
           </div>
         );
       })}

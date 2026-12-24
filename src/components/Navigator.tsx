@@ -29,15 +29,17 @@ const BIOME_COLORS: Record<Biome, string> = {
 interface Marker {
   at: Vec2;
   icon: string;
+  /** A freed camp: drawn pale, with a tick. */
+  done?: boolean;
 }
 
-function markers(world: World, sim: SimState): Marker[] {
+function markers(world: World, sim: SimState, freed: readonly number[]): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
     { at: home, icon: '🏠' },
     { at: world.landmarks.farm, icon: '🌾' },
     { at: dark, icon: '🏯' },
-    ...camps.map((c) => ({ at: c, icon: '⛺' })),
+    ...camps.map((c) => ({ at: c, icon: '⛺', done: freed.includes(c.id) })),
   ];
   if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
   for (const d of sim.hunt.wild) if (d.raid !== undefined) list.push({ at: d, icon: '🦹' });
@@ -83,6 +85,7 @@ function drawMap(
   sim: SimState,
   terrain: { canvas: HTMLCanvasElement; center: Vec2 },
   t: Text['t'],
+  freed: readonly number[],
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
@@ -111,7 +114,7 @@ function drawMap(
   ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of markers(world, sim)) {
+  for (const m of markers(world, sim, freed)) {
     const s = toScreen(m.at);
     const dx = s.x - half;
     const dy = s.y - half;
@@ -119,7 +122,9 @@ function drawMap(
     const max = half - 12;
     // Far places stay on the edge of the map, pointing the way.
     const k = d > max ? max / d : 1;
+    ctx.globalAlpha = m.done ? 0.45 : 1;
     ctx.fillText(m.icon, half + dx * k, half + dy * k);
+    ctx.globalAlpha = 1;
   }
   ctx.translate(half, half);
   ctx.rotate(-hero.angle);
@@ -147,7 +152,13 @@ function drawMap(
 
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState, t: Text['t']) {
+function drawCompass(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  sim: SimState,
+  t: Text['t'],
+  freed: readonly number[],
+) {
   const { hero } = sim;
   ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -176,22 +187,30 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState,
     const x = xFor((i * Math.PI) / 8);
     if (x > 4 && x < COMPASS_W - 4) ctx.fillRect(x - 0.5, 26, 1, 5);
   }
-  ctx.font = canvasFont('15px');
-  for (const m of markers(world, sim)) {
-    const dx = m.at.x - hero.x;
-    const dz = m.at.z - hero.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 8) continue;
-    const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(Math.atan2(dx, dz))));
+  // Nearest first; a farther sign that would sit on top of a nearer one shows no distance.
+  const placed: number[] = [];
+  const list = markers(world, sim, freed)
+    .map((m) => ({ m, d: Math.hypot(m.at.x - hero.x, m.at.z - hero.z) }))
+    .filter(({ d }) => d >= 8)
+    .sort((a, b) => a.d - b.d);
+  for (const { m, d } of list) {
+    const angle = Math.atan2(m.at.x - hero.x, m.at.z - hero.z);
+    const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(angle)));
+    const crowded = placed.some((p) => Math.abs(p - x) < 34);
+    ctx.globalAlpha = m.done ? 0.45 : 1;
     ctx.fillStyle = '#fff';
-    ctx.fillText(m.icon, x, 32);
-    ctx.font = canvasFont('bold 10px');
-    ctx.fillText(
-      d >= 1000 ? t('ui.km', { n: (d / 1000).toFixed(1) }) : t('ui.m', { n: Math.round(d) }),
-      x,
-      41,
-    );
-    ctx.font = canvasFont('15px');
+    ctx.font = canvasFont(crowded ? '12px' : '15px');
+    ctx.fillText(m.done ? `${m.icon}✓` : m.icon, x, crowded ? 30 : 31);
+    if (!crowded) {
+      ctx.font = canvasFont('bold 12px');
+      ctx.fillText(
+        d >= 1000 ? t('ui.km', { n: (d / 1000).toFixed(1) }) : t('ui.m', { n: Math.round(d) }),
+        x,
+        42,
+      );
+      placed.push(x);
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.fillStyle = '#ffd23a';
   ctx.beginPath();
@@ -202,7 +221,14 @@ function drawCompass(ctx: CanvasRenderingContext2D, world: World, sim: SimState,
 }
 
 /** Minimap (top-down, north up) and a compass strip with arrows to important places. */
-export function Navigator({ world, simRef }: { world: World; simRef: RefObject<SimState | null> }) {
+interface NavigatorProps {
+  world: World;
+  simRef: RefObject<SimState | null>;
+  /** Camps already freed: pale, with a tick. */
+  freed: readonly number[];
+}
+
+export function Navigator({ world, simRef, freed }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
 
@@ -222,15 +248,15 @@ export function Navigator({ world, simRef }: { world: World; simRef: RefObject<S
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      if (map) drawMap(map, world, sim, terrain, t);
-      if (compass) drawCompass(compass, world, sim, t);
+      if (map) drawMap(map, world, sim, terrain, t, freed);
+      if (compass) drawCompass(compass, world, sim, t, freed);
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef]);
+  }, [world, simRef, freed]);
 
   const { t } = useText();
   return (

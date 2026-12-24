@@ -123,6 +123,21 @@ export const EN_TEXT = {
   'build.locked': 'Opens when the farm has {stars} ⭐',
   'build.noMoney': 'Not enough: you need {cost}',
   'build.build': '{@E} — build {item:emoji} {item} ({cost})',
+  'ui.habitat': 'lives in {biomes:list}, from {dist} m from home',
+  'ui.habitat.near': 'lives in {biomes:list}, right next to home',
+  'ui.farm.missing': 'Not on the farm yet:',
+  'goal.next': '🎯 {goal}',
+  'guide.pen': 'Build a pen on the farm 🏡 — press {@B} there',
+  'guide.catch': 'Catch a dinosaur 🦕: darts {@FIRE}, then {@E}',
+  'guide.dinos': 'Catch {n} more {n#dinosaur|dinosaurs} for the farm',
+  'guide.species': 'Find a new kind: {species:emoji} {species} — {where}',
+  'guide.buildings': 'Build {n} more {n#building|buildings} on the farm',
+  'guide.happy': 'Make the dinosaurs happier: food, water, toys and friends',
+  'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
+  'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
+  'guide.visitors': 'Wait for visitors 🎟️: {n} more to come',
+  'guide.dark': 'Five stars! Free the Dark Town 🏯 of the poachers',
+  'guide.done': 'Find every dinosaur and colour for the Dinopedia 📖',
   'problem.outside': 'You can only build on the farm 🏡',
   'problem.blocked': 'Another building is in the way',
   'problem.gate': 'Do not block the gate of a pen',
@@ -259,6 +274,7 @@ export const EN_TEXT = {
   'ui.km': '{n}km',
   'ui.m': '{n}m',
   'ui.shop.buy': 'Buy for 🪙{price}',
+  'ui.shop.short': 'short of 🪙{n} — earn some at Work 🧩',
   'ui.quests.hint': 'People in town need help. Do a quest and get a reward!',
   'ui.quests.progress': '{have} of {need}',
   'ui.quests.reward': 'Reward: {reward}',
@@ -377,6 +393,27 @@ export const en: Dict = {
       ins: 'spinosaurus',
       about: 'a sail on its back, lives by water',
     },
+  },
+  riddle: {
+    trex: 'I am the king of the far pine woods and rocks. My teeth are as long as bananas, but my arms are too short to clap!',
+    longneck:
+      'I am taller than a house and I eat the tops of trees. Look for me on the meadows right next to home.',
+    raptor:
+      'I am quick and clever, and I never walk alone. My family hides in the woods a little way from home.',
+    triceratops:
+      'Three horns on my face and a shield on my neck. I graze on the meadows and in the forest.',
+    ptero: 'I have no feathers, but I fly! I sit on the rocks and dive into lakes for fish.',
+    ankylo:
+      'My back is armour and my tail is a club. Nobody bites me in the forests and pine woods.',
+    spino:
+      'I have a sail on my back and I catch fish with my long jaws. I live by big water, very far from home.',
+  },
+  biome: {
+    meadow: 'meadows',
+    forest: 'forests',
+    pine: 'pine woods',
+    rocky: 'rocks',
+    lake: 'lakes',
   },
   color: { normal: 'ordinary', gold: 'golden', white: 'white', striped: 'striped' },
   item: {
