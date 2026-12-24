@@ -426,7 +426,7 @@ describe('the farm in the 3D world', () => {
     expect(near).toMatchObject({ kind: 'farm', id: pen.id });
     const r = stepSim(world, sim, { ...NO_INPUT, interact: true }, 0.05, rng, undefined, link);
     const use = r.events.find((e) => e.type === 'farmUse');
-    expect(use).toEqual({ type: 'farmUse', id: pen.id });
+    expect(use).toEqual({ type: 'farmUse', id: pen.id, use: 'building' });
     state = gameReducer(state, { type: 'farmUse', id: pen.id });
     expect(state.farm.buildings[0]!.stock).toBe(3);
     const ticks = walkTo(state, { x: plot.x, z: plot.z }, 0, 4.1).events.filter(

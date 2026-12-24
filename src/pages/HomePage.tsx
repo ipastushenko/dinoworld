@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
+import { FarmMenu } from '@/components/FarmMenu';
 import { FieldPuzzle } from '@/components/FieldPuzzle';
 import { Finale } from '@/components/Finale';
 import { Hud } from '@/components/Hud';
@@ -32,6 +33,7 @@ import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
+import type { Vec2 } from '@/game/world3d/geometry';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
@@ -152,7 +154,7 @@ export function HomePage() {
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
-  const overlay = state.field !== null || state.poachers.finale;
+  const overlay = state.field !== null || state.poachers.finale || state.farmMenu !== null;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
@@ -168,6 +170,10 @@ export function HomePage() {
   useEffect(() => {
     fieldOpen.current = state.field !== null || state.poachers.finale;
   }, [state.field, state.poachers.finale]);
+  const menuOpen = useRef(false);
+  useEffect(() => {
+    menuOpen.current = state.farmMenu !== null;
+  }, [state.farmMenu]);
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
@@ -204,11 +210,13 @@ export function HomePage() {
           break;
         case 'back':
           dispatch(
-            fieldOpen.current
-              ? { type: 'closeField' }
-              : puzzleOpen.current
-                ? { type: 'closePuzzle' }
-                : { type: 'leaveCity' },
+            menuOpen.current
+              ? { type: 'farmMenu', menu: null }
+              : fieldOpen.current
+                ? { type: 'closeField' }
+                : puzzleOpen.current
+                  ? { type: 'closePuzzle' }
+                  : { type: 'leaveCity' },
           );
           break;
       }
@@ -219,8 +227,14 @@ export function HomePage() {
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
   const farmRef = useRef<FarmLive | null>(null);
+  const dinoPos = useRef(new Map<number, Vec2>());
   useEffect(() => {
-    farmRef.current = { state, link: farmLink(state, plot), build: inForest ? build : null };
+    farmRef.current = {
+      state,
+      link: farmLink(state, plot),
+      build: inForest ? build : null,
+      dinoPos: dinoPos.current,
+    };
   }, [state, plot, build, inForest]);
   const onBuildPress = useCallback(
     (hero: { x: number; z: number; angle: number }) => {
@@ -374,6 +388,9 @@ export function HomePage() {
             dispatch({ type: 'closeField' });
           }}
         />
+      )}
+      {inForest && state.farmMenu && !state.field && (
+        <FarmMenu menu={state.farmMenu} state={state} dispatch={dispatch} />
       )}
       {state.poachers.finale && !state.field && (
         <Finale

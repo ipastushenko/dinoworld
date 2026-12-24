@@ -125,6 +125,9 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the three-part Dark Town start at its gate.
     if (isObject(data.game) && isObject(data.game.poachers) && !('dark' in data.game.poachers))
       data.game = { ...data.game, poachers: { ...data.game.poachers, dark: 'gate' } };
+    // Saves from before the farm board have no menu open.
+    if (isObject(data.game) && !('farmMenu' in data.game))
+      data.game = { ...data.game, farmMenu: null };
     const { game, sim } = data;
     if (!isObject(game) || !isObject(sim) || !isObject(sim.hero)) return null;
     if (typeof game.worldSeed !== 'number' || typeof sim.time !== 'number') return null;

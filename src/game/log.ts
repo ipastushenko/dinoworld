@@ -92,6 +92,14 @@ function detailsFor(
       };
     case 'farmUse':
       return { kind: prev.farm.buildings.find((b) => b.id === action.id)?.kind };
+    case 'farmMenu':
+      return { menu: action.menu?.kind ?? 'closed' };
+    case 'moveDino':
+      return {
+        species: prev.dinos.find((d) => d.id === action.id)?.species,
+        pen: action.pen,
+        moved: next.dinos.find((d) => d.id === action.id)?.pen === action.pen,
+      };
     case 'farmTick': {
       const details: Record<string, unknown> = { seconds: action.seconds };
       if (next.farm.stars > prev.farm.stars) details.stars = next.farm.stars;

@@ -20,7 +20,6 @@ import {
 } from 'three';
 
 import { previewBuild } from '@/game/farm/buildMode';
-import { NO_FARM } from '@/game/farm/farm';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
@@ -56,7 +55,7 @@ import type { Msg } from '@/i18n/msg';
 
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
-import type { FarmLive, FarmSceneData } from './farmLive';
+import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
 import { frameState } from './frameState';
@@ -249,7 +248,7 @@ function GameLoop({
         if (input.interact) onBuildPress(sim.hero);
         input = { ...input, ...ONE_SHOTS_OFF };
       }
-      const farm = live?.link ?? NO_FARM;
+      const farm = liveLink(live);
       // Slow computers get several small steps per frame, so the game keeps its speed
       // and nobody walks through a thin wall.
       const events: SimEvent[] = [];
@@ -374,9 +373,7 @@ function GameLoop({
       ? previewBuild(live.state, world.landmarks.farm, live.build, hero)
       : null;
     const build = preview ? { ok: preview.ok, text: preview.text } : null;
-    const prompt = build
-      ? null
-      : interactionLabel(nearestInteraction(world, sim, live?.link ?? NO_FARM));
+    const prompt = build ? null : interactionLabel(nearestInteraction(world, sim, liveLink(live)));
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;

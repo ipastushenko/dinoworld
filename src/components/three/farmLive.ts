@@ -1,13 +1,22 @@
 import type { BuildMode } from '@/game/farm/buildMode';
-import type { FarmLink } from '@/game/farm/farm';
+import { farmDinoSpots, NO_FARM, type FarmLink } from '@/game/farm/farm';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { Dino, GameState } from '@/game/types';
+import type { Vec2 } from '@/game/world3d/geometry';
 
 /** The farm as the 3D loop sees it every frame (kept in a ref by the page). */
 export interface FarmLive {
   state: GameState;
   link: FarmLink;
   build: BuildMode | null;
+  /** Where each farm dinosaur strolls right now (the 3D farm writes it every frame). */
+  dinoPos: Map<number, Vec2>;
+}
+
+/** The farm's things to use with E, and the strolling dinosaurs too. */
+export function liveLink(live: FarmLive | null): FarmLink {
+  if (!live) return NO_FARM;
+  return { ...live.link, spots: [...live.link.spots, ...farmDinoSpots(live.state, live.dinoPos)] };
 }
 
 export type FarmDinoInfo = Pick<Dino, 'id' | 'species' | 'color' | 'pen' | 'hybrid'> & {

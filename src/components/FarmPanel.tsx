@@ -1,15 +1,22 @@
 import { BABIES_PER_PEN, isPen, ITEM, PEN_CAPACITY, penFor } from '@/game/farm/catalog';
 import {
+  alertEmoji,
   babyRoom,
   farmStats,
   happiness,
   homeText,
   MAX_STARS,
   moodEmoji,
+  moveTargets,
   nextStarGoals,
+  penAlerts,
+  penNumber,
   STAR_GOALS,
+  type PenAlert,
 } from '@/game/farm/farm';
 import { BREED_SECONDS, rolesOf, WORK_HAPPY } from '@/game/farm/jobs';
+import type { FarmBuilding } from '@/game/farm/layout';
+import type { GameAction } from '@/game/game';
 import { habitatText, missingSpecies } from '@/game/guide';
 import { hybridOf } from '@/game/lab';
 import { isAdult } from '@/game/nest';
@@ -38,7 +45,57 @@ function homelessText(dino: Dino, state: GameState): Msg {
   return msg('ui.farm.homeless', { home: homeText(dino, state.farm) });
 }
 
-function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
+/** Buttons that move a dinosaur to another pen of its kind with a free place. */
+export function MoveButtons({
+  dino,
+  state,
+  dispatch,
+}: {
+  dino: Dino;
+  state: GameState;
+  dispatch: (action: GameAction) => void;
+}) {
+  const { t } = useText();
+  const targets = moveTargets(state, dino);
+  if (targets.length === 0) return null;
+  return (
+    <span className="move-dino">
+      {targets.map((pen) => {
+        const living = state.dinos.filter((d) => d.pen === pen.id);
+        return (
+          <button
+            key={pen.id}
+            type="button"
+            className="move-to"
+            data-pen={pen.id}
+            onClick={() => {
+              dispatch({ type: 'moveDino', id: dino.id, pen: pen.id });
+            }}
+          >
+            🔁{' '}
+            {t('ui.dino.penTo', {
+              item: pen.kind,
+              n: penNumber(state.farm.buildings, pen),
+              living: living.length,
+              cap: PEN_CAPACITY,
+              who: living.map((d) => SPECIES[d.species].emoji).join(''),
+            })}
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+export function DinoLine({
+  dino,
+  state,
+  dispatch,
+}: {
+  dino: Dino;
+  state: GameState;
+  dispatch?: (action: GameAction) => void;
+}) {
   const { t, rt, dict } = useText();
   const info = SPECIES[dino.species];
   const h = happiness(dino, state.farm, state.dinos);
@@ -88,20 +145,67 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
             {t('ui.farm.job', { job, status: jobStatus(dino, h.score) })}
           </small>
         ))}
+        {dispatch && housed && <MoveButtons dino={dino} state={state} dispatch={dispatch} />}
       </span>
     </li>
   );
 }
 
-export function FarmPanel({ state }: { state: GameState }) {
+const ALERT_KEY = {
+  food: 'ui.alert.food',
+  water: 'ui.alert.water',
+  sad: 'ui.alert.sad',
+  room: 'ui.alert.room',
+} as const satisfies Record<PenAlert, TextKey>;
+
+/** Everything on the farm that needs the child now, pen by pen. */
+function HelpList({ state, pens }: { state: GameState; pens: FarmBuilding[] }) {
+  const { t } = useText();
+  const homeless = state.dinos.filter((d) => d.pen === null).length;
+  const lines = pens.flatMap((pen) =>
+    penAlerts(state, pen).map((alert) => ({
+      key: `${pen.id}-${alert}`,
+      text: t(ALERT_KEY[alert], {
+        item: pen.kind,
+        n: penNumber(state.farm.buildings, pen),
+        food: alertEmoji('food', pen),
+      }),
+    })),
+  );
+  if (homeless > 0) {
+    lines.push({ key: 'homeless', text: t('ui.alert.homeless', { n: homeless }) });
+  }
+  if (pens.length === 0) return null;
+  return lines.length === 0 ? (
+    <p className="farm-help ok">{t('ui.farm.allGood')}</p>
+  ) : (
+    <div className="farm-help">
+      <h3>{t('ui.farm.help')}</h3>
+      <ul>
+        {lines.map((l) => (
+          <li key={l.key}>{l.text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function FarmPanel({
+  state,
+  dispatch,
+}: {
+  state: GameState;
+  dispatch: (action: GameAction) => void;
+}) {
   const { t, rt, dict } = useText();
   const stats = farmStats(state);
   const { stars } = state.farm;
   const goals = nextStarGoals(stats, stars, state.poachers.won);
   const goalSpecies = STAR_GOALS.find((g) => g.stars === stars + 1)?.need.species;
-  // Many pens: each one folds into its title line (open it to see who lives there).
-  const fold = state.farm.buildings.filter((b) => isPen(b.kind)).length > 3;
+  // Many pens: the ones where all is well fold into their title line (open them to see who
+  // lives there); the ones that need help stay open.
   const pens = state.farm.buildings.filter((b) => isPen(b.kind));
+  const fold = pens.length > 3;
   const waiting = state.dinos.filter((d) => d.pen === null);
   const kassa = state.farm.buildings.find((b) => b.kind === 'kassa');
   return (
@@ -156,6 +260,7 @@ export function FarmPanel({ state }: { state: GameState }) {
           {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
         </p>
       )}
+      <HelpList state={state} pens={pens} />
       {pens.length === 0 && (
         <p className="empty">
           <KeyText text={rt('ui.farm.empty')} />
@@ -163,11 +268,17 @@ export function FarmPanel({ state }: { state: GameState }) {
       )}
       {pens.map((pen) => {
         const living = state.dinos.filter((d) => d.pen === pen.id);
+        const alerts = penAlerts(state, pen);
         return (
-          <details key={pen.id} className="pen-card" open={!fold}>
+          <details
+            key={pen.id}
+            className={`pen-card ${alerts.length > 0 ? 'alert' : ''}`}
+            open={!fold || alerts.length > 0}
+          >
             <summary>
               {t('ui.farm.pen', {
                 item: pen.kind,
+                no: penNumber(state.farm.buildings, pen),
                 n: living.length,
                 cap: PEN_CAPACITY,
                 food: pen.kind === 'penPlants' ? '🥕' : pen.kind === 'penPool' ? '🐟' : '🍖',
@@ -180,13 +291,19 @@ export function FarmPanel({ state }: { state: GameState }) {
                     : t('ui.farm.eggNoRoom')
                 }`}
               {fold && ` · ${living.map((d) => SPECIES[d.species].emoji).join('')}`}
+              {alerts.length > 0 && (
+                <span className="pen-alerts">
+                  {' '}
+                  {alerts.map((a) => alertEmoji(a, pen)).join(' ')}
+                </span>
+              )}
             </summary>
             {living.length === 0 ? (
               <p className="empty">{t('ui.farm.penEmpty')}</p>
             ) : (
               <ul>
                 {living.map((d) => (
-                  <DinoLine key={d.id} dino={d} state={state} />
+                  <DinoLine key={d.id} dino={d} state={state} dispatch={dispatch} />
                 ))}
               </ul>
             )}

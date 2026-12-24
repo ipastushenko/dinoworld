@@ -430,3 +430,14 @@ export function movedTogether(
   const ids = new Set(moved.map((b) => b.id));
   return { moved, rest: buildings.filter((b) => !ids.has(b.id)) };
 }
+
+/** The farm board: just outside the farm, beside the entrance sign. */
+export function boardPoint(plot: FarmPlot): Vec2 {
+  const { entrance } = plot;
+  const out = { x: Math.sign(entrance.x - plot.x), z: Math.sign(entrance.z - plot.z) };
+  const alongX = out.x === 0;
+  return {
+    x: entrance.x + out.x * 1.5 + (alongX ? 5 : 0),
+    z: entrance.z + out.z * 1.5 + (alongX ? 0 : 5),
+  };
+}

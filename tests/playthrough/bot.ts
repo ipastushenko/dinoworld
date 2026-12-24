@@ -138,6 +138,8 @@ export class Bot {
   private campPause = 0;
   private spotCache = new Map<string, DinoSpot[]>();
   private buildPause = 0;
+  /** Times the farm board (or a dinosaur's card) was opened by walking up to it. */
+  boardReads = 0;
   private given = new Map<string, number>();
   readonly report: Report;
   /** Saves at the big moments (stars, camps). */
@@ -358,6 +360,11 @@ export class Bot {
     this.sim = result.sim;
     this.forest += DT;
     for (const e of result.events) this.dispatch(actionFor(e));
+    // E next to the farm board opens it; a child reads it and closes it again.
+    if (this.state.farmMenu) {
+      this.boardReads++;
+      this.dispatch({ type: 'farmMenu', menu: null });
+    }
   }
 
   /** Walking towards a point along a found path; a sidestep when stuck all the same. */
@@ -423,7 +430,7 @@ export class Bot {
     const pool = loose.length > 0 ? loose : this.state.farm.buildings.filter((b) => isPen(b.kind));
     const near = pool
       .map((b) => {
-        const spot = link.spots.find((f) => f.id === b.id);
+        const spot = link.spots.find((f) => f.use === 'building' && f.id === b.id);
         const a = spot?.area;
         const c = a
           ? {
@@ -996,7 +1003,9 @@ export class Bot {
   /** Walk past every farm building: fill the feeders, pick the garden, empty the booth. */
   private farmRound(): Task {
     this.lastFarm = this.played;
-    const spots = farmLink(this.state, this.world.landmarks.farm).spots;
+    const spots = farmLink(this.state, this.world.landmarks.farm).spots.filter(
+      (f) => f.use === 'building',
+    );
     let i = 0;
     const hero = () => this.sim.hero;
     return this.newTask('farm round', {

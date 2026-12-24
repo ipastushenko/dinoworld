@@ -11,9 +11,15 @@ import {
   turn,
 } from '@/game/farm/buildMode';
 import { FARM_GROUPS, FARM_ITEMS, groupOf, itemsIn } from '@/game/farm/catalog';
+import { farmDinoSpots, farmLink, moveTargets, penAlerts } from '@/game/farm/farm';
 import { cellsOf, isInside, movedTogether, type FarmBuilding, type Rot } from '@/game/farm/layout';
 import { farmPlot, gameReducer } from '@/game/game';
-import type { GameState } from '@/game/types';
+import { encodeSave, decodeSave } from '@/game/save';
+import { actionFor } from '@/game/simActions';
+import { MEALS_TO_GROW } from '@/game/species';
+import type { Dino, GameState, Species } from '@/game/types';
+import { createSim } from '@/game/world3d/sim';
+import { createWorld } from '@/game/world3d/world';
 
 import { openForest } from './helpers';
 import { ru } from './text';
@@ -147,5 +153,158 @@ describe('moving buildings', () => {
     expect(put.carry?.id).toBe(garden.id);
     expect(put.spot?.kind).toBe('garden');
     expect(put.ok).toBe(true);
+  });
+});
+
+/** A farm with every star already (so no star message hides the one under test). */
+const starred = () => {
+  const state = rich();
+  return { ...state, farm: { ...state.farm, stars: 6 } };
+};
+
+const dino = (id: number, species: Species, extra: Partial<Dino> = {}): Dino => ({
+  id,
+  species,
+  meals: MEALS_TO_GROW,
+  color: 'normal',
+  pen: null,
+  fullness: 1,
+  work: 0,
+  made: 0,
+  ...extra,
+});
+
+/** Two plant-eaters' pens: a triceratops and a stegosaurus in the first, none in the second. */
+function twoPens(): GameState {
+  let state = built(starred(), 'penPlants', 1, 1);
+  state = built(state, 'penPlants', 12, 1);
+  const [a, b] = state.farm.buildings;
+  return {
+    ...state,
+    dinos: [
+      dino(100, 'triceratops', { pen: a!.id }),
+      dino(101, 'stegosaurus', { pen: a!.id }),
+      dino(102, 'triceratops', { pen: b!.id }),
+    ],
+  };
+}
+
+describe('moving dinosaurs', () => {
+  it('a dinosaur moves to another pen of its kind and stays there', () => {
+    let state = twoPens();
+    const [, b] = state.farm.buildings;
+    state = gameReducer(state, { type: 'moveDino', id: 100, pen: b!.id });
+    expect(state.dinos.find((d) => d.id === 100)?.pen).toBe(b!.id);
+    expect(ru(state.message)).toContain('№2');
+    // The farm keeps it there on the next tick.
+    state = gameReducer(state, { type: 'farmTick', seconds: 2 });
+    expect(state.dinos.find((d) => d.id === 100)?.pen).toBe(b!.id);
+  });
+
+  it('only to a pen of its own kind, with a free place, and babies leave a place free', () => {
+    let state = twoPens();
+    state = built(state, 'penMeat', 1, 12);
+    const [a, b, meat] = state.farm.buildings;
+    const tri = state.dinos.find((d) => d.id === 100)!;
+    expect(moveTargets(state, tri).map((p) => p.id)).toEqual([b!.id]);
+    const wrong = gameReducer(state, { type: 'moveDino', id: 100, pen: meat!.id });
+    expect(wrong.dinos.find((d) => d.id === 100)?.pen).toBe(a!.id);
+    expect(ru(wrong.message)).toContain('нет места');
+    // A full pen takes nobody.
+    const full = {
+      ...state,
+      dinos: [
+        ...state.dinos,
+        dino(103, 'iguanodon', { pen: b!.id }),
+        dino(104, 'iguanodon', { pen: b!.id }),
+      ],
+    };
+    expect(moveTargets(full, tri)).toEqual([]);
+    // Two babies already: a third baby may not come in, a grown-up may.
+    const babies = {
+      ...state,
+      dinos: [
+        ...state.dinos.filter((d) => d.id !== 102),
+        dino(105, 'iguanodon', { pen: b!.id, meals: 0 }),
+        dino(106, 'iguanodon', { pen: b!.id, meals: 0 }),
+        dino(107, 'triceratops', { pen: a!.id, meals: 0 }),
+      ],
+    };
+    expect(
+      moveTargets(
+        babies,
+        babies.dinos.find((d) => d.id === 107)!,
+      ),
+    ).toEqual([]);
+    expect(moveTargets(babies, tri).map((p) => p.id)).toEqual([b!.id]);
+  });
+});
+
+describe('the farm board and dinosaur cards', () => {
+  it('the board stands outside the farm and opens with E; a dinosaur opens its card', () => {
+    const state = twoPens();
+    const board = farmLink(state, plot).spots.find((f) => f.use === 'board')!;
+    const p = { x: board.area.minX, z: board.area.minZ };
+    const r = plot.rect;
+    expect(p.x < r.minX || p.x > r.maxX || p.z < r.minZ || p.z > r.maxZ).toBe(true);
+    const open = gameReducer(state, actionFor({ type: 'farmUse', id: 0, use: 'board' }));
+    expect(open.farmMenu).toEqual({ kind: 'board' });
+    const spots = farmDinoSpots(state, new Map([[100, { x: 1, z: 2 }]]));
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toMatchObject({ id: 100, use: 'dino' });
+    const card = gameReducer(state, actionFor({ type: 'farmUse', id: 100, use: 'dino' }));
+    expect(card.farmMenu).toEqual({ kind: 'dino', id: 100 });
+    expect(gameReducer(card, { type: 'farmMenu', menu: null }).farmMenu).toBeNull();
+    // Only farm dinosaurs have a card.
+    const stranger = gameReducer(state, { type: 'farmMenu', menu: { kind: 'dino', id: 999 } });
+    expect(stranger.farmMenu).toBeNull();
+  });
+
+  it('rides the dinosaur of the card', () => {
+    let state = built(starred(), 'penMeat', 1, 1);
+    const pen = state.farm.buildings[0]!;
+    state = {
+      ...state,
+      dinos: [dino(200, 'raptor', { pen: pen.id }), dino(201, 'raptor', { pen: pen.id })],
+    };
+    state = gameReducer(state, { type: 'ride', id: 201 });
+    expect(state.riding).toBe(201);
+    state = gameReducer(state, { type: 'ride', id: 200 });
+    expect(state.riding).toBe(200);
+    state = gameReducer(state, { type: 'ride', id: 200 });
+    expect(state.riding).toBeNull();
+  });
+
+  it('an old save gets a closed farm menu', () => {
+    const game = twoPens();
+    const old: Partial<GameState> = { ...game };
+    delete old.farmMenu;
+    const text = encodeSave(old as GameState, createSim(createWorld(SEED)), 0);
+    expect(decodeSave(text)?.game.farmMenu).toBeNull();
+  });
+});
+
+describe('pen alerts', () => {
+  it('an empty feeder, no water and no room for a baby show over a pen', () => {
+    const state = twoPens();
+    const [a, b] = state.farm.buildings;
+    expect(penAlerts(state, a!)).toEqual(expect.arrayContaining(['food', 'water']));
+    const fed = { ...a!, stock: 8 };
+    const watered = built(
+      { ...state, farm: { ...state.farm, buildings: [fed, b!] } },
+      'trough',
+      2,
+      2,
+    );
+    expect(penAlerts(watered, fed)).not.toContain('food');
+    expect(penAlerts(watered, fed)).not.toContain('water');
+    // An egg is coming, but the pen is full.
+    const full = {
+      ...watered,
+      dinos: [...watered.dinos, dino(110, 'iguanodon', { pen: fed.id })],
+    };
+    expect(penAlerts(full, { ...fed, timer: 5 })).toContain('room');
+    // A pen with nobody in it needs nothing.
+    expect(penAlerts({ ...state, dinos: [] }, a!)).toEqual([]);
   });
 });

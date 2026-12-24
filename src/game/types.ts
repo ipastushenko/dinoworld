@@ -132,6 +132,9 @@ export interface Upgrades {
 /** Species and colours the player has had: caught, hatched or bred. */
 export type Dinopedia = Partial<Record<Species, DinoColor[]>>;
 
+/** E at the farm board, or at a dinosaur strolling in its pen. */
+export type FarmMenu = { kind: 'board' } | { kind: 'dino'; id: number };
+
 export interface GameState {
   seed: number;
   /** Seed of the 3D world; never changes during a game. */
@@ -164,6 +167,8 @@ export interface GameState {
   poachers: Poachers;
   /** A lock or a power puzzle out in the world (the forest waits while it is open). */
   field: FieldPuzzle | null;
+  /** The farm board or a farm dinosaur's card, open in the forest (the forest waits). */
+  farmMenu: FarmMenu | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;

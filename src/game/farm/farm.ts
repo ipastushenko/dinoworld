@@ -27,6 +27,7 @@ import {
 import {
   cellGap,
   gatePoint,
+  boardPoint,
   isInside,
   movedTogether,
   placementProblem,
@@ -684,12 +685,19 @@ export function speciesOnFarm(dinos: readonly Dino[]): Species[] {
   return [...new Set(dinos.filter((d) => d.pen !== null).map((d) => d.species))];
 }
 
+/** What E does at a farm spot: use a building, read the farm board, or meet a dinosaur. */
+export type FarmUse = 'building' | 'board' | 'dino';
+
 /** Something on the farm the hero can use with E. */
 export interface FarmSpot {
+  /** A building's id, a dinosaur's id, or 0 for the board. */
   id: number;
+  use: FarmUse;
   /** The hero must be this close to the rectangle (a point for a gate). */
   area: Rect;
   label: Msg;
+  /** Metres added to the distance: a strolling dinosaur yields to a feeder next to it. */
+  bias?: number;
 }
 
 /** What the walking simulation needs to know about the farm: walls and things to use. */
@@ -728,9 +736,92 @@ export function farmLink(state: GameState, plot: FarmPlot): FarmLink {
     if (label === null) continue;
     spots.push({
       id: b.id,
+      use: 'building',
       area: isPen(b.kind) ? pointArea(gatePoint(plot, b)) : worldRect(plot, b),
       label,
     });
   }
+  spots.push({
+    id: 0,
+    use: 'board',
+    area: pointArea(boardPoint(plot)),
+    label: msg('prompt.board'),
+  });
   return { rects, spots };
+}
+
+/** The dinosaurs strolling in their pens, as things to walk up to (E opens their card). */
+export function farmDinoSpots(state: GameState, where: ReadonlyMap<number, Vec2>): FarmSpot[] {
+  const spots: FarmSpot[] = [];
+  for (const d of state.dinos) {
+    const p = where.get(d.id);
+    if (!p || d.pen === null || d.id === state.riding) continue;
+    spots.push({
+      id: d.id,
+      use: 'dino',
+      area: pointArea(p),
+      label: msg('prompt.dino', { species: d.species }),
+      bias: 0.6,
+    });
+  }
+  return spots;
+}
+
+/** Pens of one kind are numbered in the order they were built: "plant-eaters' pen No. 2". */
+export function penNumber(buildings: readonly FarmBuilding[], pen: FarmBuilding): number {
+  return buildings.filter((b) => b.kind === pen.kind && b.id <= pen.id).length;
+}
+
+/** The pens a dinosaur could move to: its kind of pen, not its own, with a place for it. */
+export function moveTargets(state: Pick<GameState, 'farm' | 'dinos'>, dino: Dino): FarmBuilding[] {
+  const kind = penFor(dino.species);
+  return state.farm.buildings.filter(
+    (b) =>
+      b.kind === kind &&
+      b.id !== dino.pen &&
+      (isAdult(dino)
+        ? state.dinos.filter((d) => d.pen === b.id).length < PEN_CAPACITY
+        : babyRoom(state.dinos, b.id)),
+  );
+}
+
+/** The child moves a dinosaur to another pen (to be with friends, or to make room). */
+export function moveDino(state: GameState, id: number, penId: number): GameState {
+  const dino = state.dinos.find((d) => d.id === id);
+  const pen = dino ? moveTargets(state, dino).find((b) => b.id === penId) : undefined;
+  if (!dino || !pen) return { ...state, message: msg('msg.dino.noMove') };
+  const dinos = state.dinos.map((d) => (d.id === id ? { ...d, pen: pen.id } : d));
+  return refreshFarm({
+    ...state,
+    dinos,
+    message: msg('msg.dino.moved', {
+      species: dino.species,
+      item: pen.kind,
+      n: penNumber(state.farm.buildings, pen),
+    }),
+  });
+}
+
+export type PenAlert = 'food' | 'water' | 'sad' | 'room';
+
+/** What is wrong in a pen, for the signs over it and the "needs help" list. */
+export function penAlerts(state: Pick<GameState, 'farm' | 'dinos' | 'riding'>, pen: FarmBuilding) {
+  const alerts: PenAlert[] = [];
+  const living = state.dinos.filter((d) => d.pen === pen.id && d.id !== state.riding);
+  if (living.length === 0) return alerts;
+  const moods = living.map((d) => happiness(d, state.farm, state.dinos));
+  if (pen.stock < 2) alerts.push('food');
+  if (moods.some((h) => !h.water)) alerts.push('water');
+  if (moods.some((h) => !h.fed || h.score < SAD_BELOW)) alerts.push('sad');
+  if (pen.timer > 0 && !babyRoom(state.dinos, pen.id)) alerts.push('room');
+  return alerts;
+}
+
+/** Below this a dinosaur counts as sad (it does not work either). */
+export const SAD_BELOW = 35;
+
+/** The emoji of an alert over a pen (food: what this pen eats). */
+export function alertEmoji(alert: PenAlert, pen: Pick<FarmBuilding, 'kind'>): string {
+  if (alert === 'food') return pen.kind === 'penPool' ? '🐟' : pen.kind === 'penMeat' ? '🍖' : '🥕';
+  return { water: '💧', sad: '😢', room: '🏠' }[alert];
 }

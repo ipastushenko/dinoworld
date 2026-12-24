@@ -6,6 +6,7 @@ import {
   demolish,
   relocate,
   homeText,
+  moveDino,
   refreshFarm,
   tickFarm,
   operateBuilding,
@@ -35,7 +36,7 @@ import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
 import { MEALS_TO_GROW } from '@/game/species';
-import type { CityTab, DinoColor, GameState, Species } from '@/game/types';
+import type { CityTab, Dino, DinoColor, FarmMenu, GameState, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, type FarmPlot } from '@/game/world3d/landmarks';
@@ -72,7 +73,9 @@ export type GameAction =
   | { type: 'labCross'; body: Species; parts: Species; name: string }
   | { type: 'closePuzzle' }
   | { type: 'claimQuest'; id: number }
-  | { type: 'ride' }
+  | { type: 'ride'; id?: number }
+  | { type: 'farmMenu'; menu: FarmMenu | null }
+  | { type: 'moveDino'; id: number; pen: number }
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'fieldMove'; index: number }
@@ -125,6 +128,7 @@ export function newGame(seed: number): GameState {
     lab: createLab(),
     poachers: createPoachers(seed),
     field: null,
+    farmMenu: null,
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -221,14 +225,23 @@ export function mountOf(state: Pick<GameState, 'riding' | 'dinos'>): Mount | nul
   return d?.species === 'raptor' || d?.species === 'longneck' ? d.species : null;
 }
 
-/** R: climb on a grown-up raptor or longneck from the farm, or climb down. */
-function ride(state: GameState): GameState {
-  if (state.riding !== null) {
+/** A farm dinosaur the hero could climb on. */
+export const canRide = (d: Dino) => MOUNTS.includes(d.species) && d.pen !== null && isAdult(d);
+
+/**
+ * R: climb on a grown-up raptor or longneck from the farm, or climb down. With an id (the
+ * dinosaur's card): climb on that one.
+ */
+function ride(state: GameState, id?: number): GameState {
+  if (state.riding !== null && (id === undefined || id === state.riding)) {
     return { ...state, riding: null, message: msg('msg.ride.off') };
   }
-  const mount = MOUNTS.map((s) =>
-    state.dinos.find((d) => d.species === s && d.pen !== null && isAdult(d)),
-  ).find((d) => d !== undefined);
+  const mount =
+    id === undefined
+      ? MOUNTS.map((s) => state.dinos.find((d) => d.species === s && canRide(d))).find(
+          (d) => d !== undefined,
+        )
+      : state.dinos.find((d) => d.id === id && canRide(d));
   if (!mount) {
     return {
       ...state,
@@ -242,6 +255,14 @@ function ride(state: GameState): GameState {
       species: mount.species,
     }),
   };
+}
+
+/** Opens the farm board or a dinosaur's card (only for a dinosaur that lives on the farm). */
+function openFarmMenu(state: GameState, menu: FarmMenu | null): GameState {
+  if (menu?.kind === 'dino' && !state.dinos.some((d) => d.id === menu.id && d.pen !== null)) {
+    return state;
+  }
+  return { ...state, farmMenu: menu };
 }
 
 const sameMsg = (a: Msg | null, b: Msg | null) => JSON.stringify(a) === JSON.stringify(b);
@@ -407,7 +428,11 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'claimQuest':
       return inCity ? withRng(state, (rng) => claimQuest(state, action.id, rng)) : state;
     case 'ride':
-      return inForest ? ride(state) : state;
+      return inForest ? ride(state, action.id) : state;
+    case 'farmMenu':
+      return inForest ? openFarmMenu(state, action.menu) : state;
+    case 'moveDino':
+      return moveDino(state, action.id, action.pen);
     case 'campVisit':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => visitCamp(state, action.camp, action.guards, rng));

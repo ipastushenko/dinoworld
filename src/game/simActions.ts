@@ -53,6 +53,8 @@ export function actionFor(event: SimEvent): GameAction {
     case 'caught':
       return { type: 'caught', species: event.species, color: event.color, baby: event.baby };
     case 'farmUse':
+      if (event.use === 'board') return { type: 'farmMenu', menu: { kind: 'board' } };
+      if (event.use === 'dino') return { type: 'farmMenu', menu: { kind: 'dino', id: event.id } };
       return { type: 'farmUse', id: event.id };
     case 'farmTick':
       return { type: 'farmTick', seconds: event.seconds };
