@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_STARS } from '@/game/farm/farm';
+import { DARK_STARS } from '@/game/farm/farm';
 import type { FarmBuilding } from '@/game/farm/layout';
 import { habitatText, missingSpecies, nextGoal } from '@/game/guide';
 import { ALL_SPECIES } from '@/game/species';
@@ -47,10 +47,17 @@ describe('the next goal', () => {
   });
 
   it('points to the Dark Town at five stars, and to the Dinopedia after the win', () => {
-    const five = { ...openForest(), farm: { ...openForest().farm, stars: MAX_STARS } };
+    const five = { ...openForest(), farm: { ...openForest().farm, stars: DARK_STARS } };
     expect(nextGoal(five).key).toBe('guide.dark');
+    const yard = { ...five, poachers: { ...five.poachers, dark: 'yard' as const } };
+    expect(nextGoal(yard).key).toBe('guide.dark.yard');
+    const tower = { ...five, poachers: { ...five.poachers, dark: 'tower' as const } };
+    expect(nextGoal(tower).key).toBe('guide.dark.tower');
+    // After the win the sixth star is the goal; with it, the Dinopedia.
     const won = { ...five, poachers: { ...five.poachers, won: true } };
-    expect(nextGoal(won).key).toBe('guide.done');
+    expect(nextGoal(won).key).not.toMatch(/^guide\.dark/);
+    const six = { ...won, farm: { ...won.farm, stars: 6 } };
+    expect(nextGoal(six).key).toBe('guide.done');
   });
 });
 

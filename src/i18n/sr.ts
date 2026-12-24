@@ -168,7 +168,7 @@ export const sr: Dict = {
       'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (svetleće jaje ili prodavnica)',
     'guide.kassa': 'Napravi blagajnu 🎟️ — doći će posetioci',
     'guide.visitors': 'Čekaj posetioce 🎟️: još {n}',
-    'guide.dark': 'Pet zvezdica! Oslobodi Mračni grad 🏯 od krivolovaca',
+    'guide.dark': 'Pet zvezdica! Idi do Mračnog grada 🏯 i otvori mu kapiju: popravi žice 🔌',
     'guide.done': 'Nađi sve dinosauruse i sve boje za Dinopediju 📖',
     'problem.outside': 'Graditi možeš samo na farmi 🏡',
     'problem.blocked': 'Ovde smeta druga građevina',
@@ -205,7 +205,7 @@ export const sr: Dict = {
     'msg.camp.freed':
       '🎉 Kavez je otvoren! {species:emoji} {n} {n#dinosaurus ide|dinosaurusa idu|dinosaurusa ide} na tvoju farmu. Krivolovci su pobegli! 🏃💨 +🪙{coins}',
     'msg.won':
-      '🏆 Mračni grad je slobodan! Krivolovci su zauvek otišli iz doline. {species:emoji} +🪙{coins}',
+      '🏆 Vođa krivolovaca se uplašio i pobegao iz kule! 🏃💨 Mračni grad je slobodan, a iz kule je izašao legendarni 🐲 Tiranotitan! {species:emoji} idu na tvoju farmu. +🪙{coins}',
     'msg.dark.free': '🏯 U Mračnom gradu je sada mirno: krivolovaca više nema. Bravo, čuvaru!',
     'msg.crate.locked': '🔌 Zlatni sanduk je u sefu, a sef nema struje. Popravi struju!',
     'msg.crate.powered': '💡 Struja je potekla! Sef je otvoren — uzmi zlatni sanduk ({@E}).',
@@ -239,9 +239,40 @@ export const sr: Dict = {
     'ui.field.done': '👍 Gotovo',
     'ui.finale.title': '🏆 Čuvar doline',
     'ui.finale.text':
-      'Oslobodio si sve logore i Mračni grad. Krivolovci su otišli iz doline, a dinosaurusi su bezbedni! Možeš da igraš dalje: popunjavaj Dinopediju i traži retke boje.',
-    'ui.finale.stats': 'Dinosaurusa: {dinos} · Farma: {stars} ⭐ · Oslobođenih logora: {freed}',
+      'Oslobodio si sve logore i Mračni grad. Vođa krivolovaca je pobegao glavom bez obzira, krivolovci su zauvek otišli iz doline, a dinosaurusi su bezbedni! Na farmi je slavlje 🎉',
     'ui.finale.go': 'Igraj dalje 🦕',
+    'msg.star.dream':
+      '🌟 Šesta zvezdica! Tvoja farma je sada «Rezervat snova»! Boljeg rezervata nema u celoj dolini.',
+    'guide.dark.yard':
+      'U dvorištu Mračnog grada spavaju čuvari 🦖: uspavljuj ih redom — od najmanjeg do najvećeg',
+    'guide.dark.tower': 'Dvorište spava! Otvori bravu vođine kule 🗼 kod kapije Mračnog grada',
+    'goal.dark': '🏯 Prvo oslobodi Mračni grad — onda se otvara šesta zvezdica «Rezervat snova»',
+    'msg.dark.gate':
+      '🏯 Kapiju Mračnog grada drži lukava struja. Provedi struju kroz žice i kapija će se otvoriti!',
+    'msg.dark.gateOpen':
+      '🚪 Kapija se otvorila! U dvorištu su vođini čuvari: raptor, dilofosaurus, karnotaurus i T-reks. Savet: uspavljuj ih od najmanjeg do najvećeg — inače će se svi probuditi!',
+    'msg.dark.yard':
+      '🦖 U dvorištu su čuvari budni ({n})! Uspavaj ih strelicama — od najmanjeg do najvećeg.',
+    'msg.dark.wake':
+      '😠 Ups! {species:emoji} se probudio prerano i probudio celo dvorište! Počni ispočetka: od najmanjeg čuvara.',
+    'msg.dark.tower':
+      '🗼 Celo dvorište spava! Pred tobom je vođina kula sa velikom bravom na šifru. Pogodi šifru!',
+    'ui.field.gate': '🚪 Kapija Mračnog grada',
+    'ui.field.tower': '🗼 Brava vođine kule',
+    'ui.finale.legend':
+      '🐲 Vođa je u kuli krio legendarnog {species:acc}! Sada živi na tvojoj farmi. Takvog dinosaurusa nema nigde na svetu.',
+    'ui.finale.next':
+      'Možeš da igraš dalje: osvoji šestu zvezdicu «Rezervat snova» 🌟, sve vrste za Dinopediju, retke boje i nove vrste iz laboratorije 🧪.',
+    'ui.trophy.title': '🏆 Polica trofeja',
+    'ui.trophy.camps': '⛺ Oslobođenih logora: {have} od {need}',
+    'ui.trophy.dark': '🏯 Mračni grad je slobodan',
+    'ui.trophy.legend': '{emoji} Legendarni {species}',
+    'ui.trophy.stars': '⭐ Zvezdica farme: {have} od {need}',
+    'ui.trophy.species': '📖 Vrsta u Dinopediji: {have} od {need}',
+    'ui.trophy.colors': '✨ Pronađenih retkih boja: {n}',
+    'ui.trophy.hybrids': '🧪 Novih vrsta iz laboratorije: {n}',
+    'ui.farm.dreamStar': 'Do 6. zvezdice «Rezervat snova» 🌟:',
+    'ui.pedia.legend': '🐲 Legenda',
     'ui.farm.night':
       '🌙 Noću krivolovci mogu doći po tužnog dinosaurusa. Oteraće ih 🗼 osmatračnica, 🛡️ dinosaurus-čuvar (ankilosaurus, stegosaurus…) ili 🌟 veliki grabljivac — zvezda farme — ili sam uspavaj njihovog grabljivca.',
     'ui.farm.guarded': '✅ Farma je čuvana.',
@@ -337,7 +368,8 @@ export const sr: Dict = {
     'ui.work.volcanoOff': 'vulkan spava',
     'ui.work.cardDown': 'zatvorena kartica',
     'ui.farm.nextStar': 'Do {stars}. zvezdice:',
-    'ui.farm.allStars': '🏆 Farma ima svih pet zvezdica! Ti si pravi čuvar doline.',
+    'ui.farm.allStars':
+      '🏆 Farma ima svih šest zvezdica — to je «Rezervat snova»! Ti si pravi čuvar doline.',
     'ui.farm.visitors': '🎟️ Posetilaca: {n} · u blagajni 🪙{coins} — uzmi kod blagajne ({@E})',
     'ui.farm.buildKassa': '🎟️ Napravi blagajnu — doći će posetioci i plaćaće novčićima!',
     'ui.farm.kassaLocked': '🎟️ Blagajna za posetioce se otvara na {stars} ⭐.',
@@ -601,6 +633,12 @@ export const sr: Dict = {
       ins: 'giganotosaurusom',
       about: 'džinovski lovac, veći čak i od T-reksa',
     },
+    tyrannotitan: {
+      name: 'Tiranotitan',
+      acc: 'tiranotitana',
+      ins: 'tiranotitanom',
+      about: 'legendarni div sa zlatnom krestom; krio ga je vođa krivolovaca',
+    },
   },
   riddle: {
     trex: 'Ja sam kralj dalekih borova i stena. Zubi su mi kao banane, a ruke tako kratke da ne mogu da tapšem!',
@@ -656,6 +694,7 @@ export const sr: Dict = {
     therizino: 'Kandže su mi duge kao mač, ali jedem samo lišće! Redak sam i živim kod vulkana.',
     giganoto:
       'Veći sam čak i od T-reksa! Veoma sam redak i hodam među vulkanima, veoma daleko od kuće.',
+    tyrannotitan: 'Nema me ni u jednoj šumi. Vođa krivolovaca me krije u kuli Mračnog grada!',
   },
   biome: {
     meadow: 'na livadama',

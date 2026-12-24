@@ -42,6 +42,7 @@ interface PoachGame {
     raid: { id: number } | null;
     won: boolean;
     finale: boolean;
+    dark: string;
   };
   field: { puzzle: { board: Board; solved: boolean } } | null;
   message: { key: string } | null;
@@ -128,7 +129,8 @@ async function openLock(page: Page, wrongFirst: boolean, shotName?: string) {
   for (const s of board.lock.code) await keys.nth(s).click();
   await page.waitForFunction(() => {
     const s = (window.__dino?.state as () => PoachGame)();
-    return s.field?.puzzle.solved ?? s.poachers.finale;
+    // Solved, or already closed by itself (a field closes only once it is solved).
+    return s.field ? s.field.puzzle.solved : true;
   });
 }
 
@@ -294,27 +296,83 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
   }
   await shot(page, 'poachers-12-raid-stopped');
 
-  // --- Five stars open the Dark Town: three guards, the last cage, the finale.
+  // --- Five stars open the Dark Town: the gate (wires), the yard (guards from the smallest to
+  // the biggest), the chief's tower (a big lock), the legend and the finale.
   const s2 = await game(page);
-  await give(page, { farm: { ...s2.farm, stars: 5 } });
+  await give(page, { farm: { ...s2.farm, stars: 5 }, darts: 80 });
   const dark = marks.dark.gate;
-  // The gate faces west; the last camp stands in front of it.
+  // The gate faces west; the yard guards stand in front of it.
   const outside = { x: dark.x - 20, z: dark.z };
-  await teleport(page, outside.x, outside.z, facing(outside, { x: dark.x - 9, z: dark.z }), 800);
+  await teleport(page, outside.x, outside.z, facing(outside, dark), 800);
   await waitForChunks(page);
+  // No guards before the gate opens.
+  expect((await poachSim(page)).hunt.wild.filter((d) => d.guard === 3)).toHaveLength(0);
+  await dispatch(page, { type: 'campVisit', camp: 3, guards: 0 });
+  await expect(page.locator('.field-puzzle .wire-cell').first()).toBeVisible();
+  await shot(page, 'poachers-13-dark-gate');
+  const gateWires = (await game(page)).field?.puzzle.board;
+  const gateTurns = gateWires ? wireTurns(gateWires) : null;
+  expect(gateTurns).toBeTruthy();
+  const gateCells = page.locator('.wire-cell');
+  for (const [i, n] of (gateTurns ?? []).entries())
+    for (let k = 0; k < n; k++) await gateCells.nth(i).click();
+  expect((await game(page)).poachers.dark).toBe('yard');
+  expect((await game(page)).message?.key).toBe('msg.dark.gateOpen');
+  await closeSolvedField(page);
+  await focusWorld(page);
   await page.waitForFunction(
     () =>
-      (window.__dino?.sim as () => PoachSim)().hunt.wild.filter((d) => d.guard === 3).length === 3,
+      (window.__dino?.sim as () => PoachSim)().hunt.wild.filter((d) => d.guard === 3).length === 4,
   );
-  // Back on the road in front of the gate (the guards may have pushed the hero aside).
-  await teleport(page, outside.x, outside.z, facing(outside, dark), 500);
-  await shot(page, 'poachers-13-dark-town');
-  // The guards are asleep (shooting them is covered above): the last lock has four symbols.
+  // The four guards in a row, a little apart, so each dart finds the one it is meant for.
+  const yardIds = ['raptor', 'dilopho', 'carno', 'trex'];
+  const yardAt = (i: number) => ({ x: dark.x - 30, z: dark.z - 24 + i * 16 });
+  const placeYard = () =>
+    page.evaluate(
+      ({ ids, spots }) => {
+        const d = window.__dino;
+        ids.forEach((species, i) => {
+          const at = spots[i]!;
+          (d?.placeDino as (spot: unknown, extra: unknown) => void)(
+            { id: `guard/3/${i}`, species, color: 'normal', baby: false, x: at.x, z: at.z },
+            { guard: 3 },
+          );
+        });
+      },
+      { ids: yardIds, spots: yardIds.map((_, i) => yardAt(i)) },
+    );
+  await placeYard();
+  await teleport(page, dark.x - 50, dark.z, facing({ x: dark.x - 50, z: dark.z }, dark), 600);
+  await shot(page, 'poachers-14-dark-yard');
+  // The wrong order: a dart at the T-rex while the smaller guards are awake wakes them all.
+  const shootOnce = async (id: string) => {
+    const s = await poachSim(page);
+    const d = s.hunt.wild.find((w) => w.id === id);
+    if (!d) return;
+    const angle = facing(s.hero, d);
+    await teleport(page, d.x - Math.sin(angle) * 5, d.z - Math.cos(angle) * 5, angle, 300);
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(900);
+  };
+  await shootOnce('guard/3/3');
+  await expect
+    .poll(async () => (await game(page)).message?.key, { timeout: 10_000 })
+    .toBe('msg.dark.wake');
+  await shot(page, 'poachers-15-yard-wake');
+  // The right order: from the smallest to the biggest.
+  await placeYard();
+  for (let i = 0; i < 4; i++) await sleepDino(page, `guard/3/${i}`, 5);
+  const yard = (await poachSim(page)).hunt.wild.filter((d) => d.guard === 3);
+  expect(yard.every((d) => d.mode === 'sleep')).toBe(true);
+  // The whole yard sleeps: the chief's tower has a four-symbol lock.
   await dispatch(page, { type: 'campVisit', camp: 3, guards: 0 });
   await expect(page.locator('.field-puzzle .lock-slot')).toHaveCount(4);
+  expect((await game(page)).poachers.dark).toBe('tower');
+  await shot(page, 'poachers-16-tower');
   await openLock(page, false);
   await expect(page.locator('.finale')).toBeVisible();
-  await shot(page, 'poachers-14-finale');
+  await expect(page.locator('.finale .trophies')).toBeVisible();
+  await shot(page, 'poachers-17-finale');
   const won = await game(page);
   expect(won.poachers.won).toBe(true);
   await page.locator('.finale button').click();
@@ -322,7 +380,8 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
   await expect(page.locator('.field-puzzle')).toHaveCount(0);
   await focusWorld(page);
   await page.waitForTimeout(800);
-  await shot(page, 'poachers-15-after');
+  await shot(page, 'poachers-18-after');
+  expect(won.dinos.some((d) => d.species === 'tyrannotitan')).toBe(true);
 
   expect(errors).toEqual([]);
 });

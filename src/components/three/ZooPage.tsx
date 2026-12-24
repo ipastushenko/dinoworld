@@ -1,7 +1,7 @@
 import { Canvas } from '@react-three/fiber';
 
 import { dinoGeometry, dinoMaterial } from '@/components/three/dinoShapes';
-import { ALL_SPECIES, SPECIES } from '@/game/species';
+import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 
 /** Only for development (?zoo): every species in a row, to look at the models. */
@@ -35,7 +35,7 @@ export function ZooPage() {
   const params = new URLSearchParams(location.search);
   const page = Number(params.get('zoo') ?? '0');
   const color = (params.get('color') ?? 'normal') as DinoColor;
-  const list = ALL_SPECIES.slice(page * 12, page * 12 + 12);
+  const list = EVERY_SPECIES.slice(page * 12, page * 12 + 12);
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#9cc' }}>
       <Canvas camera={{ position: [0, 9, 17], fov: 45 }}>

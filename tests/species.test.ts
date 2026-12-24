@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { LOOKS } from '@/components/three/dinoLooks';
 import { buildDino } from '@/components/three/dinoShapes';
-import { ALL_SPECIES, COMMON_SPECIES, RARE_SPECIES, SPECIES } from '@/game/species';
+import { ALL_SPECIES, COMMON_SPECIES, LEGEND, RARE_SPECIES, SPECIES } from '@/game/species';
 import { BIOME_INFO } from '@/game/world3d/noise';
 import { en } from '@/i18n/en';
 import { ru } from '@/i18n/ru';
@@ -13,6 +13,18 @@ describe('the 37 kinds', () => {
     expect(ALL_SPECIES).toHaveLength(37);
     expect(RARE_SPECIES.length).toBeGreaterThanOrEqual(6);
     expect(COMMON_SPECIES.length).toBeGreaterThan(RARE_SPECIES.length);
+  });
+
+  it('the legend lives in no forest: only the Dark Town tower holds it', () => {
+    expect(SPECIES[LEGEND].legend).toBe(true);
+    expect(SPECIES[LEGEND].live).toEqual([]);
+    expect(ALL_SPECIES).not.toContain(LEGEND);
+    expect(RARE_SPECIES).not.toContain(LEGEND);
+    expect(buildDino(LOOKS[LEGEND], LOOKS[LEGEND].palette, 'normal').top).toBeGreaterThan(1);
+    for (const dict of [en, ru, sr]) {
+      expect(dict.species[LEGEND].name.length).toBeGreaterThan(3);
+      expect(dict.riddle[LEGEND].length).toBeGreaterThan(10);
+    }
   });
 
   it('every kind lives somewhere, has a look, a model and texts in three languages', () => {

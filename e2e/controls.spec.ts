@@ -113,6 +113,24 @@ async function holdPad(page: Page, buttons: number[], axes: number[], n: number)
   await frames(page, 2);
 }
 
+/** Keys (or a stick) pressed until `off`: for measuring speed while held. */
+interface Held {
+  on: () => Promise<void>;
+  off: () => Promise<void>;
+}
+const keysOn = (page: Page, keys: string[]): Held => ({
+  on: async () => {
+    for (const k of keys) await page.keyboard.down(k);
+  },
+  off: async () => {
+    for (const k of [...keys].reverse()) await page.keyboard.up(k);
+  },
+});
+const padOn = (page: Page, buttons: number[], axes: number[]): Held => ({
+  on: () => setPad(page, buttons, axes),
+  off: () => setPad(page, []),
+});
+
 const moved = (a: Hero, b: Hero) => Math.hypot(b.x - a.x, b.z - a.z);
 /** How far the hero went along the way he was looking (negative: backwards). */
 const ahead = (a: Hero, b: Hero) =>
@@ -221,8 +239,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     back: () => Promise<void>;
     left: () => Promise<void>;
     right: () => Promise<void>;
-    walk: () => Promise<void>;
-    run: () => Promise<void>;
+    walk: Held;
+    run: Held;
   }[] = [
     {
       name: 'keyboard WASD',
@@ -230,8 +248,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdKeys(page, ['KeyS'], 8),
       left: () => holdKeys(page, ['KeyA'], 6),
       right: () => holdKeys(page, ['KeyD'], 6),
-      walk: () => holdKeys(page, ['KeyW'], 10),
-      run: () => holdKeys(page, ['ShiftLeft', 'KeyW'], 10),
+      walk: keysOn(page, ['KeyW']),
+      run: keysOn(page, ['ShiftLeft', 'KeyW']),
     },
     {
       name: 'keyboard arrows',
@@ -239,8 +257,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdKeys(page, ['ArrowDown'], 8),
       left: () => holdKeys(page, ['ArrowLeft'], 6),
       right: () => holdKeys(page, ['ArrowRight'], 6),
-      walk: () => holdKeys(page, ['ArrowUp'], 10),
-      run: () => holdKeys(page, ['ShiftRight', 'ArrowUp'], 10),
+      walk: keysOn(page, ['ArrowUp']),
+      run: keysOn(page, ['ShiftRight', 'ArrowUp']),
     },
     {
       name: 'gamepad stick',
@@ -248,8 +266,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
       back: () => holdPad(page, [], [0, 1, 0, 0], 8),
       left: () => holdPad(page, [], [-1, 0, 0, 0], 6),
       right: () => holdPad(page, [], [1, 0, 0, 0], 6),
-      walk: () => holdPad(page, [], [0, -1, 0, 0], 10),
-      run: () => holdPad(page, [PAD.LT], [0, -1, 0, 0], 10),
+      walk: padOn(page, [], [0, -1, 0, 0]),
+      run: padOn(page, [PAD.LT], [0, -1, 0, 0]),
     },
   ];
   for (const w of ways) {
@@ -273,11 +291,16 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     expect(Math.abs(left), `${w.name}: left turns`).toBeGreaterThan(0.2);
     expect(Math.sign(left), `${w.name}: left and right turn opposite ways`).toBe(-Math.sign(right));
     // Running is faster than walking (speed: metres per second of game time).
-    const speed = async (go: () => Promise<void>) => {
+    // Measured only while the keys are down and the hero is already going.
+    const speed = async (held: Held) => {
       await toMeadow();
+      await held.on();
+      await frames(page, 3);
       const a0 = await ctlSim(page);
-      await go();
+      await frames(page, 6);
       const b0 = await ctlSim(page);
+      await held.off();
+      await frames(page, 2);
       return moved(a0.hero, b0.hero) / Math.max(0.01, b0.time - a0.time);
     };
     const walked = await speed(w.walk);

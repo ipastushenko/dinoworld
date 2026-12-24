@@ -1,4 +1,4 @@
-import { CAMP_GUARDS } from '@/game/poachers';
+import { CAMP_GUARDS, DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import { dartsToSleep, SPECIES } from '@/game/species';
 import type { DinoColor, Species, Upgrades } from '@/game/types';
@@ -152,7 +152,9 @@ export type HuntEvent =
   | { type: 'needUpgrade'; upgrade: keyof Upgrades }
   | { type: 'noNets' }
   | { type: 'raidStopped'; id: number }
-  | { type: 'raidArrived'; id: number };
+  | { type: 'raidArrived'; id: number }
+  /** A Dark Town guard was hit before a smaller one slept: the whole yard woke up. */
+  | { type: 'yardWake'; species: Species };
 
 export const createHunt = (): HuntState => ({
   wild: [],
@@ -448,6 +450,23 @@ function stepDino(
   };
 }
 
+/** A Dark Town guard hit while a smaller one is still awake: the order is broken. */
+export function outOfOrder(wild: readonly WildDino[], target: WildDino): boolean {
+  if (target.guard !== DARK_CAMP) return false;
+  return wild.some(
+    (d) => d.guard === DARK_CAMP && d.id !== target.id && awake(d) && sizeOf(d) < sizeOf(target),
+  );
+}
+
+/** Every guard of the Dark Town yard wakes up and comes for the hero. */
+export function wakeYard(wild: readonly WildDino[], time: number): WildDino[] {
+  return wild.map((d) =>
+    d.guard === DARK_CAMP && !d.netted
+      ? { ...d, mode: 'chase', sleepiness: 0, drowsyAt: time, until: 0 }
+      : d,
+  );
+}
+
 /** Adds sleepiness; a dinosaur that has enough falls asleep for a while. */
 export function addSleepiness(d: WildDino, amount: number, time: number): WildDino {
   if (!awake(d)) return d;
@@ -569,6 +588,11 @@ export function stepHunt(
         travelled: s.travelled + step,
       };
       if (target && awake(target) && dist(moved, target) < 0.6 + sizeOf(target) * 0.5) {
+        if (outOfOrder(wild, target)) {
+          events.push({ type: 'yardWake', species: target.species });
+          wild = wakeYard(wild, time);
+          continue;
+        }
         const after = addSleepiness(target, 1, time);
         events.push(
           awake(after)

@@ -1201,14 +1201,21 @@ button:disabled {
   text-align: center;
 }
 
+/* The big screen covers the message line too (it says the same, and more). */
+.overlay.finale {
+  z-index: 5;
+}
+
 .finale .panel {
-  max-width: 32rem;
+  max-width: 34rem;
+  max-height: 92vh;
+  overflow-y: auto;
   text-align: center;
 }
 
 .finale-trophy {
   margin: 0;
-  font-size: 5rem;
+  font-size: 3.6rem;
   animation: trophy 1.6s ease-in-out infinite;
 }
 
@@ -1486,4 +1493,33 @@ main.pad-mode .build-bar button:focus {
 .pedia .card.discovery {
   border-color: #b38cff;
   background: #f6f0ff;
+}
+
+/* The trophy shelf: on the farm after the Dark Town, and on the big screen. */
+.trophies {
+  margin: 0.6rem 0;
+  padding: 0.6rem 0.9rem;
+  border: 2px solid #e0b030;
+  border-radius: 12px;
+  background: linear-gradient(#fff8dc, #fdf0c0);
+  text-align: left;
+}
+
+.trophies h3 {
+  margin: 0 0 0.3rem;
+}
+
+.trophies ul {
+  margin: 0;
+  padding-left: 0.2rem;
+  list-style: none;
+}
+
+.trophies li {
+  margin: 0.15rem 0;
+}
+
+.card.legend {
+  border-color: #e0b030;
+  background: linear-gradient(#fff8dc, #f4e8ff);
 }

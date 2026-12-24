@@ -33,16 +33,19 @@ export interface SpeciesInfo {
   live: readonly (readonly [Biome, number])[];
   /** How far from home (metres) it starts to appear. */
   from: number;
+  /** The legendary one: lives nowhere in the wild, only the Dark Town's last cage holds it. */
+  legend: boolean;
 }
 
-type Spec = Omit<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies'> &
-  Partial<Pick<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies'>>;
+type Spec = Omit<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies' | 'legend'> &
+  Partial<Pick<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies' | 'legend'>>;
 
 const spec = (s: Spec): SpeciesInfo => ({
   flies: false,
   water: false,
   wades: false,
   herd: !s.predator,
+  legend: false,
   ...s,
 });
 
@@ -630,6 +633,20 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     ],
     from: 450,
   }),
+  // The legend: freed from the poachers' tower at the very end.
+  tyrannotitan: spec({
+    emoji: '🐲',
+    rare: true,
+    diet: 'meat',
+    predator: true,
+    size: 2.4,
+    dartsToSleep: 6,
+    runSpeed: 8,
+    role: 'guard',
+    live: [],
+    from: 0,
+    legend: true,
+  }),
 };
 
 export const DINO_COLORS = ['normal', 'gold', 'white', 'striped', 'spotted', 'black'] as const;
@@ -658,7 +675,12 @@ export const WILD_RARE_COLORS = [
 export const dartsToSleep = (species: Species, baby: boolean) =>
   baby ? 1 : SPECIES[species].dartsToSleep;
 
-export const ALL_SPECIES = Object.keys(SPECIES) as Species[];
+/** Every kind, the legend too (for tables keyed by kind). */
+export const EVERY_SPECIES = Object.keys(SPECIES) as Species[];
+/** The kinds that live in the valley: the Dinopedia list, eggs, quests and cages. */
+export const ALL_SPECIES = EVERY_SPECIES.filter((s) => !SPECIES[s].legend);
+/** The legendary dinosaur of the finale. */
+export const LEGEND: Species = 'tyrannotitan';
 export const COMMON_SPECIES = ALL_SPECIES.filter((s) => !SPECIES[s].rare);
 export const RARE_SPECIES = ALL_SPECIES.filter((s) => SPECIES[s].rare);
 /** Chance that an egg found in a bush holds a rare dinosaur. */

@@ -70,5 +70,7 @@ export function actionFor(event: SimEvent): GameAction {
       return note(event.upgrade === 'cloud' ? 'msg.needCloud' : 'msg.needNet');
     case 'noNets':
       return note('msg.noNets');
+    case 'yardWake':
+      return note('msg.dark.wake', { species: event.species });
   }
 }

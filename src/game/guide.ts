@@ -1,5 +1,5 @@
 import { isPen, ITEM } from '@/game/farm/catalog';
-import { farmStats, MAX_STARS, STAR_GOALS } from '@/game/farm/farm';
+import { DARK_STARS, farmStats, MAX_STARS, STAR_GOALS } from '@/game/farm/farm';
 import { ALL_SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
 import { habitat } from '@/game/world3d/chunk';
@@ -22,8 +22,12 @@ export function missingSpecies(state: GameState): Species[] {
 /** The one next thing to do, for the line under the farm stars. */
 export function nextGoal(state: GameState): Msg {
   const { stars } = state.farm;
-  if (state.poachers.won) return msg('guide.done');
-  if (stars >= MAX_STARS) return msg('guide.dark');
+  const { won, dark } = state.poachers;
+  if (won && stars >= MAX_STARS) return msg('guide.done');
+  if (!won && stars >= DARK_STARS)
+    return msg(
+      dark === 'gate' ? 'guide.dark' : dark === 'yard' ? 'guide.dark.yard' : 'guide.dark.tower',
+    );
   if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
   if (state.dinos.length === 0) return msg('guide.catch');
   const goal = STAR_GOALS.find((g) => g.stars === stars + 1);

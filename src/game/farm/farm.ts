@@ -243,9 +243,13 @@ export const STAR_GOALS: StarGoal[] = [
   { stars: 4, need: { dinos: 10, species: 8, buildings: 13, happy: 70, rare: 1, visitors: 20 } },
   // 37 kinds live in the world now: the fifth star asks for a dozen of them.
   { stars: 5, need: { dinos: 14, species: 12, buildings: 17, happy: 75, rare: 2, visitors: 40 } },
+  // «Dream reserve»: only after the Dark Town is free.
+  { stars: 6, need: { dinos: 20, species: 18, buildings: 22, happy: 80, rare: 4, visitors: 80 } },
 ];
 
 export const MAX_STARS = STAR_GOALS.length;
+/** Five stars open the Dark Town; the sixth comes only after it is free. */
+export const DARK_STARS = 5;
 
 const meets = (s: FarmStats, n: FarmStats) =>
   s.dinos >= n.dinos &&
@@ -255,10 +259,10 @@ const meets = (s: FarmStats, n: FarmStats) =>
   s.rare >= n.rare &&
   s.visitors >= n.visitors;
 
-export function starsFor(stats: FarmStats): number {
+export function starsFor(stats: FarmStats, won = false): number {
   let stars = 0;
   for (const g of STAR_GOALS) {
-    if (!meets(stats, g.need)) break;
+    if ((g.stars > DARK_STARS && !won) || !meets(stats, g.need)) break;
     stars = g.stars;
   }
   return stars;
@@ -270,9 +274,11 @@ export interface GoalLine {
 }
 
 /** The checklist for the next star, in words a child can follow. */
-export function nextStarGoals(stats: FarmStats, stars: number): GoalLine[] {
+export function nextStarGoals(stats: FarmStats, stars: number, won = false): GoalLine[] {
   const goal = STAR_GOALS.find((g) => g.stars === stars + 1);
   if (!goal) return [];
+  // The sixth star waits for the Dark Town.
+  if (goal.stars > DARK_STARS && !won) return [{ text: msg('goal.dark'), done: false }];
   const { need } = goal;
   const lines: GoalLine[] = [
     {
@@ -315,14 +321,14 @@ const unlockedBy = (stars: number) =>
 export function refreshFarm(state: GameState): GameState {
   const dinos = assignPens(state.dinos, state.farm.buildings);
   let next = dinos.every((d, i) => d === state.dinos[i]) ? state : { ...state, dinos };
-  const stars = Math.max(next.farm.stars, starsFor(farmStats(next)));
+  const stars = Math.max(next.farm.stars, starsFor(farmStats(next), next.poachers.won));
   if (stars > next.farm.stars) {
     const opened = unlockedBy(stars);
     next = {
       ...next,
       farm: { ...next.farm, stars },
       message: joinMsgs(
-        msg('msg.star', { stars }),
+        msg(stars === MAX_STARS ? 'msg.star.dream' : 'msg.star', { stars }),
         opened.length > 0 ? msg('msg.star.opened', { items: opened }) : null,
       ),
     };

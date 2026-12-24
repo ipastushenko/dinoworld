@@ -1,9 +1,9 @@
-import { happiness, MAX_STARS, refreshFarm } from '@/game/farm/farm';
+import { DARK_STARS, happiness, refreshFarm } from '@/game/farm/farm';
 import { hasRole } from '@/game/farm/jobs';
 import { isAdult, recordDino } from '@/game/nest';
 import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
 import { createRng, pick, type Rng } from '@/game/rng';
-import { ALL_SPECIES, MEALS_TO_GROW, RARE_SPECIES, SPECIES } from '@/game/species';
+import { ALL_SPECIES, LEGEND, MEALS_TO_GROW, RARE_SPECIES, SPECIES } from '@/game/species';
 import type { Dino, DinoColor, GameState, Species } from '@/game/types';
 import { createLandmarks } from '@/game/world3d/landmarks';
 import { msg, type Msg } from '@/i18n/msg';
@@ -32,8 +32,15 @@ export interface Raid {
   camp: number;
 }
 
+/**
+ * The three parts of the Dark Town: the gate (a wires puzzle), the yard with its sleeping
+ * guards (put to sleep from the smallest to the biggest) and the chief's tower (a big lock).
+ */
+export type DarkStage = 'gate' | 'yard' | 'tower';
+
 export interface Poachers {
   camps: CampState[];
+  dark: DarkStage;
   raid: Raid | null;
   /** Golden crates whose power was fixed ("Fix the power"). */
   powered: Record<string, true>;
@@ -44,7 +51,8 @@ export interface Poachers {
 }
 
 /** A puzzle out in the world: the lock of a cage or the power of a golden crate. */
-export type FieldGoal = { kind: 'camp'; camp: number } | { kind: 'crate'; id: string };
+export type FieldGoal =
+  { kind: 'camp'; camp: number } | { kind: 'crate'; id: string } | { kind: 'gate' };
 
 export interface FieldPuzzle {
   goal: FieldGoal;
@@ -56,10 +64,11 @@ export const CAMP_GUARDS: readonly (readonly Species[])[] = [
   ['raptor'],
   ['raptor', 'raptor'],
   ['trex', 'raptor'],
-  ['trex', 'raptor', 'raptor'],
+  // The Dark Town yard: put them to sleep from the smallest to the biggest.
+  ['raptor', 'dilopho', 'carno', 'trex'],
 ];
 const CAPTIVES = [2, 2, 3, 3];
-export const FREE_COINS = [12, 15, 20, 50];
+export const FREE_COINS = [12, 15, 20, 100];
 /** A raid takes only a dinosaur this unhappy (happy ones do not let themselves be led away). */
 export const SAD_SCORE = 50;
 export const RAID_CHANCE = 0.6;
@@ -84,14 +93,15 @@ export function createPoachers(worldSeed: number): Poachers {
     });
     return { freed: false, captives };
   });
-  return { camps, raid: null, powered: {}, won: false, finale: false };
+  return { camps, dark: 'gate', raid: null, powered: {}, won: false, finale: false };
 }
 
 /** Camps whose guards are out: forest camps not freed yet, the Dark Town once it opens. */
 export function guardedCamps(state: Pick<GameState, 'poachers' | 'farm'>): number[] {
-  const { camps, won } = state.poachers;
+  const { camps, won, dark } = state.poachers;
   const open = FOREST_CAMPS.filter((c) => !camps[c]?.freed);
-  return state.farm.stars >= MAX_STARS && !won ? [...open, DARK_CAMP] : open;
+  // The yard guards come out only once the gate is open.
+  return state.farm.stars >= DARK_STARS && !won && dark !== 'gate' ? [...open, DARK_CAMP] : open;
 }
 
 /** E at a camp's cage (or at the Dark Town gate). */
@@ -105,18 +115,27 @@ export function visitCamp(
   if (!info) return state;
   if (camp === DARK_CAMP) {
     if (state.poachers.won) return { ...state, message: msg('msg.dark.free') };
-    if (state.farm.stars < MAX_STARS) return { ...state, message: msg('msg.dark.locked') };
+    if (state.farm.stars < DARK_STARS) return { ...state, message: msg('msg.dark.locked') };
+    if (state.poachers.dark === 'gate')
+      return {
+        ...state,
+        field: { goal: { kind: 'gate' }, puzzle: newPuzzle('wires', 'hard', rng) },
+        message: msg('msg.dark.gate'),
+      };
+    if (guardsAwake > 0) return { ...state, message: msg('msg.dark.yard', { n: guardsAwake }) };
   } else if (info.freed) {
     return { ...state, message: msg('msg.camp.empty') };
   }
   if (guardsAwake > 0) return { ...state, message: msg('msg.camp.guards', { n: guardsAwake }) };
   return {
     ...state,
+    // The whole yard sleeps: on to the chief's tower.
+    poachers: camp === DARK_CAMP ? { ...state.poachers, dark: 'tower' } : state.poachers,
     field: {
       goal: { kind: 'camp', camp },
       puzzle: newPuzzle('lock', camp === DARK_CAMP ? 'hard' : 'easy', rng),
     },
-    message: msg('msg.camp.lock'),
+    message: msg(camp === DARK_CAMP ? 'msg.dark.tower' : 'msg.camp.lock'),
   };
 }
 
@@ -135,7 +154,12 @@ function freeCamp(state: GameState, camp: number): GameState {
   if (!info) return state;
   let nextId = state.nextId;
   let dinopedia = state.dinopedia;
-  const freed: Dino[] = info.captives.map((c) => {
+  const won = camp === DARK_CAMP;
+  // The chief's tower also holds the legend.
+  const captives = won
+    ? [...info.captives, { species: LEGEND, color: 'normal' as const }]
+    : info.captives;
+  const freed: Dino[] = captives.map((c) => {
     dinopedia = recordDino(dinopedia, c.species, c.color);
     return {
       id: nextId++,
@@ -151,7 +175,6 @@ function freeCamp(state: GameState, camp: number): GameState {
   const camps = state.poachers.camps.map((c, i) =>
     i === camp ? { freed: true, captives: [] } : c,
   );
-  const won = camp === DARK_CAMP;
   const coins = FREE_COINS[camp] ?? 10;
   const next = refreshFarm({
     ...state,
@@ -190,6 +213,12 @@ export function fieldMove(state: GameState, index: number): GameState {
   if (!puzzle.solved) return next;
   const { goal } = field;
   if (goal.kind === 'camp') return freeCamp(next, goal.camp);
+  if (goal.kind === 'gate')
+    return {
+      ...next,
+      poachers: { ...next.poachers, dark: 'yard' },
+      message: msg('msg.dark.gateOpen'),
+    };
   return {
     ...next,
     poachers: { ...next.poachers, powered: { ...next.poachers.powered, [goal.id]: true } },

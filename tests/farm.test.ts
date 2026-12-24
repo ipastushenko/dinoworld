@@ -363,7 +363,13 @@ describe('stars', () => {
     ).toBe(5);
     const goals = nextStarGoals({ ...none, dinos: 1, species: 1, buildings: 1 }, 1);
     expect(goals.map((g) => g.done)).toEqual([false, false, false, false]);
-    expect(nextStarGoals(none, 5)).toEqual([]);
+    // The sixth star waits for the Dark Town.
+    const best = { dinos: 30, species: 30, buildings: 30, happy: 95, rare: 9, visitors: 99 };
+    expect(starsFor(best)).toBe(5);
+    expect(starsFor(best, true)).toBe(6);
+    expect(nextStarGoals(none, 5).map((g) => g.text.key)).toEqual(['goal.dark']);
+    expect(nextStarGoals(none, 5, true).length).toBeGreaterThan(3);
+    expect(nextStarGoals(none, 6, true)).toEqual([]);
   });
 
   it('counts only dinosaurs that live in pens', () => {
