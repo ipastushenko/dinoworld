@@ -6,49 +6,95 @@ import { worldRect, type FarmBuilding } from '@/game/farm/layout';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
 import type { World } from '@/game/world3d/world';
 
-import { forEachTuft, ringCapacity, ringRows, type GrassRing } from './grassCells';
+import {
+  fieldCapacity,
+  fieldRows,
+  forEachTuft,
+  type GrassField,
+  type Tuft,
+  type TuftCache,
+} from './grassCells';
 import { GRASS, GRASS_FAR, grassFarMaterial, grassMaterial } from './shapes';
 
 const COLORS = ['#7cbf4a', '#8bcb52', '#6eaf42', '#a2d05e'].map((c) => new Color(c));
 const GREEN = new Color('#6fae45');
 /** A new layout is spread over this many frames, so running never stutters. */
-const FRAMES_PER_LAYOUT = 6;
+const FRAMES_PER_LAYOUT = 12;
+/** Cells kept in the cache before it is emptied (a few layouts' worth). */
+const CACHE_LIMIT = 200_000;
 const dummy = new Object3D();
 
-interface Layout {
-  center: Vec2;
-  row: number;
+/** Instances of one mesh while a layout is being built. */
+interface Part {
   count: number;
   matrices: Float32Array;
   colors: Float32Array;
 }
 
+interface Layout {
+  center: Vec2;
+  row: number;
+  near: Part;
+  far: Part;
+}
+
+const part = (max: number): Part => ({
+  count: 0,
+  matrices: new Float32Array(max * 16),
+  colors: new Float32Array(max * 3),
+});
+
+function put(p: Part, max: number, t: Tuft) {
+  if (p.count >= max) return;
+  dummy.position.set(t.x, t.y - 0.05, t.z);
+  dummy.rotation.set(0, t.turn, 0);
+  dummy.scale.set(t.size, t.height, t.size);
+  dummy.updateMatrix();
+  dummy.matrix.toArray(p.matrices, p.count * 16);
+  (COLORS[Math.floor(t.shade * COLORS.length)] ?? GREEN).toArray(p.colors, p.count * 3);
+  p.count++;
+}
+
+function show(mesh: InstancedMesh, p: Part) {
+  mesh.instanceMatrix.array.set(p.matrices.subarray(0, p.count * 16));
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) {
+    mesh.instanceColor.array.set(p.colors.subarray(0, p.count * 3));
+    mesh.instanceColor.needsUpdate = true;
+  }
+  mesh.count = p.count;
+}
+
 /**
- * One ring of grass tufts around the hero. The old grass stays until the new layout is
- * ready; the new one is built a few rows per frame.
+ * Even grass all around the hero. Near tufts are full tufts with wind; far ones are the
+ * same tufts in the same places, drawn cheaply. The old grass stays until the new layout
+ * is ready; the new one is built a few rows per frame.
  */
 export function Grass({
   world,
   followRef,
-  ring,
+  field,
   farm,
 }: {
   world: World;
   followRef: RefObject<Vec2>;
-  ring: GrassRing;
+  field: GrassField;
   /** Farm buildings: no grass grows on pens, beds and ponds. */
   farm: readonly FarmBuilding[];
 }) {
-  const ref = useRef<InstancedMesh>(null);
+  const nearRef = useRef<InstancedMesh>(null);
+  const farRef = useRef<InstancedMesh>(null);
   const placedAt = useRef<Vec2 | null>(null);
   const placedFarm = useRef<readonly FarmBuilding[] | null>(null);
   const job = useRef<Layout | null>(null);
-  const max = useMemo(() => ringCapacity(ring), [ring]);
-  // One staging buffer, reused: the new layout is written here, then copied in at once.
-  const staging = useMemo(
-    () => ({ matrices: new Float32Array(max * 16), colors: new Float32Array(max * 3) }),
-    [max],
+  const max = useMemo(
+    () => ({ near: fieldCapacity(field, 'near'), far: fieldCapacity(field, 'far') }),
+    [field],
   );
+  // Staging buffers, reused: the new layout is written here, then copied in at once.
+  const staging = useRef<{ near: Part; far: Part } | null>(null);
+  // Cells already asked of the world: walking on only asks about the new ones.
+  const cache = useRef<TuftCache>(new Map());
   const bare = useMemo<Rect[]>(
     () =>
       farm
@@ -58,76 +104,84 @@ export function Grass({
   );
 
   useEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(max * 3), 3);
-    mesh.count = 0;
+    for (const [mesh, n] of [
+      [nearRef.current, max.near],
+      [farRef.current, max.far],
+    ] as const) {
+      if (!mesh) continue;
+      mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      mesh.count = 0;
+    }
+    staging.current = { near: part(max.near), far: part(max.far) };
+    cache.current = new Map();
     placedAt.current = null;
     job.current = null;
-  }, [max]);
+  }, [max, world]);
 
   useFrame(() => {
-    const mesh = ref.current;
+    const nearMesh = nearRef.current;
+    const farMesh = farRef.current;
     const hero = followRef.current;
-    if (!mesh) return;
+    const buffers = staging.current;
+    if (!nearMesh || !farMesh || !buffers) return;
     let layout = job.current;
     if (!layout) {
       const last = placedAt.current;
       const sameFarm = placedFarm.current === farm;
-      if (sameFarm && last && Math.hypot(last.x - hero.x, last.z - hero.z) < ring.step) return;
+      if (sameFarm && last && Math.hypot(last.x - hero.x, last.z - hero.z) < field.step) return;
       placedFarm.current = farm;
       const center = {
-        x: Math.round(hero.x / ring.step) * ring.step,
-        z: Math.round(hero.z / ring.step) * ring.step,
+        x: Math.round(hero.x / field.step) * field.step,
+        z: Math.round(hero.z / field.step) * field.step,
       };
       placedAt.current = center;
-      layout = {
-        center,
-        row: -ringRows(ring),
-        count: 0,
-        matrices: staging.matrices,
-        colors: staging.colors,
-      };
-      job.current = layout;
+      buffers.near.count = 0;
+      buffers.far.count = 0;
+      layout = { center, row: -fieldRows(field), near: buffers.near, far: buffers.far };
+      if (cache.current.size > CACHE_LIMIT) cache.current = new Map();
     }
-    const rows = ringRows(ring);
+    const rows = fieldRows(field);
     // The very first layout is done at once, so the game never starts on bare ground.
-    const first = mesh.count === 0;
+    const first = nearMesh.count === 0 && farMesh.count === 0;
     const perFrame = first ? 2 * rows + 1 : Math.ceil((2 * rows + 1) / FRAMES_PER_LAYOUT);
     const to = Math.min(rows, layout.row + perFrame - 1);
-    const { matrices, colors } = layout;
-    let count = layout.count;
-    forEachTuft(world, ring, layout.center, bare, layout.row, to, (t) => {
-      if (count >= max) return;
-      dummy.position.set(t.x, t.y - 0.05, t.z);
-      dummy.rotation.set(0, t.turn, 0);
-      dummy.scale.set(t.size, t.height, t.size);
-      dummy.updateMatrix();
-      dummy.matrix.toArray(matrices, count * 16);
-      (COLORS[Math.floor(t.shade * COLORS.length)] ?? GREEN).toArray(colors, count * 3);
-      count++;
-    });
-    const l = { ...layout, row: to + 1, count };
-    job.current = l;
-    if (l.row <= rows) return;
-    // Ready: swap the new grass in.
-    mesh.instanceMatrix.array.set(l.matrices.subarray(0, l.count * 16));
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) {
-      mesh.instanceColor.array.set(l.colors.subarray(0, l.count * 3));
-      mesh.instanceColor.needsUpdate = true;
-    }
-    mesh.count = l.count;
-    mesh.computeBoundingSphere();
+    const { near, far } = layout;
+    forEachTuft(
+      world,
+      field,
+      layout.center,
+      bare,
+      layout.row,
+      to,
+      (t, isFar) => {
+        if (isFar) put(far, max.far, t);
+        else put(near, max.near, t);
+      },
+      cache.current,
+    );
+    const next = { ...layout, row: to + 1 };
+    job.current = next;
+    if (next.row <= rows) return;
+    // Ready: swap the new grass in, both parts in the same frame.
+    show(nearMesh, near);
+    show(farMesh, far);
     job.current = null;
   });
 
   return (
-    <instancedMesh
-      ref={ref}
-      args={[ring.simple ? GRASS_FAR : GRASS, ring.simple ? grassFarMaterial : grassMaterial, max]}
-      receiveShadow
-      frustumCulled={false}
-    />
+    <>
+      <instancedMesh
+        ref={nearRef}
+        args={[GRASS, grassMaterial, max.near]}
+        receiveShadow
+        frustumCulled={false}
+      />
+      <instancedMesh
+        ref={farRef}
+        args={[GRASS_FAR, grassFarMaterial, max.far]}
+        receiveShadow
+        frustumCulled={false}
+      />
+    </>
   );
 }
