@@ -552,8 +552,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     await padClick(page, page.locator('.lock-keys button').nth(sym));
   await page.waitForFunction(() => (window.__dino?.state as () => CtlGame)().field?.puzzle.solved);
   await shot(page, 'controls-06-cage-open');
-  await padClick(page, page.locator('.field-puzzle button', { hasText: 'Done' }));
-  await expect(page.locator('.field-puzzle')).toBeHidden();
+  // A solved lock closes by itself after a short look.
+  await expect(page.locator('.field-puzzle')).toBeHidden({ timeout: 15_000 });
 
   expect(errors).toEqual([]);
 });
