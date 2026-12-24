@@ -33,7 +33,7 @@ export const EN_TEXT = {
     '{species:emoji} You are riding a raptor! It is very fast! Predators do not scare you. {@R} — get off.',
   'msg.ride.longneck':
     '{species:emoji} You are riding a longneck! It is tall and walks through water easily! Predators do not scare you. {@R} — get off.',
-  'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur is inside!',
+  'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur of a rare colour is inside! 🌟',
   'msg.egg.found': 'You found an egg 🥚! It is in the nest already.',
   'msg.darts.box': '📦 {n} {n#dart|darts} in the box!',
   'msg.berry': 'You found berries 🍓 — food for plant-eaters 🥕',
@@ -85,7 +85,6 @@ export const EN_TEXT = {
   'msg.dark.locked':
     '🏯 The poachers’ Dark Town. The gates are locked! Grow your farm — with five stars ⭐ the way opens.',
   'msg.glow.appeared': '✨ A glowing egg appeared nearby! Hurry!',
-  'msg.glow.missed': '✨ The glowing egg is gone… You will be faster next time!',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',
@@ -128,6 +127,7 @@ export const EN_TEXT = {
   'problem.blocked': 'Another building is in the way',
   'problem.gate': 'Do not block the gate of a pen',
   'problem.hero': 'Step back a little',
+  'problem.way': '🚧 That would block the way — leave a path',
 
   // Farm goals and homes.
   'goal.dinos': 'Dinosaurs in pens: {have} of {need}',
@@ -173,8 +173,12 @@ export const EN_TEXT = {
   'msg.raid.trex': '🦖 The T-rex roared — the poacher ran away in fright!',
   'msg.raid.happy':
     '🦹 A poacher came to the farm, but your dinosaurs are happy and did not go with him!',
+  'dir.n': 'to the north',
+  'dir.e': 'to the east',
+  'dir.s': 'to the south',
+  'dir.w': 'to the west',
   'msg.raid.took':
-    '😢 A poacher led a sad {species:emoji} {species:acc} away to his camp. Free it from the cage!',
+    '😢 A poacher led a sad {species:emoji} {species:acc} away to his camp ⛺ — it is {dir}, {dist} m from the farm. Free it from the cage!',
   'quest.free': 'Free a poachers’ camp ⛺',
   'ui.work.wireOn': 'wire with power',
   'ui.work.wireOff': 'wire without power',
@@ -415,7 +419,7 @@ export const en: Dict = {
     veg: { name: 'Carrots ×3', about: 'food for plant-eaters' },
     feast: { name: 'Big meal', about: 'a baby grows up at once' },
     darts: { name: 'Darts ×20', about: 'for the sleep-dart gun' },
-    rareEgg: { name: 'Rare egg', about: 'a new dinosaur inside!' },
+    rareEgg: { name: 'Rare egg', about: 'a rare kind in a rare colour — gold, white or striped!' },
   },
   puzzle: {
     slide: { name: 'Fifteen', goal: 'Put the numbers in order: 1, 2, 3…' },

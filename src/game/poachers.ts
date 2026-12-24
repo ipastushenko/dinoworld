@@ -4,7 +4,8 @@ import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
 import { createRng, pick, type Rng } from '@/game/rng';
 import { ALL_SPECIES, MEALS_TO_GROW, RARE_SPECIES } from '@/game/species';
 import type { Dino, DinoColor, GameState, Species } from '@/game/types';
-import { msg } from '@/i18n/msg';
+import { createLandmarks } from '@/game/world3d/landmarks';
+import { msg, type Msg } from '@/i18n/msg';
 
 /** Camps 0…2 stand in the forest; number 3 is the Dark Town, the last and biggest one. */
 export const FOREST_CAMPS = [0, 1, 2] as const;
@@ -235,6 +236,20 @@ export function raidStopped(state: GameState, id: number): GameState {
   };
 }
 
+const DIRS = ['dir.n', 'dir.e', 'dir.s', 'dir.w'] as const;
+
+/** Which way and how far a camp is from the farm, for the message after a raid. */
+export function campWay(worldSeed: number, camp: number): { dir: Msg; dist: number } {
+  const marks = createLandmarks(worldSeed);
+  const to = camp === DARK_CAMP ? marks.dark.gate : (marks.camps[camp] ?? marks.farm);
+  const dx = to.x - marks.farm.x;
+  const dz = to.z - marks.farm.z;
+  // The compass: north is +z, east is -x.
+  const quarter = Math.round(Math.atan2(-dx, dz) / (Math.PI / 2));
+  const dir = DIRS[(quarter + 4) % 4] ?? 'dir.n';
+  return { dir: msg(dir), dist: Math.round(Math.hypot(dx, dz) / 10) * 10 };
+}
+
 /** The poacher reached the farm: guards chase him off, or he leads a sad dinosaur away. */
 export function raidArrived(state: GameState, id: number): GameState {
   const raid = state.poachers.raid;
@@ -258,6 +273,6 @@ export function raidArrived(state: GameState, id: number): GameState {
     ...state,
     dinos: state.dinos.filter((d) => d.id !== sad.id),
     poachers: { ...done, camps },
-    message: msg('msg.raid.took', { species: sad.species }),
+    message: msg('msg.raid.took', { species: sad.species, ...campWay(state.worldSeed, raid.camp) }),
   });
 }

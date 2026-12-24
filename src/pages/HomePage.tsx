@@ -97,6 +97,20 @@ function useBuildKeys(
   }, [enabled, setBuild]);
 }
 
+/** A solved lock or wires puzzle in the forest closes by itself after a short look. */
+export const FIELD_CLOSE_MS = 3000;
+function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => void) {
+  useEffect(() => {
+    if (!solved) return;
+    const timer = window.setTimeout(() => {
+      dispatch({ type: 'closeField' });
+    }, FIELD_CLOSE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [solved, dispatch]);
+}
+
 /** R climbs on a farm dinosaur and off again (not while building). */
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
   useEffect(() => {
@@ -125,6 +139,7 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
+  useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
   // The gamepad: walking goes to the 3D world, buttons for building, riding and menus come here.

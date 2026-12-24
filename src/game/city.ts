@@ -17,7 +17,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'veg', emoji: '🥕', price: 3 },
   { id: 'feast', emoji: '🥩', price: 8 },
   { id: 'darts', emoji: '💉', price: 5 },
-  { id: 'rareEgg', emoji: '🥚', price: 25 },
+  { id: 'rareEgg', emoji: '🥚', price: 60 },
 ];
 
 export const HOME_PRICE_FACTOR = 1;

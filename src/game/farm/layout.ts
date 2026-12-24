@@ -101,13 +101,14 @@ export function gateCells(b: Spot): { inside: Cells; feeder: Cells; outside: Cel
   }
 }
 
-export type Problem = 'outside' | 'blocked' | 'gate' | 'hero';
+export type Problem = 'outside' | 'blocked' | 'gate' | 'hero' | 'way';
 
 export const PROBLEM_KEY = {
   outside: 'problem.outside',
   blocked: 'problem.blocked',
   gate: 'problem.gate',
   hero: 'problem.hero',
+  way: 'problem.way',
 } as const satisfies Record<Problem, TextKey>;
 
 /** Why a building cannot stand here, or null if it can. */
@@ -157,6 +158,7 @@ export function placementProblem(
       if (!insidePen) return 'hero';
     }
   }
+  if (cutsOffWay(plot, buildings, spot, hero)) return 'way';
   return null;
 }
 
@@ -299,3 +301,102 @@ export function cellGap(a: Spot, b: Spot): number {
 }
 
 export const isInside = (inner: Spot, pen: Spot) => within(cellsOf(inner), cellsOf(pen));
+
+const inCells = (c: Cells, i: number, j: number) => i >= c.i0 && i < c.i1 && j >= c.j0 && j < c.j1;
+
+/**
+ * Which farm cells the hero can reach walking in from outside the farm. Solid buildings fill
+ * their cells; a pen's fence can be crossed only at its gate. The farm itself is open on
+ * every side. Returns a check for one cell (cells outside the grid always count as reached).
+ */
+export function reachableCells(
+  plot: FarmPlot,
+  buildings: readonly Spot[],
+): (i: number, j: number) => boolean {
+  const n = gridSize(plot);
+  const pens = buildings
+    .filter((b) => isPen(b.kind))
+    .map((b) => ({ c: cellsOf(b), g: gateCells(b) }));
+  const solid = new Uint8Array(n * n);
+  for (const b of buildings) {
+    if (isPen(b.kind) || !ITEM[b.kind].solid) continue;
+    const c = cellsOf(b);
+    for (let i = Math.max(0, c.i0); i < Math.min(n, c.i1); i++)
+      for (let j = Math.max(0, c.j0); j < Math.min(n, c.j1); j++) solid[i * n + j] = 1;
+  }
+  const inside = (i: number, j: number) => i >= 0 && j >= 0 && i < n && j < n;
+  // Crossing from one cell to the next goes through a fence unless it is a pen's gate.
+  const fenced = (a: [number, number], b: [number, number]) =>
+    pens.some(({ c, g }) => {
+      const ina = inCells(c, a[0], a[1]);
+      if (ina === inCells(c, b[0], b[1])) return false;
+      const [inner, outer] = ina ? [a, b] : [b, a];
+      return !(inCells(g.inside, inner[0], inner[1]) && inCells(g.outside, outer[0], outer[1]));
+    });
+  const seen = new Uint8Array(n * n);
+  const queue: [number, number][] = [];
+  // Every cell along the edge can be entered from the open ground around the farm.
+  for (let k = 0; k < n; k++) {
+    for (const [i, j, oi, oj] of [
+      [k, 0, k, -1],
+      [k, n - 1, k, n],
+      [0, k, -1, k],
+      [n - 1, k, n, k],
+    ] as const) {
+      if (solid[i * n + j] || seen[i * n + j] || fenced([oi, oj], [i, j])) continue;
+      seen[i * n + j] = 1;
+      queue.push([i, j]);
+    }
+  }
+  // (for-of also visits the cells pushed while it runs)
+  for (const [i, j] of queue) {
+    for (const [di, dj] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const ni = i + di;
+      const nj = j + dj;
+      if (!inside(ni, nj) || seen[ni * n + nj] || solid[ni * n + nj]) continue;
+      if (fenced([i, j], [ni, nj])) continue;
+      seen[ni * n + nj] = 1;
+      queue.push([ni, nj]);
+    }
+  }
+  return (i, j) => !inside(i, j) || seen[i * n + j] === 1;
+}
+
+/** The grid cell under a point of the farm (may be outside the grid). */
+export function cellAtPoint(plot: FarmPlot, p: Vec2): { i: number; j: number } {
+  return {
+    i: Math.floor((p.x - plot.rect.minX) / CELL),
+    j: Math.floor((p.z - plot.rect.minZ) / CELL),
+  };
+}
+
+/**
+ * Would this building cut off a pen's gate or the hero from the way out? (Each pen's gate
+ * must stay reachable from outside the farm, and so must the hero.)
+ */
+export function cutsOffWay(
+  plot: FarmPlot,
+  buildings: readonly Spot[],
+  spot: Spot,
+  hero?: Vec2,
+): boolean {
+  if (!isPen(spot.kind) && !ITEM[spot.kind].solid) return false;
+  const all = [...buildings, spot];
+  const reached = reachableCells(plot, all);
+  for (const b of all) {
+    if (!isPen(b.kind)) continue;
+    const o = gateCells(b).outside;
+    if (!reached(o.i0, o.j0)) return true;
+  }
+  if (hero) {
+    const h = cellAtPoint(plot, hero);
+    // Standing inside the new pen is fine: its gate is checked above.
+    if (!inCells(cellsOf(spot), h.i, h.j) && !reached(h.i, h.j)) return true;
+  }
+  return false;
+}

@@ -40,8 +40,6 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'raidArrived', id: event.id };
     case 'glowAppeared':
       return note('msg.glow.appeared');
-    case 'glowMissed':
-      return note('msg.glow.missed');
     case 'goldCrate':
       return { type: 'goldCrate' };
     case 'dartFired':

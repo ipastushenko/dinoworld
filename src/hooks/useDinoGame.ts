@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { guardedCamps } from '@/game/poachers';
+import { rescueHero } from '@/game/rescue';
 import { clearSave, loadSave, writeSave } from '@/game/save';
 import type { GameState } from '@/game/types';
 import type { Gear } from '@/game/world3d/hunt';
@@ -29,7 +30,15 @@ interface Start {
 
 function startingPoint(): Start {
   const saved = typeof window === 'undefined' ? null : loadSave(window.localStorage);
-  if (saved) return { game: { ...saved.game, screen: 'forest', puzzle: null }, sim: saved.sim };
+  if (saved) {
+    const { game, sim } = saved;
+    // A lock solved just before saving would open again, empty: leave it closed.
+    const field = game.field?.puzzle.solved ? null : game.field;
+    return {
+      game: { ...game, screen: 'forest', puzzle: null, field },
+      sim: rescueHero(game, sim),
+    };
+  }
   return { game: newGame(firstSeed()), sim: null };
 }
 

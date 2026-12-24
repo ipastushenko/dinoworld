@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { MAX_STARS } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import { gameReducer } from '@/game/game';
-import { createPoachers, DARK_CAMP, FREE_COINS, guardedCamps, nightFalls } from '@/game/poachers';
+import {
+  campWay,
+  createPoachers,
+  DARK_CAMP,
+  FREE_COINS,
+  guardedCamps,
+  nightFalls,
+} from '@/game/poachers';
 import { LOCK_ERASE, newLockPuzzle, pressLock } from '@/game/puzzles/lock';
 import {
   E,
@@ -18,8 +25,10 @@ import {
 import { questDone, type Quest } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
 import type { Dino, GameState, Species } from '@/game/types';
+import { createLandmarks } from '@/game/world3d/landmarks';
 
 import { openForest } from './helpers';
+import { ru } from './text';
 
 const fixed = (value: number): Rng => ({ next: () => value, seed: 1 });
 
@@ -303,6 +312,13 @@ describe('night raids', () => {
     const after = gameReducer(night, { type: 'raidArrived', id: raid?.id ?? -1 });
     expect(after.dinos).toHaveLength(1);
     expect(after.message?.key).toBe('msg.raid.took');
+    // The message says which way the camp is and how far.
+    const text = ru(after.message);
+    expect(text).toMatch(/на (севере|востоке|юге|западе), в \d+ м от фермы/);
+    const way = campWay(night.worldSeed, raid?.camp ?? 0);
+    const marks = createLandmarks(night.worldSeed);
+    const c = marks.camps[raid?.camp ?? 0]!;
+    expect(way.dist).toBe(Math.round(Math.hypot(c.x - marks.farm.x, c.z - marks.farm.z) / 10) * 10);
     const camp = after.poachers.camps[raid?.camp ?? 0];
     expect(camp?.freed).toBe(false);
     expect(camp?.captives.at(-1)?.species).toBe('longneck');
