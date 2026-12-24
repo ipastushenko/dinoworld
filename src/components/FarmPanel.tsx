@@ -16,6 +16,8 @@ import type { Dino, GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
 
+import { KeyText } from './KeyText';
+
 function jobStatus(dino: Dino, score: number): Msg {
   if (!isAdult(dino)) return msg('ui.job.baby');
   if (dino.pen === null) return msg('ui.job.homeless');
@@ -33,7 +35,7 @@ function homelessText(dino: Dino, state: GameState): Msg {
 }
 
 function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
-  const { t, dict } = useText();
+  const { t, rt, dict } = useText();
   const info = SPECIES[dino.species];
   const h = happiness(dino, state.farm, state.dinos);
   const housed = dino.pen !== null;
@@ -69,7 +71,10 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
             )}
           </>
         ) : (
-          <small className="needs"> {t(homelessText(dino, state))}</small>
+          <small className="needs">
+            {' '}
+            <KeyText text={rt(homelessText(dino, state))} />
+          </small>
         )}
         <small className="job">
           {t('ui.farm.job', { job: dino.species, status: jobStatus(dino, h.score) })}
@@ -80,7 +85,7 @@ function DinoLine({ dino, state }: { dino: Dino; state: GameState }) {
 }
 
 export function FarmPanel({ state }: { state: GameState }) {
-  const { t } = useText();
+  const { t, rt } = useText();
   const stats = farmStats(state);
   const { stars } = state.farm;
   const goals = nextStarGoals(stats, stars);
@@ -119,7 +124,11 @@ export function FarmPanel({ state }: { state: GameState }) {
           {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
         </p>
       )}
-      {pens.length === 0 && <p className="empty">{t('ui.farm.empty')}</p>}
+      {pens.length === 0 && (
+        <p className="empty">
+          <KeyText text={rt('ui.farm.empty')} />
+        </p>
+      )}
       {pens.map((pen) => {
         const living = state.dinos.filter((d) => d.pen === pen.id);
         return (

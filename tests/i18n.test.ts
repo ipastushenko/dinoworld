@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { newGame } from '@/game/game';
 import { DICTS, LANGS } from '@/i18n';
-import { pluralForm } from '@/i18n/format';
+import { KEY_CLOSE, KEY_OPEN, plainText, pluralForm } from '@/i18n/format';
 import { getLang, LANG_KEY, setLang, textFor } from '@/i18n/lang';
-import { msg } from '@/i18n/msg';
+import { msg, type TextKey } from '@/i18n/msg';
 
 const placeholders = (text: string) =>
   [...new Set([...text.matchAll(/\{(@?[\w.]+)(?::\w+)?(?:#[^}]*)?\}/g)].map((m) => m[1]))].sort();
@@ -59,6 +59,27 @@ describe('languages', () => {
     expect(textFor('en', 'pad').t('prompt.box')).toBe('A — open the box 📦');
     expect(textFor('ru', 'keys').t('ui.hud.target')).toBe('пробел — дротик');
     expect(textFor('ru', 'pad').t('ui.hud.target')).toBe('RT — дротик');
+  });
+
+  it('rich text marks key names so the page draws them as buttons', () => {
+    const rich = textFor('en', 'pad').rt('prompt.box');
+    expect(rich).toBe(`${KEY_OPEN}A${KEY_CLOSE} — open the box 📦`);
+    expect(plainText(rich)).toBe(textFor('en', 'pad').t('prompt.box'));
+    expect(textFor('ru', 'keys').rt('ui.hud.target')).toBe(
+      `${KEY_OPEN}пробел${KEY_CLOSE} — дротик`,
+    );
+    // Plain text never carries the marks.
+    for (const { lang } of LANGS)
+      for (const c of ['keys', 'pad'] as const)
+        for (const key of Object.keys(DICTS[lang].text) as TextKey[])
+          expect(textFor(lang, c).t(key)).not.toMatch(/[\uE000\uE001]/);
+  });
+
+  it('the gamepad notes exist in every language', () => {
+    for (const { lang } of LANGS) {
+      expect(textFor(lang).t('ui.pad.on')).toContain('🎮');
+      expect(textFor(lang).t('ui.pad.off')).toContain('🎮');
+    }
   });
 
   it('nested messages and lists of buildings', () => {

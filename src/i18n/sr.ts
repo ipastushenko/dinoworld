@@ -222,6 +222,9 @@ export const sr: Dict = {
     'ui.heat.none': '🤷 Nema jaja u blizini',
     'ui.hud.glow': '✨ Svetleće jaje je blizu! Nestaje za {n} s',
     'ui.hud.target': '{@FIRE} — strelica',
+    'ui.pad.on': '🎮 Džojstik je povezan — igraj dugmićima!',
+    'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
+    'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
       'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje',
     'ui.help.pad':

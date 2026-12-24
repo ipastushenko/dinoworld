@@ -7,6 +7,8 @@ import { COURAGE_MAX } from '@/game/world3d/hunt';
 import type { Heat } from '@/game/world3d/sim';
 import { useText } from '@/i18n/lang';
 
+import { KeyLine, KeyText } from './KeyText';
+
 const HEAT_KEY = {
   hot: 'ui.heat.hot',
   warm: 'ui.heat.warm',
@@ -27,7 +29,7 @@ interface HudProps {
 }
 
 export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
-  const { t, dict } = useText();
+  const { t, rt, dict } = useText();
   const night = hud.hour < 6 || hud.hour >= 20;
   return (
     <>
@@ -58,11 +60,20 @@ export function Hud({ hud, stars, building, riding, raid, pad }: HudProps) {
           {hud.target.color !== 'normal' && ` ${COLOR_INFO[hud.target.color].emoji}`}
           {' · '}
           {'💜'.repeat(hud.target.sleepiness)}
-          {'🤍'.repeat(Math.max(0, hud.target.need - hud.target.sleepiness))} · {t('ui.hud.target')}
+          {'🤍'.repeat(Math.max(0, hud.target.need - hud.target.sleepiness))} ·{' '}
+          <KeyText text={rt('ui.hud.target')} />
         </div>
       )}
-      {hud.prompt && <div className="hud-prompt">{t(hud.prompt)}</div>}
-      {!building && <div className="hud-help">{t(pad ? 'ui.help.pad' : 'ui.help.keys')}</div>}
+      {hud.prompt && (
+        <div className="hud-prompt">
+          <KeyText text={rt(hud.prompt)} />
+        </div>
+      )}
+      {!building && (
+        <div className="hud-help">
+          <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />
+        </div>
+      )}
     </>
   );
 }

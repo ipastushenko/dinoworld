@@ -58,7 +58,15 @@ interface Ctx {
   dict: Dict;
   lang: Lang;
   controls: Controls;
+  /** Mark key names with KEY_OPEN…KEY_CLOSE, so the page can draw them as buttons. */
+  rich?: boolean;
 }
+
+/** Around a key name in rich text: `<KeyText>` draws it as a key or a gamepad button. */
+export const KEY_OPEN = '\uE000';
+export const KEY_CLOSE = '\uE001';
+/** Rich text without its key marks. */
+export const plainText = (s: string) => s.replace(/[\uE000\uE001]/g, '');
 
 function entryText(
   ctx: Ctx,
@@ -99,8 +107,11 @@ export function formatMsg(ctx: Ctx, m: Msg): string {
   return template
     .replace(PLACEHOLDER, (_all, at: string, name: string, mod?: string, forms?: string) => {
       if (at) {
-        if (name === 'FIRE' && ctx.controls === 'keys') return ctx.dict.text['key.space'];
-        return KEYS[ctx.controls][name] ?? name;
+        const key =
+          name === 'FIRE' && ctx.controls === 'keys'
+            ? ctx.dict.text['key.space']
+            : (KEYS[ctx.controls][name] ?? name);
+        return ctx.rich ? KEY_OPEN + key + KEY_CLOSE : key;
       }
       const value = params[name];
       if (forms !== undefined) {
