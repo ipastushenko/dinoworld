@@ -607,8 +607,8 @@ function PenAlertSign({
   return (
     <sprite
       ref={sprite}
-      position={[c.x, world.height(c.x, c.z) + 5.2, c.z]}
-      scale={[3.2, 1, 1]}
+      position={[c.x, world.height(c.x, c.z) + 4.6, c.z]}
+      scale={[4.4, 1.375, 1]}
       visible={false}
     >
       <spriteMaterial transparent depthWrite={false} />

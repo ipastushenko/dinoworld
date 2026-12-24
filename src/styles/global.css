@@ -1556,7 +1556,11 @@ main.pad-mode .build-bar button:focus {
   background: linear-gradient(#fff8dc, #f4e8ff);
 }
 
-/* The farm board and a farm dinosaur's card, opened with E on the farm. */
+/* The farm board and a farm dinosaur's card, opened with E on the farm (over the messages). */
+.overlay.farm-menu {
+  z-index: 5;
+}
+
 .farm-menu .panel {
   width: min(760px, 100%);
 }

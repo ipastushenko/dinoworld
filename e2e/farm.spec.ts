@@ -106,8 +106,17 @@ test('farm: build mode, pens, dinosaurs moving in, feeding, gardens, stars, nigh
   });
   await shot(page, 'farm-03-pen-built');
 
-  // The garden bed, chosen with its key.
-  await page.keyboard.press('Digit2');
+  // The garden bed, chosen with its keys: Tab to the "food and care" tab, then 1.
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.build-tab[data-group="care"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Digit1');
+  await expect(page.locator('.build-item[aria-pressed="true"]')).toHaveAttribute(
+    'data-kind',
+    'garden',
+  );
   const g = standFor(plot, 'garden', 2, 10);
   await teleport(page, g.x, g.z, 0, 1000);
   await page.keyboard.press('KeyE');

@@ -20,7 +20,7 @@ import { solution } from './solvers';
  * and with the gamepad.
  */
 
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9 } as const;
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9 } as const;
 const UP = 12;
 const DOWN = 13;
 const LEFT = 14;
@@ -381,38 +381,58 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   });
   const bar = page.locator('.build-bar');
   const picked = page.locator('.build-item[aria-pressed="true"]');
-  const pickedName = () => picked.locator('.name').innerText();
   const rot = async () => Number(await bar.getAttribute('data-rot'));
 
-  // Keyboard.
+  // Keyboard: tabs of buildings, keys on the open tab, tools.
   await teleport(page, spot(0.3, 0.3).x, spot(0.3, 0.3).z, 0, 800);
   await waitForChunks(page);
   await page.keyboard.press('KeyB');
   await expect(bar).toBeVisible();
-  const names = await page.locator('.build-item:not(.remove) .name').allInnerTexts();
+  const tabOpen = (group: string) =>
+    expect(page.locator(`.build-tab[data-group="${group}"]`)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  await tabOpen('pens');
+  const names = await page.locator('.build-item:not(.tool) .name').allInnerTexts();
+  expect(names.length).toBeGreaterThanOrEqual(3);
   await page.keyboard.press('Digit3');
   await expect(picked.locator('.name')).toHaveText(names[2] ?? '');
-  await page.keyboard.press('Digit0');
-  await expect(picked.locator('.name')).toHaveText(names[9] ?? '');
   await page.keyboard.press('Digit1');
   await page.keyboard.press('KeyC');
   await expect(picked.locator('.name')).toHaveText(names[1] ?? '');
   await page.keyboard.press('KeyZ');
   await page.keyboard.press('KeyZ');
   await expect(picked.locator('.name')).toHaveText(names.at(-1) ?? '');
+  await page.keyboard.press('Tab');
+  await tabOpen('care');
+  await page.keyboard.press('Shift+Tab');
+  await tabOpen('pens');
+  await page.keyboard.press('Shift+Tab');
+  await tabOpen('special');
+  // Every tab fits on the screen.
+  for (const group of ['pens', 'care', 'beauty', 'special']) {
+    await page.locator(`.build-tab[data-group="${group}"]`).click();
+    const box = await page.locator('.build-items').boundingBox();
+    const view = page.viewportSize();
+    expect(box && view && box.x >= 0 && box.x + box.width <= view.width).toBe(true);
+  }
   const r0 = await rot();
   await page.keyboard.press('KeyQ');
   expect(await rot()).toBe((r0 + 1) % 4);
   await page.keyboard.press('KeyX');
   await expect(page.locator('.build-item.remove')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.build-item.move')).toHaveAttribute('aria-pressed', 'true');
   // Space does not shoot while building.
   let s = await game(page);
   await page.keyboard.press('Space');
   await frames(page, 4);
   expect((await game(page)).darts).toBe(s.darts);
-  // E builds a garden bed.
-  await page.keyboard.press('Digit2');
-  expect(await pickedName()).toBe(names[1]);
+  // E builds a garden bed (the first one on the "food and care" tab).
+  await page.locator('.build-tab[data-group="care"]').click();
+  await page.keyboard.press('Digit1');
+  await expect(picked).toHaveAttribute('data-kind', 'garden');
   s = await game(page);
   await page.keyboard.press('KeyE');
   await waitGame((g) => g.farm.buildings.length === s.farm.buildings.length + 1);
@@ -424,28 +444,32 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await page.keyboard.press('KeyB');
   await expect(bar).toBeHidden();
 
-  // Gamepad.
+  // Gamepad: LB/RB change tabs, RT flips on the tab, Back takes the move tool.
   await teleport(page, spot(0.7, 0.6).x, spot(0.7, 0.6).z, 0, 800);
   await press(page, PAD.START);
   await expect(bar).toBeVisible();
   await expect(picked.locator('.name')).toHaveText(names[0] ?? '');
-  await press(page, PAD.RB);
+  await press(page, PAD.RT);
   await expect(picked.locator('.name')).toHaveText(names[1] ?? '');
+  await press(page, PAD.RB);
+  await tabOpen('care');
   await press(page, PAD.LB);
   await press(page, PAD.LB);
-  await expect(picked.locator('.name')).toHaveText(names.at(-1) ?? '');
+  await tabOpen('special');
   const r1 = await rot();
   await press(page, PAD.X);
   expect(await rot()).toBe((r1 + 1) % 4);
   await press(page, PAD.Y);
   await expect(page.locator('.build-item.remove')).toHaveAttribute('aria-pressed', 'true');
+  await press(page, PAD.BACK);
+  await expect(page.locator('.build-item.move')).toHaveAttribute('aria-pressed', 'true');
   s = await game(page);
-  await press(page, PAD.RT);
+  await press(page, PAD.RT); // no dart: from a tool RT goes back to the first building
   await frames(page, 2);
   expect((await game(page)).darts).toBe(s.darts);
-  await press(page, PAD.RB); // from "remove" back to the first building
-  await press(page, PAD.RB);
-  await expect(picked.locator('.name')).toHaveText(names[1] ?? '');
+  await press(page, PAD.RB); // special → pens
+  await press(page, PAD.RB); // pens → food and care: the garden bed
+  await expect(picked).toHaveAttribute('data-kind', 'garden');
   s = await game(page);
   await press(page, PAD.A);
   await waitGame((g) => g.farm.buildings.length === s.farm.buildings.length + 1);
@@ -460,7 +484,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await give(page, { farm: { ...(await game(page)).farm, stars: 2 } });
   await teleport(page, spot(0.35, 0.75).x, spot(0.35, 0.75).z, 0, 600);
   await page.keyboard.press('KeyB');
-  await page.keyboard.press('Digit6'); // the meat-eaters' pen
+  await page.keyboard.press('Digit2'); // the meat-eaters' pen
   s = await game(page);
   await page.keyboard.press('KeyE');
   await waitGame((g) => g.farm.buildings.length === s.farm.buildings.length + 1);
