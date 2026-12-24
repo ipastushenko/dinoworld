@@ -27,7 +27,7 @@ export const sr: Dict = {
       '{species:emoji} Jašeš raptora! Veoma je brz! Grabljivci te ne plaše. {@R} — siđi.',
     'msg.ride.longneck':
       '{species:emoji} Jašeš dugovratog! Visok je i lako ide kroz vodu! Grabljivci te ne plaše. {@R} — siđi.',
-    'msg.egg.glow': '✨ Uhvatio si svetleće jaje! Unutra je redak dinosaurus!',
+    'msg.egg.glow': '✨ Uhvatio si svetleće jaje! Unutra je redak dinosaurus retke boje! 🌟',
     'msg.egg.found': 'Našao si jaje 🥚! Već je u gnezdu.',
     'msg.darts.box': '📦 U kutiji je {n} {n#strelica|strelice|strelica}!',
     'msg.berry': 'Našao si bobice 🍓 — hrana za biljojede 🥕',
@@ -81,7 +81,6 @@ export const sr: Dict = {
     'msg.dark.locked':
       '🏯 Mračni grad krivolovaca. Kapija je zaključana! Gradi farmu — sa pet zvezdica ⭐ put će se otvoriti.',
     'msg.glow.appeared': '✨ U blizini se pojavilo svetleće jaje! Požuri!',
-    'msg.glow.missed': '✨ Svetleće jaje je nestalo… Sledeći put ćeš stići!',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
     'msg.dartHit':
       '🎯 Pogodak! {species:emoji} {species}: još {left} {left#strelica|strelice|strelica} — i zaspaće.',
@@ -121,6 +120,7 @@ export const sr: Dict = {
     'problem.blocked': 'Ovde smeta druga građevina',
     'problem.gate': 'Ne zaklanjaj kapiju tora',
     'problem.hero': 'Odmakni se malo nazad',
+    'problem.way': '🚧 Tako ćeš zatvoriti prolaz — ostavi stazu',
 
     'goal.dinos': 'Dinosaurusa u torovima: {have} od {need}',
     'goal.species': 'Različitih vrsta: {have} od {need}',
@@ -164,8 +164,12 @@ export const sr: Dict = {
     'msg.raid.trex': '🦖 T-reks je zaričao — krivolovac je u strahu pobegao!',
     'msg.raid.happy':
       '🦹 Krivolovac je došao na farmu, ali tvoji dinosaurusi su srećni i nisu pošli s njim!',
+    'dir.n': 'na severu',
+    'dir.e': 'na istoku',
+    'dir.s': 'na jugu',
+    'dir.w': 'na zapadu',
     'msg.raid.took':
-      '😢 Krivolovac je odveo tužnog {species:emoji} {species:acc} u svoj logor. Oslobodi ga iz kaveza!',
+      '😢 Krivolovac je odveo tužnog {species:emoji} {species:acc} u svoj logor ⛺ — on je {dir}, {dist} m od farme. Oslobodi ga iz kaveza!',
     'quest.free': 'Oslobodi logor krivolovaca ⛺',
     'ui.work.wireOn': 'žica sa strujom',
     'ui.work.wireOff': 'žica bez struje',
@@ -404,7 +408,7 @@ export const sr: Dict = {
     veg: { name: 'Šargarepa ×3', about: 'hrana za biljojede' },
     feast: { name: 'Veliki obrok', about: 'beba odmah odraste' },
     darts: { name: 'Strelice ×20', about: 'za pušku sa uspavljujućim strelicama' },
-    rareEgg: { name: 'Retko jaje', about: 'unutra je novi dinosaurus!' },
+    rareEgg: { name: 'Retko jaje', about: 'retka vrsta i retka boja — zlatna, bela ili prugasta!' },
   },
   puzzle: {
     slide: { name: 'Petnaestica', goal: 'Poređaj brojeve redom: 1, 2, 3…' },

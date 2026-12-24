@@ -126,6 +126,12 @@ describe('dinosaur jobs', () => {
       eggs: Array.from({ length: MAX_EGGS }, (_, i) => ({ ...after.eggs[0]!, id: 900 + i })),
     };
     expect(live(full, (JOBS.raptor.every ?? 0) * 2).eggs).toHaveLength(MAX_EGGS);
+    // While that egg waits in the nest, the raptor finds no more.
+    expect(live(after, (JOBS.raptor.every ?? 0) * 3).eggs).toHaveLength(1);
+    // Nor while somebody on the farm has no pen.
+    const homeless = withDinos(start, grownUp('ankylo'));
+    expect(homeless.dinos.some((d) => d.pen === null)).toBe(true);
+    expect(live(homeless, (JOBS.raptor.every ?? 0) * 2).eggs).toHaveLength(0);
   });
 
   it('a triceratops ploughs: carrots grow faster', () => {
@@ -161,6 +167,21 @@ describe('babies on the farm', () => {
     expect(after.eggs).toHaveLength(1);
     expect(after.eggs[0]!.species).toBe('longneck');
     expect(ru(after.message)).toContain('💕');
+  });
+
+  it('wait while an egg or a homeless one of their kind is around', () => {
+    const start = withDinos(happyPen(), grownUp('longneck'), grownUp('longneck'));
+    const laid = live(start, BREED_SECONDS + 2);
+    expect(laid.eggs).toHaveLength(1);
+    // The egg is still in the nest: no second one, however long they wait.
+    expect(live(laid, BREED_SECONDS * 3).eggs).toHaveLength(1);
+    // A homeless baby of their kind: still no egg.
+    const baby: Dino = { ...grownUp('longneck'), meals: 0, pen: null };
+    const homeless = { ...laid, eggs: [], dinos: [...laid.dinos, baby] };
+    expect(live(homeless, BREED_SECONDS * 3).eggs).toHaveLength(0);
+    // Another kind waiting does not stop them.
+    const other = { ...laid, eggs: [{ ...laid.eggs[0]!, species: 'trex' as const }] };
+    expect(live(other, BREED_SECONDS + 2).eggs).toHaveLength(2);
   });
 
   it('different kinds or one dinosaur alone do not', () => {

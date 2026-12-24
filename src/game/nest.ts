@@ -83,15 +83,17 @@ export function recordDino(pedia: Dinopedia, species: Species, color: DinoColor)
   return known.includes(color) ? pedia : { ...pedia, [species]: [...known, color] };
 }
 
+/** Colours a rare egg may hatch in. */
+export const RARE_COLORS = ['gold', 'white', 'striped'] as const satisfies readonly DinoColor[];
+
 export function addEgg(state: GameState, rng: Rng, rare: boolean): GameState {
   const rareInside = rng.next() < BUSH_RARE_CHANCE || rare;
   const species = pick(rng, rareInside ? RARE_SPECIES : COMMON_SPECIES) ?? 'trex';
+  // A rare egg (glowing or from the shop) always hatches a rare colour.
+  const color: DinoColor = rare ? (pick(rng, RARE_COLORS) ?? 'gold') : 'normal';
   return {
     ...state,
-    eggs: [
-      ...state.eggs,
-      { id: state.nextId, species, stepsLeft: HATCH_STEPS, rare, color: 'normal' },
-    ],
+    eggs: [...state.eggs, { id: state.nextId, species, stepsLeft: HATCH_STEPS, rare, color }],
     nextId: state.nextId + 1,
   };
 }

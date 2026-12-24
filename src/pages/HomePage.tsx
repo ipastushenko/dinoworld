@@ -21,87 +21,15 @@ import type { Rot } from '@/game/farm/layout';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
 import { isAdult } from '@/game/nest';
+import { actionFor } from '@/game/simActions';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
 import { useDinoGame } from '@/hooks/useDinoGame';
 import { useGamepad } from '@/hooks/useGamepad';
 import { setControls, useText } from '@/i18n/lang';
-import { msg, type MsgParam, type TextKey } from '@/i18n/msg';
 
 const Scene = memo(World3D);
-
-const note = (key: TextKey, params?: Readonly<Record<string, MsgParam>>): GameAction => ({
-  type: 'note',
-  message: msg(key, params),
-});
-
-function actionFor(event: SimEvent): GameAction {
-  switch (event.type) {
-    case 'steps':
-      return { type: 'walk', steps: event.count };
-    case 'darts':
-      return { type: 'pickupDarts', amount: event.amount };
-    case 'boxEmpty':
-      return note('msg.box.empty');
-    case 'materials':
-      return { type: 'pickupMaterials', planks: event.planks, metal: event.metal };
-    case 'debrisEmpty':
-      return note('msg.debris.empty');
-    case 'egg':
-      return { type: 'foundEgg', rare: event.rare };
-    case 'bushEmpty':
-      return note('msg.bush.empty');
-    case 'food':
-      return { type: 'pickupFood', kind: event.kind };
-    case 'enter':
-      return { type: 'enterCity' };
-    case 'camp':
-      return { type: 'campVisit', camp: event.id, guards: event.guards };
-    case 'crateLocked':
-      return { type: 'crateLocked', id: event.id };
-    case 'nightfall':
-      return { type: 'nightfall' };
-    case 'raidStopped':
-      return { type: 'raidStopped', id: event.id };
-    case 'raidArrived':
-      return { type: 'raidArrived', id: event.id };
-    case 'glowAppeared':
-      return note('msg.glow.appeared');
-    case 'glowMissed':
-      return note('msg.glow.missed');
-    case 'goldCrate':
-      return { type: 'goldCrate' };
-    case 'dartFired':
-      return { type: 'dartFired' };
-    case 'noDarts':
-      return note('msg.noDarts');
-    case 'dartHit':
-      return note('msg.dartHit', { species: event.species, left: event.left });
-    case 'asleep':
-      return note('msg.asleep', { species: event.species });
-    case 'caught':
-      return { type: 'caught', species: event.species, color: event.color, baby: event.baby };
-    case 'farmUse':
-      return { type: 'farmUse', id: event.id };
-    case 'farmTick':
-      return { type: 'farmTick', seconds: event.seconds };
-    case 'scared':
-      return note('msg.scared', { species: event.species, hearts: '❤️'.repeat(event.courage) });
-    case 'fainted':
-      return note('msg.fainted');
-    case 'cloudThrown':
-      return { type: 'cloudThrown' };
-    case 'trapPlaced':
-      return { type: 'trapPlaced' };
-    case 'trapSprung':
-      return note('msg.trapSprung', { species: event.species });
-    case 'needUpgrade':
-      return note(event.upgrade === 'cloud' ? 'msg.needCloud' : 'msg.needNet');
-    case 'noNets':
-      return note('msg.noNets');
-  }
-}
 
 const NO_HUD: HudInfo = {
   prompt: null,
@@ -169,6 +97,20 @@ function useBuildKeys(
   }, [enabled, setBuild]);
 }
 
+/** A solved lock or wires puzzle in the forest closes by itself after a short look. */
+export const FIELD_CLOSE_MS = 3000;
+function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => void) {
+  useEffect(() => {
+    if (!solved) return;
+    const timer = window.setTimeout(() => {
+      dispatch({ type: 'closeField' });
+    }, FIELD_CLOSE_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [solved, dispatch]);
+}
+
 /** R climbs on a farm dinosaur and off again (not while building). */
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
   useEffect(() => {
@@ -197,6 +139,7 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
+  useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
   // The gamepad: walking goes to the 3D world, buttons for building, riding and menus come here.

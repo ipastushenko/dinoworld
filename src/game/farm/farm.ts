@@ -471,7 +471,9 @@ function doJobs(state: GameState, seconds: number, rng: Rng, messages: Msg[]): G
     if (d.species === 'longneck') next = { ...next, veg: next.veg + 1 };
     else if (d.species === 'ptero') next = { ...next, coins: next.coins + PTERO_COINS };
     else if (d.species === 'raptor') {
-      if (next.eggs.length >= MAX_EGGS) return { ...d, work: job.every };
+      // Only while the nest is empty and everybody has a pen (or eggs pile up for ever).
+      const crowded = next.eggs.length > 0 || next.dinos.some((o) => o.pen === null);
+      if (next.eggs.length >= MAX_EGGS || crowded) return { ...d, work: job.every };
       const species =
         pick(rng, ['triceratops', 'longneck', 'raptor', 'ankylo'] as const) ?? 'raptor';
       next = {
@@ -484,6 +486,14 @@ function doJobs(state: GameState, seconds: number, rng: Rng, messages: Msg[]): G
     return made;
   });
   return { ...next, dinos };
+}
+
+/** An egg of this kind in the nest, or one of this kind without a pen. */
+export function homelessOf(state: GameState, species: Species): boolean {
+  return (
+    state.eggs.some((e) => e.species === species) ||
+    state.dinos.some((d) => d.species === species && d.pen === null)
+  );
 }
 
 /** Two happy grown-ups of one kind in one pen sometimes lay an egg. */
@@ -502,6 +512,9 @@ function breed(state: GameState, seconds: number, rng: Rng, messages: Msg[]): Ga
       return { ...pen, timer: Math.min(timer, BREED_SECONDS) };
     const [first] = pair;
     if (!first) return pen;
+    // One baby at a time: while an egg of this kind waits in the nest or one of its kind has
+    // no home yet, the parents wait (or the farm fills up with homeless babies).
+    if (homelessOf(next, first.species)) return { ...pen, timer: BREED_SECONDS };
     const color = babyColor(pair, rng);
     next = {
       ...next,

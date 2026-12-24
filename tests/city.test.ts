@@ -24,8 +24,13 @@ describe('shop', () => {
 
   it('sells feasts and rare eggs; a price factor makes things dearer', () => {
     expect(buy(openForest({ coins: 8 }), 'feast', 1, createRng(1)).feasts).toBe(1);
-    const egg = buy(openForest({ coins: 25 }), 'rareEgg', 1, createRng(1));
+    const egg = buy(openForest({ coins: 60 }), 'rareEgg', 1, createRng(1));
     expect(egg.eggs[0]?.rare).toBe(true);
+    // A rare egg keeps its promise: a rare colour, whatever the luck.
+    for (let seed = 1; seed < 30; seed++) {
+      const e = buy(openForest({ coins: 60 }), 'rareEgg', 1, createRng(seed)).eggs[0];
+      expect(['gold', 'white', 'striped']).toContain(e?.color);
+    }
     expect(buy(openForest({ coins: 5 }), 'meat', 1.5, createRng(1)).coins).toBe(5);
     expect(buy(openForest({ coins: 6 }), 'meat', 1.5, createRng(1)).coins).toBe(0);
   });

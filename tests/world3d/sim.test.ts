@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { createRng } from '@/game/rng';
 import { dist } from '@/game/world3d/geometry';
+import type { WildDino } from '@/game/world3d/hunt';
 import {
   BOX_REFILL_SECONDS,
   createSim,
   DEBRIS_RESPAWN_SECONDS,
   eggHeat,
   GLOW_EVERY_SECONDS,
+  GLOW_EXTRA_SECONDS,
   HERO_SPEED,
   NO_INPUT,
   RUN_FACTOR,
@@ -138,6 +140,48 @@ describe('stepSim', () => {
     const caught = stepSim(world, at(r.sim, glow.x, glow.z), NO_INPUT, 0.05, rng);
     expect(caught.events).toContainEqual({ type: 'egg', rare: true });
     expect(caught.sim.glow).toBeNull();
+    // The next one is a rare treat: 6 to 10 minutes later.
+    const wait = caught.sim.nextGlowAt - caught.sim.time;
+    expect(wait).toBeGreaterThanOrEqual(GLOW_EVERY_SECONDS - 1);
+    expect(wait).toBeLessThanOrEqual(GLOW_EVERY_SECONDS + GLOW_EXTRA_SECONDS + 1);
+  });
+
+  it('the detector warms up next to a glowing egg', () => {
+    const sim = { ...start, time: GLOW_EVERY_SECONDS };
+    const glow = stepSim(world, sim, NO_INPUT, 0.05, rng).sim.glow!;
+    const near = at({ ...sim, glow }, glow.x + 3, glow.z);
+    expect(eggHeat(world, near)).toBe('hot');
+  });
+
+  it('no glowing egg while a wild dinosaur is close (hunting), and a missed one fades quietly', () => {
+    const sim = { ...start, time: GLOW_EVERY_SECONDS };
+    const r = stepSim(world, sim, NO_INPUT, 0.05, rng);
+    const glow = r.sim.glow!;
+    const gone = stepSim(world, { ...r.sim, time: glow.until }, NO_INPUT, 0.05, rng);
+    expect(gone.sim.glow).toBeNull();
+    expect(gone.events).not.toContainEqual(expect.objectContaining({ type: 'glowAppeared' }));
+    expect(gone.events).toHaveLength(0);
+    const close: WildDino = {
+      id: 'test-dino',
+      species: 'longneck',
+      color: 'normal',
+      baby: false,
+      angle: 0,
+      mode: 'idle',
+      speed: 0,
+      sleepiness: 0,
+      drowsyAt: 0,
+      until: 0,
+      nextThink: 999,
+      netted: false,
+      x: sim.hero.x + 5,
+      z: sim.hero.z,
+      home: { x: sim.hero.x + 5, z: sim.hero.z },
+    };
+    const busy = { ...sim, hunt: { ...sim.hunt, wild: [close] } };
+    const b = stepSim(world, busy, NO_INPUT, 0.05, rng);
+    expect(b.sim.glow).toBeNull();
+    expect(b.sim.nextGlowAt).toBeGreaterThan(busy.time + 20);
   });
 
   it('food is picked up by walking over it, and grows back', () => {

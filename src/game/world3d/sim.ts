@@ -39,8 +39,12 @@ export const PICKUP_DISTANCE = 1.1;
 export const BOX_REFILL_SECONDS = 180;
 export const DEBRIS_RESPAWN_SECONDS = 240;
 export const FOOD_RESPAWN_SECONDS = 120;
-export const GLOW_EVERY_SECONDS = 40;
-export const GLOW_SECONDS = 25;
+/** A glowing egg is a rare treat: one every 6–10 minutes, and it waits 40 s. */
+export const GLOW_EVERY_SECONDS = 360;
+export const GLOW_EXTRA_SECONDS = 240;
+export const GLOW_SECONDS = 40;
+/** Not while a wild dinosaur is this close (hunting) or a poacher is out. */
+export const GLOW_QUIET_DISTANCE = 30;
 /** The farm lives on in small steps of this many seconds. */
 export const FARM_TICK_SECONDS = 2;
 /** Poachers set off when the clock passes this hour. */
@@ -109,7 +113,6 @@ export type SimEvent =
   | { type: 'crateLocked'; id: string }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
-  | { type: 'glowMissed' }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number }
   | { type: 'farmTick'; seconds: number }
@@ -252,6 +255,8 @@ export function eggHeat(world: World, sim: SimState): Heat {
       if (b.egg && !sim.searched[b.id]) nearest = Math.min(nearest, dist(sim.hero, b));
     }
   }
+  // A glowing egg nearby warms the detector too.
+  if (sim.glow) nearest = Math.min(nearest, dist(sim.hero, sim.glow));
   if (nearest <= 5) return 'hot';
   if (nearest <= 12) return 'warm';
   return 'cold';
@@ -412,18 +417,22 @@ function updateTimers(
   if (next.glow) {
     if (dist(next.glow, next.hero) < PICKUP_DISTANCE + 0.3) {
       events.push({ type: 'egg', rare: true });
-      next = { ...next, glow: null, nextGlowAt: next.time + GLOW_EVERY_SECONDS };
+      next = { ...next, glow: null, nextGlowAt: nextGlow(next.time, rng) };
     } else if (next.glow.until <= next.time) {
-      events.push({ type: 'glowMissed' });
-      next = { ...next, glow: null, nextGlowAt: next.time + GLOW_EVERY_SECONDS };
+      // Missed: it just fades away, no fuss.
+      next = { ...next, glow: null, nextGlowAt: nextGlow(next.time, rng) };
     }
   } else if (next.nextGlowAt <= next.time) {
-    const spot = randomOpenSpot(world, rng, next.hero, 8, 16);
+    const busy = next.hunt.wild.some(
+      (d) =>
+        (d.mode !== 'sleep' && dist(d, next.hero) < GLOW_QUIET_DISTANCE) || d.raid !== undefined,
+    );
+    const spot = busy ? null : randomOpenSpot(world, rng, next.hero, 8, 16);
     if (spot) {
       events.push({ type: 'glowAppeared' });
       next = { ...next, glow: { ...spot, until: next.time + GLOW_SECONDS } };
     } else {
-      next = { ...next, nextGlowAt: next.time + 1 };
+      next = { ...next, nextGlowAt: next.time + (busy ? 30 : 1) };
     }
   }
   return next;
@@ -444,6 +453,9 @@ export function speedAt(
   const ride = mount ? MOUNT_SPEED[mount] : 1;
   return HERO_SPEED * (run ? RUN_FACTOR : 1) * swim * ride;
 }
+
+const nextGlow = (time: number, rng: Rng) =>
+  time + GLOW_EVERY_SECONDS + rng.next() * GLOW_EXTRA_SECONDS;
 
 export function stepSim(
   world: World,
