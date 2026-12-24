@@ -1,4 +1,4 @@
-import { SPECIES, ALL_SPECIES, type Role } from '@/game/species';
+import { SPECIES, EVERY_SPECIES, type Role } from '@/game/species';
 import type { Dino, Species } from '@/game/types';
 
 export interface Job {
@@ -50,7 +50,7 @@ export const isStar = (d: Pick<Dino, 'species' | 'hybrid'>) =>
 
 /** The job of each species. */
 export const JOBS = Object.fromEntries(
-  ALL_SPECIES.map((s) => [s, ROLES[SPECIES[s].role]]),
+  EVERY_SPECIES.map((s) => [s, ROLES[SPECIES[s].role]]),
 ) as Record<Species, Job>;
 
 export const PTERO_COINS = 3;

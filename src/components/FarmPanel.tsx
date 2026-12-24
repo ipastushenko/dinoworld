@@ -20,6 +20,7 @@ import { useText } from '@/i18n/lang';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
 
 import { KeyText } from './KeyText';
+import { Trophies } from './Trophies';
 
 function jobStatus(dino: Dino, score: number): Msg {
   if (!isAdult(dino)) return msg('ui.job.baby');
@@ -96,7 +97,7 @@ export function FarmPanel({ state }: { state: GameState }) {
   const { t, rt, dict } = useText();
   const stats = farmStats(state);
   const { stars } = state.farm;
-  const goals = nextStarGoals(stats, stars);
+  const goals = nextStarGoals(stats, stars, state.poachers.won);
   const goalSpecies = STAR_GOALS.find((g) => g.stars === stars + 1)?.need.species;
   // Many pens: each one folds into its title line (open it to see who lives there).
   const fold = state.farm.buildings.filter((b) => isPen(b.kind)).length > 3;
@@ -111,7 +112,11 @@ export function FarmPanel({ state }: { state: GameState }) {
       </p>
       {goals.length > 0 ? (
         <div className="goals">
-          <h3>{t('ui.farm.nextStar', { stars: stars + 1 })}</h3>
+          <h3>
+            {t(stars + 1 === MAX_STARS ? 'ui.farm.dreamStar' : 'ui.farm.nextStar', {
+              stars: stars + 1,
+            })}
+          </h3>
           <ul>
             {goals.map((g) => (
               <li key={g.text.key} className={g.done ? 'done' : ''}>
@@ -119,7 +124,7 @@ export function FarmPanel({ state }: { state: GameState }) {
               </li>
             ))}
           </ul>
-          {stats.species < (goalSpecies ?? 0) && (
+          {goals.length > 1 && stats.species < (goalSpecies ?? 0) && (
             <div className="missing">
               <h4>{t('ui.farm.missing')}</h4>
               <ul>
@@ -138,6 +143,7 @@ export function FarmPanel({ state }: { state: GameState }) {
       ) : (
         <p className="goals">{t('ui.farm.allStars')}</p>
       )}
+      {state.poachers.won && <Trophies state={state} />}
       <p className="visitors">
         {kassa
           ? t('ui.farm.visitors', { n: state.farm.visitors, coins: kassa.stock })

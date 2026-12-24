@@ -1,6 +1,6 @@
 import { habitatText } from '@/game/guide';
 import type { Hybrid } from '@/game/lab';
-import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, SPECIES } from '@/game/species';
+import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, LEGEND, SPECIES } from '@/game/species';
 import type { Dinopedia as Pedia } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
@@ -43,6 +43,18 @@ export function Dinopedia({ pedia, hybrids }: { pedia: Pedia; hybrids: readonly 
           );
         })}
       </div>
+      {(pedia[LEGEND] ?? []).length > 0 && (
+        <>
+          <h3>{t('ui.pedia.legend')}</h3>
+          <div className="pedia-grid">
+            <div className="card legend">
+              <span className="big">{SPECIES[LEGEND].emoji}</span>
+              <strong>{dict.species[LEGEND].name}</strong>
+              <span className="about">{dict.species[LEGEND].about}</span>
+            </div>
+          </div>
+        </>
+      )}
       <h3>{t('ui.pedia.mine')}</h3>
       {hybrids.length === 0 ? (
         <p className="about">{t('ui.pedia.mine.none')}</p>

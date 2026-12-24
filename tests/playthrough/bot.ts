@@ -10,10 +10,11 @@
  */
 import { SHOP_ITEMS, type ShopItemId } from '@/game/city';
 import { previewBuild } from '@/game/farm/buildMode';
-import { isPen, ITEM, PEN_CAPACITY, type FarmKind } from '@/game/farm/catalog';
-import { farmLink, farmStats, MAX_STARS, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
+import { isPen, ITEM, PEN_CAPACITY, penFor, type FarmKind } from '@/game/farm/catalog';
+import { DARK_STARS, farmLink, farmStats, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
 import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
 import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
+import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { isAdult } from '@/game/nest';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
 import type { PuzzleBoard, PuzzleKind } from '@/game/puzzles';
@@ -57,7 +58,8 @@ const THINK = {
   menu: 4,
   puzzle: { easy: 70, hard: 150 },
   lock: { easy: 80, hard: 160 },
-  wires: 60,
+  wires: { easy: 60, hard: 120 },
+  dna: { easy: 90, hard: 150 },
 };
 
 export interface Milestone {
@@ -215,7 +217,14 @@ export class Bot {
     for (const c of FOREST_CAMPS)
       if (s.poachers.camps[c]?.freed && !before.poachers.camps[c]?.freed)
         this.milestone(`camp ${c} freed`);
+    if (s.poachers.dark !== before.poachers.dark) this.milestone(`Dark Town: ${s.poachers.dark}`);
     if (s.poachers.won && !before.poachers.won) this.milestone('Dark Town freed 🏆');
+    if (s.lab.hybrids.length > before.lab.hybrids.length)
+      this.milestone('a new kind from the lab 🧪');
+    if (action.type === 'note' && action.message.key === 'msg.dark.wake') {
+      this.count('yard woke up');
+      this.trouble('shot a Dark Town guard out of order: the whole yard woke up');
+    }
     if (action.type === 'raidArrived') {
       this.count('raid arrived');
       this.trouble('a poacher took a dinosaur from the farm');
@@ -450,7 +459,7 @@ export class Bot {
     const hero = this.sim.hero;
 
     // The trophy: the Dark Town opens at five stars.
-    if (s.farm.stars >= MAX_STARS && !s.poachers.won) {
+    if (s.farm.stars >= DARK_STARS && !s.poachers.won) {
       const t = this.campTask(DARK_CAMP);
       if (t) return t;
     }
@@ -524,12 +533,12 @@ export class Bot {
     if (have === 0) return 3;
     if (d.color !== 'normal') return 3;
     if (have === 1) return 2;
-    return s.dinos.length < (STAR_GOALS[MAX_STARS - 1]?.need.dinos ?? 10) + 2 ? 1 : 0;
+    return s.dinos.length < (STAR_GOALS[DARK_STARS - 1]?.need.dinos ?? 10) + 2 ? 1 : 0;
   }
 
   /** A pen of its kind with a free place (or one we could build). */
   private roomFor(species: Species): boolean {
-    const kind = SPECIES[species].diet === 'plants' ? 'penPlants' : 'penMeat';
+    const kind = penFor(species);
     const s = this.state;
     if (s.farm.stars < ITEM[kind].stars) return false;
     const pens = s.farm.buildings.filter((b) => b.kind === kind);
@@ -793,9 +802,10 @@ export class Bot {
         ),
       );
     // Guards first: put every awake guard of this camp to sleep.
-    const guard = this.sim.hunt.wild.find(
-      (d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60,
-    );
+    // In the Dark Town yard: the smallest awake guard first.
+    const guard = this.sim.hunt.wild
+      .filter((d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60)
+      .sort((a, b) => SPECIES[a.species].size - SPECIES[b.species].size)[0];
     if (guard && dist(this.sim.hero, where) < 70) {
       if (this.state.darts < needOf(guard)) return this.boxTask();
       const t = this.huntTask(guard);
@@ -837,17 +847,20 @@ export class Bot {
     const unlocked = (k: FarmKind) => s.farm.stars >= ITEM[k].stars;
     // Grown-ups and babies in pens; homeless babies are left out (a child would not build
     // pen after pen for a heap of babies), and at most four pens of a kind.
-    const diet = (d: 'plants' | 'meat') =>
-      s.dinos.filter((x) => SPECIES[x.species].diet === d && (isAdult(x) || x.pen !== null)).length;
+    const diet = (pen: FarmKind) =>
+      s.dinos.filter((x) => penFor(x.species) === pen && (isAdult(x) || x.pen !== null)).length;
     const goal = STAR_GOALS.find((g) => g.stars === s.farm.stars + 1);
     // The next star wants visitors: the ticket booth comes before more pens.
-    const firstPens = count('penPlants') > 0 && (count('penMeat') > 0 || diet('meat') === 0);
+    const firstPens = count('penPlants') > 0 && (count('penMeat') > 0 || diet('penMeat') === 0);
     if (goal && goal.need.visitors > 0 && firstPens && unlocked('kassa') && count('kassa') === 0)
       return 'kassa';
+    // The lab, as soon as it opens: a child wants to make new kinds.
+    if (unlocked('lab') && count('lab') === 0 && firstPens) return 'lab';
     // Pens for everyone, with a free place.
     for (const [kind, n] of [
-      ['penPlants', diet('plants')],
-      ['penMeat', diet('meat')],
+      ['penPlants', diet('penPlants')],
+      ['penMeat', diet('penMeat')],
+      ['penPool', diet('penPool')],
     ] as const) {
       if (!unlocked(kind)) continue;
       if (count(kind) === 0 && (kind === 'penPlants' || n > 0)) return kind;
@@ -869,6 +882,7 @@ export class Bot {
       'garden',
       'kassa',
       'incubator',
+      'lab',
       'flowers',
       'tree',
       'pond',
@@ -879,7 +893,14 @@ export class Bot {
       'flowers',
       'tree',
     ];
-    const wantedOnce = new Set<FarmKind>(['kassa', 'incubator', 'pond', 'tower', 'fountain']);
+    const wantedOnce = new Set<FarmKind>([
+      'kassa',
+      'incubator',
+      'pond',
+      'tower',
+      'fountain',
+      'lab',
+    ]);
     for (const k of order) {
       if (!unlocked(k)) continue;
       if (wantedOnce.has(k) && count(k) > 0) continue;
@@ -1043,6 +1064,7 @@ export class Bot {
         act({ type: 'feed', dinoId: d.id });
       }
     }
+    this.lab();
     // Food for the feeders, darts.
     const pens = this.state.farm.buildings.filter((b) => isPen(b.kind));
     const meat = pens.filter((b) => b.kind === 'penMeat').length;
@@ -1076,6 +1098,39 @@ export class Bot {
     }
     act({ type: 'leaveCity' });
     if (this.state.screen === 'city') this.state = { ...this.state, screen: 'forest' };
+  }
+
+  /** The lab: study one more kind now and then, and cross two of them (a couple of times). */
+  private lab() {
+    const s = this.state;
+    if (!hasLab(s)) return;
+    const next = studyable(s)[0];
+    if (next && s.lab.studied.length < 6) {
+      this.dispatch({ type: 'labStudy', species: next });
+      const study = this.state.lab.study;
+      if (study) {
+        this.solve(
+          () => this.state.lab.study?.puzzle.board ?? null,
+          (index) => {
+            this.dispatch({ type: 'labMove', index });
+          },
+        );
+        this.think(THINK.dna[study.puzzle.difficulty]);
+        this.count('lab study');
+        if (this.state.lab.study) this.dispatch({ type: 'labClose' });
+      }
+    }
+    const studied = this.state.lab.studied;
+    if (this.state.lab.hybrids.length >= 2 || this.state.coins < CROSS_COINS + 40) return;
+    for (const body of studied)
+      for (const parts of studied) {
+        if (this.state.lab.hybrids.some((h) => h.body === body && h.parts === parts)) continue;
+        if (crossProblem(this.state, body, parts)) continue;
+        this.dispatch({ type: 'labCross', body, parts, name: `${body}-${parts}` });
+        this.think(THINK.menu * 3);
+        this.count('lab cross');
+        return;
+      }
   }
 
   private work(difficulty: 'easy' | 'hard') {
@@ -1112,7 +1167,8 @@ export class Bot {
         this.dispatch({ type: 'fieldMove', index });
       },
     );
-    this.think(kind === 'wires' ? THINK.wires : THINK.lock[field.puzzle.difficulty]);
+    const level = field.puzzle.difficulty;
+    this.think(kind === 'wires' ? THINK.wires[level] : THINK.lock[level]);
     this.count(`field ${kind}`);
     if (this.state.field) this.dispatch({ type: 'closeField' });
   }

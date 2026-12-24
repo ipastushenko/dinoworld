@@ -188,3 +188,18 @@ describe('the lab', () => {
     expect(decodeSave(encodeSave(studied, sim, 1))?.game.lab.studied).toEqual(['longneck']);
   });
 });
+
+describe('the DNA solver of the robot', () => {
+  it('works the ladder out by checking, like a child', async () => {
+    const { solution } = await import('../e2e/solvers');
+    const { newDna, pressDna, isDnaSolved, DNA_CHECK } = await import('@/game/puzzles/dna');
+    const { createRng } = await import('@/game/rng');
+    for (let seed = 1; seed < 30; seed++) {
+      let p = newDna(8, 6, createRng(seed));
+      const moves = solution(p as never);
+      for (const m of moves) p = pressDna(p, m)?.puzzle ?? p;
+      expect(isDnaSolved(p)).toBe(true);
+      expect(moves.filter((m) => m === DNA_CHECK).length).toBeGreaterThan(1);
+    }
+  });
+});

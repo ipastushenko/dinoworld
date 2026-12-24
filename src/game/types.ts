@@ -43,7 +43,8 @@ export type Species =
   | 'leaellyna'
   | 'edmontonia'
   | 'therizino'
-  | 'giganoto';
+  | 'giganoto'
+  | 'tyrannotitan';
 export type Screen = 'forest' | 'city';
 export type CityTab = 'farm' | 'quests' | 'nest' | 'shop' | 'work' | 'pedia' | 'lab';
 export type DinoColor =

@@ -174,7 +174,7 @@ export const EN_TEXT = {
   'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
   'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
   'guide.visitors': 'Wait for visitors 🎟️: {n} more to come',
-  'guide.dark': 'Five stars! Free the Dark Town 🏯 of the poachers',
+  'guide.dark': 'Five stars! Go to the Dark Town 🏯 and open its gate: fix the wires 🔌',
   'guide.done': 'Find every dinosaur and colour for the Dinopedia 📖',
   'problem.outside': 'You can only build on the farm 🏡',
   'problem.blocked': 'Another building is in the way',
@@ -213,7 +213,7 @@ export const EN_TEXT = {
   'msg.camp.freed':
     '🎉 The cage is open! {species:emoji} {n} {n#dinosaur goes|dinosaurs go} to your farm. The poachers ran away! 🏃💨 +🪙{coins}',
   'msg.won':
-    '🏆 The Dark Town is free! The poachers left the valley for good. {species:emoji} +🪙{coins}',
+    '🏆 The poachers’ chief got scared and ran out of the tower! 🏃💨 The Dark Town is free, and the legendary 🐲 Tyrannotitan walked out of the tower! {species:emoji} go to your farm. +🪙{coins}',
   'msg.dark.free': '🏯 The Dark Town is quiet now: no poachers left. Well done, keeper!',
   'msg.crate.locked': '🔌 The golden crate is in a safe, and the safe has no power. Fix the power!',
   'msg.crate.powered': '💡 The power is on! The safe is open — take the golden crate ({@E}).',
@@ -247,9 +247,41 @@ export const EN_TEXT = {
   'ui.field.done': '👍 Done',
   'ui.finale.title': '🏆 Keeper of the Valley',
   'ui.finale.text':
-    'You freed every camp and the Dark Town. The poachers left the valley, and the dinosaurs are safe! You can play on: fill the Dinopedia and find rare colours.',
-  'ui.finale.stats': 'Dinosaurs: {dinos} · Farm: {stars} ⭐ · Camps freed: {freed}',
+    'You freed every camp and the Dark Town. The poachers’ chief ran away without looking back, the poachers left the valley for good, and the dinosaurs are safe! There is a party on the farm 🎉',
   'ui.finale.go': 'Play on 🦕',
+  'msg.star.dream':
+    '🌟 The sixth star! Your farm is now a «Dream Reserve»! There is no better reserve in the whole valley.',
+  'guide.dark.yard':
+    'Guards 🦖 sleep in the Dark Town yard: put them to sleep in order — from the smallest to the biggest',
+  'guide.dark.tower':
+    'The yard is asleep! Open the lock of the chief’s tower 🗼 at the Dark Town gate',
+  'goal.dark': '🏯 Free the Dark Town first — then the sixth star «Dream Reserve» opens',
+  'msg.dark.gate':
+    '🏯 A tricky power keeps the Dark Town gate shut. Lead the power through the wires and the gate opens!',
+  'msg.dark.gateOpen':
+    '🚪 The gate is open! The chief’s guards are in the yard: a raptor, a dilophosaurus, a carnotaurus and a T-rex. A hint: put them to sleep from the smallest to the biggest — or they all wake up!',
+  'msg.dark.yard':
+    '🦖 Guards are awake in the yard ({n})! Put them to sleep with darts — from the smallest to the biggest.',
+  'msg.dark.wake':
+    '😠 Oops! The {species:emoji} woke up too early and woke the whole yard! Start again: with the smallest guard.',
+  'msg.dark.tower':
+    '🗼 The whole yard is asleep! Here is the chief’s tower with a big code lock. Guess the code!',
+  'ui.field.gate': '🚪 The Dark Town gate',
+  'ui.field.tower': '🗼 The lock of the chief’s tower',
+  'ui.finale.legend':
+    '🐲 The chief hid the legendary {species:acc} in the tower! Now it lives on your farm. There is no other dinosaur like it in the whole world.',
+  'ui.finale.next':
+    'You can play on: earn the sixth star «Dream Reserve» 🌟, every kind for the Dinopedia, rare colours and new kinds from the lab 🧪.',
+  'ui.trophy.title': '🏆 Trophy shelf',
+  'ui.trophy.camps': '⛺ Camps freed: {have} of {need}',
+  'ui.trophy.dark': '🏯 The Dark Town is free',
+  'ui.trophy.legend': '{emoji} The legendary {species}',
+  'ui.trophy.stars': '⭐ Farm stars: {have} of {need}',
+  'ui.trophy.species': '📖 Kinds in the Dinopedia: {have} of {need}',
+  'ui.trophy.colors': '✨ Rare colours found: {n}',
+  'ui.trophy.hybrids': '🧪 New kinds from the lab: {n}',
+  'ui.farm.dreamStar': 'For star number 6, «Dream Reserve» 🌟:',
+  'ui.pedia.legend': '🐲 The legend',
   'ui.farm.night':
     '🌙 At night poachers may come for a sad dinosaur. A 🗼 watchtower, a 🛡️ guard dinosaur (ankylosaurus, stegosaurus…) or a 🌟 big predator star keeps them away — or put their predator to sleep.',
   'ui.farm.guarded': '✅ The farm is guarded.',
@@ -346,7 +378,8 @@ export const EN_TEXT = {
   'ui.work.volcanoOff': 'volcano sleeping',
   'ui.work.cardDown': 'face-down card',
   'ui.farm.nextStar': 'For star number {stars}:',
-  'ui.farm.allStars': '🏆 The farm has all five stars! You are a true keeper of the valley.',
+  'ui.farm.allStars':
+    '🏆 The farm has all six stars — it is a «Dream Reserve»! You are a true keeper of the valley.',
   'ui.farm.visitors':
     '🎟️ Visitors: {n} · in the ticket booth 🪙{coins} — take it at the booth ({@E})',
   'ui.farm.buildKassa': '🎟️ Build a ticket booth — visitors will come and pay coins!',
@@ -611,6 +644,12 @@ export const en: Dict = {
       ins: 'giganotosaurus',
       about: 'a giant hunter even bigger than the T-rex',
     },
+    tyrannotitan: {
+      name: 'Tyrannotitan',
+      acc: 'tyrannotitan',
+      ins: 'tyrannotitan',
+      about: 'a legendary giant with a golden crest; the poachers’ chief kept it hidden',
+    },
   },
   riddle: {
     trex: 'I am the king of the far pine woods and rocks. My teeth are as long as bananas, but my arms are too short to clap!',
@@ -677,6 +716,8 @@ export const en: Dict = {
       'My claws are as long as swords, but I only eat leaves! I am rare and live near volcanoes.',
     giganoto:
       'I am even bigger than the T-rex! I am very rare and walk among the volcanoes, very far from home.',
+    tyrannotitan:
+      'I live in no forest at all. The poachers’ chief hides me in the tower of the Dark Town!',
   },
   biome: {
     meadow: 'meadows',

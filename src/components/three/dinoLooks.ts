@@ -431,4 +431,15 @@ export const LOOKS: Record<Species, Look> = {
     tail: 1.7,
     features: ['browHorns', 'tinyArms'],
   }),
+  // The legend: the biggest hunter, dark as night with a golden crest and armour.
+  tyrannotitan: look({
+    stance: 'biped',
+    palette: pal('#3a2a4a', '#c8a8d8', '#f0c040'),
+    r: 0.46,
+    len: 0.95,
+    hip: 1.1,
+    head: 'big',
+    tail: 1.8,
+    features: ['crest', 'browHorns', 'tinyArms', 'plates'],
+  }),
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_STARS } from '@/game/farm/farm';
+import { DARK_STARS } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import { gameReducer } from '@/game/game';
 import {
@@ -24,7 +24,9 @@ import {
 } from '@/game/puzzles/wires';
 import { questDone, type Quest } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
+import { LEGEND } from '@/game/species';
 import type { Dino, GameState, Species } from '@/game/types';
+import { outOfOrder, spawnDino, wakeYard } from '@/game/world3d/hunt';
 import { createLandmarks } from '@/game/world3d/landmarks';
 
 import { openForest } from './helpers';
@@ -269,11 +271,29 @@ describe('poacher camps', () => {
     const locked = gameReducer(openForest(), { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
     expect(locked.message?.key).toBe('msg.dark.locked');
     const five = openForest();
-    const ready = { ...five, farm: { ...five.farm, stars: MAX_STARS } };
-    expect(guardedCamps(ready)).toContain(DARK_CAMP);
-    const open = gameReducer(ready, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
+    const ready = { ...five, farm: { ...five.farm, stars: DARK_STARS } };
+    // 1. The gate: a hard wires puzzle; the yard guards are not out yet.
+    expect(guardedCamps(ready)).not.toContain(DARK_CAMP);
+    const gate = gameReducer(ready, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
+    expect(gate.field?.goal).toEqual({ kind: 'gate' });
+    expect(gate.field?.puzzle.board.kind).toBe('wires');
+    expect(gate.field?.puzzle.difficulty).toBe('hard');
+    const yard = gameReducer(solveField(gate), { type: 'closeField' });
+    expect(yard.poachers.dark).toBe('yard');
+    expect(yard.message?.key).toBe('msg.dark.gateOpen');
+    expect(guardedCamps(yard)).toContain(DARK_CAMP);
+    // 2. The yard: awake guards keep the tower shut.
+    const awake = gameReducer(yard, { type: 'campVisit', camp: DARK_CAMP, guards: 2 });
+    expect(awake.field).toBeNull();
+    expect(awake.message?.key).toBe('msg.dark.yard');
+    // 3. The tower: a hard lock; behind it the legend.
+    const open = gameReducer(yard, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
+    expect(open.poachers.dark).toBe('tower');
+    expect(open.field?.puzzle.board.kind).toBe('lock');
     expect(open.field?.puzzle.difficulty).toBe('hard');
     const won = solveField(open);
+    expect(won.dinos.some((d) => d.species === LEGEND)).toBe(true);
+    expect(won.dinopedia[LEGEND]).toEqual(['normal']);
     expect(won.poachers.won).toBe(true);
     expect(won.poachers.finale).toBe(true);
     expect(won.field).toBeNull();
@@ -282,6 +302,39 @@ describe('poacher camps', () => {
     expect(gameReducer(won, { type: 'closeFinale' }).poachers.finale).toBe(false);
     // After the finale there are no more raids.
     expect(nightFalls({ ...won, field: null }, fixed(0)).poachers.raid).toBeNull();
+  });
+});
+
+describe('the Dark Town yard', () => {
+  const guard = (species: Species, i: number, camp = DARK_CAMP) => ({
+    ...spawnDino(
+      { id: `guard/${camp}/${i}`, species, color: 'normal', baby: false, x: i, z: 0 },
+      0,
+      createRng(1),
+    ),
+    guard: camp,
+  });
+
+  it('wants its guards put to sleep from the smallest to the biggest', () => {
+    const yard = ['raptor', 'dilopho', 'carno', 'trex'].map((s, i) => guard(s as Species, i));
+    const [raptor, dilopho, , trex] = yard;
+    // The raptor is the smallest: fine. The T-rex while the others are awake: wrong.
+    expect(outOfOrder(yard, raptor!)).toBe(false);
+    expect(outOfOrder(yard, trex!)).toBe(true);
+    // With the raptor asleep the dilophosaurus is next.
+    const one = yard.map((d) => (d.id === raptor!.id ? { ...d, mode: 'sleep' as const } : d));
+    expect(outOfOrder(one, dilopho!)).toBe(false);
+    expect(outOfOrder(one, trex!)).toBe(true);
+    // A wrong dart wakes everyone up.
+    const woken = wakeYard(one, 5);
+    expect(woken.every((d) => d.mode === 'chase' && d.sleepiness === 0)).toBe(true);
+    // Forest camps do not care about the order.
+    const camp = [guard('raptor', 0, 2), guard('trex', 1, 2)];
+    expect(outOfOrder(camp, camp[1]!)).toBe(false);
+  });
+
+  it('a new game starts the Dark Town at its gate', () => {
+    expect(createPoachers(1).dark).toBe('gate');
   });
 });
 

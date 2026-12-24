@@ -11,6 +11,52 @@ export interface Board {
   lit: boolean[];
   cards: { symbol: string; matched: boolean }[];
   lock: { code: number[] };
+  top?: number[];
+  bottom?: (number | null)[];
+  partner?: number[];
+  symbols?: number;
+}
+
+/**
+ * The DNA ladder the way a child works it out: guess a partner for every symbol above, check,
+ * cross out the ❌ guesses and keep the ✅ ones (a pair works both ways), check again.
+ */
+function solveDna(board: Board): number[] {
+  const { top = [], partner = [], symbols = 0, bottom = [] } = board;
+  const out: number[] = [];
+  const cur = [...bottom];
+  const known = new Map<number, number>();
+  const cand = Array.from({ length: symbols }, (_, s) =>
+    Array.from({ length: symbols }, (_, k) => k).filter((k) => k !== s),
+  );
+  for (let round = 0; round < symbols + 2; round++) {
+    top.forEach((t, i) => {
+      const want = known.get(t) ?? cand[t]?.[0] ?? 0;
+      let c = cur[i] ?? null;
+      for (let n = 0; c !== want && n <= symbols; n++) {
+        out.push(i);
+        c = ((c ?? -1) + 1) % symbols;
+      }
+      cur[i] = c;
+    });
+    out.push(99);
+    let wrong = 0;
+    for (const [i, t] of top.entries()) {
+      const c = cur[i] ?? -1;
+      if (c === partner[t]) {
+        known.set(t, c);
+        known.set(c, t);
+      } else {
+        wrong++;
+        cand[t] = (cand[t] ?? []).filter((k) => k !== c);
+      }
+    }
+    // A symbol taken by a known pair is nobody else's partner.
+    for (let s = 0; s < symbols; s++)
+      if (!known.has(s)) cand[s] = (cand[s] ?? []).filter((k) => !known.has(k));
+    if (wrong === 0) break;
+  }
+  return out;
 }
 
 function solveSlide(tiles: number[], size: number): number[] {
@@ -118,6 +164,7 @@ export function solution(board: Board): number[] {
   if (board.kind === 'volcano') return solveVolcano(board.lit, board.size);
   if (board.kind === 'wires') return solveWires(board.tiles, board.size);
   if (board.kind === 'lock') return board.lock.code;
+  if (board.kind === 'dna') return solveDna(board);
   const seen = new Map<string, number>();
   const out: number[] = [];
   board.cards.forEach((c, i) => {
