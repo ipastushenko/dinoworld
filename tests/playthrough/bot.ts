@@ -24,6 +24,7 @@ import { cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/l
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { isAdult } from '@/game/nest';
+import { HATS, ownsWear, PACKS } from '@/game/outfit';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
 import type { PuzzleBoard, PuzzleKind } from '@/game/puzzles';
 import { questDone } from '@/game/quests';
@@ -107,7 +108,13 @@ export interface Report {
   taskTime: Record<string, number>;
   /** Snapshots every 5 minutes, for graphs. */
   timeline: Snapshot[];
+  /** Where the spare coins went: hats and backpacks, grand decorations, collections. */
+  spent: { outfit: string[]; grand: FarmKind[]; collections: string[]; coinsEnd: number };
 }
+
+/** Coins kept aside before buying things just for fun. */
+const SPARE_COINS = 150;
+const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 
 interface Task {
   kind: string;
@@ -175,6 +182,7 @@ export class Bot {
       counts: {},
       taskTime: {},
       timeline: [],
+      spent: { outfit: [], grand: [], collections: [], coinsEnd: 0 },
     };
   }
 
@@ -425,6 +433,13 @@ export class Bot {
     this.report.played = Math.round(this.played);
     this.report.forest = Math.round(this.forest);
     this.report.thinking = Math.round(this.thinking);
+    const s = this.state;
+    this.report.spent = {
+      outfit: s.outfit.owned,
+      grand: s.farm.buildings.filter((b) => GRAND.includes(b.kind)).map((b) => b.kind),
+      collections: [...s.collections],
+      coinsEnd: s.coins,
+    };
     return this.report;
   }
 
@@ -605,6 +620,12 @@ export class Bot {
     const home = this.world.landmarks.home;
     const hero = this.sim.hero;
 
+    // Spare coins and materials for a grand decoration: put it up before the long trip.
+    const grand = this.played < this.buildPause ? null : this.grandBuild();
+    if (grand && this.canPay(grand)) {
+      const t = this.buildTask(grand);
+      if (t) return t;
+    }
     // The trophy: the Dark Town opens at five stars.
     if (s.farm.stars >= DARK_STARS && !s.poachers.won) {
       const t = this.campTask(DARK_CAMP);
@@ -1002,6 +1023,19 @@ export class Bot {
   }
 
   /** The next building to put up, by what the next star (and the dinosaurs) need. */
+  /** Rich: one grand decoration of each kind (a child would show them off). */
+  private grandBuild(): FarmKind | null {
+    const s = this.state;
+    return (
+      GRAND.find(
+        (k) =>
+          s.farm.stars >= ITEM[k].stars &&
+          !s.farm.buildings.some((b) => b.kind === k) &&
+          s.coins >= ITEM[k].cost.coins + SPARE_COINS,
+      ) ?? null
+    );
+  }
+
   private nextBuild(): FarmKind | null {
     const s = this.state;
     const b = s.farm.buildings;
@@ -1035,6 +1069,8 @@ export class Bot {
       if (!inside.some((x) => x.kind === 'playground') && unlocked('playground'))
         return 'playground';
     }
+    const grand = this.grandBuild();
+    if (grand) return grand;
     if (!goal || this.stats().buildings >= goal.need.buildings) {
       if (unlocked('kassa') && count('kassa') === 0) return 'kassa';
       return null;
@@ -1293,6 +1329,7 @@ export class Bot {
       buy('rareEgg', () => this.state.coins > 120);
     buy('meat', () => meat > 0 && this.state.food < 6 * meat);
     buy('veg', () => plants > 0 && this.state.veg < 6 * plants);
+    this.dressUp(reserve());
     // Work for coins when the next building costs more than we have.
     const build = this.nextBuild();
     let jobs = 0;
@@ -1302,6 +1339,20 @@ export class Bot {
     }
     act({ type: 'leaveCity' });
     if (this.state.screen === 'city') this.state = { ...this.state, screen: 'forest' };
+  }
+
+  /** Spare coins: the cheapest hat or backpack not bought yet, one a visit, and put it on. */
+  private dressUp(keep: number) {
+    const wanted = [
+      ...HATS.map((w) => ({ part: 'hat' as const, ...w })),
+      ...PACKS.map((w) => ({ part: 'pack' as const, ...w })),
+    ]
+      .filter((w) => !ownsWear(this.state.outfit, w.part, w.id))
+      .sort((a, b) => a.price - b.price)[0];
+    if (!wanted || this.state.coins - wanted.price < keep + SPARE_COINS) return;
+    this.dispatch({ type: 'wear', part: wanted.part, id: wanted.id });
+    this.think(THINK.menu);
+    this.count(`bought ${wanted.part} ${wanted.id}`);
   }
 
   /** The lab: study one more kind now and then, and cross two of them (a couple of times). */
