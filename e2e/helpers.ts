@@ -54,14 +54,21 @@ export interface DebugState {
   steps: number;
 }
 
-export async function openGame(page: Page): Promise<string[]> {
+/**
+ * Opens the game on the fixed test world. Tests run on the simplest graphics ("Fast"), so they
+ * are quick and the same on any computer; a test can ask for another level.
+ */
+export async function openGame(
+  page: Page,
+  { quality = 'low' }: { quality?: 'ultra' | 'high' | 'low' | 'auto' } = {},
+): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(err.message));
   // A fixed world, so every run walks the same valley.
-  await page.goto(`/?hq&seed=${TEST_SEED}`);
+  await page.goto(`/?quality=${quality}&seed=${TEST_SEED}`);
   await page.waitForFunction(() => typeof window.__dino?.sim === 'function', null, {
     timeout: 60_000,
   });
@@ -75,7 +82,7 @@ export async function waitForChunks(page: Page) {
   await page.waitForFunction(
     () => {
       const d = window.__dino;
-      return typeof d?.chunks === 'function' && (d.chunks as () => number)() >= 40;
+      return typeof d?.chunksReady === 'function' && (d.chunksReady as () => boolean)();
     },
     null,
     { timeout: 90_000 },
@@ -282,4 +289,19 @@ export async function tap(page: Page, button: number) {
   await page.waitForTimeout(1200);
   await setPad(page, []);
   await page.waitForTimeout(800);
+}
+
+/** Picks a language in the ⚙️ settings (the flags live there) and closes them again. */
+export async function setLanguage(page: Page, label: string) {
+  await page.locator('.settings-button').click();
+  await page.locator('.settings-menu').getByRole('button', { name: label }).click();
+  await page.keyboard.press('Escape');
+}
+
+/** The text of the "new game" button, inside the ⚙️ settings. */
+export async function newGameText(page: Page): Promise<string> {
+  await page.locator('.settings-button').click();
+  const text = await page.locator('.settings-menu .newgame').innerText();
+  await page.keyboard.press('Escape');
+  return text;
 }

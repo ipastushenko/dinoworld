@@ -9,6 +9,7 @@ import {
   type PadMove,
   type PadPresses,
 } from '@/game/gamepad';
+import { noteAction, padActions } from '@/game/learn';
 
 const STILL: PadMove = { forward: 0, turn: 0, run: false };
 const NO_PRESSES: PadPresses = { interact: false, fire: false, cloud: false, trap: false };
@@ -63,6 +64,7 @@ export function useGamepad(mode: PadMode, onCommand: (command: PadCommand) => vo
         setConnected(true);
       }
       const result = readPad(pad, memory, modeRef.current, dt);
+      for (const a of padActions(move.current, result)) noteAction(a);
       memory = result.memory;
       move.current = result.move;
       const p = presses.current;

@@ -5,22 +5,33 @@ import { farmPlotOf } from '@/game/game';
 import { campWay } from '@/game/poachers';
 import { ALL_SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
+import { speciesFrom } from '@/game/world3d/biomeMap';
 import { habitat } from '@/game/world3d/chunk';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg, type Msg } from '@/i18n/msg';
 
-/** "lives in meadows and forests, from 150 m from home". */
-export function habitatText(species: Species): Msg {
-  const { biomes, from } = habitat(species);
+/**
+ * "lives in meadows and forests, from 150 m from home". With a world seed the distance is
+ * where its biomes really begin in that world (big biomes can start farther than the kind).
+ */
+export function habitatText(species: Species, worldSeed?: number): Msg {
+  const { biomes } = habitat(species);
+  const from = worldSeed === undefined ? habitat(species).from : speciesFrom(worldSeed, species);
   return from > 0 ? msg('ui.habitat', { biomes, dist: from }) : msg('ui.habitat.near', { biomes });
 }
 
 /** Kinds the farm does not have yet, the nearest to home first. */
 export function missingSpecies(state: GameState): Species[] {
   const housed = new Set(state.dinos.filter((d) => d.pen !== null).map((d) => d.species));
-  return ALL_SPECIES.filter((s) => !housed.has(s)).sort(
-    (a, b) => habitat(a).from - habitat(b).from,
-  );
+  const from = (s: Species) => speciesFrom(state.worldSeed, s);
+  return ALL_SPECIES.filter((s) => !housed.has(s)).sort((a, b) => from(a) - from(b));
+}
+
+/** The kind the next goal asks to catch, for the compass; null when the goal is another. */
+export function seekSpecies(state: GameState): Species | null {
+  const goal = nextGoal(state);
+  if (goal.key !== 'guide.species') return null;
+  return missingSpecies(state)[0] ?? null;
 }
 
 /** The one next thing to do, for the line under the farm stars. */
@@ -66,7 +77,8 @@ export function nextGoal(state: GameState): Msg {
   const { need } = goal;
   if (have.species < need.species) {
     const species = missingSpecies(state)[0];
-    if (species) return msg('guide.species', { species, where: habitatText(species) });
+    if (species)
+      return msg('guide.species', { species, where: habitatText(species, state.worldSeed) });
   }
   if (have.dinos < need.dinos) return msg('guide.dinos', { n: need.dinos - have.dinos });
   if (have.buildings < need.buildings)

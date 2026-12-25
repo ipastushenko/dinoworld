@@ -151,6 +151,7 @@ describe('gamepad', () => {
         [PAD.Y]: ['ride'],
         [PAD.START]: ['build'],
         [PAD.R3]: ['camera'],
+        [PAD.BACK]: ['bag'],
         [PAD.LT]: ['run'],
         [PAD.UP]: ['forward'],
         [PAD.LEFT]: ['left'],

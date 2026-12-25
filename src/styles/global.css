@@ -1795,3 +1795,278 @@ main.pad-mode .build-bar button:focus {
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
   opacity: 0.85;
 }
+
+/* Top bar counters: a button that opens the backpack; a new counter hops in. */
+button.inventory {
+  padding: 0.15rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button.inventory:hover,
+button.inventory:focus-visible {
+  border-color: #8bc34a;
+}
+
+.inv-item {
+  display: inline-block;
+  animation: inv-pop 0.5s ease-out;
+}
+
+@keyframes inv-pop {
+  0% {
+    transform: scale(0.4) translateY(-6px);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The backpack: each thing with what it is for. */
+.backpack {
+  max-width: 640px;
+}
+
+.bag-list {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  margin: 0.5rem 0 1rem;
+  list-style: none;
+}
+
+.bag-list li {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.45rem 0.6rem;
+  background: #f6f9ef;
+  border-radius: 10px;
+}
+
+.bag-list li.bag-none {
+  opacity: 0.6;
+}
+
+.bag-text strong {
+  font-size: 1.05rem;
+}
+
+.bag-text span {
+  font-size: 1rem;
+}
+
+.bag-emoji {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.bag-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  line-height: 1.35;
+}
+
+.bag-keys {
+  line-height: 2;
+}
+
+.bag-close {
+  margin-top: 0.5rem;
+}
+
+/* ⚙️ settings: language and a new game (the open menu sits above the compass). */
+.hud-top {
+  z-index: 3;
+}
+
+.settings {
+  position: relative;
+}
+
+.settings-button {
+  padding: 0.2rem 0.45rem;
+  font-size: 1.3rem;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.settings-button[aria-expanded='true'] {
+  border-color: #2f6b1f;
+}
+
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 240px;
+  padding: 0.8rem 1rem;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.settings-menu h3 {
+  margin: 0;
+}
+
+.settings-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The right column: cards of one width, long texts wrap instead of being cut. */
+.hud-right {
+  width: 300px;
+}
+
+.hud-right > div {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* The lock: the colour legend on top, the tries as a big table "try → answer". */
+.lock-help {
+  margin: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+.lock-tries li {
+  display: grid;
+  grid-template-columns: 2rem auto 2rem minmax(5rem, auto);
+  gap: 0.6rem;
+  justify-content: center;
+  font-size: 1.8rem;
+}
+
+.lock-n {
+  font-size: 1rem;
+  color: #8a7a55;
+}
+
+.lock-arrow {
+  color: #8a7a55;
+}
+
+.lock-score {
+  letter-spacing: 0.1rem;
+}
+
+/* The backpack covers everything, messages included. */
+.backpack-overlay {
+  z-index: 6;
+}
+
+/* Farm board: what is left for the next star, and each goal with a progress bar. */
+.goals-left {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+  align-items: center;
+  margin: 0.3rem 0 0.6rem;
+  font-size: 1.25rem;
+}
+
+.goal-chip {
+  padding: 0.15rem 0.6rem;
+  background: #fff3c4;
+  border: 2px solid #f0c94a;
+  border-radius: 999px;
+}
+
+.goal-bars {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-bars li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.goal-icon {
+  width: 2rem;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.goal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.goal-bar {
+  display: block;
+  height: 0.7rem;
+  overflow: hidden;
+  background: #e4e9dc;
+  border-radius: 999px;
+}
+
+.goal-bar span {
+  display: block;
+  height: 100%;
+  background: #f0b429;
+  border-radius: 999px;
+}
+
+.goal-bars li.done .goal-bar span {
+  background: #4caf50;
+}
+
+.farm-more summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.goals h3.goals-left {
+  font-size: 1.2rem;
+}
+
+.quality-picker {
+  align-items: flex-start;
+}
+
+.quality-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.quality-choices button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #f0f4ea;
+  cursor: pointer;
+}
+
+.quality-choices button[aria-pressed='true'] {
+  border-color: #2f6b1f;
+}

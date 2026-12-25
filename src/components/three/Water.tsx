@@ -10,12 +10,13 @@ import { sharedUniforms } from './seeThrough';
 const SIZE = 520;
 
 /** One big lake surface that follows the hero; ground hides it everywhere except in hollows. */
-export function Water({ followRef }: { followRef: RefObject<Vec2> }) {
+export function Water({ followRef, shiny }: { followRef: RefObject<Vec2>; shiny: boolean }) {
   const ref = useRef<Mesh>(null);
   const material = useMemo(() => {
     const m = new MeshStandardMaterial({
       color: new Color('#2f86c4'),
-      roughness: 0.32,
+      // "Beautiful": a smoother surface with bright sun glints.
+      roughness: shiny ? 0.12 : 0.32,
       metalness: 0,
       transparent: true,
       opacity: 0.82,
@@ -49,7 +50,7 @@ export function Water({ followRef }: { followRef: RefObject<Vec2> }) {
         );
     };
     return m;
-  }, []);
+  }, [shiny]);
   useFrame(() => {
     const mesh = ref.current;
     if (!mesh) return;

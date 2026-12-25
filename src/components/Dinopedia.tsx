@@ -66,10 +66,13 @@ export function Dinopedia({
   pedia,
   hybrids,
   claimed = [],
+  worldSeed,
 }: {
   pedia: Pedia;
   hybrids: readonly Hybrid[];
   claimed?: readonly CollectionId[];
+  /** With it, "lives from N m" tells where the biomes begin in this world. */
+  worldSeed?: number;
 }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
@@ -95,7 +98,7 @@ export function Dinopedia({
               ) : (
                 <>
                   <span className="riddle">«{dict.riddle[s]}»</span>
-                  <span className="about">{t(habitatText(s))}</span>
+                  <span className="about">{t(habitatText(s, worldSeed))}</span>
                 </>
               )}
               <span className="pedia-colors">

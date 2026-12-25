@@ -1,37 +1,21 @@
-import { isAdult } from '@/game/nest';
-import type { GameState } from '@/game/types';
+import { bagItems, type InventoryProps } from '@/game/bag';
 import { useText } from '@/i18n/lang';
 
-type InventoryProps = Pick<
-  GameState,
-  'coins' | 'food' | 'veg' | 'feasts' | 'darts' | 'eggs' | 'dinos' | 'planks' | 'metal'
->;
-
-export function Inventory({
-  coins,
-  food,
-  veg,
-  feasts,
-  darts,
-  eggs,
-  dinos,
-  planks,
-  metal,
-}: InventoryProps) {
+/**
+ * The counters on the top bar: coins and darts always, the rest once there is some (a new one
+ * hops in). A click opens the backpack, which tells what each thing is for.
+ */
+export function Inventory({ onOpen, ...state }: InventoryProps & { onOpen: () => void }) {
   const { t } = useText();
-  const adults = dinos.filter(isAdult).length;
   return (
-    <ul className="inventory">
-      <li title={t('ui.inv.coins')}>🪙 {coins}</li>
-      <li title={t('ui.inv.food')}>🍖 {food}</li>
-      <li title={t('ui.inv.veg')}>🥕 {veg}</li>
-      {feasts > 0 && <li title={t('ui.inv.feasts')}>🥩 {feasts}</li>}
-      <li title={t('ui.inv.darts')}>💉 {darts}</li>
-      <li title={t('ui.inv.planks')}>🪵 {planks}</li>
-      <li title={t('ui.inv.metal')}>🔩 {metal}</li>
-      <li title={t('ui.inv.eggs')}>🥚 {eggs.length}</li>
-      <li title={t('ui.inv.babies')}>🐣 {dinos.length - adults}</li>
-      <li title={t('ui.inv.adults')}>💪 {adults}</li>
-    </ul>
+    <button type="button" className="inventory" onClick={onOpen} aria-label={t('ui.bag.open')}>
+      {bagItems(state)
+        .filter((x) => x.always || x.n > 0)
+        .map((x) => (
+          <span key={x.id} className="inv-item" data-item={x.id} title={t(x.name)}>
+            {x.emoji} {x.n}
+          </span>
+        ))}
+    </button>
   );
 }

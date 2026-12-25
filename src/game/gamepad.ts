@@ -50,6 +50,7 @@ export type PadCommand =
   | { type: 'focus'; direction: Direction }
   | { type: 'click' }
   | { type: 'back' }
+  | { type: 'bag' }
   | { type: 'camera' }
   | { type: 'zoom'; step: number };
 
@@ -141,6 +142,7 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
       if (tap(PAD.Y)) commands.push({ type: 'ride' });
       if (tap(PAD.START)) commands.push({ type: 'build' });
       if (tap(PAD.R3)) commands.push({ type: 'camera' });
+      if (tap(PAD.BACK)) commands.push({ type: 'bag' });
       const zoom = dead(pad.axes[3] ?? 0);
       if (zoom !== 0) commands.push({ type: 'zoom', step: zoom * PAD_ZOOM_SPEED * dt });
     } else {

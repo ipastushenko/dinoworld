@@ -5,6 +5,7 @@ import type { FarmBuilding } from '@/game/farm/layout';
 import { habitatText, missingSpecies, nextGoal } from '@/game/guide';
 import { ALL_SPECIES } from '@/game/species';
 import type { GameState } from '@/game/types';
+import { speciesFrom } from '@/game/world3d/biomeMap';
 import { habitat } from '@/game/world3d/chunk';
 
 import { adult, openForest } from './helpers';
@@ -77,6 +78,8 @@ describe('habitats', () => {
     const list = missingSpecies(openForest());
     expect(list).toHaveLength(ALL_SPECIES.length);
     expect(list[0]).toBe('longneck');
-    expect(list.at(-1)).toBe('giganoto');
+    const seed = openForest().worldSeed;
+    const from = list.map((s) => speciesFrom(seed, s));
+    expect(from).toEqual([...from].sort((a, b) => a - b));
   });
 });

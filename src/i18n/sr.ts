@@ -349,6 +349,34 @@ export const sr: Dict = {
     'ui.inv.eggs': 'Jaja',
     'ui.inv.babies': 'Bebe',
     'ui.inv.adults': 'Odrasli dinosaurusi',
+    'ui.bag': '🎒 Ranac',
+    'ui.bag.open': 'Otvori ranac: šta imaš i čemu služi',
+    'ui.bag.coins':
+      'Za novčiće se kupuju stvari u šatoru-prodavnici. Dobijaš ih za zagonetke u šatoru „Posao“, za karte na blagajni i za zadatke.',
+    'ui.bag.food':
+      'Hrana za mesojede: stavi je u hranilice njihovih tora. Nalazi se u šumi, lovi u jezercetu ili kupuje u prodavnici.',
+    'ui.bag.veg':
+      'Hrana za biljojede: stavi je u hranilice njihovih tora. Bobice se beru u šumi, šargarepa raste u bašti, a prodaje se i u prodavnici.',
+    'ui.bag.feasts': 'Beba koja pojede veliki obrok odmah odraste. Kupuje se u prodavnici.',
+    'ui.bag.darts':
+      'Strelice za spavanje: dinosaurus zaspi i možeš ga odneti na farmu. Još strelica ima u prodavnici i u sanducima.',
+    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim kućama i sanducima.',
+    'ui.bag.metal':
+      'Za velike građevine. Nalazi se u ruševinama (što dalje od kuće, to više) ili se kupuje u prodavnici.',
+    'ui.bag.eggs': 'Stavi jaje u gnezdo u kampu i iz njega će se izleći beba.',
+    'ui.bag.babies': 'Hrani bebe u gnezdu dok ne odrastu.',
+    'ui.bag.adults': 'Odrasli dinosaurusi u torovima donose zvezdice farmi.',
+    'ui.bag.keys': '⌨️ Dugmad',
+    'ui.bag.close': '✕ Zatvori',
+    'ui.settings': '⚙️ Podešavanja',
+    'ui.settings.open': 'Podešavanja: jezik i nova igra',
+    'ui.quality': 'Grafika',
+    'ui.quality.auto': '🤖 Sama',
+    'ui.quality.ultra': '✨ Lepo',
+    'ui.quality.high': '🙂 Obično',
+    'ui.quality.low': '⚡ Brzo',
+    'ui.help.all': 'H — sve pomoći',
+    'ui.help.allPad': '🎮 Back — ranac i sva dugmad',
     'ui.hud.stars': 'Zvezdice farme',
     'ui.hud.farm': 'Farma',
     'ui.hud.courage': 'Hrabrost',
@@ -458,6 +486,7 @@ export const sr: Dict = {
     'ui.work.volcanoOff': 'vulkan spava',
     'ui.work.cardDown': 'zatvorena kartica',
     'ui.farm.nextStar': 'Do {stars}. zvezdice:',
+    'ui.farm.more': 'ℹ️ Više o noći i čuvarima',
     'ui.farm.allStars':
       '🏆 Farma ima svih šest zvezdica — to je «Rezervat snova»! Ti si pravi čuvar doline.',
     'ui.farm.visitors': '🎟️ Posetilaca: {n} · u blagajni 🪙{coins} — uzmi kod blagajne ({@E})',

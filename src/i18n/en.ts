@@ -358,6 +358,34 @@ export const EN_TEXT = {
   'ui.inv.eggs': 'Eggs',
   'ui.inv.babies': 'Babies',
   'ui.inv.adults': 'Grown-up dinosaurs',
+  'ui.bag': '🎒 Backpack',
+  'ui.bag.open': 'Open the backpack: what you have and what it is for',
+  'ui.bag.coins':
+    'Buy things in the shop tent. You earn them with puzzles in the work tent, at the ticket booth and from quests.',
+  'ui.bag.food':
+    'Food for meat-eaters: put it in the feeders of their pens. You find it in the forest, catch fish in the pond, or buy it in the shop.',
+  'ui.bag.veg':
+    'Food for plant-eaters: put it in the feeders of their pens. You pick berries in the forest, grow carrots in the garden, or buy them in the shop.',
+  'ui.bag.feasts': 'A baby who eats a big meal grows up at once. You buy it in the shop.',
+  'ui.bag.darts':
+    'Sleep darts: a dinosaur falls asleep and you can take it to the farm. More in the shop and in crates.',
+  'ui.bag.planks': 'For building on the farm. You find them in old houses and crates.',
+  'ui.bag.metal':
+    'For big buildings. You find it in ruins (farther from home there is more) or buy it in the shop.',
+  'ui.bag.eggs': 'Put an egg in the nest in the camp, and a baby will hatch.',
+  'ui.bag.babies': 'Feed the babies in the nest until they grow up.',
+  'ui.bag.adults': 'Grown-up dinosaurs in pens count for the farm stars.',
+  'ui.bag.keys': '⌨️ Buttons',
+  'ui.bag.close': '✕ Close',
+  'ui.settings': '⚙️ Settings',
+  'ui.settings.open': 'Settings: language and a new game',
+  'ui.quality': 'Graphics',
+  'ui.quality.auto': '🤖 By itself',
+  'ui.quality.ultra': '✨ Beautiful',
+  'ui.quality.high': '🙂 Normal',
+  'ui.quality.low': '⚡ Fast',
+  'ui.help.all': 'H — all hints',
+  'ui.help.allPad': '🎮 Back — backpack and all buttons',
   'ui.hud.stars': 'Farm stars',
   'ui.hud.farm': 'Farm',
   'ui.hud.courage': 'Courage',
@@ -467,6 +495,7 @@ export const EN_TEXT = {
   'ui.work.volcanoOff': 'volcano sleeping',
   'ui.work.cardDown': 'face-down card',
   'ui.farm.nextStar': 'For star number {stars}:',
+  'ui.farm.more': 'ℹ️ More about the night and the guards',
   'ui.farm.allStars':
     '🏆 The farm has all six stars — it is a «Dream Reserve»! You are a true keeper of the valley.',
   'ui.farm.visitors':

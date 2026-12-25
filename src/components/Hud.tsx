@@ -1,5 +1,6 @@
 import type { HudInfo } from '@/components/three/World3D';
 import { MAX_STARS } from '@/game/farm/farm';
+import { helpLine, type Learned } from '@/game/learn';
 import { COLOR_INFO, SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { clockLabel } from '@/game/world3d/dayNight';
@@ -32,9 +33,13 @@ interface HudProps {
   pad: boolean;
   /** The next thing to do. */
   goal: Msg;
+  /** Buttons the player knows: their hints leave the help line. */
+  learned: Learned;
+  /** H was pressed: every hint again. */
+  showAll: boolean;
 }
 
-export function Hud({ hud, stars, building, riding, raid, pad, goal }: HudProps) {
+export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, showAll }: HudProps) {
   const { t, rt, dict } = useText();
   const night = hud.hour < 6 || hud.hour >= 20;
   return (
@@ -87,7 +92,15 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal }: HudProps)
       )}
       {!building && (
         <div className="hud-help">
-          <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />
+          <KeyLine
+            text={helpLine(
+              t(pad ? 'ui.help.pad' : 'ui.help.keys'),
+              t(pad ? 'ui.help.allPad' : 'ui.help.all'),
+              pad,
+              learned,
+              showAll,
+            )}
+          />
         </div>
       )}
     </>

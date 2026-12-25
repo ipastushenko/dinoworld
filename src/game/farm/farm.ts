@@ -303,6 +303,10 @@ export function starsFor(stats: FarmStats, won = false): number {
 export interface GoalLine {
   text: Msg;
   done: boolean;
+  /** A picture for the line and numbers for its progress bar (none for the Dark Town). */
+  icon?: string;
+  have?: number;
+  need?: number;
 }
 
 /** The checklist for the next star, in words a child can follow. */
@@ -312,37 +316,26 @@ export function nextStarGoals(stats: FarmStats, stars: number, won = false): Goa
   // The sixth star waits for the Dark Town.
   if (goal.stars > DARK_STARS && !won) return [{ text: msg('goal.dark'), done: false }];
   const { need } = goal;
+  const line = (key: GoalKey, icon: string, have: number, wanted: number): GoalLine => ({
+    text: msg(key, { have, need: wanted }),
+    done: have >= wanted,
+    icon,
+    have,
+    need: wanted,
+  });
   const lines: GoalLine[] = [
-    {
-      text: msg('goal.dinos', { have: stats.dinos, need: need.dinos }),
-      done: stats.dinos >= need.dinos,
-    },
-    {
-      text: msg('goal.species', { have: stats.species, need: need.species }),
-      done: stats.species >= need.species,
-    },
-    {
-      text: msg('goal.buildings', { have: stats.buildings, need: need.buildings }),
-      done: stats.buildings >= need.buildings,
-    },
+    line('goal.dinos', '🦕', stats.dinos, need.dinos),
+    line('goal.species', '🦖', stats.species, need.species),
+    line('goal.buildings', '🏗️', stats.buildings, need.buildings),
   ];
-  if (need.happy > 0)
-    lines.push({
-      text: msg('goal.happy', { have: stats.happy, need: need.happy }),
-      done: stats.happy >= need.happy,
-    });
-  if (need.rare > 0)
-    lines.push({
-      text: msg('goal.rare', { have: stats.rare, need: need.rare }),
-      done: stats.rare >= need.rare,
-    });
-  if (need.visitors > 0)
-    lines.push({
-      text: msg('goal.visitors', { have: stats.visitors, need: need.visitors }),
-      done: stats.visitors >= need.visitors,
-    });
+  if (need.happy > 0) lines.push(line('goal.happy', '😊', stats.happy, need.happy));
+  if (need.rare > 0) lines.push(line('goal.rare', '✨', stats.rare, need.rare));
+  if (need.visitors > 0) lines.push(line('goal.visitors', '🎟️', stats.visitors, need.visitors));
   return lines;
 }
+
+type GoalKey =
+  'goal.dinos' | 'goal.species' | 'goal.buildings' | 'goal.happy' | 'goal.rare' | 'goal.visitors';
 
 const unlockedBy = (stars: number) =>
   Object.values(ITEM)

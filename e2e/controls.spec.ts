@@ -10,6 +10,7 @@ import {
   shot,
   teleport,
   waitForChunks,
+  setLanguage,
   type Vec2,
 } from './helpers';
 import { solution } from './solvers';
@@ -230,7 +231,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     ['ru', 'Русский'],
     ['sr', 'Srpski'],
   ] as const) {
-    await page.getByRole('button', { name: flag }).click();
+    await setLanguage(page, flag);
     await expect(page.locator('.hud-help')).toContainText('🎮', { timeout: 30_000 });
     for (const k of await helpKeys()) expect(PAD_TESTED, `${lang} pad: ${k}`).toContain(k);
     await shot(page, `controls-help-pad-${lang}`);
@@ -242,7 +243,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     await shot(page, `controls-help-keys-${lang}`);
     await setPad(page, []);
   }
-  await page.getByRole('button', { name: 'English' }).click();
+  await setLanguage(page, 'English');
   await page.locator('.world-canvas canvas').click();
 
   // ---------- The forest: walking ----------

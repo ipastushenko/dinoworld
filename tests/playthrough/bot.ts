@@ -24,6 +24,7 @@ import { cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/l
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { isAdult } from '@/game/nest';
+import { HATS, ownsWear, PACKS } from '@/game/outfit';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
 import type { PuzzleBoard, PuzzleKind } from '@/game/puzzles';
 import { questDone } from '@/game/quests';
@@ -107,7 +108,20 @@ export interface Report {
   taskTime: Record<string, number>;
   /** Snapshots every 5 minutes, for graphs. */
   timeline: Snapshot[];
+  /** Where the spare coins went: hats and backpacks, grand decorations, collections. */
+  spent: { outfit: string[]; grand: FarmKind[]; collections: string[]; coinsEnd: number };
 }
+
+/** The real game in a browser page, for the live robot (`?bot`). */
+export interface LiveGame {
+  state: () => GameState;
+  sim: () => SimState;
+  dispatch: (action: GameAction) => void;
+}
+
+/** Coins kept aside before buying things just for fun. */
+const SPARE_COINS = 150;
+const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 
 interface Task {
   kind: string;
@@ -159,10 +173,17 @@ export class Bot {
   /** Saves at the big moments (stars, camps). */
   readonly saves: { label: string; text: string }[] = [];
 
-  constructor(seed: number) {
+  /** Set when the robot plays the real game in a page instead of its own copy. */
+  private readonly live: LiveGame | null;
+  /** The length of the current step: DT in the robot's own game, a frame in a page. */
+  private dt = DT;
+  private liveInput: SimInput = { ...NO_INPUT };
+
+  constructor(seed: number, live: LiveGame | null = null) {
+    this.live = live;
     this.world = createWorld(seed);
-    this.state = newGame(seed);
-    this.sim = createSim(this.world);
+    this.state = live ? live.state() : newGame(seed);
+    this.sim = live ? live.sim() : createSim(this.world);
     this.rng = createRng(seed * 31 + 7);
     this.report = {
       seed,
@@ -175,6 +196,7 @@ export class Bot {
       counts: {},
       taskTime: {},
       timeline: [],
+      spent: { outfit: [], grand: [], collections: [], coinsEnd: 0 },
     };
   }
 
@@ -216,7 +238,12 @@ export class Bot {
 
   private dispatch(action: GameAction) {
     const before = this.state;
-    this.state = gameReducer(this.state, action);
+    if (this.live) {
+      this.live.dispatch(action);
+      this.state = this.live.state();
+    } else {
+      this.state = gameReducer(this.state, action);
+    }
     this.watch(before, action);
   }
 
@@ -406,26 +433,65 @@ export class Bot {
         }
         nextShot += 300;
       }
-      const s = this.state;
-      if (s.poachers.finale) {
-        this.report.finished = true;
-        this.dispatch({ type: 'closeFinale' });
-        break;
-      }
-      if (s.field) {
-        this.solveField();
-        continue;
-      }
-      if (s.screen === 'city') {
-        this.town();
-        continue;
-      }
-      this.step();
+      this.turn();
     }
     this.report.played = Math.round(this.played);
     this.report.forest = Math.round(this.forest);
     this.report.thinking = Math.round(this.thinking);
+    const s = this.state;
+    this.report.spent = {
+      outfit: s.outfit.owned,
+      grand: s.farm.buildings.filter((b) => GRAND.includes(b.kind)).map((b) => b.kind),
+      collections: [...s.collections],
+      coinsEnd: s.coins,
+    };
     return this.report;
+  }
+
+  /** One turn of play: the finale, a puzzle out in the world, the camp, or a step outside. */
+  private turn() {
+    const s = this.state;
+    if (s.poachers.finale) {
+      this.report.finished = true;
+      this.dispatch({ type: 'closeFinale' });
+    } else if (s.field) {
+      this.solveField();
+    } else if (s.screen === 'city') {
+      this.town();
+    } else {
+      this.step();
+    }
+  }
+
+  /**
+   * One frame of the real game in a page (`?bot`): read the game, do one turn, and give back
+   * the keys to hold for this frame.
+   */
+  liveTick(dt: number): Partial<SimInput> {
+    const live = this.live;
+    if (!live || this.report.finished) return NO_INPUT;
+    const before = this.state;
+    this.state = live.state();
+    this.sim = live.sim();
+    // Things the page did by itself (a dinosaur caught, a camp freed) count for the report.
+    this.watch(before, { type: 'note', message: { key: 'msg.welcome' } });
+    // E next to the farm board opens it; a child reads it and closes it again.
+    if (this.state.farmMenu) {
+      this.boardReads++;
+      this.dispatch({ type: 'farmMenu', menu: null });
+    }
+    this.dt = dt;
+    this.liveInput = { ...NO_INPUT };
+    this.turn();
+    this.report.played = Math.round(this.played);
+    this.report.forest = Math.round(this.forest);
+    this.report.thinking = Math.round(this.thinking);
+    return this.liveInput;
+  }
+
+  /** What the live robot is busy with, for the page's report. */
+  get doing(): string {
+    return this.task?.kind ?? this.state.screen;
   }
 
   /** One small step in the forest. */
@@ -487,11 +553,17 @@ export class Bot {
       input = this.input;
     }
     const kind = task.kind;
-    this.report.taskTime[kind] = (this.report.taskTime[kind] ?? 0) + DT;
+    this.report.taskTime[kind] = (this.report.taskTime[kind] ?? 0) + this.dt;
     this.advance(input);
   }
 
   private advance(input: SimInput) {
+    // In a page the game itself walks the hero with this input, and sends its events.
+    if (this.live) {
+      this.liveInput = input;
+      this.forest += this.dt;
+      return;
+    }
     const result = stepSim(
       this.world,
       this.sim,
@@ -605,6 +677,12 @@ export class Bot {
     const home = this.world.landmarks.home;
     const hero = this.sim.hero;
 
+    // Spare coins and materials for a grand decoration: put it up before the long trip.
+    const grand = this.played < this.buildPause ? null : this.grandBuild();
+    if (grand && this.canPay(grand)) {
+      const t = this.buildTask(grand);
+      if (t) return t;
+    }
     // The trophy: the Dark Town opens at five stars.
     if (s.farm.stars >= DARK_STARS && !s.poachers.won) {
       const t = this.campTask(DARK_CAMP);
@@ -1002,6 +1080,19 @@ export class Bot {
   }
 
   /** The next building to put up, by what the next star (and the dinosaurs) need. */
+  /** Rich: one grand decoration of each kind (a child would show them off). */
+  private grandBuild(): FarmKind | null {
+    const s = this.state;
+    return (
+      GRAND.find(
+        (k) =>
+          s.farm.stars >= ITEM[k].stars &&
+          !s.farm.buildings.some((b) => b.kind === k) &&
+          s.coins >= ITEM[k].cost.coins + SPARE_COINS,
+      ) ?? null
+    );
+  }
+
   private nextBuild(): FarmKind | null {
     const s = this.state;
     const b = s.farm.buildings;
@@ -1035,6 +1126,8 @@ export class Bot {
       if (!inside.some((x) => x.kind === 'playground') && unlocked('playground'))
         return 'playground';
     }
+    const grand = this.grandBuild();
+    if (grand) return grand;
     if (!goal || this.stats().buildings >= goal.need.buildings) {
       if (unlocked('kassa') && count('kassa') === 0) return 'kassa';
       return null;
@@ -1293,6 +1386,7 @@ export class Bot {
       buy('rareEgg', () => this.state.coins > 120);
     buy('meat', () => meat > 0 && this.state.food < 6 * meat);
     buy('veg', () => plants > 0 && this.state.veg < 6 * plants);
+    this.dressUp(reserve());
     // Work for coins when the next building costs more than we have.
     const build = this.nextBuild();
     let jobs = 0;
@@ -1302,6 +1396,20 @@ export class Bot {
     }
     act({ type: 'leaveCity' });
     if (this.state.screen === 'city') this.state = { ...this.state, screen: 'forest' };
+  }
+
+  /** Spare coins: the cheapest hat or backpack not bought yet, one a visit, and put it on. */
+  private dressUp(keep: number) {
+    const wanted = [
+      ...HATS.map((w) => ({ part: 'hat' as const, ...w })),
+      ...PACKS.map((w) => ({ part: 'pack' as const, ...w })),
+    ]
+      .filter((w) => !ownsWear(this.state.outfit, w.part, w.id))
+      .sort((a, b) => a.price - b.price)[0];
+    if (!wanted || this.state.coins - wanted.price < keep + SPARE_COINS) return;
+    this.dispatch({ type: 'wear', part: wanted.part, id: wanted.id });
+    this.think(THINK.menu);
+    this.count(`bought ${wanted.part} ${wanted.id}`);
   }
 
   /** The lab: study one more kind now and then, and cross two of them (a couple of times). */

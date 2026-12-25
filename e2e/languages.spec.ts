@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openGame, shot, teleport, type Vec2 } from './helpers';
+import { newGameText, openGame, setLanguage, shot, teleport, type Vec2 } from './helpers';
 
 interface Plot extends Vec2 {
   entrance: Vec2;
@@ -56,7 +56,7 @@ test(
 
     // English by default.
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.locator('.newgame')).toContainText('New game');
+    expect(await newGameText(page)).toContain('New game');
     await expect(page.locator('.hud-message')).toContainText('keeper of the valley', {
       timeout: 30_000,
     });
@@ -65,10 +65,19 @@ test(
     await give(page, { coins: 200, planks: 100, metal: 50 });
     for (const lang of ['en', 'ru', 'sr'] as const) {
       const says = SAYS[lang];
-      await page.getByRole('button', { name: says.label }).click();
+      await setLanguage(page, says.label);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      await expect(page.locator('.newgame')).toContainText(says.newGame);
+      expect(await newGameText(page)).toContain(says.newGame);
       await expect(page.locator('.hud-help')).toContainText(says.help, { timeout: 30_000 });
+      // The backpack: every thing with what it is for; the ⚙️ settings.
+      await page.locator('button.inventory').click();
+      await expect(page.locator('.backpack .bag-list li')).toHaveCount(10);
+      await shot(page, `lang-${lang}-backpack`);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.backpack')).toHaveCount(0);
+      await page.locator('.settings-button').click();
+      await shot(page, `lang-${lang}-settings`);
+      await page.keyboard.press('Escape');
       // The welcome message changes language too: the game keeps only its key.
       await dispatch(page, { type: 'note', message: { key: 'msg.welcome' } });
       await expect(page.locator('.hud-message')).toContainText(says.welcome);
@@ -107,7 +116,7 @@ test(
       timeout: 60_000,
     });
     await expect(page.locator('html')).toHaveAttribute('lang', 'sr');
-    await expect(page.locator('.newgame')).toContainText('Nova igra');
+    expect(await newGameText(page)).toContain('Nova igra');
     await shot(page, 'lang-sr-forest');
     expect(errors).toEqual([]);
   },

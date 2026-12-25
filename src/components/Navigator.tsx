@@ -1,6 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 import { canvasFont } from '@/components/three/sprites';
+import { SPECIES } from '@/game/species';
+import type { Species } from '@/game/types';
+import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { Biome } from '@/game/world3d/noise';
 import { WATER_LEVEL } from '@/game/world3d/noise';
@@ -38,6 +41,8 @@ interface Marker {
   done?: boolean;
   /** A camp holding one of our own dinosaurs: drawn larger, in gold. */
   hot?: boolean;
+  /** The nearest place where the kind the guide asks for lives. */
+  goal?: boolean;
 }
 
 function markers(
@@ -45,6 +50,7 @@ function markers(
   sim: SimState,
   freed: readonly number[],
   stolen: readonly number[],
+  seek: Species | null,
 ): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
@@ -58,6 +64,10 @@ function markers(
     ),
   ];
   if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
+  if (seek) {
+    const at = nearestSpotFor(world.seed, seek, sim.hero);
+    if (at) list.push({ at, icon: `🎯${SPECIES[seek].emoji}`, goal: true });
+  }
   for (const d of sim.hunt.wild) if (d.raid !== undefined) list.push({ at: d, icon: '🦹' });
   return list;
 }
@@ -103,6 +113,7 @@ function drawMap(
   t: Text['t'],
   freed: readonly number[],
   stolen: readonly number[],
+  seek: Species | null,
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
@@ -131,7 +142,7 @@ function drawMap(
   ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of markers(world, sim, freed, stolen)) {
+  for (const m of markers(world, sim, freed, stolen, seek)) {
     const s = toScreen(m.at);
     const dx = s.x - half;
     const dy = s.y - half;
@@ -176,6 +187,7 @@ function drawCompass(
   t: Text['t'],
   freed: readonly number[],
   stolen: readonly number[],
+  seek: Species | null,
 ) {
   const { hero } = sim;
   ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
@@ -207,7 +219,7 @@ function drawCompass(
   }
   // Nearest first; a farther sign that would sit on top of a nearer one shows no distance.
   const placed: number[] = [];
-  const list = markers(world, sim, freed, stolen)
+  const list = markers(world, sim, freed, stolen, seek)
     .map((m) => ({ m, d: Math.hypot(m.at.x - hero.x, m.at.z - hero.z) }))
     .filter(({ d }) => d >= 8)
     .sort((a, b) => a.d - b.d);
@@ -216,7 +228,7 @@ function drawCompass(
     const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(angle)));
     const crowded = placed.some((p) => Math.abs(p - x) < 34);
     ctx.globalAlpha = m.done ? 0.45 : 1;
-    ctx.fillStyle = m.hot ? '#ffd23a' : '#fff';
+    ctx.fillStyle = m.hot ? '#ffd23a' : m.goal ? '#9ef59e' : '#fff';
     ctx.font = canvasFont(m.hot ? '17px' : crowded ? '12px' : '15px');
     ctx.fillText(m.done ? `${m.icon}✓` : m.icon, x, crowded ? 30 : 31);
     if (!crowded) {
@@ -246,9 +258,11 @@ interface NavigatorProps {
   freed: readonly number[];
   /** Camps holding a dinosaur stolen from the farm. */
   stolen: readonly number[];
+  /** The kind the guide asks to catch: a 🎯 sign at the nearest place it lives. */
+  seek: Species | null;
 }
 
-export function Navigator({ world, simRef, freed, stolen }: NavigatorProps) {
+export function Navigator({ world, simRef, freed, stolen, seek }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
 
@@ -268,15 +282,15 @@ export function Navigator({ world, simRef, freed, stolen }: NavigatorProps) {
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      if (map) drawMap(map, world, sim, terrain, t, freed, stolen);
-      if (compass) drawCompass(compass, world, sim, t, freed, stolen);
+      if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek);
+      if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek);
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen]);
+  }, [world, simRef, freed, stolen, seek]);
 
   const { t } = useText();
   return (
@@ -284,6 +298,7 @@ export function Navigator({ world, simRef, freed, stolen }: NavigatorProps) {
       <canvas
         ref={compassRef}
         className="hud-compass"
+        data-seek={seek ?? ''}
         width={COMPASS_W}
         height={COMPASS_H}
         aria-label={t('ui.compass')}
