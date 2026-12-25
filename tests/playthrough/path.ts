@@ -116,12 +116,16 @@ function search(
   // The goal itself may be inside something (a box on a shelf, a pen's gate): allow it.
   cost[end] = 1;
   // The hero may stand right against a wall: near the hero, only the solid thing itself
-  // blocks (not the margin around it), so the hero can always step away.
+  // blocks (not the margin around it), so the hero can always step away. A thin wall or
+  // fence is made at least a cell thick across, or it could slip between two cell centres.
+  const across = (size: number) => Math.max(0.1, (CELL - size) / 2 + 0.1);
   const solidAt = (p: Vec2) =>
     circles.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + 0.1) ||
-    rects.some(
-      (r) => p.x > r.minX - 0.1 && p.x < r.maxX + 0.1 && p.z > r.minZ - 0.1 && p.z < r.maxZ + 0.1,
-    );
+    rects.some((r) => {
+      const ex = across(r.maxX - r.minX);
+      const ez = across(r.maxZ - r.minZ);
+      return p.x > r.minX - ex && p.x < r.maxX + ex && p.z > r.minZ - ez && p.z < r.maxZ + ez;
+    });
   for (let dj = -3; dj <= 3; dj++)
     for (let di = -3; di <= 3; di++) {
       const i = s.i + di;

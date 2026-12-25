@@ -20,7 +20,7 @@ import {
   STAR_GOALS,
   type FarmStats,
 } from '@/game/farm/farm';
-import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
+import { cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { isAdult } from '@/game/nest';
@@ -439,6 +439,32 @@ export class Bot {
           console.log(
             `gave up ${this.task.kind} at ${Math.round(this.played)}: hero ${h.x.toFixed(1)},${h.z.toFixed(1)} target ${to ? `${to.x.toFixed(1)},${to.z.toFixed(1)} d=${dist(h, to).toFixed(1)}` : '-'}`,
           );
+        if (process.env.BOT_DEBUG && to) {
+          const plot = farmPlotOf(this.state);
+          console.log(
+            `  farm rect ${JSON.stringify(plot.rect)} grow ${this.state.farm.grow}; near target:`,
+            this.state.farm.buildings
+              .map((b) => ({ b, r: worldRect(plot, b) }))
+              .filter(
+                ({ r }) =>
+                  Math.abs((r.minX + r.maxX) / 2 - to.x) < 8 &&
+                  Math.abs((r.minZ + r.maxZ) / 2 - to.z) < 8,
+              )
+              .map(
+                ({ b, r }) =>
+                  `${b.kind}#${b.id} i${b.i} j${b.j} rot${b.rot} x${r.minX}..${r.maxX} z${r.minZ}..${r.maxZ}`,
+              ),
+          );
+        }
+        if (process.env.BOT_DEBUG) {
+          const h2 = this.sim.hero;
+          const rects = farmLink(this.state, farmPlotOf(this.state)).rects.filter(
+            (r) => r.minX < h2.x + 3 && r.maxX > h2.x - 3 && r.minZ < h2.z + 3 && r.maxZ > h2.z - 3,
+          );
+          console.log('  farm walls near hero', JSON.stringify(rects));
+          console.log('  world solids near hero', JSON.stringify(this.world.solidsNear(h2, 3)));
+          console.log('  route', JSON.stringify(this.route?.points.slice(0, 6)));
+        }
         this.count(`gave up ${this.task.kind}`);
         if (this.task.kind === 'build') this.buildPause = this.played + 600;
       }
