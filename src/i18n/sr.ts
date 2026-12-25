@@ -201,6 +201,13 @@ export const sr: Dict = {
     'diary.title.16': 'Novom čuvaru',
     'diary.text.16':
       'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži svetleća jaja. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
+    'msg.place.bones':
+      '🦴 Ogromne kosti u travi! Dinosaurus koji je ovde živeo bio je veći od kuće. Ko bi to mogao da bude?',
+    'msg.place.stones':
+      '🗿 Krug od drevnog uspravnog kamenja. Na jednom od njih neko je urezao jaje sa zracima svetla oko njega...',
+    'msg.place.camp':
+      '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
+    'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
     'msg.dartHit':

@@ -250,3 +250,37 @@ test('little life: birds and far pterosaurs, butterflies, dragonflies and fish, 
   await forceWeather(page, null);
   expect(errors).toEqual([]);
 });
+
+test('mystery places: giant bones, standing stones, an abandoned camp, old nests', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = await openGame(page, { quality: 'high' });
+  await forceWeather(page, { kind: 'clear', strength: 0, rainbow: 0 });
+  await skipTo(page, 10);
+  const sites = await page.evaluate(() =>
+    (
+      window.__dino?.world as {
+        mysteries: () => { id: string; kind: string; x: number; z: number; angle: number }[];
+      }
+    )
+      .mysteries()
+      .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)),
+  );
+  const icons: Record<string, string> = { bones: '🦴', stones: '🗿', camp: '🎒', nest: '🪺' };
+  for (const kind of ['bones', 'stones', 'camp', 'nest']) {
+    const m = sites.find((s) => s.kind === kind);
+    expect(m, kind).toBeDefined();
+    if (!m) continue;
+    // Stand 11 m away, looking at it.
+    const a = m.angle + 0.8;
+    const from = { x: m.x + Math.sin(a) * 11, z: m.z + Math.cos(a) * 11 };
+    await teleport(page, from.x, from.z, Math.atan2(m.x - from.x, m.z - from.z), 3500);
+    await expect(page.locator('.hud-message')).toContainText(icons[kind] ?? '?', {
+      timeout: 10_000,
+    });
+    await shot(page, `atmo-mystery-${kind}`);
+  }
+  await forceWeather(page, null);
+  expect(errors).toEqual([]);
+});

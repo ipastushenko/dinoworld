@@ -204,6 +204,13 @@ export const EN_TEXT = {
   'diary.title.16': 'To the new keeper',
   'diary.text.16':
     'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
+  'msg.place.bones':
+    '🦴 Giant bones in the grass! The dinosaur that lived here was bigger than a house. Who could it have been?',
+  'msg.place.stones':
+    '🗿 A circle of old standing stones. On one of them somebody carved an egg with rays of light around it...',
+  'msg.place.camp':
+    '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
+  'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':

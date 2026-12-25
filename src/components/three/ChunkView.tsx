@@ -10,6 +10,7 @@ import { BuildingView, BoxView, DebrisView, FlaskView } from './Buildings';
 import { terrainGeometry } from './chunkGeometry';
 import { ChunkDecor } from './DecorView';
 import { Instances } from './Instances';
+import { MysteryView } from './MysteryView';
 import { FoodView, PageView } from './Pickups';
 import { placement, type Placement } from './placement';
 import {
@@ -252,6 +253,9 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
           {chunk.food.map((f) =>
             empty.has(f.id) ? null : <FoodView key={f.id} world={world} food={f} />,
           )}
+          {chunk.mystery.map((m) => (
+            <MysteryView key={m.id} world={world} site={m} />
+          ))}
           {chunk.pages.map((p) =>
             empty.has(p.id) || empty.has(NO_PAGES) ? null : (
               <PageView

@@ -308,6 +308,7 @@ function GameLoop({
   // Sound: starts on the first press or click (browsers want that), then listens 10 times a
   // second to where the hero is.
   const soundAt = useRef({ x: 0, z: 0, wait: 0, dt: 0, run: false });
+  const noticed = useRef(new Set<string>());
   // Lightning: when the next flash comes, and the thunder that follows it.
   const storm = useRef({ next: 8, thunderIn: -1, rainbowSaid: -1 });
   useEffect(() => {
@@ -385,6 +386,16 @@ function GameLoop({
       // Tests can ask for a weather (`__dino.forceWeather`).
       const forced = debugApi.forceWeather as WeatherNow | undefined;
       frameState.weather = localWeather(forced ?? weatherAt(world.seed, sim.time), here);
+      // A mystery place close by: say what it is (once per visit).
+      for (const m of world.mysteries()) {
+        const near = Math.hypot(m.x - hero.x, m.z - hero.z) < MYSTERY_NOTICE;
+        if (near && !noticed.current.has(m.id) && active) {
+          noticed.current.add(m.id);
+          onEvents([{ type: 'mystery', kind: m.kind }]);
+        } else if (!near && Math.hypot(m.x - hero.x, m.z - hero.z) > MYSTERY_NOTICE * 3) {
+          noticed.current.delete(m.id);
+        }
+      }
       soundEngine.update(
         listen(world, {
           hero,
@@ -766,6 +777,9 @@ const QUALITY: Record<Quality, QualityLook> = {
     shafts: false,
   },
 };
+
+/** A mystery place is noticed (a message about it) this close. */
+const MYSTERY_NOTICE = 14;
 
 const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;

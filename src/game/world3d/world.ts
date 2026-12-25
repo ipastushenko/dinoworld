@@ -29,6 +29,7 @@ import {
   type Landmarks,
   type Segment,
 } from '@/game/world3d/landmarks';
+import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
 
 export const CAMP_RADIUS = 1.8;
@@ -53,6 +54,8 @@ export interface World {
   camp: CampLayout;
   /** The lost labs of this world (worked out once, on first use). */
   labs: () => LabSite[];
+  /** The mystery places of this world (bones, stones, camps, nests). */
+  mysteries: () => MysterySite[];
 }
 
 const CHUNK_CACHE = 160;
@@ -215,6 +218,7 @@ export function createWorld(seed: number): World {
     solidsNear,
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
+    mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
     roadDistance,
     camp,
   };

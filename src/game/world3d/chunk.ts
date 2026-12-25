@@ -12,6 +12,14 @@ import {
 } from '@/game/world3d/labs';
 import { FARM_HALF_MAX, type Landmarks, type Segment } from '@/game/world3d/landmarks';
 import {
+  MYSTERY_RADIUS,
+  mysteryPage,
+  mysteryPageId,
+  mysterySites,
+  mysterySolids,
+  type MysterySite,
+} from '@/game/world3d/mystery';
+import {
   BIOME_INFO,
   BLEND_RADIUS,
   WATER_LEVEL,
@@ -192,6 +200,8 @@ export interface ChunkData {
   debris: DebrisSpot[];
   flasks: FlaskSpot[];
   pages: PageSpot[];
+  /** Mystery places whose middle is in this chunk (see mystery.ts). */
+  mystery: MysterySite[];
   trees: Tree[];
   rocks: Tree[];
   bushes: Bush[];
@@ -618,6 +628,13 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     debris.push(...inside.debris);
   }
   const pages = buildings.flatMap((b) => pageOf(b) ?? []);
+  const mystery = mysterySites(ctx.seed, ctx.noise, ctx.landmarks, zones).filter(
+    (m) => chunkOf(m.x) === cx && chunkOf(m.z) === cz,
+  );
+  for (const m of mystery) {
+    taken.push({ x: m.x, z: m.z, r: MYSTERY_RADIUS });
+    if (m.page) pages.push({ id: mysteryPageId(m), ...mysteryPage(m) });
+  }
 
   const place = (
     tries: number,
@@ -712,6 +729,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     debris,
     flasks,
     pages,
+    mystery,
     trees,
     rocks,
     bushes,
@@ -725,6 +743,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       ...decor
         .filter((d) => d.kind === 'jeep' || d.kind === 'wreck')
         .map((d) => ({ x: d.x, z: d.z, r: WRECK_RADIUS })),
+      ...mystery.flatMap(mysterySolids),
     ],
     solidRects: buildings.flatMap((b) => b.walls),
   };

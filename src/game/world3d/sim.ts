@@ -27,6 +27,7 @@ import {
   type HuntState,
 } from '@/game/world3d/hunt';
 import type { FlaskPuzzle } from '@/game/world3d/labs';
+import type { MysteryKind } from '@/game/world3d/mystery';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
@@ -137,6 +138,8 @@ export type SimEvent =
   | { type: 'glowAppeared' }
   /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
   | { type: 'rainbow' }
+  /** The scene noticed a mystery place close by. */
+  | { type: 'mystery'; kind: MysteryKind }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }

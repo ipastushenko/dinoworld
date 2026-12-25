@@ -7,6 +7,7 @@ import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import { dist, type Vec2 } from '@/game/world3d/geometry';
 import { flaskId } from '@/game/world3d/labs';
+import { MYSTERY_ICON } from '@/game/world3d/mystery';
 import type { Biome } from '@/game/world3d/noise';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
@@ -51,6 +52,8 @@ interface Marker {
 const LAB_SEEN = 120;
 /** Diary pages show on the compass this close. */
 const PAGE_SEEN = 45;
+/** Mystery places show on the compass this close. */
+const MYSTERY_SEEN = 110;
 
 /** What the explorer has found: opened flasks and diary pages. */
 interface Found {
@@ -82,6 +85,10 @@ function markers(
   for (const lab of world.labs()) {
     if (found.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
     else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪' });
+  }
+  // Mystery places show up when the hero is near.
+  for (const m of world.mysteries()) {
+    if (dist(m, sim.hero) < MYSTERY_SEEN) list.push({ at: m, icon: MYSTERY_ICON[m.kind] });
   }
   // A page of the old diary shows up when the hero is near.
   for (const chunk of world.chunksNear(sim.hero, PAGE_SEEN)) {
