@@ -296,6 +296,18 @@ export const sr: Dict = {
     'msg.dark.tower':
       '🗼 Celo dvorište spava! Pred tobom je vođina kula sa velikom bravom na šifru. Pogodi šifru!',
     'ui.field.gate': '🚪 Kapija Mračnog grada',
+    'msg.dark.door':
+      '🚪 Dvorište spava! Vođa je zaključao svoja vrata bravom sa šifrom. Čuvari su ispustili poruke o šifri — pročitaj ih i odgonetni!',
+    'msg.dark.doorOpen':
+      '🏃 Vrata su se uz škripu otvorila! Vođa je iskočio kroz prozor i beži po zidu do svoje kule 🗼. Pritisni E kod kapije još jednom da ga stigneš!',
+    'ui.field.door': '🚪 Vođina vrata',
+    'guide.dark.door':
+      'Dvorište spava! Otvori vođina vrata kod kapije Mračnog grada: poruke čuvara otkrivaju šifru 📝',
+    'ui.clue.title': '📝 Poruke koje su čuvari ispustili:',
+    'ui.clue.at': '{sym} stoji na mestu {pos}.',
+    'ui.clue.notAt': '{sym} je u šifri, ali nije na mestu {pos}.',
+    'ui.clue.out': '{sym} nema u šifri.',
+    'ui.clue.leftOf': '{first} stoji negde levo od {second}.',
     'ui.field.tower': '🗼 Brava vođine kule',
     'ui.finale.legend':
       '🐲 Vođa je u kuli krio legendarnog {species:acc}! Sada živi na tvojoj farmi. Takvog dinosaurusa nema nigde na svetu.',

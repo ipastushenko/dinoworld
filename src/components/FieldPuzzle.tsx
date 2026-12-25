@@ -18,11 +18,13 @@ export function FieldPuzzle({ field, onMove, onClose }: FieldPuzzleProps) {
   const title =
     goal.kind === 'gate'
       ? 'ui.field.gate'
-      : goal.kind === 'crate'
-        ? 'ui.field.crate'
-        : goal.camp === DARK_CAMP
-          ? 'ui.field.tower'
-          : 'ui.field.camp';
+      : goal.kind === 'door'
+        ? 'ui.field.door'
+        : goal.kind === 'crate'
+          ? 'ui.field.crate'
+          : goal.camp === DARK_CAMP
+            ? 'ui.field.tower'
+            : 'ui.field.camp';
   return (
     <div className="overlay field-overlay">
       <div className="panel puzzle field-puzzle">

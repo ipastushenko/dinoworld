@@ -368,11 +368,21 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
   for (let i = 0; i < 4; i++) await sleepDino(page, `guard/3/${i}`, 5);
   const yard = (await poachSim(page)).hunt.wild.filter((d) => d.guard === 3);
   expect(yard.every((d) => d.mode === 'sleep')).toBe(true);
-  // The whole yard sleeps: the chief's tower has a four-symbol lock.
+  // The whole yard sleeps: first the chief's door, with the guards' notes that tell its code.
+  await dispatch(page, { type: 'campVisit', camp: 3, guards: 0 });
+  expect((await game(page)).poachers.dark).toBe('door');
+  await expect(page.locator('.field-puzzle .lock-clues li').first()).toBeVisible();
+  await expect(page.locator('.field-puzzle .lock-slot')).toHaveCount(3);
+  await shot(page, 'poachers-16-door-notes');
+  await openLock(page, false);
+  await closeSolvedField(page);
+  expect((await game(page)).poachers.dark).toBe('tower');
+  expect((await game(page)).message?.key).toBe('msg.dark.doorOpen');
+  // Then the chief's tower: a four-symbol lock.
   await dispatch(page, { type: 'campVisit', camp: 3, guards: 0 });
   await expect(page.locator('.field-puzzle .lock-slot')).toHaveCount(4);
   expect((await game(page)).poachers.dark).toBe('tower');
-  await shot(page, 'poachers-16-tower');
+  await shot(page, 'poachers-16b-tower');
   await openLock(page, false);
   await expect(page.locator('.finale')).toBeVisible();
   await expect(page.locator('.finale .trophies')).toBeVisible();

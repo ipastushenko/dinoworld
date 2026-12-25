@@ -304,6 +304,18 @@ export const EN_TEXT = {
   'msg.dark.tower':
     '🗼 The whole yard is asleep! Here is the chief’s tower with a big code lock. Guess the code!',
   'ui.field.gate': '🚪 The Dark Town gate',
+  'msg.dark.door':
+    '🚪 The yard sleeps! The chief has locked his door with a code lock. The guards dropped notes about the code — read them and work it out!',
+  'msg.dark.doorOpen':
+    '🏃 The door creaks open! The chief jumps out of the window and runs along the wall to his tower 🗼. Press E at the gate again to follow him!',
+  'ui.field.door': '🚪 The chief’s door',
+  'guide.dark.door':
+    'The yard is asleep! Open the chief’s door at the Dark Town gate: the guards’ notes tell its code 📝',
+  'ui.clue.title': '📝 Notes the guards dropped:',
+  'ui.clue.at': '{sym} stands in place {pos}.',
+  'ui.clue.notAt': '{sym} is in the code, but not in place {pos}.',
+  'ui.clue.out': 'There is no {sym} in the code.',
+  'ui.clue.leftOf': '{first} stands somewhere to the left of {second}.',
   'ui.field.tower': '🗼 The lock of the chief’s tower',
   'ui.finale.legend':
     '🐲 The chief hid the legendary {species:acc} in the tower! Now it lives on your farm. There is no other dinosaur like it in the whole world.',

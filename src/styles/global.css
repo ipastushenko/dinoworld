@@ -1523,6 +1523,26 @@ main.pad-mode .build-bar button:focus {
   text-align: center;
 }
 
+.lock-clues {
+  text-align: left;
+  max-width: 30rem;
+  margin-inline: auto;
+  background: #fff3c4;
+  border: 2px dashed #c9a85a;
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+.lock-clues li {
+  margin: 0.15rem 0;
+}
+
+.lock-clues ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
+}
+
 /* The lab: DNA ladder, studied list, crossing form. */
 .lab section {
   margin: 0.8rem 0;

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { PUZZLE_REWARD, PUZZLE_BONUS } from '@/game/city';
 import { PUZZLE_INFO, type ActivePuzzle, type Difficulty, type PuzzleKind } from '@/game/puzzles';
 import { DNA_CHECK, DNA_SYMBOLS, type DnaPuzzle } from '@/game/puzzles/dna';
-import { LOCK_ERASE, LOCK_SYMBOLS, type LockPuzzle } from '@/game/puzzles/lock';
+import { LOCK_ERASE, LOCK_SYMBOLS, type LockClue, type LockPuzzle } from '@/game/puzzles/lock';
 import { E, N, poweredTiles, S, W, type WiresPuzzle } from '@/game/puzzles/wires';
 import { useText } from '@/i18n/lang';
 
@@ -137,12 +137,39 @@ function WiresCells({
   );
 }
 
+type T = ReturnType<typeof useText>['t'];
+
+/** One guard's note about the code, in words. */
+function clueText(t: T, c: LockClue): string {
+  const sym = (i: number) => LOCK_SYMBOLS[i] ?? '?';
+  switch (c.kind) {
+    case 'at':
+      return t('ui.clue.at', { sym: sym(c.sym), pos: c.pos + 1 });
+    case 'notAt':
+      return t('ui.clue.notAt', { sym: sym(c.sym), pos: c.pos + 1 });
+    case 'out':
+      return t('ui.clue.out', { sym: sym(c.sym) });
+    case 'leftOf':
+      return t('ui.clue.leftOf', { first: sym(c.a), second: sym(c.b) });
+  }
+}
+
 function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: number) => void }) {
   const { t } = useText();
   const { lock, attempt } = board;
   const slots = lock.code.map((_, i) => attempt[i]);
   return (
     <div className="lock">
+      {board.clues && board.clues.length > 0 && (
+        <div className="lock-clues">
+          <strong>{t('ui.clue.title')}</strong>
+          <ul>
+            {board.clues.map((c, i) => (
+              <li key={i}>{clueText(t, c)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ol className="lock-tries">
         {lock.guesses.map((g, i) => (
           <li key={i} aria-label={t('ui.work.lockTry', { exact: g.exact, present: g.present })}>

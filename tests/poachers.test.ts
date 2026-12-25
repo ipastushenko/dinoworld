@@ -11,7 +11,13 @@ import {
   guardedCamps,
   nightFalls,
 } from '@/game/poachers';
-import { LOCK_ERASE, newLockPuzzle, pressLock } from '@/game/puzzles/lock';
+import {
+  LOCK_ERASE,
+  newLockPuzzle,
+  pressLock,
+  codesFitting,
+  newDoorPuzzle,
+} from '@/game/puzzles/lock';
 import {
   E,
   isWiresSolved,
@@ -286,8 +292,19 @@ describe('poacher camps', () => {
     const awake = gameReducer(yard, { type: 'campVisit', camp: DARK_CAMP, guards: 2 });
     expect(awake.field).toBeNull();
     expect(awake.message?.key).toBe('msg.dark.yard');
-    // 3. The tower: a hard lock; behind it the legend.
-    const open = gameReducer(yard, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
+    // 3. The chief's door: a lock with the guards' notes, which tell the code.
+    const door = gameReducer(yard, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
+    expect(door.poachers.dark).toBe('door');
+    expect(door.field?.goal).toEqual({ kind: 'door' });
+    const board = door.field?.puzzle.board;
+    expect(board?.kind).toBe('lock');
+    if (board?.kind !== 'lock') return;
+    expect(codesFitting(board.clues ?? [])).toEqual([board.lock.code]);
+    const tower = gameReducer(solveField(door), { type: 'closeField' });
+    expect(tower.poachers.dark).toBe('tower');
+    expect(tower.message?.key).toBe('msg.dark.doorOpen');
+    // 4. The tower: a hard lock; behind it the legend.
+    const open = gameReducer(tower, { type: 'campVisit', camp: DARK_CAMP, guards: 0 });
     expect(open.poachers.dark).toBe('tower');
     expect(open.field?.puzzle.board.kind).toBe('lock');
     expect(open.field?.puzzle.difficulty).toBe('hard');
@@ -410,6 +427,21 @@ describe('night raids', () => {
       const after = gameReducer(night, { type: 'raidArrived', id: night.poachers.raid?.id ?? -1 });
       expect(after.message?.key).toBe(key);
       expect(after.dinos).toHaveLength(3);
+    }
+  });
+});
+
+describe('the chief’s door notes', () => {
+  it('always tell exactly one code, and every note is needed', () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const p = newDoorPuzzle(createRng(seed));
+      const clues = p.clues ?? [];
+      expect(codesFitting(clues)).toEqual([p.lock.code]);
+      for (let i = 0; i < clues.length; i++) {
+        expect(codesFitting(clues.filter((_, k) => k !== i)).length).toBeGreaterThan(1);
+      }
+      expect(clues.filter((c) => c.kind === 'at').length).toBeLessThanOrEqual(1);
+      expect(clues.length).toBeLessThanOrEqual(7);
     }
   });
 });
