@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { Backpack } from '@/components/Backpack';
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
 import { FarmMenu } from '@/components/FarmMenu';
@@ -8,10 +9,10 @@ import { Finale } from '@/components/Finale';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
 import { KeyText } from '@/components/KeyText';
-import { LangSwitch } from '@/components/LangSwitch';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
 import { PadBadge, PadNote } from '@/components/PadNote';
+import { Settings } from '@/components/Settings';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
@@ -43,6 +44,7 @@ import { clickFocused, moveFocus } from '@/hooks/padFocus';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useDinoGame } from '@/hooks/useDinoGame';
 import { useGamepad } from '@/hooks/useGamepad';
+import { useLearned } from '@/hooks/useLearned';
 import { setControls, useText } from '@/i18n/lang';
 import type { TextKey } from '@/i18n/msg';
 
@@ -159,6 +161,10 @@ export function HomePage() {
   const { state, dispatch, restart, simRef, initialSim, getGear, log } = useDinoGame();
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
+  const [bag, setBag] = useState(false);
+  const closeBag = useCallback(() => {
+    setBag(false);
+  }, []);
   const world = useMemo(() => createWorld(state.worldSeed), [state.worldSeed]);
   const grow = state.farm.grow;
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
@@ -172,7 +178,7 @@ export function HomePage() {
     [campStates],
   );
   // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
-  const overlay = state.field !== null || state.poachers.finale || state.farmMenu !== null;
+  const overlay = bag || state.field !== null || state.poachers.finale || state.farmMenu !== null;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
@@ -193,6 +199,10 @@ export function HomePage() {
   useEffect(() => {
     menuOpen.current = state.farmMenu !== null;
   }, [state.farmMenu]);
+  const bagOpen = useRef(false);
+  useEffect(() => {
+    bagOpen.current = bag;
+  }, [bag]);
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
@@ -233,7 +243,14 @@ export function HomePage() {
         case 'zoom':
           zoomCamera(c.step);
           break;
+        case 'bag':
+          setBag(true);
+          break;
         case 'back':
+          if (bagOpen.current) {
+            setBag(false);
+            break;
+          }
           dispatch(
             menuOpen.current
               ? { type: 'farmMenu', menu: null }
@@ -249,6 +266,7 @@ export function HomePage() {
     [dispatch],
   );
   const pad = useGamepad(padMode, onPad);
+  const { learned, showAll } = useLearned(inForest && !overlay);
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
   const farmRef = useRef<FarmLive | null>(null);
@@ -360,13 +378,16 @@ export function HomePage() {
 
       <div className="hud-top">
         <h1>DinoWorld</h1>
-        <Inventory {...state} />
+        <Inventory
+          {...state}
+          onOpen={() => {
+            setBag(true);
+          }}
+        />
         <PadBadge />
-        <LangSwitch />
-        <button type="button" className="newgame" onClick={newGame}>
-          {t('ui.newGame')}
-        </button>
+        <Settings onNewGame={newGame} />
       </div>
+      {bag && <Backpack state={state} pad={pad.connected} onClose={closeBag} />}
       {message && (
         <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
           <KeyText text={message} />
@@ -392,6 +413,8 @@ export function HomePage() {
             raid={state.poachers.raid !== null}
             pad={pad.connected}
             goal={goal}
+            learned={learned}
+            showAll={showAll}
           />
           {build && (
             <BuildBar

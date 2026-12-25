@@ -283,3 +283,18 @@ export async function tap(page: Page, button: number) {
   await setPad(page, []);
   await page.waitForTimeout(800);
 }
+
+/** Picks a language in the ⚙️ settings (the flags live there) and closes them again. */
+export async function setLanguage(page: Page, label: string) {
+  await page.locator('.settings-button').click();
+  await page.locator('.settings-menu').getByRole('button', { name: label }).click();
+  await page.keyboard.press('Escape');
+}
+
+/** The text of the "new game" button, inside the ⚙️ settings. */
+export async function newGameText(page: Page): Promise<string> {
+  await page.locator('.settings-button').click();
+  const text = await page.locator('.settings-menu .newgame').innerText();
+  await page.keyboard.press('Escape');
+  return text;
+}

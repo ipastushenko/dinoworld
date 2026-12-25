@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openGame, shot } from './helpers';
+import { openGame, setLanguage, shot } from './helpers';
 
 const dispatch = (page: Page, action: unknown) =>
   page.evaluate((a) => {
@@ -18,7 +18,7 @@ test('hints: the next goal, where the missing kinds live, riddles and the shop',
 }) => {
   test.setTimeout(300_000);
   const errors = await openGame(page);
-  await page.getByRole('button', { name: 'Русский' }).click();
+  await setLanguage(page, 'Русский');
 
   // A new game: the goal line says to build a pen first; 20 darts to start with.
   await expect(page.locator('.goal-line')).toContainText('Построй загон', { timeout: 30_000 });

@@ -170,10 +170,13 @@ function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: numbe
           </ul>
         </div>
       )}
+      <p className="about lock-help">{t('ui.work.lockHelp')}</p>
       <ol className="lock-tries">
         {lock.guesses.map((g, i) => (
           <li key={i} aria-label={t('ui.work.lockTry', { exact: g.exact, present: g.present })}>
+            <span className="lock-n">{i + 1}.</span>
             <span className="lock-symbols">{g.attempt.map((s) => LOCK_SYMBOLS[s]).join(' ')}</span>
+            <span className="lock-arrow">→</span>
             <span className="lock-score">
               {'🟢'.repeat(g.exact)}
               {'🟡'.repeat(g.present)}
@@ -217,7 +220,6 @@ function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: numbe
           </button>
         </div>
       )}
-      <p className="about">{t('ui.work.lockHelp')}</p>
     </div>
   );
 }

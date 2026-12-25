@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openGame, shot, skipTime, teleport, waitForChunks } from './helpers';
+import { openGame, setLanguage, shot, skipTime, teleport, waitForChunks } from './helpers';
 
 const dispatch = (page: Page, action: unknown) =>
   page.evaluate((a) => {
@@ -28,7 +28,7 @@ const state = (page: Page) =>
 test('lab: DNA, crossing and my discoveries', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await openGame(page);
-  await page.getByRole('button', { name: 'Русский' }).click();
+  await setLanguage(page, 'Русский');
   const s = (await state(page)) as unknown as { farm: Record<string, unknown> };
   const lab = { id: 1, kind: 'lab', i: 8, j: 8, rot: 0, stock: 0, timer: 0 };
   const pen = { id: 2, kind: 'penPlants', i: 2, j: 2, rot: 0, stock: 5, timer: 0 };
