@@ -129,7 +129,7 @@ export interface LiveGame {
 const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 /** A lost lab this near the robot's way is worth a visit. */
-const LAB_DETOUR = 60;
+const LAB_DETOUR = 80;
 
 interface Task {
   kind: string;
@@ -706,6 +706,10 @@ export class Bot {
       const t = this.campTask(DARK_CAMP);
       if (t) return t;
     }
+    // A lost lab close by wherever the last task ended: open its flask (a child would never
+    // walk past one).
+    const lab = this.labTask();
+    if (lab) return lab;
     // Build what the next star needs, if we can pay for it.
     const build = this.played < this.buildPause ? null : this.nextBuild();
     if (build && this.canPay(build)) {
@@ -767,9 +771,6 @@ export class Bot {
       const t = this.bushTask();
       if (t) return t;
     }
-    // A lost lab close by: open its flask (a child would never walk past one).
-    const lab = this.labTask();
-    if (lab) return lab;
     // Hunt what the farm needs.
     const prey = this.prey();
     if (prey) return this.huntTask(prey);
@@ -1538,6 +1539,14 @@ export class Bot {
     const level = field.puzzle.difficulty;
     this.think(kind === 'wires' ? THINK.wires[level] : THINK.lock[level]);
     this.count(`field ${kind}`);
-    if (this.state.field) this.dispatch({ type: 'closeField' });
+    if (this.state.field) {
+      // Still closed: a puzzle the robot cannot solve. Never come back to that flask.
+      const goal = field.goal;
+      if (goal.kind === 'flask') {
+        this.given.set(goal.id, Number.POSITIVE_INFINITY);
+        this.count(`robot could not open a flask (${kind})`);
+      }
+      this.dispatch({ type: 'closeField' });
+    }
   }
 }
