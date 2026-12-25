@@ -30,7 +30,7 @@ import { itemsIn } from '@/game/farm/catalog';
 import { farmLink } from '@/game/farm/farm';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
-import { nextGoal } from '@/game/guide';
+import { nextGoal, seekSpecies } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import type { CameraMode } from '@/game/world3d/camera';
@@ -164,6 +164,7 @@ export function HomePage() {
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
   const goal = useMemo(() => nextGoal(state), [state]);
+  const seek = useMemo(() => seekSpecies(state), [state]);
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   const stolen = useMemo(
@@ -421,6 +422,7 @@ export function HomePage() {
             simRef={simRef}
             freed={freed}
             stolen={stolen}
+            seek={seek}
           />
         </>
       )}

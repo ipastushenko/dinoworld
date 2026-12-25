@@ -267,7 +267,7 @@ export function FarmPanel({
                   .map((s) => (
                     <li key={s}>
                       {SPECIES[s].emoji} <strong>{dict.species[s].name}</strong> —{' '}
-                      {t(habitatText(s))}
+                      {t(habitatText(s, state.worldSeed))}
                     </li>
                   ))}
               </ul>

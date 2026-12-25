@@ -47,6 +47,8 @@ test('hints: the next goal, where the missing kinds live, riddles and the shop',
     coins: 3,
   });
   await expect(page.locator('.goal-line')).toContainText('Найди новый вид', { timeout: 30_000 });
+  // The compass shows a 🎯 sign at the nearest place where that kind lives.
+  await expect(page.locator('.hud-compass')).not.toHaveAttribute('data-seek', '');
   await shot(page, 'guide-02-goal-species');
 
   // The farm board lists the missing kinds with their homes.
