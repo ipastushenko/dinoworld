@@ -712,7 +712,7 @@ export function speciesOnFarm(dinos: readonly Dino[]): Species[] {
 }
 
 /** What E does at a farm spot: use a building, read the farm board, or meet a dinosaur. */
-export type FarmUse = 'building' | 'board' | 'dino';
+export type FarmUse = 'building' | 'board' | 'dino' | 'lab';
 
 /** Something on the farm the hero can use with E. */
 export interface FarmSpot {
@@ -758,6 +758,11 @@ export function farmLink(state: GameState, plot: FarmPlot): FarmLink {
   const spots: FarmSpot[] = [];
   for (const b of state.farm.buildings) {
     rects.push(...solidRects(plot, b));
+    if (b.kind === 'lab') {
+      // The lab opens at its door, on the farm.
+      spots.push({ id: b.id, use: 'lab', area: worldRect(plot, b), label: msg('prompt.lab') });
+      continue;
+    }
     const label = spotLabel(state, b);
     if (label === null) continue;
     spots.push({

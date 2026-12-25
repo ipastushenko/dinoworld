@@ -9,6 +9,7 @@ import type { City } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { ResearchCamp } from './ResearchCamp';
 import { hash } from './util';
 
 /** What the 3D world shows of the poachers. */
@@ -39,50 +40,6 @@ function Walls({ city, color, height }: { city: City; color: string; height: num
         </mesh>
       ))}
     </>
-  );
-}
-
-function HomeCity({ city, ground }: { city: City; ground: number }) {
-  const roofs = ['#d9534f', '#3e7cb1', '#f0ad4e', '#5cb85c'];
-  return (
-    <group position={[0, ground, 0]}>
-      <Walls city={city} color="#8a5a30" height={2.2} />
-      {[-2.6, 2.6].flatMap((dx, i) =>
-        [-2.6, 2.6].map((dz, j) => (
-          <group key={`${i}-${j}`} position={[city.x + dx, 0, city.z + dz]}>
-            <mesh position={[0, 1.3, 0]} castShadow>
-              <boxGeometry args={[2.6, 2.6, 2.6]} />
-              <meshStandardMaterial color="#f3e3c3" flatShading />
-            </mesh>
-            <mesh position={[0, 3.3, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-              <coneGeometry args={[2.3, 1.6, 4]} />
-              <meshStandardMaterial color={roofs[i * 2 + j] ?? '#d9534f'} flatShading />
-            </mesh>
-          </group>
-        )),
-      )}
-      {/* Gate with banner */}
-      <group position={[city.gate.x - 0.8, 0, city.gate.z]}>
-        {[-1.2, 1.2].map((dz) => (
-          <mesh key={dz} position={[0.2, 1.6, dz]} castShadow>
-            <boxGeometry args={[0.4, 3.2, 0.4]} />
-            <meshStandardMaterial color="#6b4423" />
-          </mesh>
-        ))}
-        <mesh position={[0.2, 3.1, 0]}>
-          <boxGeometry args={[0.2, 0.7, 2.8]} />
-          <meshStandardMaterial color="#3e7cb1" emissive="#0d2a44" />
-        </mesh>
-      </group>
-      <mesh position={[city.x, 5, city.z]}>
-        <cylinderGeometry args={[0.05, 0.05, 10]} />
-        <meshStandardMaterial color="#ddd" />
-      </mesh>
-      <mesh position={[city.x + 0.8, 9.3, city.z]}>
-        <boxGeometry args={[1.6, 1, 0.05]} />
-        <meshStandardMaterial color="#3fa34d" emissive="#103a14" />
-      </mesh>
-    </group>
   );
 }
 
@@ -344,7 +301,7 @@ export function Places({ world, camps }: { world: World; camps: CampScene }) {
   const dark3 = camps.camps[3];
   return (
     <group>
-      <HomeCity city={home} ground={world.height(home.x, home.z)} />
+      <ResearchCamp city={home} layout={world.camp} heightAt={world.height} />
       <DarkCity city={dark} ground={world.height(dark.x, dark.z)} defeated={camps.won} />
       {dark3 && <DarkCage world={world} state={dark3} />}
       {world.landmarks.camps.map((camp) => {

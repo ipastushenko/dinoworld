@@ -37,8 +37,10 @@ test('lab: DNA, crossing and my discoveries', async ({ page }) => {
     dinopedia: { stegosaurus: ['normal'], paraso: ['normal'], triceratops: ['normal'] },
     coins: 200,
   });
-  await dispatch(page, { type: 'enterCity' });
-  await page.getByRole('button', { name: /Лаборатория/ }).click();
+  // The lab opens at the lab on the farm (E there sends this).
+  await dispatch(page, { type: 'enterCity', tab: 'lab' });
+  await expect(page.locator('.city.in-lab h2')).toContainText('Лаборатория');
+  await expect(page.locator('.city .tents')).toHaveCount(0);
   await expect(page.locator('.lab')).toBeVisible();
   await shot(page, 'lab-01-tab');
 
@@ -79,8 +81,9 @@ test('lab: DNA, crossing and my discoveries', async ({ page }) => {
   await page.getByRole('button', { name: /Создать яйцо/ }).click();
   await expect(page.locator('.hud-message')).toContainText('Трубозавр', { timeout: 10_000 });
 
-  // My discoveries in the Dinopedia.
-  await page.getByRole('button', { name: /Динопедия/ }).click();
+  // My discoveries in the Dinopedia tent of the camp.
+  await dispatch(page, { type: 'leaveCity' });
+  await dispatch(page, { type: 'enterCity', tab: 'pedia' });
   await expect(page.locator('.card.discovery')).toContainText('Трубозавр');
   await page.locator('.card.discovery').scrollIntoViewIfNeeded();
   await shot(page, 'lab-05-discoveries');
@@ -103,10 +106,11 @@ test('lab: DNA, crossing and my discoveries', async ({ page }) => {
     hybrid: { id, parts: 'paraso' },
   });
   await give(page, { dinos: [baby(1, 'rainbow'), baby(2, 'glow'), baby(3, 'crystal')], eggs: [] });
-  await page.getByRole('button', { name: /Ферма/ }).first().click();
+  await dispatch(page, { type: 'leaveCity' });
+  await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
   await expect(page.locator('.farm-dino').first()).toContainText('Трубозавр');
   await shot(page, 'lab-06-farm-panel');
-  await dispatch(page, { type: 'leaveCity' });
+  await dispatch(page, { type: 'farmMenu', menu: null });
   await page.waitForTimeout(1500);
   const plot = await page.evaluate(
     () =>

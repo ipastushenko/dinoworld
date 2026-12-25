@@ -225,13 +225,15 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   expect(state.quests.some((q) => q.id === 9999)).toBe(false);
   await shot(page, 'life-07-quest-done');
 
-  // The farm tab shows every dinosaur's job.
-  await dispatch(page, { type: 'cityTab', tab: 'farm' });
+  // The farm board shows every dinosaur's job.
+  await dispatch(page, { type: 'leaveCity' });
+  await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
   await expect(page.locator('.farm-panel')).toContainText('fruit picker');
   await expect(page.locator('.farm-panel')).toContainText('Visitors');
   await shot(page, 'life-08-farm-panel');
 
-  // Babies take at most two places in a pen: a third one waits, and the farm tab says why.
+  await dispatch(page, { type: 'farmMenu', menu: null });
+  // Babies take at most two places in a pen: a third one waits, and the farm board says why.
   const now = await game(page);
   const babies = [1, 2, 3, 4].map((k) => ({
     id: 90_000 + k,
@@ -244,10 +246,8 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
     made: 0,
   }));
   await give(page, { dinos: [...now.dinos, ...babies] });
-  await dispatch(page, { type: 'leaveCity' });
   await dispatch(page, { type: 'farmTick', seconds: 1 });
-  await dispatch(page, { type: 'enterCity' });
-  await dispatch(page, { type: 'cityTab', tab: 'farm' });
+  await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
   const housed = await game(page);
   for (const pen of new Set(housed.dinos.map((d) => d.pen))) {
     if (pen === null) continue;

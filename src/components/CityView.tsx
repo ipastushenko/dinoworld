@@ -1,53 +1,54 @@
+import { useEffect } from 'react';
+
 import { Dinopedia } from '@/components/Dinopedia';
-import { FarmPanel } from '@/components/FarmPanel';
 import { LabPanel } from '@/components/LabPanel';
 import { Nest } from '@/components/Nest';
 import { PuzzleBoard } from '@/components/PuzzleBoard';
 import { QuestBoard } from '@/components/QuestBoard';
 import { Shop } from '@/components/Shop';
 import { HOME_PRICE_FACTOR } from '@/game/city';
-import { ITEM } from '@/game/farm/catalog';
 import type { GameAction } from '@/game/game';
-import type { CityTab, GameState } from '@/game/types';
+import type { GameState } from '@/game/types';
+import type { TentTab } from '@/game/world3d/camp';
 import { useText } from '@/i18n/lang';
 import type { TextKey } from '@/i18n/msg';
 
-const TABS: { tab: CityTab; label: TextKey }[] = [
-  { tab: 'farm', label: 'ui.tab.farm' },
+/** The five tents of the research camp, as small buttons to go from one to another. */
+const TABS: { tab: TentTab; label: TextKey }[] = [
   { tab: 'quests', label: 'ui.tab.quests' },
-  { tab: 'nest', label: 'ui.tab.nest' },
   { tab: 'shop', label: 'ui.tab.shop' },
+  { tab: 'nest', label: 'ui.tab.nest' },
   { tab: 'work', label: 'ui.tab.work' },
   { tab: 'pedia', label: 'ui.tab.pedia' },
-  { tab: 'lab', label: 'ui.tab.lab' },
 ];
-
-/** The lab tab shows up once the lab can be built. */
-const LAB_STARS = ITEM.lab.stars;
 
 interface CityViewProps {
   state: GameState;
   dispatch: (action: GameAction) => void;
 }
 
+/** Inside a tent of the camp (or in the lab on the farm). */
 export function CityView({ state, dispatch }: CityViewProps) {
   const { t } = useText();
+  const inLab = state.cityTab === 'lab';
+  // Esc goes back outside (not in the middle of a puzzle or a DNA study: they close first).
+  const busy = state.puzzle !== null || state.lab.study !== null;
+  useEffect(() => {
+    if (busy) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      dispatch({ type: 'leaveCity' });
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [busy, dispatch]);
   return (
-    <section className="city">
-      <h2>{t('ui.city.title')}</h2>
-      <nav className="tabs">
-        {TABS.filter((tab) => tab.tab !== 'lab' || state.farm.stars >= LAB_STARS).map((tab) => (
-          <button
-            key={tab.tab}
-            type="button"
-            aria-pressed={state.cityTab === tab.tab}
-            onClick={() => {
-              dispatch({ type: 'cityTab', tab: tab.tab });
-            }}
-          >
-            {t(tab.label)}
-          </button>
-        ))}
+    <section className={`city ${inLab ? 'in-lab' : 'in-camp'}`}>
+      <header className="city-head">
+        <h2>{t(inLab ? 'ui.tab.lab' : 'ui.city.title')}</h2>
         <button
           type="button"
           className="leave"
@@ -55,9 +56,25 @@ export function CityView({ state, dispatch }: CityViewProps) {
             dispatch({ type: 'leaveCity' });
           }}
         >
-          {t('ui.toForest')}
+          {t('ui.camp.close')}
         </button>
-      </nav>
+      </header>
+      {!inLab && (
+        <nav className="tabs tents">
+          {TABS.map((tab) => (
+            <button
+              key={tab.tab}
+              type="button"
+              aria-pressed={state.cityTab === tab.tab}
+              onClick={() => {
+                dispatch({ type: 'cityTab', tab: tab.tab });
+              }}
+            >
+              {t(tab.label)}
+            </button>
+          ))}
+        </nav>
+      )}
       {state.cityTab === 'nest' && (
         <Nest
           eggs={state.eggs}
@@ -85,7 +102,6 @@ export function CityView({ state, dispatch }: CityViewProps) {
         <Dinopedia pedia={state.dinopedia} hybrids={state.lab.hybrids} />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
-      {state.cityTab === 'farm' && <FarmPanel state={state} dispatch={dispatch} />}
       {state.cityTab === 'quests' && (
         <QuestBoard
           state={state}

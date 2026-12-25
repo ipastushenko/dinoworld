@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { openBuild, pickItem, previewBuild } from '@/game/farm/buildMode';
+import { farmLink } from '@/game/farm/farm';
 import {
   gridSize,
   hasRoomFor,
@@ -8,12 +9,16 @@ import {
   spotAhead,
   type FarmBuilding,
 } from '@/game/farm/layout';
-import { farmPlotOf, noRideReason } from '@/game/game';
+import { farmPlotOf, gameReducer, noRideReason } from '@/game/game';
 import { nextGoal } from '@/game/guide';
 import { raidArrived } from '@/game/poachers';
+import { decodeSave, encodeSave } from '@/game/save';
+import { actionFor } from '@/game/simActions';
 import { MEALS_TO_GROW } from '@/game/species';
 import type { Dino, GameState, Species } from '@/game/types';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
+import { createSim } from '@/game/world3d/sim';
+import { createWorld } from '@/game/world3d/world';
 
 import { openForest } from './helpers';
 import { ru } from './text';
@@ -120,5 +125,25 @@ describe('a stolen dinosaur', () => {
     const after = raidArrived(state, 1);
     expect(after.poachers.camps[0]?.captives.some((c) => c.stolen)).toBe(true);
     expect(ru(nextGoal(after))).toContain('Браконьеры увели');
+  });
+});
+
+describe('the research camp and the lab', () => {
+  it('a tent opens its own tab; the lab opens at the farm; old saves leave the farm tab', () => {
+    const tent = gameReducer(rich(), { type: 'enterCity', tab: 'shop' });
+    expect(tent.screen).toBe('city');
+    expect(tent.cityTab).toBe('shop');
+    expect(gameReducer(rich(), { type: 'enterCity' }).cityTab).toBe('quests');
+    expect(actionFor({ type: 'farmUse', id: 3, use: 'lab' })).toEqual({
+      type: 'enterCity',
+      tab: 'lab',
+    });
+    const lab: FarmBuilding = { id: 3, kind: 'lab', i: 10, j: 10, rot: 0, stock: 0, timer: 0 };
+    const state = { ...rich(), farm: { ...rich().farm, buildings: [lab], stars: 3 } };
+    expect(farmLink(state, farmPlotOf(state)).spots).toContainEqual(
+      expect.objectContaining({ id: 3, use: 'lab' }),
+    );
+    const save = encodeSave({ ...state, cityTab: 'farm' as never }, createSim(createWorld(42)), 0);
+    expect(decodeSave(save)?.game.cityTab).toBe('quests');
   });
 });

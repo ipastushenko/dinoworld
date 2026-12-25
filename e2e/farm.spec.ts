@@ -252,8 +252,8 @@ test(
     await page.waitForTimeout(3000);
     await shot(page, 'farm-08-night');
 
-    // The farm tab at home: stars, goals and every dinosaur's mood.
-    await dispatch(page, { type: 'enterCity' });
+    // The farm board: stars, goals and every dinosaur's mood.
+    await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
     await expect(page.locator('.farm-panel')).toBeVisible();
     await expect(page.locator('.farm-panel')).toContainText('Longneck');
     await shot(page, 'farm-09-panel');

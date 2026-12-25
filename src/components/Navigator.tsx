@@ -48,7 +48,7 @@ function markers(
 ): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
-    { at: home, icon: '🏠' },
+    { at: home, icon: '🏕️' },
     { at: world.landmarks.farm, icon: '🌾' },
     { at: dark, icon: '🏯' },
     ...camps.map((c) =>

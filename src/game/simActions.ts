@@ -27,7 +27,7 @@ export function actionFor(event: SimEvent): GameAction {
     case 'food':
       return { type: 'pickupFood', kind: event.kind };
     case 'enter':
-      return { type: 'enterCity' };
+      return { type: 'enterCity', tab: event.tab };
     case 'camp':
       return { type: 'campVisit', camp: event.id, guards: event.guards };
     case 'crateLocked':
@@ -55,6 +55,7 @@ export function actionFor(event: SimEvent): GameAction {
     case 'farmUse':
       if (event.use === 'board') return { type: 'farmMenu', menu: { kind: 'board' } };
       if (event.use === 'dino') return { type: 'farmMenu', menu: { kind: 'dino', id: event.id } };
+      if (event.use === 'lab') return { type: 'enterCity', tab: 'lab' };
       return { type: 'farmUse', id: event.id };
     case 'farmTick':
       return { type: 'farmTick', seconds: event.seconds };

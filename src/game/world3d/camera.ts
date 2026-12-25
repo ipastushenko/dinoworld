@@ -9,6 +9,8 @@ export const CAMERA_HIGH = 8.5;
 const HEAD = 1.6;
 const MIN_DISTANCE = 1.6;
 const STEP = 0.35;
+/** Height of the camp's tents and fence, for the camera. */
+const CAMP_TOP = 2.6;
 /** Height of a roof ridge above the walls. */
 const ROOF_TOP = 2.2;
 
@@ -74,10 +76,12 @@ function blockedAt(
     const inside =
       p.x > r.minX - 0.3 && p.x < r.maxX + 0.3 && p.z > r.minZ - 0.3 && p.z < r.maxZ + 0.3;
     if (!inside) continue;
-    const isCity = r === world.landmarks.home.rect || r === world.landmarks.dark.rect;
+    const isCity = r === world.landmarks.dark.rect;
+    // Tents, the fence and the rest of the research camp are low.
+    const isCamp = world.camp.rects.includes(r);
     // Roofs count as walls, except the roof of the house the hero is in (it fades away).
     const roof = own.includes(r) ? 0.4 : ROOF_TOP;
-    const top = world.height(p.x, p.z) + (isCity ? 6 : WALL_HEIGHT + roof);
+    const top = world.height(p.x, p.z) + (isCity ? 6 : isCamp ? CAMP_TOP : WALL_HEIGHT + roof);
     if (y < top) return true;
   }
   return false;

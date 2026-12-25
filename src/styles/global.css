@@ -560,6 +560,27 @@ button:disabled {
   margin-bottom: 1rem;
 }
 
+/* The camp window: its title with the way out, then the five tents as small buttons. */
+.city-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.city-head h2 {
+  margin: 0;
+}
+
+.city .tents {
+  flex-wrap: wrap;
+}
+
+.city .tents button {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
+  border-radius: 999px;
+}
+
 .leave {
   margin-left: auto;
 }

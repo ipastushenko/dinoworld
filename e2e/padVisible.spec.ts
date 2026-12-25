@@ -34,18 +34,21 @@ test('the gamepad is easy to see: a note, a 🎮 sign and real buttons in hints'
   await tap(page, 1);
   await expect(page.locator('.build-bar')).toBeHidden({ timeout: 30_000 });
 
-  // The town: the empty farm says "Start", and the chosen button has a bright frame.
+  // The farm board: the empty farm says "Start", and the chosen button has a bright frame.
   await page.evaluate(() => {
-    (window.__dino?.dispatch as (x: unknown) => void)({ type: 'enterCity' });
+    (window.__dino?.dispatch as (x: unknown) => void)({
+      type: 'farmMenu',
+      menu: { kind: 'board' },
+    });
   });
-  await expect(page.locator('.city .empty kbd.btn-pill')).toHaveText('Start', {
+  await expect(page.locator('.farm-menu .empty kbd.btn-pill')).toHaveText('Start', {
     timeout: 30_000,
   });
   await tap(page, 15);
   await expect(page.locator('main.pad-mode .overlay button:focus')).toHaveCount(1);
   await shot(page, 'padvis-03-town');
   await tap(page, 1);
-  await expect(page.locator('.city')).toBeHidden({ timeout: 30_000 });
+  await expect(page.locator('.farm-menu')).toBeHidden({ timeout: 30_000 });
 
   // Unplugged: a note, no 🎮 sign, keyboard keys again.
   await page.evaluate(() => {

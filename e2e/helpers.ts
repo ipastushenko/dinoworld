@@ -29,7 +29,7 @@ export interface DebugWorld {
   height: (x: number, z: number) => number;
   biome: (x: number, z: number) => string;
   landmarks: {
-    home: Vec2 & { gate: Vec2 };
+    home: Vec2 & { gate: Vec2; half: number };
     dark: Vec2 & { gate: Vec2 };
     camps: (Vec2 & { id: number })[];
     roads: Vec2[][];

@@ -58,7 +58,7 @@ export type GameAction =
   | { type: 'relocate'; id: number; i: number; j: number; rot: Rot; hero?: Vec2 }
   | { type: 'farmUse'; id: number }
   | { type: 'farmTick'; seconds: number }
-  | { type: 'enterCity' }
+  | { type: 'enterCity'; tab?: CityTab }
   | { type: 'note'; message: Msg }
   | { type: 'cityTab'; tab: CityTab }
   | { type: 'leaveCity' }
@@ -127,7 +127,7 @@ export function newGame(seed: number): GameState {
     tally: emptyTally(),
     quests: [],
     riding: null,
-    cityTab: 'farm',
+    cityTab: 'quests',
     puzzle: null,
     lab: createLab(),
     poachers: createPoachers(seed),
@@ -379,8 +379,8 @@ function reduce(state: GameState, action: GameAction): GameState {
         ? {
             ...state,
             screen: 'city',
-            cityTab: 'farm',
-            message: msg('msg.city.enter'),
+            cityTab: action.tab ?? 'quests',
+            message: msg(action.tab === 'lab' ? 'msg.lab.enter' : 'msg.city.enter'),
           }
         : state;
     case 'note':

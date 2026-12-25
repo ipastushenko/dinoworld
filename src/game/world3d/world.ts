@@ -1,3 +1,4 @@
+import { campLayout, type CampLayout } from '@/game/world3d/camp';
 import {
   chunkKey,
   chunkOf,
@@ -44,6 +45,8 @@ export interface World {
   /** The building whose walls surround the point, if any. */
   buildingAt: (p: Vec2) => Building | null;
   roadDistance: (p: Vec2) => number;
+  /** The research camp at home: its tents, fence and the rest. */
+  camp: CampLayout;
 }
 
 const CHUNK_CACHE = 160;
@@ -158,7 +161,8 @@ export function createWorld(seed: number): World {
     z: c.z,
     r: CAMP_RADIUS,
   }));
-  const landmarkRects: Rect[] = [landmarks.home.rect, landmarks.dark.rect];
+  const camp = campLayout(landmarks.home);
+  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect];
 
   const solidsNear = (p: Vec2, r: number) => {
     const circles: Circle[] = [];
@@ -201,6 +205,7 @@ export function createWorld(seed: number): World {
     solidsNear,
     buildingAt,
     roadDistance,
+    camp,
   };
 }
 
