@@ -78,6 +78,6 @@ off again. Wild predators leave a rider alone.
 
 ## Credits
 
-`src/assets/fonts/dino-emoji.woff2` holds four emoji (🪙 🪵 🪤 🪺) and three flags (🇬🇧 🇷🇺 🇷🇸) cut out of
+`src/assets/fonts/dino-emoji.woff2` holds six emoji (🪙 🪵 🪤 🪺 🪖 🦤) and three flags (🇬🇧 🇷🇺 🇷🇸) cut out of
 [Noto Color Emoji](https://github.com/google/fonts/tree/main/ofl/notocoloremoji) by Google, under the
 SIL Open Font License (`src/assets/fonts/OFL.txt`). Older computers lack these emoji, and Windows shows flags as letters, so the game brings them.

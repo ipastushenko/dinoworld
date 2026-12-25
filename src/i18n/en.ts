@@ -66,11 +66,21 @@ export const EN_TEXT = {
   'msg.caught.build': 'Build a {item:lc} {item:emoji} on the farm ({@B}).',
   'msg.caught.home': 'It lives {home}.',
   'msg.ride.off': 'You got off the dinosaur. It walks back to its pen by itself 🏡',
-  'msg.ride.none': 'You can ride a grown-up 🐉 raptor or 🦕 longneck that lives on the farm.',
+  'msg.ride.none':
+    'You can ride a grown-up 🐉 raptor or 🦕 longneck, or fly on a 🦅 quetzalcoatlus or a pterodactyl, that lives on the farm.',
   'msg.ride.raptor':
     '{species:emoji} You are riding a raptor! It is very fast! Predators do not scare you. {@R} — get off.',
   'msg.ride.longneck':
     '{species:emoji} You are riding a longneck! It is tall and walks through water easily! Predators do not scare you. {@R} — get off.',
+  'msg.ride.quetzal':
+    '{species:emoji} You are riding a quetzalcoatlus! Hold {@FWD} to take off and fly over forests, lakes and mountains; {@RUN} flies higher. Let go and it lands by itself. {@R} — climb down.',
+  'msg.ride.ptero':
+    '{species:emoji} You are riding a pterodactyl! Hold {@FWD} to take off and fly over the trees; {@RUN} flies higher. Let go and it lands by itself. {@R} — climb down.',
+  'msg.fly.up': '🌤️ Up into the sky! Everything is small down there. Let go of {@FWD} to land.',
+  'msg.fly.down': '🌿 Landed softly. {@FWD} — back into the sky.',
+  'msg.fly.nets':
+    '🕸️ The poachers stretched nets over the Dark Town! Your flyer turns away and lands. Walk in on foot.',
+  'msg.fly.landFirst': '🌤️ Land first ({@E}): darts, clouds and nets do not work from the sky.',
   'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur of a rare colour is inside! 🌟',
   'msg.egg.found': 'You found an egg 🥚! It is in the nest already.',
   'msg.darts.box': '📦 {n} {n#dart|darts} in the box!',
@@ -279,6 +289,16 @@ export const EN_TEXT = {
     '🟢 right symbol in the right place · 🟡 right symbol in another place · ⚪ none of them',
   'ui.hud.raid': '🦹 A poacher is going to the farm!',
   'ui.field.camp': '⛺ The lock of the cage',
+  'prompt.flask': '{@E} — look at the glowing flask 🧪',
+  'msg.flask.found':
+    '🧪 A rare dinosaur is asleep in this flask! The lab is long abandoned, and the flask has a hard lock. Solve the puzzle to open it.',
+  'msg.flask.empty': '🧪 This flask is empty now: its dinosaur lives on your farm.',
+  'msg.flask.opened':
+    '🧪 The flask opened! {species:emoji} A baby {species:acc} {colorTag} was asleep inside. It is at your farm now — give it a pen and feed it!',
+  'ui.field.flask': '🧪 The flask of a lost lab',
+  'ui.labs.opened': '🧪 Lost labs opened: {n}',
+  'ui.labs.hint':
+    'In every biome one lost lab may hide, and a rare dinosaur sleeps in its glowing flask. Look for 🧪 on the compass!',
   'ui.field.crate': '🔌 The power of the safe',
   'ui.field.leave': '🚶 Walk away',
   'ui.field.done': '👍 Done',
@@ -384,6 +404,21 @@ export const EN_TEXT = {
   'ui.quality.ultra': '✨ Beautiful',
   'ui.quality.high': '🙂 Normal',
   'ui.quality.low': '⚡ Fast',
+  'ui.gfx.title': '🖥️ Graphics now',
+  'ui.gfx.fps': '🎞️ Frames a second: {n}',
+  'ui.gfx.frame': '⏱️ Frame: {avg} ms, slowest {worst} ms',
+  'ui.gfx.level': '🎨 Now: {level}',
+  'ui.gfx.byItself': '🤖 picked by itself',
+  'ui.gfx.byHand': '✋ picked by hand',
+  'ui.gfx.wait': '🤖 Measuring in {n} s',
+  'ui.gfx.measured': '🤖 Measured {n} frames a second → {level}',
+  'ui.gfx.stay': '🤖 Measured {n} frames a second → stays',
+  'ui.gfx.screen': '🔺 On screen: {tri} triangles, {calls} draws',
+  'ui.gfx.world': '🧱 World: {loaded} pieces of {wanted}',
+  'ui.gfx.memory': '💾 Memory: {geo} shapes, {tex} pictures',
+  'ui.gfx.heap': '💾 Page: {mb} MB',
+  'ui.gfx.hide': 'F1 — hide',
+  'ui.help.graphics': 'F1 — graphics',
   'ui.help.all': 'H — all hints',
   'ui.help.allPad': '🎮 Back — backpack and all buttons',
   'ui.hud.stars': 'Farm stars',

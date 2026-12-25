@@ -1,5 +1,6 @@
 import { DARK_STARS, happiness, refreshFarm } from '@/game/farm/farm';
 import { hasRole } from '@/game/farm/jobs';
+import { openedFlask } from '@/game/lostLabs';
 import { isAdult, recordDino } from '@/game/nest';
 import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
 import { newDoorPuzzle } from '@/game/puzzles/lock';
@@ -7,6 +8,7 @@ import { createRng, pick, type Rng } from '@/game/rng';
 import { ALL_SPECIES, LEGEND, MEALS_TO_GROW, RARE_SPECIES, SPECIES } from '@/game/species';
 import type { Dino, DinoColor, GameState, Species } from '@/game/types';
 import { createLandmarks } from '@/game/world3d/landmarks';
+import type { Biome } from '@/game/world3d/noise';
 import { msg, type Msg } from '@/i18n/msg';
 
 /** Camps 0…2 stand in the forest; number 3 is the Dark Town, the last and biggest one. */
@@ -58,6 +60,8 @@ export interface Poachers {
 export type FieldGoal =
   | { kind: 'camp'; camp: number }
   | { kind: 'crate'; id: string }
+  /** The flask of a lost lab: a rare dinosaur sleeps in it. */
+  | { kind: 'flask'; id: string; biome: Biome }
   | { kind: 'gate' }
   | { kind: 'door' };
 
@@ -229,6 +233,10 @@ export function fieldMove(state: GameState, index: number): GameState {
   if (!puzzle.solved) return next;
   const { goal } = field;
   if (goal.kind === 'camp') return freeCamp(next, goal.camp);
+  if (goal.kind === 'flask') {
+    const rng = createRng(next.seed);
+    return { ...openedFlask(next, goal.id, goal.biome, rng), seed: rng.seed };
+  }
   if (goal.kind === 'door')
     return {
       ...next,

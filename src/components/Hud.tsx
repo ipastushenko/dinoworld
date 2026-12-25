@@ -9,6 +9,7 @@ import type { Heat } from '@/game/world3d/sim';
 import { useText } from '@/i18n/lang';
 import { msg, type Msg } from '@/i18n/msg';
 
+import { GraphicsInfo } from './GraphicsInfo';
 import { KeyLine, KeyText } from './KeyText';
 
 const HEAT_KEY = {
@@ -45,6 +46,7 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
   return (
     <>
       <div className="hud-right">
+        <GraphicsInfo />
         <div className="clock">
           {night ? '🌙' : '☀️'} {clockLabel(hud.hour)}
         </div>
@@ -93,13 +95,15 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
       {!building && (
         <div className="hud-help">
           <KeyLine
-            text={helpLine(
-              t(pad ? 'ui.help.pad' : 'ui.help.keys'),
-              t(pad ? 'ui.help.allPad' : 'ui.help.all'),
-              pad,
-              learned,
-              showAll,
-            )}
+            text={
+              helpLine(
+                t(pad ? 'ui.help.pad' : 'ui.help.keys'),
+                t(pad ? 'ui.help.allPad' : 'ui.help.all'),
+                pad,
+                learned,
+                showAll,
+              ) + (showAll && !pad ? ` · ${t('ui.help.graphics')}` : '')
+            }
           />
         </div>
       )}

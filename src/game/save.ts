@@ -132,6 +132,9 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the farm grew: it has not grown yet.
     if (isObject(data.game) && isObject(data.game.farm) && !('grow' in data.game.farm))
       data.game = { ...data.game, farm: { ...data.game.farm, grow: 0 } };
+    // Saves from before the lost labs have no flask opened.
+    if (isObject(data.game) && !isObject(data.game.flasks))
+      data.game = { ...data.game, flasks: {} };
     // Saves from before the farm board have no menu open.
     if (isObject(data.game) && !('farmMenu' in data.game))
       data.game = { ...data.game, farmMenu: null };

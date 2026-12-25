@@ -8,6 +8,7 @@ import { QuestBoard } from '@/components/QuestBoard';
 import { Shop } from '@/components/Shop';
 import { HOME_PRICE_FACTOR } from '@/game/city';
 import type { GameAction } from '@/game/game';
+import { openedCount } from '@/game/lostLabs';
 import type { GameState } from '@/game/types';
 import type { TentTab } from '@/game/world3d/camp';
 import { useText } from '@/i18n/lang';
@@ -107,6 +108,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
           hybrids={state.lab.hybrids}
           claimed={state.collections}
           worldSeed={state.worldSeed}
+          labsOpened={openedCount(state)}
         />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}

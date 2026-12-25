@@ -5,7 +5,7 @@ import type { ChunkData } from '@/game/world3d/chunk';
 import type { Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
-import { BuildingView, BoxView, DebrisView } from './Buildings';
+import { BuildingView, BoxView, DebrisView, FlaskView } from './Buildings';
 import { terrainGeometry } from './chunkGeometry';
 import { ChunkDecor } from './DecorView';
 import { Instances } from './Instances';
@@ -237,6 +237,17 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
               />
             ),
           )}
+          {chunk.flasks.map((f) => (
+            <FlaskView
+              key={f.id}
+              spot={f}
+              ground={
+                chunk.buildings.find((b) => f.id.startsWith(`${b.id}/`))?.floor ??
+                world.height(f.x, f.z)
+              }
+              opened={empty.has(f.id)}
+            />
+          ))}
           {chunk.food.map((f) =>
             empty.has(f.id) ? null : <FoodView key={f.id} world={world} food={f} />,
           )}

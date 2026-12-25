@@ -179,6 +179,8 @@ export interface GameState {
   field: FieldPuzzle | null;
   /** The farm board or a farm dinosaur's card, open in the forest (the forest waits). */
   farmMenu: FarmMenu | null;
+  /** Flasks of lost labs already opened (each holds one rare dinosaur). */
+  flasks: Record<string, true>;
   /** Dinopedia sets already completed (their rewards are given). */
   collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */

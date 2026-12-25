@@ -23,6 +23,7 @@ import {
 import { cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
+import { openedCount } from '@/game/lostLabs';
 import { isAdult } from '@/game/nest';
 import { HATS, ownsWear, PACKS } from '@/game/outfit';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
@@ -40,10 +41,13 @@ import {
   catchDistance,
   DART_RANGE,
   LONG_RANGE,
+  aimTarget,
   needOf,
+  sizeOf,
   type Gear,
   type WildDino,
 } from '@/game/world3d/hunt';
+import { flaskId } from '@/game/world3d/labs';
 import {
   createSim,
   eggHeat,
@@ -110,6 +114,8 @@ export interface Report {
   timeline: Snapshot[];
   /** Where the spare coins went: hats and backpacks, grand decorations, collections. */
   spent: { outfit: string[]; grand: FarmKind[]; collections: string[]; coinsEnd: number };
+  /** Lost labs whose flask was opened, and the rare kinds that slept in them. */
+  labs: { opened: number; kinds: string[] };
 }
 
 /** The real game in a browser page, for the live robot (`?bot`). */
@@ -122,6 +128,8 @@ export interface LiveGame {
 /** Coins kept aside before buying things just for fun. */
 const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
+/** A lost lab this near the robot's way is worth a visit. */
+const LAB_DETOUR = 60;
 
 interface Task {
   kind: string;
@@ -169,6 +177,8 @@ export class Bot {
   private alertCheck = 0;
   private lastRehome = 0;
   private given = new Map<string, number>();
+  /** Rare kinds woken in lost labs, in order. */
+  private labKinds: string[] = [];
   readonly report: Report;
   /** Saves at the big moments (stars, camps). */
   readonly saves: { label: string; text: string }[] = [];
@@ -197,6 +207,7 @@ export class Bot {
       taskTime: {},
       timeline: [],
       spent: { outfit: [], grand: [], collections: [], coinsEnd: 0 },
+      labs: { opened: 0, kinds: [] },
     };
   }
 
@@ -251,6 +262,11 @@ export class Bot {
   private watch(before: GameState, action: GameAction) {
     const s = this.state;
     if (s.farm.stars > before.farm.stars) this.milestone(`⭐ ${s.farm.stars}`);
+    if (openedCount(s) > openedCount(before)) {
+      const kind = s.dinos.at(-1)?.species ?? '?';
+      this.labKinds.push(kind);
+      this.milestone(`🧪 lost lab opened: ${kind}`);
+    }
     if (s.farm.grow > before.farm.grow && action.type !== 'buy')
       this.milestone(`farm grew with the stars (${s.farm.grow})`);
     if (action.type === 'relocate') this.count('relocate tried');
@@ -401,6 +417,7 @@ export class Bot {
       upgrades: s.upgrades,
       mount: mountOf(s),
       poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
+      labs: s.flasks,
     };
   }
 
@@ -445,6 +462,7 @@ export class Bot {
       collections: [...s.collections],
       coinsEnd: s.coins,
     };
+    this.report.labs = { opened: openedCount(s), kinds: this.labKinds };
     return this.report;
   }
 
@@ -749,6 +767,9 @@ export class Bot {
       const t = this.bushTask();
       if (t) return t;
     }
+    // A lost lab close by: open its flask (a child would never walk past one).
+    const lab = this.labTask();
+    if (lab) return lab;
     // Hunt what the farm needs.
     const prey = this.prey();
     if (prey) return this.huntTask(prey);
@@ -887,6 +908,38 @@ export class Bot {
       arrived: () => {
         if (dist(this.sim.hero, box) > 2.1) return false;
         this.given.set(box.id, this.played + 30);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** A lost lab within reach whose flask is still closed: walk in and press E at the flask. */
+  private labTask(): Task | null {
+    const s = this.state;
+    const hero = this.sim.hero;
+    const site = this.world
+      .labs()
+      .filter(
+        (l) =>
+          !s.flasks[flaskId(l)] &&
+          dist(l, hero) < LAB_DETOUR &&
+          (this.given.get(flaskId(l)) ?? 0) <= this.played,
+      )
+      .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    if (!site) return null;
+    const flask = this.world
+      .chunksNear(site, 10)
+      .flatMap((c) => c.flasks)
+      .find((f) => f.id === flaskId(site));
+    if (!flask) return null;
+    return this.newTask('lab', {
+      target: () => this.viaDoor(flask),
+      near: 1.9,
+      limit: 240,
+      arrived: () => {
+        if (dist(this.sim.hero, flask) > 2.3) return false;
+        this.given.set(flask.id, this.played + 120);
         this.press({ interact: true });
         return true;
       },
@@ -1043,9 +1096,10 @@ export class Bot {
       );
     // Guards first: put every awake guard of this camp to sleep.
     // In the Dark Town yard: the smallest awake guard first.
+    // (The game compares real sizes: a baby is half as big.)
     const guard = this.sim.hunt.wild
       .filter((d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60)
-      .sort((a, b) => SPECIES[a.species].size - SPECIES[b.species].size)[0];
+      .sort((a, b) => sizeOf(a) - sizeOf(b))[0];
     if (guard && dist(this.sim.hero, where) < 70) {
       if (this.state.darts < needOf(guard)) return this.boxTask();
       const t = this.huntTask(guard);
@@ -1056,7 +1110,9 @@ export class Bot {
           const d = this.sim.hunt.wild.find((w) => w.id === id);
           if (!d || d.mode === 'sleep') return true;
           const off = Math.abs(wrap(heading(this.sim.hero, d) - this.sim.hero.angle));
-          if (off < 0.3) this.press({ fire: true });
+          // The dart flies to whatever the sight is on: only when that is this guard.
+          const aimed = aimTarget(this.sim.hunt, this.sim.hero, this.gear());
+          if (off < 0.3 && aimed?.id === id) this.press({ fire: true });
           return false;
         };
       })();

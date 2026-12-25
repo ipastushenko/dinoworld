@@ -2,6 +2,14 @@ import { createRng, pick, type Rng } from '@/game/rng';
 import { ALL_SPECIES, SPECIES, WILD_RARE_COLORS } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 import { dist, distToSegment, type Circle, type Rect, type Vec2 } from '@/game/world3d/geometry';
+import {
+  flaskId,
+  LAB_D,
+  LAB_W,
+  labBuildingId,
+  labSites,
+  type FlaskPuzzle,
+} from '@/game/world3d/labs';
 import { FARM_HALF_MAX, type Landmarks, type Segment } from '@/game/world3d/landmarks';
 import {
   BIOME_INFO,
@@ -16,7 +24,8 @@ export const WALL_HEIGHT = 2.6;
 const WALL = 0.3;
 const DOOR = 1.8;
 
-export type BuildingKind = 'house' | 'center';
+/** An old house, an abandoned centre (with a golden crate) or a lost lab (with a flask). */
+export type BuildingKind = 'house' | 'center' | 'lab';
 
 /**
  * How an old expedition building looks. It depends on the biome (and, rarely, it is a hangar
@@ -69,6 +78,13 @@ export interface BoxSpot extends Vec2 {
   darts: number;
   /** A golden crate (one in every centre) holds an upgrade and is opened only once. */
   gold: boolean;
+}
+
+/** The glowing flask in a lost lab: a rare dinosaur sleeps in it until its puzzle is solved. */
+export interface FlaskSpot extends Vec2 {
+  id: string;
+  biome: Biome;
+  puzzle: FlaskPuzzle;
 }
 
 export interface DebrisSpot extends Vec2 {
@@ -127,6 +143,7 @@ export interface ChunkData {
   buildings: Building[];
   boxes: BoxSpot[];
   debris: DebrisSpot[];
+  flasks: FlaskSpot[];
   trees: Tree[];
   rocks: Tree[];
   bushes: Bush[];
@@ -207,10 +224,18 @@ function buildingWalls(b: Omit<Building, 'walls' | 'floor' | 'rect'>): Rect[] {
   const doorZ = b.doorSide === 1 ? maxZ - WALL : minZ;
   const backZ = b.doorSide === 1 ? minZ : maxZ - WALL;
   const doorX = b.kind === 'center' ? b.x - b.w / 4 : b.x;
+  // A lost lab has a hole broken in its back wall.
+  const breach = b.kind === 'lab' ? { from: b.x + b.w / 8, to: b.x + b.w / 8 + 2.2 } : null;
+  const back: Rect[] = breach
+    ? [
+        { minX, maxX: breach.from, minZ: backZ, maxZ: backZ + WALL },
+        { minX: breach.to, maxX, minZ: backZ, maxZ: backZ + WALL },
+      ]
+    : [{ minX, maxX, minZ: backZ, maxZ: backZ + WALL }];
   const walls: Rect[] = [
     { minX, maxX: minX + WALL, minZ, maxZ },
     { minX: maxX - WALL, maxX, minZ, maxZ },
-    { minX, maxX, minZ: backZ, maxZ: backZ + WALL },
+    ...back,
     { minX, maxX: doorX - DOOR / 2, minZ: doorZ, maxZ: doorZ + WALL },
     { minX: doorX + DOOR / 2, maxX, minZ: doorZ, maxZ: doorZ + WALL },
   ];
@@ -235,6 +260,30 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
   const segments = ctx.segmentsNear(cx, cz);
   const buildings: Omit<Building, 'floor'>[] = [];
   const fromHome = Math.hypot(centre.x, centre.z);
+
+  for (const site of labSites(ctx.seed, ctx.noise, ctx.landmarks, zones)) {
+    if (chunkOf(site.x) !== cx || chunkOf(site.z) !== cz) continue;
+    const base = {
+      id: labBuildingId(site),
+      kind: 'lab' as const,
+      style: 'fieldLab' as const,
+      x: site.x,
+      z: site.z,
+      w: LAB_W,
+      d: LAB_D,
+      doorSide: (site.x + site.z) % 40 === 0 ? (-1 as const) : (1 as const),
+    };
+    buildings.push({
+      ...base,
+      walls: buildingWalls(base),
+      rect: {
+        minX: site.x - LAB_W / 2,
+        maxX: site.x + LAB_W / 2,
+        minZ: site.z - LAB_D / 2,
+        maxZ: site.z + LAB_D / 2,
+      },
+    });
+  }
 
   const r = rng.next();
   const kinds: BuildingKind[] = [];
@@ -284,7 +333,12 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
       x: b.x,
       z: b.z,
       r: Math.hypot(b.w, b.d) / 2 + 1,
-      level: Math.max(WATER_LEVEL + 1, Math.min(ctx.noise.base(b.x, b.z), 16)),
+      // Old houses sit on a terrace at most 16 m high; a lost lab stays where the ground is,
+      // so it never ends up in a pit on a mountain.
+      level:
+        b.kind === 'lab'
+          ? Math.max(WATER_LEVEL + 1, ctx.noise.base(b.x, b.z))
+          : Math.max(WATER_LEVEL + 1, Math.min(ctx.noise.base(b.x, b.z), 16)),
     })),
   };
 }
@@ -387,6 +441,8 @@ function treeKind(biome: Biome, roll: number): TreeKind {
   }
 }
 const EGG_CHANCE = 0.16;
+/** Darts in the crate of a lost lab. */
+export const LAB_DARTS = 8;
 
 /** Ruins this far from home have one more piece of metal in every pile. */
 export const FAR_METAL_DISTANCE = 300;
@@ -400,6 +456,19 @@ function boxesAndDebris(
   const backZ = b.doorSide === 1 ? b.z - b.d / 2 + inset : b.z + b.d / 2 - inset;
   const left = b.x - b.w / 2 + inset;
   const right = b.x + b.w / 2 - inset;
+  if (b.kind === 'lab') {
+    // A crate of darts in one back corner, the flask's table in the other, debris by the door.
+    const box = { x: left, z: backZ, id: `${b.id}/b0`, darts: LAB_DARTS, gold: false };
+    const frontZ = b.doorSide === 1 ? b.z + b.d / 2 - 2 : b.z - b.d / 2 + 2;
+    const pile: DebrisSpot = {
+      x: b.x - b.w / 4,
+      z: frontZ,
+      id: `${b.id}/d0`,
+      planks: 3 + Math.floor(rng.next() * 3),
+      metal: 2 + Math.floor(rng.next() * 3) + (far ? 1 : 0),
+    };
+    return { boxes: [box], debris: [pile] };
+  }
   const spots: Vec2[] =
     b.kind === 'center'
       ? [
@@ -449,6 +518,19 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
 
   const boxes: BoxSpot[] = [];
   const debris: DebrisSpot[] = [];
+  const flasks: FlaskSpot[] = [];
+  for (const site of labSites(ctx.seed, ctx.noise, ctx.landmarks, zones)) {
+    const b = buildings.find((x) => x.id === labBuildingId(site));
+    if (!b) continue;
+    const backZ = b.doorSide === 1 ? b.z - b.d / 2 + 1.1 : b.z + b.d / 2 - 1.1;
+    flasks.push({
+      id: flaskId(site),
+      x: b.x + b.w / 2 - 1.6,
+      z: backZ,
+      biome: site.biome,
+      puzzle: site.puzzle,
+    });
+  }
   for (const b of buildings) {
     const { home } = ctx.landmarks;
     const far = Math.hypot(b.x - home.x, b.z - home.z) > FAR_METAL_DISTANCE;
@@ -548,6 +630,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     buildings,
     boxes,
     debris,
+    flasks,
     trees,
     rocks,
     bushes,

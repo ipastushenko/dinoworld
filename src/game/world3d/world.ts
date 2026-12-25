@@ -5,6 +5,7 @@ import {
   CHUNK_SIZE,
   generateChunk,
   generateFeatures,
+  landmarkZones,
   type Building,
   type ChunkData,
   type ChunkFeatures,
@@ -19,6 +20,7 @@ import {
   type Rect,
   type Vec2,
 } from '@/game/world3d/geometry';
+import { labSites, type LabSite } from '@/game/world3d/labs';
 import {
   createLandmarks,
   FARM_GROW_MAX,
@@ -49,6 +51,8 @@ export interface World {
   roadDistance: (p: Vec2) => number;
   /** The research camp at home: its tents, fence and the rest. */
   camp: CampLayout;
+  /** The lost labs of this world (worked out once, on first use). */
+  labs: () => LabSite[];
 }
 
 const CHUNK_CACHE = 160;
@@ -210,6 +214,7 @@ export function createWorld(seed: number): World {
     chunksNear,
     solidsNear,
     buildingAt,
+    labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
     roadDistance,
     camp,
   };

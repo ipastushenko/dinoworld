@@ -4,7 +4,8 @@ import { canvasFont } from '@/components/three/sprites';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
-import type { Vec2 } from '@/game/world3d/geometry';
+import { dist, type Vec2 } from '@/game/world3d/geometry';
+import { flaskId } from '@/game/world3d/labs';
 import type { Biome } from '@/game/world3d/noise';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
@@ -45,12 +46,16 @@ interface Marker {
   goal?: boolean;
 }
 
+/** A closed lost lab shows on the compass and the map once the hero is this near. */
+const LAB_SEEN = 120;
+
 function markers(
   world: World,
   sim: SimState,
   freed: readonly number[],
   stolen: readonly number[],
   seek: Species | null,
+  flasks: Readonly<Record<string, true>>,
 ): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
@@ -64,6 +69,11 @@ function markers(
     ),
   ];
   if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
+  // Lost labs: an opened one stays on the map, a closed one shows up when the hero is near.
+  for (const lab of world.labs()) {
+    if (flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
+    else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪' });
+  }
   if (seek) {
     const at = nearestSpotFor(world.seed, seek, sim.hero);
     if (at) list.push({ at, icon: `🎯${SPECIES[seek].emoji}`, goal: true });
@@ -114,6 +124,7 @@ function drawMap(
   freed: readonly number[],
   stolen: readonly number[],
   seek: Species | null,
+  flasks: Readonly<Record<string, true>>,
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
@@ -142,7 +153,7 @@ function drawMap(
   ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of markers(world, sim, freed, stolen, seek)) {
+  for (const m of markers(world, sim, freed, stolen, seek, flasks)) {
     const s = toScreen(m.at);
     const dx = s.x - half;
     const dy = s.y - half;
@@ -188,6 +199,7 @@ function drawCompass(
   freed: readonly number[],
   stolen: readonly number[],
   seek: Species | null,
+  flasks: Readonly<Record<string, true>>,
 ) {
   const { hero } = sim;
   ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
@@ -219,7 +231,7 @@ function drawCompass(
   }
   // Nearest first; a farther sign that would sit on top of a nearer one shows no distance.
   const placed: number[] = [];
-  const list = markers(world, sim, freed, stolen, seek)
+  const list = markers(world, sim, freed, stolen, seek, flasks)
     .map((m) => ({ m, d: Math.hypot(m.at.x - hero.x, m.at.z - hero.z) }))
     .filter(({ d }) => d >= 8)
     .sort((a, b) => a.d - b.d);
@@ -260,9 +272,11 @@ interface NavigatorProps {
   stolen: readonly number[];
   /** The kind the guide asks to catch: a 🎯 sign at the nearest place it lives. */
   seek: Species | null;
+  /** Flasks of lost labs already opened. */
+  flasks: Readonly<Record<string, true>>;
 }
 
-export function Navigator({ world, simRef, freed, stolen, seek }: NavigatorProps) {
+export function Navigator({ world, simRef, freed, stolen, seek, flasks }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
 
@@ -282,15 +296,15 @@ export function Navigator({ world, simRef, freed, stolen, seek }: NavigatorProps
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek);
-      if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek);
+      if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek, flasks);
+      if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek, flasks);
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen, seek]);
+  }, [world, simRef, freed, stolen, seek, flasks]);
 
   const { t } = useText();
   return (

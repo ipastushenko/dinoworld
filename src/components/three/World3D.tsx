@@ -1,5 +1,5 @@
 import { Stars } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   useCallback,
   useEffect,
@@ -21,6 +21,7 @@ import {
 
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import {
   autoStep,
   getQualityChoice,
@@ -30,7 +31,7 @@ import {
 } from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
-import { cameraSpot, EYE_HEIGHT } from '@/game/world3d/camera';
+import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { dayLight } from '@/game/world3d/dayNight';
@@ -42,9 +43,14 @@ import {
   type Gear,
   type Trap,
   type WildDino,
+  FLYERS,
+  type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import {
   createSim,
+  FLY_ALT,
+  heroAlt,
+  isAirborne,
   eggHeat,
   interactionLabel,
   nearestInteraction,
@@ -102,8 +108,9 @@ interface DynamicView {
 }
 
 /** Ids of things that are gone right now (opened boxes, taken debris, eaten food). */
-function emptyIds(sim: SimState): string[] {
-  const ids: string[] = [];
+/** Used crates, piles and food, opened golden crates and flasks of lost labs. */
+function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): string[] {
+  const ids: string[] = Object.keys(flasks);
   for (const record of [sim.boxes, sim.debris, sim.food]) {
     for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
   }
@@ -111,13 +118,13 @@ function emptyIds(sim: SimState): string[] {
   return ids.sort();
 }
 
-const viewKeyOf = (sim: SimState) =>
-  `${emptyIds(sim).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>) =>
+  `${emptyIds(sim, flasks).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
-const dynamicView = (sim: SimState): DynamicView => ({
-  empty: new Set(emptyIds(sim)),
+const dynamicView = (sim: SimState, flasks?: Readonly<Record<string, true>>): DynamicView => ({
+  empty: new Set(emptyIds(sim, flasks)),
   glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
@@ -129,6 +136,9 @@ const dynamicView = (sim: SimState): DynamicView => ({
   })),
   traps: sim.hunt.traps,
 });
+
+const RIDDEN: readonly Species[] = ['raptor', 'longneck', ...FLYERS];
+const isMountKind = (s: Species): s is MountKindType => RIDDEN.includes(s);
 
 /** Keys that act once per press are switched off after the first step. */
 const ONE_SHOTS_OFF = { interact: false, fire: false, cloud: false, trap: false } as const;
@@ -161,6 +171,8 @@ interface LoopProps {
   followRef: RefObject<Vec2>;
   start: SimState;
   viewDistance: number;
+  /** How far the world is seen from the sky. */
+  flyView: number;
   getGear: () => Gear;
   farmRef: RefObject<FarmLive | null>;
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
@@ -184,6 +196,7 @@ function GameLoop({
   followRef,
   start,
   viewDistance,
+  flyView,
   getGear,
   farmRef,
   onBuildPress,
@@ -195,8 +208,9 @@ function GameLoop({
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
   const mountRef = useRef<Group>(null);
-  const mountKind =
-    mount?.species === 'raptor' || mount?.species === 'longneck' ? mount.species : null;
+  const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
+  // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
+  const flyY = useRef(0);
   const sunRef = useRef<DirectionalLight>(null);
   // A new shadow size needs a new shadow map.
   useEffect(() => {
@@ -312,15 +326,23 @@ function GameLoop({
     sharedUniforms.uTime.value = state.clock.elapsedTime;
 
     // Chunk streaming: unload far chunks, build a couple of new ones per frame.
-    const inView = wantedChunks(hero, viewDistance);
+    // From the sky the world is seen farther (not on "Fast": it would only slow down).
+    const inView = wantedChunks(hero, isAirborne(hero) ? flyView : viewDistance);
     wantedRef.current = inView.length;
     const next = streamStep(slotsRef.current, inView, CHUNK_BUDGET);
     if (!sameSlots(next, slotsRef.current)) {
       slotsRef.current = next;
       onSlots(next);
     }
+    noteChunks(next.length, inView.length);
 
-    const groundY = world.height(hero.x, hero.z);
+    const land = world.height(hero.x, hero.z);
+    const alt = heroAlt(hero);
+    // Absolute height of the flyer, eased so that the ground below can change quickly.
+    const wantY = land + alt;
+    flyY.current = alt === 0 ? land : flyY.current + (wantY - flyY.current) * Math.min(1, dt * 5);
+    const groundY = alt === 0 ? land : flyY.current;
+    const flying = alt > 0.2;
     // On a dinosaur the hero sits in the saddle and the camera rises with them.
     const seat = mountKind ? MOUNT_SEAT[mountKind] : 0;
     const g = heroRef.current;
@@ -342,13 +364,22 @@ function GameLoop({
     if (m) {
       m.position.set(hero.x, groundY, hero.z);
       m.rotation.y = hero.angle;
+      // A flyer leans into the flight and flaps; on the ground its wings rest.
+      m.rotation.x = flying && hero.moving ? 0.12 : 0;
+      const flap = flying
+        ? Math.sin(state.clock.elapsedTime * (hero.running ? 6 : 4)) * 0.55
+        : 0.15;
       m.traverse((child) => {
+        if (child.name.startsWith('wing')) {
+          child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
+          return;
+        }
         if (!child.name.startsWith('leg')) return;
         const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
         child.rotation.x = swing * 0.8 * odd;
       });
     }
-    frameState.insideBuilding = world.buildingAt(hero)?.id ?? null;
+    frameState.insideBuilding = flying ? null : (world.buildingAt(hero)?.id ?? null);
 
     // Camera follows from behind and above, and comes closer when trees or walls are in the way.
     // Inside a house it comes close by itself (the far views show only walls there).
@@ -362,7 +393,8 @@ function GameLoop({
     const first = view.mode === 'first';
     if (g) g.visible = !first;
     if (m) m.visible = !first;
-    const wanted = cameraSpot(world, hero, hero.angle, view);
+    // Up in the sky trees and walls are below: nothing comes between the camera and the hero.
+    const wanted = flying ? viewSpot(view) : cameraSpot(world, hero, hero.angle, view);
     const current = camSpot.current;
     if (snapCamera.current) Object.assign(current, wanted);
     const closer = wanted.distance < current.distance || wanted.height > current.height;
@@ -372,10 +404,12 @@ function GameLoop({
     const cam = state.camera;
     const ride = seat * 0.8;
     // Through the eyes: a little in front of the face, so the hat does not get in the way.
-    const back = first ? -0.25 : current.distance + ride * 0.6;
+    // From the sky the camera hangs farther back and higher, to see the land below.
+    const sky = flying ? Math.min(1, alt / FLY_ALT) : 0;
+    const back = first ? -0.25 : current.distance + ride * 0.6 + sky * 7;
     camTarget.set(
       hero.x - fx * back,
-      groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride),
+      groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride + sky * 4),
       hero.z - fz * back,
     );
     if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
@@ -384,7 +418,12 @@ function GameLoop({
     } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * (first ? 20 : 8)));
     if (first) {
       lookAt.set(hero.x + fx * 10, camTarget.y - 0.6, hero.z + fz * 10);
-    } else lookAt.set(hero.x + fx * 2, groundY + 1.4 + seat * 0.7, hero.z + fz * 2);
+    } else
+      lookAt.set(
+        hero.x + fx * (2 + sky * 8),
+        groundY + 1.4 + seat * 0.7 - sky * 3,
+        hero.z + fz * (2 + sky * 8),
+      );
     cam.lookAt(lookAt);
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
@@ -423,11 +462,15 @@ function GameLoop({
     const live = farmRef.current;
     const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
     const build = preview ? { ok: preview.ok, text: preview.text } : null;
-    const prompt = build ? null : interactionLabel(nearestInteraction(world, sim, liveLink(live)));
+    const prompt =
+      build || isAirborne(sim.hero)
+        ? null
+        : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
-    const aimed = aimTarget(sim.hunt, hero, getGear());
+    // No darts from the sky, so nothing to aim at up there.
+    const aimed = isAirborne(hero) ? null : aimTarget(sim.hunt, hero, getGear());
     frameState.target = aimed?.id ?? null;
     const target = aimed
       ? {
@@ -443,10 +486,11 @@ function GameLoop({
       hudKey.current = key;
       onHud({ prompt, heat, glowLeft, hour, courage, target, build });
     }
-    const vk = viewKeyOf(sim);
+    const flasks = getGear().labs;
+    const vk = viewKeyOf(sim, flasks);
     if (vk !== viewKey.current) {
       viewKey.current = vk;
-      onView(dynamicView(sim));
+      onView(dynamicView(sim, flasks));
     }
   });
 
@@ -572,14 +616,20 @@ const MEASURE_SECONDS = 4;
 
 /**
  * "Auto": after a warm-up, counts the frames for a few seconds and moves a step up or down
- * (tests can pretend a speed with `__dino.fakeFps`).
+ * (tests can pretend a speed with `__dino.fakeFps`). The F1 panel shows the countdown and the
+ * result.
  */
 function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) => void }) {
-  const s = useRef({ elapsed: 0, frames: 0, done: false });
+  const s = useRef({ elapsed: 0, frames: 0, done: false, shownLeft: -1 });
   useFrame((_, dt) => {
     const m = s.current;
     if (m.done) return;
     m.elapsed += dt;
+    const left = Math.ceil(WARMUP_SECONDS + MEASURE_SECONDS - m.elapsed);
+    if (left !== m.shownLeft) {
+      m.shownLeft = left;
+      publishStats({ measure: { kind: 'wait', left: Math.max(0, left) } });
+    }
     if (m.elapsed < WARMUP_SECONDS) return;
     m.frames++;
     const measured = m.elapsed - WARMUP_SECONDS;
@@ -588,13 +638,65 @@ function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) =
     const fake = debugApi.fakeFps;
     const fps = typeof fake === 'number' ? fake : m.frames / measured;
     const next = autoStep(level, fps);
+    publishStats({ measure: { kind: 'done', fps: Math.round(fps), to: next } });
     if (next) onStep(next);
   });
   return null;
 }
 
+/** Twice a second: how the drawing goes, for the F1 panel. */
+const PROBE_SECONDS = 0.5;
+
+function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
+  const get = useThree((st) => st.get);
+  const acc = useRef({ time: 0, frames: 0, worst: 0, triangles: 0, calls: 0 });
+  useEffect(() => {
+    // Count every pass of a frame (shadows, effects), not only the last one.
+    const { info } = get().gl;
+    info.autoReset = false;
+    return () => {
+      info.autoReset = true;
+    };
+  }, [get]);
+  useEffect(() => {
+    publishStats({ level, auto });
+  }, [level, auto]);
+  useFrame((_, dt) => {
+    const { info } = get().gl;
+    const a = acc.current;
+    a.time += dt;
+    a.frames++;
+    a.worst = Math.max(a.worst, dt);
+    a.triangles = info.render.triangles;
+    a.calls = info.render.calls;
+    info.reset();
+    if (a.time < PROBE_SECONDS) return;
+    const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+    publishStats({
+      fps: a.frames / a.time,
+      frameAvg: (a.time / a.frames) * 1000,
+      frameWorst: a.worst * 1000,
+      triangles: a.triangles,
+      calls: a.calls,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
+      chunks: getChunks(),
+    });
+    a.time = 0;
+    a.frames = 0;
+    a.worst = 0;
+  });
+  return null;
+}
+
 /** The quality the world uses now: a fixed choice, or "auto" measured from the frames. */
-function useQuality(): { level: Quality; auto: boolean; step: (q: Quality) => void } {
+function useQuality(): {
+  level: Quality;
+  auto: boolean;
+  choseAuto: boolean;
+  step: (q: Quality) => void;
+} {
   const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
   const [autoLevel, setAutoLevel] = useState<Quality>('high');
   // Once "Beautiful" was too slow, "auto" does not try it again.
@@ -611,7 +713,12 @@ function useQuality(): { level: Quality; auto: boolean; step: (q: Quality) => vo
     setAutoLevel(q);
   }, []);
   const auto = choice === 'auto' && !tried.includes('low') && tried.length < 2;
-  return { level: choice === 'auto' ? autoLevel : choice, auto, step };
+  return {
+    level: choice === 'auto' ? autoLevel : choice,
+    auto,
+    choseAuto: choice === 'auto',
+    step,
+  };
 }
 
 export function World3D({
@@ -645,6 +752,7 @@ export function World3D({
   const q = QUALITY[quality.level];
   useEffect(() => {
     debugApi.quality = () => quality.level;
+    debugApi.graphicsInfo = getStats;
   }, [quality.level]);
 
   return (
@@ -691,6 +799,7 @@ export function World3D({
         followRef={followRef}
         start={start}
         viewDistance={q.view}
+        flyView={quality.level === 'low' ? q.view : Math.round(q.view * 1.35)}
         getGear={getGear}
         farmRef={farmRef}
         onBuildPress={onBuildPress}
@@ -700,6 +809,7 @@ export function World3D({
         softShadows={q.softShadows}
       />
       {q.effects && <Effects />}
+      <StatsProbe level={quality.level} auto={quality.choseAuto} />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

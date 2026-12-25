@@ -32,6 +32,11 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'campVisit', camp: event.id, guards: event.guards };
     case 'crateLocked':
       return { type: 'crateLocked', id: event.id };
+    case 'flask':
+      return {
+        type: 'openFlask',
+        flask: { id: event.id, biome: event.biome, puzzle: event.puzzle },
+      };
     case 'nightfall':
       return { type: 'nightfall' };
     case 'raidStopped':
@@ -75,5 +80,13 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.noNets');
     case 'yardWake':
       return note('msg.dark.wake', { species: event.species });
+    case 'tookOff':
+      return note('msg.fly.up');
+    case 'landed':
+      return note('msg.fly.down');
+    case 'flyNets':
+      return note('msg.fly.nets');
+    case 'landFirst':
+      return note('msg.fly.landFirst');
   }
 }

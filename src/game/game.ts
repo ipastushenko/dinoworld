@@ -14,6 +14,7 @@ import {
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
+import { openFlask, type FlaskInfo } from '@/game/lostLabs';
 import {
   addEgg,
   feastDino,
@@ -42,7 +43,7 @@ import type { CityTab, Dino, DinoColor, FarmMenu, GameState, Species } from '@/g
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, grownPlot, type FarmPlot } from '@/game/world3d/landmarks';
-import { joinMsgs, msg, type Msg } from '@/i18n/msg';
+import { joinMsgs, msg, type Msg, type TextKey } from '@/i18n/msg';
 
 export type GameAction =
   | { type: 'walk'; steps: number }
@@ -81,6 +82,7 @@ export type GameAction =
   | { type: 'moveDino'; id: number; pen: number }
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
+  | { type: 'openFlask'; flask: FlaskInfo }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
   | { type: 'nightfall' }
@@ -137,6 +139,7 @@ export function newGame(seed: number): GameState {
     field: null,
     farmMenu: null,
     outfit: createOutfit(),
+    flasks: {},
     collections: [],
     screen: 'forest',
     message: msg('msg.welcome'),
@@ -224,30 +227,39 @@ function caughtMessage(species: Species, color: DinoColor, baby: boolean): Msg {
   return msg(baby ? 'msg.caughtBaby' : 'msg.caught', { species, colorTag });
 }
 
-/** Dinosaurs you can ride, best first. */
-export const MOUNTS: readonly Species[] = ['raptor', 'longneck'];
+/** Dinosaurs you can ride, best first: the two that fly, then the two that run. */
+export const MOUNTS: readonly Mount[] = ['quetzal', 'ptero', 'raptor', 'longneck'];
+
+const isMount = (s: Species): s is Mount => (MOUNTS as readonly Species[]).includes(s);
 
 /** The kind of dinosaur the hero rides, if any. */
 export function mountOf(state: Pick<GameState, 'riding' | 'dinos'>): Mount | null {
   if (state.riding === null) return null;
   const d = state.dinos.find((x) => x.id === state.riding);
-  return d?.species === 'raptor' || d?.species === 'longneck' ? d.species : null;
+  return d && isMount(d.species) ? d.species : null;
 }
 
+const RIDE_MSG: Record<Mount, TextKey> = {
+  raptor: 'msg.ride.raptor',
+  longneck: 'msg.ride.longneck',
+  quetzal: 'msg.ride.quetzal',
+  ptero: 'msg.ride.ptero',
+};
+
 /** A farm dinosaur the hero could climb on. */
-export const canRide = (d: Dino) => MOUNTS.includes(d.species) && d.pen !== null && isAdult(d);
+export const canRide = (d: Dino) => isMount(d.species) && d.pen !== null && isAdult(d);
 
 /** Why this dinosaur cannot carry the hero, or null if it can. */
 export function noRideReason(d: Dino): 'species' | 'young' | 'pen' | null {
-  if (!MOUNTS.includes(d.species)) return 'species';
+  if (!isMount(d.species)) return 'species';
   if (!isAdult(d)) return 'young';
   if (d.pen === null) return 'pen';
   return null;
 }
 
 /**
- * R: climb on a grown-up raptor or longneck from the farm, or climb down. With an id (the
- * dinosaur's card): climb on that one.
+ * R: climb on the best grown-up mount from the farm (a flyer first), or climb down. With an id
+ * (the dinosaur's card): climb on that one.
  */
 function ride(state: GameState, id?: number): GameState {
   if (state.riding !== null && (id === undefined || id === state.riding)) {
@@ -259,7 +271,7 @@ function ride(state: GameState, id?: number): GameState {
           (d) => d !== undefined,
         )
       : state.dinos.find((d) => d.id === id && canRide(d));
-  if (!mount) {
+  if (!mount || !isMount(mount.species)) {
     return {
       ...state,
       message: msg('msg.ride.none'),
@@ -268,7 +280,7 @@ function ride(state: GameState, id?: number): GameState {
   return {
     ...state,
     riding: mount.id,
-    message: msg(mount.species === 'raptor' ? 'msg.ride.raptor' : 'msg.ride.longneck', {
+    message: msg(RIDE_MSG[mount.species], {
       species: mount.species,
     }),
   };
@@ -445,6 +457,9 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'crateLocked':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => lockedCrate(state, action.id, rng));
+    case 'openFlask':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => openFlask(state, action.flask, rng));
     case 'fieldMove':
       return inForest ? fieldMove(state, action.index) : state;
     case 'closeField':
