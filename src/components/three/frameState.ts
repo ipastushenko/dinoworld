@@ -1,3 +1,4 @@
+import type { SkyAround } from '@/game/world3d/skyAround';
 import type { WeatherNow } from '@/game/world3d/weather';
 
 /** Things the game loop finds out every frame, read by small animated parts of the scene. */
@@ -11,4 +12,6 @@ export const frameState = {
   /** The weather here (see weather.ts), and a lightning flash fading out (0…1). */
   weather: { kind: 'clear', strength: 0, rainbow: 0 } as WeatherNow,
   flash: 0,
+  /** Volcano and snow around the hero, for the sky (see skyAround.ts). */
+  sky: { volcano: 0, volcanoDir: [0, 0], snow: 0, jungle: false } as SkyAround,
 };

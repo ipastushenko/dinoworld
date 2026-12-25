@@ -86,6 +86,7 @@ import { frameState } from './frameState';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { LightShafts } from './LightShafts';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { GlowEgg } from './Pickups';
@@ -493,7 +494,8 @@ function GameLoop({
         groundY + 1.4 + seat * 0.7 - sky * 3,
         hero.z + fz * (2 + sky * 8),
       );
-    cam.lookAt(lookAt);
+    // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
+    cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
 
@@ -524,6 +526,9 @@ function GameLoop({
     skyColors.sun.copy(SUN_DAY).lerp(SUN_LOW, dusk);
     skyColors.sunDir.set(sx, sy, sz);
     skyColors.sunStrength = light.isNight ? 0 : Math.min(1, light.daylight * 1.5);
+    skyColors.gold = light.isNight
+      ? 0
+      : Math.max(0, 1 - light.sun[1] * 3.2) * Math.min(1, light.daylight * 4);
     // Clouds, rain and fog grey the sky and dim the sun; lightning lights it all up.
     const w = frameState.weather;
     const gloom =
@@ -632,7 +637,7 @@ function GameLoop({
           parts={mount.hybrid?.parts}
         />
       )}
-      <SkyDome />
+      <SkyDome world={world} followRef={followRef} />
       <Rain drops={rainDrops} />
       <Rainbow />
       <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
@@ -702,6 +707,8 @@ interface QualityLook {
   flakes: number;
   shinyWater: boolean;
   rain: number;
+  /** Beams of sunlight through the jungle leaves. */
+  shafts: boolean;
 }
 
 const QUALITY: Record<Quality, QualityLook> = {
@@ -716,6 +723,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     flakes: 800,
     shinyWater: true,
     rain: 2400,
+    shafts: true,
   },
   high: {
     view: 210,
@@ -728,6 +736,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     flakes: 500,
     shinyWater: false,
     rain: 1600,
+    shafts: false,
   },
   low: {
     view: 150,
@@ -740,6 +749,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     flakes: 180,
     shinyWater: false,
     rain: 700,
+    shafts: false,
   },
 };
 
@@ -887,6 +897,7 @@ export function World3D({
     debugApi.graphicsInfo = getStats;
     debugApi.sound = () => soundEngine.info();
     debugApi.weather = () => frameState.weather;
+    debugApi.sky = () => frameState.sky;
   }, [quality.level]);
 
   return (
@@ -918,6 +929,7 @@ export function World3D({
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
+      {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       <GameLoop
