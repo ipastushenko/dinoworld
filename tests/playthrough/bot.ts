@@ -41,7 +41,9 @@ import {
   catchDistance,
   DART_RANGE,
   LONG_RANGE,
+  aimTarget,
   needOf,
+  sizeOf,
   type Gear,
   type WildDino,
 } from '@/game/world3d/hunt';
@@ -1094,9 +1096,14 @@ export class Bot {
       );
     // Guards first: put every awake guard of this camp to sleep.
     // In the Dark Town yard: the smallest awake guard first.
+    // (The game compares real sizes: a baby is half as big. Every awake yard guard counts,
+    // however far it wandered.)
     const guard = this.sim.hunt.wild
-      .filter((d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60)
-      .sort((a, b) => SPECIES[a.species].size - SPECIES[b.species].size)[0];
+      .filter(
+        (d) =>
+          d.guard === camp && d.mode !== 'sleep' && (camp === DARK_CAMP || dist(d, where) < 60),
+      )
+      .sort((a, b) => sizeOf(a) - sizeOf(b))[0];
     if (guard && dist(this.sim.hero, where) < 70) {
       if (this.state.darts < needOf(guard)) return this.boxTask();
       const t = this.huntTask(guard);
@@ -1107,7 +1114,9 @@ export class Bot {
           const d = this.sim.hunt.wild.find((w) => w.id === id);
           if (!d || d.mode === 'sleep') return true;
           const off = Math.abs(wrap(heading(this.sim.hero, d) - this.sim.hero.angle));
-          if (off < 0.3) this.press({ fire: true });
+          // The dart flies to whatever the sight is on: only when that is this guard.
+          const aimed = aimTarget(this.sim.hunt, this.sim.hero, this.gear());
+          if (off < 0.3 && aimed?.id === id) this.press({ fire: true });
           return false;
         };
       })();
