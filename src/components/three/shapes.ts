@@ -200,4 +200,4 @@ export const grassMaterial = new MeshStandardMaterial({
   roughness: 1,
   side: 2,
 });
-grassMaterial.onBeforeCompile = windPatch(0.22);
+grassMaterial.onBeforeCompile = windPatch(0.22, true);

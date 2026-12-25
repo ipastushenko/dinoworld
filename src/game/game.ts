@@ -232,6 +232,14 @@ export function mountOf(state: Pick<GameState, 'riding' | 'dinos'>): Mount | nul
 /** A farm dinosaur the hero could climb on. */
 export const canRide = (d: Dino) => MOUNTS.includes(d.species) && d.pen !== null && isAdult(d);
 
+/** Why this dinosaur cannot carry the hero, or null if it can. */
+export function noRideReason(d: Dino): 'species' | 'young' | 'pen' | null {
+  if (!MOUNTS.includes(d.species)) return 'species';
+  if (!isAdult(d)) return 'young';
+  if (d.pen === null) return 'pen';
+  return null;
+}
+
 /**
  * R: climb on a grown-up raptor or longneck from the farm, or climb down. With an id (the
  * dinosaur's card): climb on that one.

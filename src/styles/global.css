@@ -72,10 +72,11 @@ main.game {
 
 .hud-message {
   z-index: 4;
-  top: 126px;
+  top: 132px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(720px, 90vw);
+  width: max-content;
+  max-width: min(560px, 62vw);
   margin: 0;
   padding: 0.6rem 1.1rem;
   font-size: 1.15rem;
@@ -788,8 +789,12 @@ button:disabled {
 
 .pedia-colors {
   display: flex;
-  gap: 0.3rem;
-  font-size: 1.1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.25rem;
+  max-width: 100%;
+  margin-top: auto;
+  font-size: 1rem;
 }
 
 .pedia-colors .missing {
@@ -1624,6 +1629,22 @@ main.pad-mode .build-bar button:focus {
 .farm-help ul {
   margin: 0;
   padding-left: 1.1rem;
+}
+
+.farm-help .help-build {
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+  background: #3a9ad9;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.farm-help .help-build:hover {
+  background: #2f86c0;
 }
 
 .farm-help.ok {

@@ -155,6 +155,10 @@ export function HomePage() {
   const goal = useMemo(() => nextGoal(state), [state]);
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
+  const stolen = useMemo(
+    () => campStates.flatMap((c, i) => (!c.freed && c.captives.some((x) => x.stolen) ? [i] : [])),
+    [campStates],
+  );
   // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
   const overlay = state.field !== null || state.poachers.finale || state.farmMenu !== null;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
@@ -383,7 +387,13 @@ export function HomePage() {
               }}
             />
           )}
-          <Navigator key={state.worldSeed} world={world} simRef={simRef} freed={freed} />
+          <Navigator
+            key={state.worldSeed}
+            world={world}
+            simRef={simRef}
+            freed={freed}
+            stolen={stolen}
+          />
         </>
       )}
 
@@ -399,7 +409,14 @@ export function HomePage() {
         />
       )}
       {inForest && state.farmMenu && !state.field && (
-        <FarmMenu menu={state.farmMenu} state={state} dispatch={dispatch} />
+        <FarmMenu
+          menu={state.farmMenu}
+          state={state}
+          dispatch={dispatch}
+          onBuild={(kind) => {
+            setBuild(pickItem(openBuild(), kind));
+          }}
+        />
       )}
       {state.poachers.finale && !state.field && (
         <Finale

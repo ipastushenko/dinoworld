@@ -9,6 +9,7 @@ import {
 } from '@/game/farm/catalog';
 import {
   buildingAhead,
+  hasRoomFor,
   movedTogether,
   placementProblem,
   PROBLEM_KEY,
@@ -19,7 +20,7 @@ import {
 } from '@/game/farm/layout';
 import type { GameState } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
-import type { FarmPlot } from '@/game/world3d/landmarks';
+import { FARM_GROW_MAX, type FarmPlot } from '@/game/world3d/landmarks';
 import { msg, type Msg } from '@/i18n/msg';
 
 export type BuildTool = 'remove' | 'move';
@@ -152,7 +153,14 @@ export function previewBuild(
   const fail = (text: Msg): BuildPreview => ({ ok: false, text, spot, target: null, carry: null });
   if (state.farm.stars < item.stars) return fail(msg('build.locked', { stars: item.stars }));
   const problem = placementProblem(plot, buildings, spot, hero);
-  if (problem) return fail(msg(PROBLEM_KEY[problem]));
+  if (problem) {
+    // Not here, and nowhere else either: say how to get room.
+    if (problem !== 'hero' && !hasRoomFor(plot, buildings, mode.kind)) {
+      const full = state.farm.grow >= FARM_GROW_MAX;
+      return fail(msg(full ? 'build.noRoomFull' : 'build.noRoomLand'));
+    }
+    return fail(msg(PROBLEM_KEY[problem]));
+  }
   const { cost } = item;
   if (state.coins < cost.coins || state.planks < cost.planks || state.metal < cost.metal) {
     return fail(msg('build.noMoney', { cost: costText(cost) }));

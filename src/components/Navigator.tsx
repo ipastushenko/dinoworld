@@ -36,15 +36,26 @@ interface Marker {
   icon: string;
   /** A freed camp: drawn pale, with a tick. */
   done?: boolean;
+  /** A camp holding one of our own dinosaurs: drawn larger, in gold. */
+  hot?: boolean;
 }
 
-function markers(world: World, sim: SimState, freed: readonly number[]): Marker[] {
+function markers(
+  world: World,
+  sim: SimState,
+  freed: readonly number[],
+  stolen: readonly number[],
+): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
     { at: home, icon: '🏠' },
     { at: world.landmarks.farm, icon: '🌾' },
     { at: dark, icon: '🏯' },
-    ...camps.map((c) => ({ at: c, icon: '⛺', done: freed.includes(c.id) })),
+    ...camps.map((c) =>
+      stolen.includes(c.id)
+        ? { at: c, icon: '⛺🦖', hot: true }
+        : { at: c, icon: '⛺', done: freed.includes(c.id) },
+    ),
   ];
   if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
   for (const d of sim.hunt.wild) if (d.raid !== undefined) list.push({ at: d, icon: '🦹' });
@@ -91,6 +102,7 @@ function drawMap(
   terrain: { canvas: HTMLCanvasElement; center: Vec2 },
   t: Text['t'],
   freed: readonly number[],
+  stolen: readonly number[],
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
@@ -119,7 +131,7 @@ function drawMap(
   ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of markers(world, sim, freed)) {
+  for (const m of markers(world, sim, freed, stolen)) {
     const s = toScreen(m.at);
     const dx = s.x - half;
     const dy = s.y - half;
@@ -163,6 +175,7 @@ function drawCompass(
   sim: SimState,
   t: Text['t'],
   freed: readonly number[],
+  stolen: readonly number[],
 ) {
   const { hero } = sim;
   ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
@@ -194,7 +207,7 @@ function drawCompass(
   }
   // Nearest first; a farther sign that would sit on top of a nearer one shows no distance.
   const placed: number[] = [];
-  const list = markers(world, sim, freed)
+  const list = markers(world, sim, freed, stolen)
     .map((m) => ({ m, d: Math.hypot(m.at.x - hero.x, m.at.z - hero.z) }))
     .filter(({ d }) => d >= 8)
     .sort((a, b) => a.d - b.d);
@@ -203,8 +216,8 @@ function drawCompass(
     const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(angle)));
     const crowded = placed.some((p) => Math.abs(p - x) < 34);
     ctx.globalAlpha = m.done ? 0.45 : 1;
-    ctx.fillStyle = '#fff';
-    ctx.font = canvasFont(crowded ? '12px' : '15px');
+    ctx.fillStyle = m.hot ? '#ffd23a' : '#fff';
+    ctx.font = canvasFont(m.hot ? '17px' : crowded ? '12px' : '15px');
     ctx.fillText(m.done ? `${m.icon}✓` : m.icon, x, crowded ? 30 : 31);
     if (!crowded) {
       ctx.font = canvasFont('bold 12px');
@@ -231,9 +244,11 @@ interface NavigatorProps {
   simRef: RefObject<SimState | null>;
   /** Camps already freed: pale, with a tick. */
   freed: readonly number[];
+  /** Camps holding a dinosaur stolen from the farm. */
+  stolen: readonly number[];
 }
 
-export function Navigator({ world, simRef, freed }: NavigatorProps) {
+export function Navigator({ world, simRef, freed, stolen }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
 
@@ -253,15 +268,15 @@ export function Navigator({ world, simRef, freed }: NavigatorProps) {
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      if (map) drawMap(map, world, sim, terrain, t, freed);
-      if (compass) drawCompass(compass, world, sim, t, freed);
+      if (map) drawMap(map, world, sim, terrain, t, freed, stolen);
+      if (compass) drawCompass(compass, world, sim, t, freed, stolen);
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed]);
+  }, [world, simRef, freed, stolen]);
 
   const { t } = useText();
   return (

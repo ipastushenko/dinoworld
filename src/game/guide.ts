@@ -1,8 +1,12 @@
 import { isPen, ITEM, penFor } from '@/game/farm/catalog';
 import { DARK_STARS, farmStats, MAX_STARS, STAR_GOALS } from '@/game/farm/farm';
+import { hasRoomFor } from '@/game/farm/layout';
+import { farmPlotOf } from '@/game/game';
+import { campWay } from '@/game/poachers';
 import { ALL_SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
 import { habitat } from '@/game/world3d/chunk';
+import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg, type Msg } from '@/i18n/msg';
 
 /** "lives in meadows and forests, from 150 m from home". */
@@ -29,6 +33,12 @@ export function nextGoal(state: GameState): Msg {
       dark === 'gate' ? 'guide.dark' : dark === 'yard' ? 'guide.dark.yard' : 'guide.dark.tower',
     );
   if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
+  // One of ours was led away at night: it waits in a poachers' cage.
+  const camp = state.poachers.camps.findIndex((c) => !c.freed && c.captives.some((x) => x.stolen));
+  const stolen = state.poachers.camps[camp]?.captives.find((x) => x.stolen);
+  if (stolen) {
+    return msg('guide.stolen', { species: stolen.species, ...campWay(state.worldSeed, camp) });
+  }
   if (state.dinos.length === 0) return msg('guide.catch');
   // Dinosaurs without a pen do not count for stars: first a home for them.
   const homeless = state.dinos.filter((d) => d.pen === null);
@@ -38,6 +48,9 @@ export function nextGoal(state: GameState): Msg {
     if (stars >= ITEM[item].stars) {
       const short = ITEM[item].cost.metal - state.metal;
       if (short > 0) return msg('guide.metal', { item, n: short });
+      if (!hasRoomFor(farmPlotOf(state), state.farm.buildings, item)) {
+        return msg(state.farm.grow >= FARM_GROW_MAX ? 'guide.noRoomFull' : 'guide.land', { item });
+      }
       return msg('guide.homeless', { n: homeless.length, item });
     }
   }

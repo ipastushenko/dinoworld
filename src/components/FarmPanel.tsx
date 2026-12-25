@@ -1,4 +1,11 @@
-import { BABIES_PER_PEN, isPen, ITEM, PEN_CAPACITY, penFor } from '@/game/farm/catalog';
+import {
+  BABIES_PER_PEN,
+  isPen,
+  ITEM,
+  PEN_CAPACITY,
+  penFor,
+  type FarmKind,
+} from '@/game/farm/catalog';
 import {
   alertEmoji,
   babyRoom,
@@ -159,8 +166,17 @@ const ALERT_KEY = {
 } as const satisfies Record<PenAlert, TextKey>;
 
 /** Everything on the farm that needs the child now, pen by pen. */
-function HelpList({ state, pens }: { state: GameState; pens: FarmBuilding[] }) {
+function HelpList({
+  state,
+  pens,
+  onBuild,
+}: {
+  state: GameState;
+  pens: FarmBuilding[];
+  onBuild: ((kind: FarmKind) => void) | undefined;
+}) {
   const { t } = useText();
+  const thirsty = pens.some((pen) => penAlerts(state, pen).includes('water'));
   const homeless = state.dinos.filter((d) => d.pen === null).length;
   const lines = pens.flatMap((pen) =>
     penAlerts(state, pen).map((alert) => ({
@@ -186,6 +202,17 @@ function HelpList({ state, pens }: { state: GameState; pens: FarmBuilding[] }) {
           <li key={l.key}>{l.text}</li>
         ))}
       </ul>
+      {thirsty && onBuild && (
+        <button
+          type="button"
+          className="help-build"
+          onClick={() => {
+            onBuild('trough');
+          }}
+        >
+          {t('ui.farm.buildTrough')}
+        </button>
+      )}
     </div>
   );
 }
@@ -193,9 +220,12 @@ function HelpList({ state, pens }: { state: GameState; pens: FarmBuilding[] }) {
 export function FarmPanel({
   state,
   dispatch,
+  onBuild,
 }: {
   state: GameState;
   dispatch: (action: GameAction) => void;
+  /** Close the panel and hold this building in build mode. */
+  onBuild?: (kind: FarmKind) => void;
 }) {
   const { t, rt, dict } = useText();
   const stats = farmStats(state);
@@ -260,7 +290,7 @@ export function FarmPanel({
           {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
         </p>
       )}
-      <HelpList state={state} pens={pens} />
+      <HelpList state={state} pens={pens} onBuild={onBuild} />
       {pens.length === 0 && (
         <p className="empty">
           <KeyText text={rt('ui.farm.empty')} />

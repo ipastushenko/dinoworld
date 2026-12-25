@@ -173,8 +173,18 @@ test(
     await expect(menu).toBeVisible({ timeout: 20_000 });
     await expect(menu.locator('.farm-help')).toBeVisible();
     await shot(page, 'easy-08-board');
-    await page.keyboard.press('Escape');
+    // The second pen has no water: the help list puts a trough in the hands at once.
+    const troughButton = menu.locator('.help-build');
+    await expect(troughButton).toBeVisible();
+    await troughButton.click();
     await expect(menu).toBeHidden();
+    await expect(page.locator('.build-item[data-kind="trough"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await shot(page, 'easy-08b-trough-in-hands');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.build-bar')).toBeHidden();
 
     // ---------- A dinosaur's card: move it to the other pen ----------
     const tri = g.dinos.find((d) => d.species === 'triceratops');
@@ -233,7 +243,7 @@ test(
     await page.keyboard.press('Digit1');
     const count = g.farm.buildings.length;
     const stripe = at(plot, 1.5, 0);
-    await teleport(page, stripe.x, stripe.z - 3, 0, 1000);
+    await teleport(page, stripe.x, stripe.z - 2.4, 0, 1000);
     await page.keyboard.press('KeyE');
     await waitGame(page, (x) => x.farm.buildings.length === count + 1, 'garden on new land');
     await page.keyboard.press('Escape');

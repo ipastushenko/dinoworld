@@ -179,6 +179,12 @@ export const sr: Dict = {
     'guide.happy': 'Usreći dinosauruse: hrana, voda, igračke i prijatelji',
     'guide.homeless':
       'Dinosaurusa bez doma: {n}. Napravi za njih {item:emoji} {item:lc} ({@B}) — zvezde broje samo one koji žive u toru',
+    'guide.land':
+      '{item:emoji} Na farmi nema mesta za „{item:lc}“. Kupi zemlju u prodavnici 🗺️ — farma raste za red polja sa svih strana',
+    'guide.noRoomFull':
+      '{item:emoji} Za „{item:lc}“ nema mesta, a farma je već najveća. Pomeri (M) ili ukloni (X) građevinu u režimu gradnje ({@B})',
+    'guide.stolen':
+      '🔓 Krivolovci su odveli tvog dinosaurusa: {species:lc}! Čeka u njihovom kavezu: {dir}, oko {dist} m od farme. Otvori bravu i vrati ga kući',
     'guide.metal':
       'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u prodavnici u gradu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
     'guide.rare':
@@ -192,6 +198,10 @@ export const sr: Dict = {
     'problem.gate': 'Ne zaklanjaj kapiju tora',
     'problem.hero': 'Odmakni se malo nazad',
     'problem.way': '🚧 Tako ćeš zatvoriti prolaz — ostavi stazu',
+    'build.noRoomLand':
+      '🗺️ Za ovo nigde na farmi nema mesta. Kupi zemlju u prodavnici — farma će porasti!',
+    'build.noRoomFull':
+      '🧹 Nigde nema mesta, a farma je već najveća. Prvo pomeri (M) ili ukloni (X) nešto.',
 
     'goal.dinos': 'Dinosaurusa u torovima: {have} od {need}',
     'goal.species': 'Različitih vrsta: {have} od {need}',
@@ -408,6 +418,10 @@ export const sr: Dict = {
     'ui.farmMenu.close': 'Zatvori',
     'ui.dino.lives': 'Živi: {item:emoji} {item:lc} br. {n}',
     'ui.dino.ride': '🐎 Jaši',
+    'ui.dino.noRide.species':
+      '🐾 Na njemu ne možeš da jašeš: junaka nose samo odrasli 🦖 raptor i 🦕 dugovrati.',
+    'ui.dino.noRide.young': '🍼 Još je mali. Kad poraste — moći ćeš da ga jašeš!',
+    'ui.dino.noRide.pen': '🏠 Prvo ga smesti u tor — onda ćeš moći da ga jašeš.',
     'ui.dino.rideOff': '🐎 Siđi',
     'ui.dino.moveTo': '🔁 Preseli u drugi tor:',
     'ui.dino.penTo': '{item:emoji} br. {n} · {living}/{cap} {who}',
@@ -416,6 +430,7 @@ export const sr: Dict = {
     'ui.dino.why': 'Prijateljima iste vrste je veselije u istom toru 💕',
     'ui.farm.help': '⚠️ Treba pomoć',
     'ui.farm.allGood': '✅ Na farmi je sve u redu!',
+    'ui.farm.buildTrough': '💧 Postavi pojilo — pojaviće se tačno ispred tebe',
     'ui.alert.food': '{food} {item} br. {n}: hranilica je skoro prazna — stavi hranu u nju',
     'ui.alert.water': '💧 {item} br. {n}: nema šta da se pije — napravi pojilo unutar tora',
     'ui.alert.sad': '😢 {item} br. {n}: neko je tužan — pogledaj šta mu nedostaje',

@@ -38,13 +38,14 @@ export function applySeeThrough(shader: WebGLProgramParametersWithUniforms): voi
  * Material patch for plants: like applySeeThrough, and they sway in the wind. The sway grows
  * with the height above the instance's base, so roots stay in place.
  */
-export function windPatch(strength: number) {
+/** Wind sway; `shrink` also makes grass low right in front of the camera. */
+export function windPatch(strength: number, shrink = false) {
   return (shader: WebGLProgramParametersWithUniforms) => {
-    patch(shader, strength);
+    patch(shader, strength, shrink);
   };
 }
 
-function patch(shader: WebGLProgramParametersWithUniforms, wind: number): void {
+function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink = false): void {
   shader.uniforms.uSeeCam = sharedUniforms.uSeeCam;
   shader.uniforms.uSeeHero = sharedUniforms.uSeeHero;
   shader.uniforms.uTime = sharedUniforms.uTime;
@@ -56,6 +57,13 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number): void {
     #ifdef USE_INSTANCING
       base = instanceMatrix[3].xyz;
     #endif
+    ${
+      shrink
+        ? `// Tall blades right before the lens hide the hero: they grow up only farther off.
+    float camD = distance(base.xz, uSeeCam.xz);
+    transformed.y *= mix(0.3, 1.0, smoothstep(1.5, 6.0, camD));`
+        : ''
+    }
     float bend = max(transformed.y, 0.0) * ${wind.toFixed(3)};
     float t = uTime * 1.6 + base.x * 0.21 + base.z * 0.17;
     transformed.x += (sin(t) + 0.4 * sin(t * 2.7)) * bend;
@@ -65,7 +73,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number): void {
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
-      '#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;',
+      '#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;\nuniform vec3 uSeeCam;',
     )
     .replace('#include <begin_vertex>', sway)
     .replace('#include <project_vertex>', SEE_VERTEX);

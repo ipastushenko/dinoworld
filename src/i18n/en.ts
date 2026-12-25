@@ -185,6 +185,12 @@ export const EN_TEXT = {
   'guide.happy': 'Make the dinosaurs happier: food, water, toys and friends',
   'guide.homeless':
     'Dinosaurs without a home: {n}. Build {item:emoji} {item:lc} for them ({@B}) — only dinosaurs in pens count for stars',
+  'guide.land':
+    '{item:emoji} There is no room on the farm for a {item:lc}. Buy more land in the shop 🗺️ — the farm grows by a row of cells on every side',
+  'guide.noRoomFull':
+    '{item:emoji} There is no room for a {item:lc}, and the farm is as big as it gets. Move (M) or remove (X) a building in build mode ({@B})',
+  'guide.stolen':
+    '🔓 Your {species:lc} was led away by poachers! It waits in their cage: {dir}, about {dist} m from the farm. Open the lock and bring it home',
   'guide.metal':
     'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the town shop, or find it in ruins (far from home there is more)',
   'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
@@ -197,6 +203,10 @@ export const EN_TEXT = {
   'problem.gate': 'Do not block the gate of a pen',
   'problem.hero': 'Step back a little',
   'problem.way': '🚧 That would block the way — leave a path',
+  'build.noRoomLand':
+    '🗺️ No room for it anywhere on the farm. Buy more land in the shop — the farm will grow!',
+  'build.noRoomFull':
+    '🧹 No room for it anywhere, and the farm is as big as it gets. Move (M) or remove (X) something first.',
 
   // Farm goals and homes.
   'goal.dinos': 'Dinosaurs in pens: {have} of {need}',
@@ -418,6 +428,10 @@ export const EN_TEXT = {
   'ui.farmMenu.close': 'Close',
   'ui.dino.lives': 'Lives in {item:emoji} {item} No. {n}',
   'ui.dino.ride': '🐎 Ride it',
+  'ui.dino.noRide.species':
+    '🐾 You cannot ride this one: only a grown-up 🦖 raptor or 🦕 longneck can carry you.',
+  'ui.dino.noRide.young': '🍼 It is still little. When it grows up you can ride it!',
+  'ui.dino.noRide.pen': '🏠 First give it a home in a pen — then you can ride it.',
   'ui.dino.rideOff': '🐎 Climb down',
   'ui.dino.moveTo': '🔁 Move to another pen:',
   'ui.dino.penTo': '{item:emoji} No. {n} · {living}/{cap} {who}',
@@ -426,6 +440,7 @@ export const EN_TEXT = {
   'ui.dino.why': 'Friends of the same kind in one pen are happier together 💕',
   'ui.farm.help': '⚠️ Needs help',
   'ui.farm.allGood': '✅ All is well on the farm!',
+  'ui.farm.buildTrough': '💧 Put a water trough — it goes right in front of you',
   'ui.alert.food': '{food} {item} No. {n}: the feeder is almost empty — put food in it',
   'ui.alert.water': '💧 {item} No. {n}: nothing to drink — build a water trough inside the pen',
   'ui.alert.sad': '😢 {item} No. {n}: somebody is sad — look what it is missing',

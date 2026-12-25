@@ -259,7 +259,13 @@ export function spotAhead(
   hero: Vec2 & { angle: number },
 ): Spot {
   const { w, d } = sizeOf(kind, rot);
-  const reach = 1.5 + (Math.max(w, d) * CELL) / 2;
+  // Far enough that the hero stands clear of it in any direction (not "step back").
+  const s = Math.abs(Math.sin(hero.angle));
+  const c = Math.abs(Math.cos(hero.angle));
+  const hw = (w * CELL) / 2;
+  const hd = (d * CELL) / 2;
+  const edge = Math.min(s > 0.01 ? hw / s : Infinity, c > 0.01 ? hd / c : Infinity);
+  const reach = edge + 1.9;
   const cx = hero.x + Math.sin(hero.angle) * reach;
   const cz = hero.z + Math.cos(hero.angle) * reach;
   return {
@@ -440,4 +446,37 @@ export function boardPoint(plot: FarmPlot): Vec2 {
     x: entrance.x + out.x * 1.5 + (alongX ? 5 : 0),
     z: entrance.z + out.z * 1.5 + (alongX ? 0 : 5),
   };
+}
+
+const roomCache = new WeakMap<readonly FarmBuilding[], Map<string, boolean>>();
+
+/** Whether a building of this kind fits anywhere on the farm as it is now. */
+export function hasRoomFor(
+  plot: FarmPlot,
+  buildings: readonly FarmBuilding[],
+  kind: FarmKind,
+): boolean {
+  const key = `${kind}/${plot.half}`;
+  let byKind = roomCache.get(buildings);
+  if (!byKind) {
+    byKind = new Map();
+    roomCache.set(buildings, byKind);
+  }
+  const known = byKind.get(key);
+  if (known !== undefined) return known;
+  const n = gridSize(plot);
+  let room = false;
+  search: for (const rot of [0, 1, 2, 3] as Rot[]) {
+    const { w, d } = sizeOf(kind, rot);
+    for (let i = 0; i + w <= n; i++) {
+      for (let j = 0; j + d <= n; j++) {
+        if (!placementProblem(plot, buildings, { kind, rot, i, j })) {
+          room = true;
+          break search;
+        }
+      }
+    }
+  }
+  byKind.set(key, room);
+  return room;
 }
