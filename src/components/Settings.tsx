@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { getSoundSettings, onSoundSettings, setSoundSettings } from '@/game/audio/engine';
 import {
   getQualityChoice,
   onQualityChoice,
@@ -10,7 +11,7 @@ import { useText } from '@/i18n/lang';
 
 import { LangSwitch } from './LangSwitch';
 
-/** The ⚙️ button: language and a new game live here, out of the way of small hands. */
+/** The ⚙️ button: language, graphics, sound and a new game, out of the way of small hands. */
 export function Settings({ onNewGame, children }: { onNewGame: () => void; children?: ReactNode }) {
   const { t } = useText();
   const [open, setOpen] = useState(false);
@@ -53,6 +54,7 @@ export function Settings({ onNewGame, children }: { onNewGame: () => void; child
             <LangSwitch />
           </div>
           <QualityPicker />
+          <SoundPicker />
           {children}
           <button type="button" className="newgame" onClick={onNewGame}>
             {t('ui.newGame')}
@@ -93,6 +95,50 @@ function QualityPicker() {
             {t(`ui.quality.${c}`)}
           </button>
         ))}
+      </div>
+    </div>
+  );
+}
+
+/** Sound on or off, and how loud. */
+function SoundPicker() {
+  const { t } = useText();
+  const [sound, setSound] = useState(getSoundSettings);
+  useEffect(
+    () =>
+      onSoundSettings(() => {
+        setSound(getSoundSettings());
+      }),
+    [],
+  );
+  return (
+    <div className="settings-row sound-picker">
+      <span>{t('ui.sound')}</span>
+      <div className="sound-controls">
+        <button
+          type="button"
+          className="sound-toggle"
+          aria-pressed={sound.muted}
+          onClick={() => {
+            setSoundSettings({ muted: !sound.muted });
+          }}
+        >
+          {sound.muted ? t('ui.sound.mute') : t('ui.sound.on')}
+        </button>
+        <input
+          type="range"
+          className="sound-volume"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(sound.volume * 100)}
+          disabled={sound.muted}
+          aria-label={t('ui.sound.volume')}
+          title={t('ui.sound.volume')}
+          onChange={(e) => {
+            setSoundSettings({ volume: Number(e.target.value) / 100 });
+          }}
+        />
       </div>
     </div>
   );

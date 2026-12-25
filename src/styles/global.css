@@ -2121,3 +2121,33 @@ button.inventory:focus-visible {
 .quality-choices button[aria-pressed='true'] {
   border-color: #2f6b1f;
 }
+
+.sound-picker {
+  align-items: flex-start;
+}
+
+.sound-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: stretch;
+}
+
+.sound-toggle {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+  border: 2px solid #2f6b1f;
+  border-radius: 8px;
+  background: #f0f4ea;
+  cursor: pointer;
+}
+
+.sound-toggle[aria-pressed='true'] {
+  border-color: #b0b0b0;
+  color: #555;
+}
+
+.sound-volume {
+  accent-color: #2f6b1f;
+  width: 100%;
+}

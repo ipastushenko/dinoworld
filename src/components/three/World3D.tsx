@@ -19,6 +19,8 @@ import {
   type HemisphereLight,
 } from 'three';
 
+import { engine as soundEngine } from '@/game/audio/engine';
+import { listen } from '@/game/audio/listen';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
@@ -274,6 +276,23 @@ function GameLoop({
     };
   }, [world, simRef, rng, farmRef]);
 
+  // Sound: starts on the first press or click (browsers want that), then listens 10 times a
+  // second to where the hero is.
+  const soundAt = useRef({ x: 0, z: 0, wait: 0, dt: 0, run: false });
+  useEffect(() => {
+    const wake = () => {
+      soundEngine.start();
+    };
+    window.addEventListener('keydown', wake);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('gamepadconnected', wake);
+    return () => {
+      window.removeEventListener('keydown', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('gamepadconnected', wake);
+    };
+  }, []);
+
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     // Tests and the live robot can run the game faster (`__dino.speed`).
@@ -314,7 +333,11 @@ function GameLoop({
         sim = result.sim;
         events.push(...result.events);
       }
-      if (events.length > 0) onEvents(events);
+      if (events.length > 0) {
+        onEvents(events);
+        soundEngine.onEvents(events);
+      }
+      soundAt.current.run = input.run;
     } else {
       // The camp, a puzzle or a board is open: the live robot handles it (no time passes).
       (debugApi.drive as ((dt: number) => unknown) | undefined)?.(0);
@@ -322,6 +345,29 @@ function GameLoop({
     simRef.current = sim;
 
     const { hero } = sim;
+    const heard = soundAt.current;
+    heard.wait -= dt;
+    heard.dt += dt;
+    if (heard.wait <= 0) {
+      const moved = Math.hypot(hero.x - heard.x, hero.z - heard.z);
+      soundEngine.update(
+        listen(world, {
+          hero,
+          speed: active && heard.dt > 0 && moved < 30 ? moved / heard.dt : 0,
+          running: heard.run,
+          flying: isAirborne(hero),
+          underRoof: frameState.insideBuilding !== null,
+          daylight: frameState.daylight,
+          weather: 'clear',
+          wild: sim.hunt.wild,
+        }),
+        heard.dt,
+      );
+      heard.x = hero.x;
+      heard.z = hero.z;
+      heard.wait = 0.1;
+      heard.dt = 0;
+    }
     followRef.current = { x: hero.x, z: hero.z };
     sharedUniforms.uTime.value = state.clock.elapsedTime;
 
@@ -753,6 +799,7 @@ export function World3D({
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
+    debugApi.sound = () => soundEngine.info();
   }, [quality.level]);
 
   return (
