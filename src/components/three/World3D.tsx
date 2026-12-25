@@ -82,6 +82,7 @@ import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
+import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
@@ -97,6 +98,7 @@ import { SkyDome } from './SkyDome';
 import { Water } from './Water';
 import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
+import { Wildlife } from './Wildlife';
 
 export interface HudInfo {
   prompt: Msg | null;
@@ -898,6 +900,8 @@ export function World3D({
     debugApi.sound = () => soundEngine.info();
     debugApi.weather = () => frameState.weather;
     debugApi.sky = () => frameState.sky;
+    debugApi.footprints = () => frameState.prints;
+    debugApi.flock = () => frameState.flock;
   }, [quality.level]);
 
   return (
@@ -932,6 +936,8 @@ export function World3D({
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
+      <Wildlife world={world} followRef={followRef} rich={q.effects} />
+      <Footprints world={world} simRef={simRef} />
       <GameLoop
         world={world}
         simRef={simRef}

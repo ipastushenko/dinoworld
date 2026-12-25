@@ -274,6 +274,9 @@ class Engine {
         case 'thunder':
           thunder(ctx, out, 1);
           break;
+        case 'fishSplash':
+          splash(ctx, out, 0.35);
+          break;
         default:
           break;
       }

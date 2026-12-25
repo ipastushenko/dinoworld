@@ -180,3 +180,73 @@ test('beams of sunlight through the jungle on "Very pretty"', async ({ page }) =
   await forceWeather(page, null);
   expect(errors).toEqual([]);
 });
+
+const walk = (page: Page, input: object | null) =>
+  page.evaluate((i) => {
+    (window.__dino?.hold as (x: object | null) => void)(i);
+  }, input);
+
+test('little life: birds and far pterosaurs, butterflies, dragonflies and fish, falling leaves, footprints', async ({
+  page,
+}) => {
+  test.setTimeout(360_000);
+  const errors = await openGame(page, { quality: 'high' });
+  await forceWeather(page, { kind: 'clear', strength: 0, rainbow: 0 });
+  await skipTo(page, 12);
+
+  const meadow = (await deepIn(page, 'meadow')) ?? { x: 60, z: 60 };
+  await teleport(page, meadow.x, meadow.z, 0.4, 2000);
+  const flock = await page.evaluate(() =>
+    (window.__dino?.flock as () => { x: number; y: number; z: number })(),
+  );
+  // Stand 45 m from the flock and look up at it.
+  const fd = Math.hypot(flock.x - meadow.x, flock.z - meadow.z) || 1;
+  const bx = flock.x - ((flock.x - meadow.x) / fd) * 45;
+  const bz = flock.z - ((flock.z - meadow.z) / fd) * 45;
+  await teleport(page, bx, bz, Math.atan2(flock.x - bx, flock.z - bz), 2500);
+  await lookUp(page, 6);
+  await page.waitForTimeout(800);
+  await shot(page, 'atmo-birds');
+  await lookUp(page, -0.6);
+  await page.waitForTimeout(800);
+  await shot(page, 'atmo-butterflies');
+  await lookUp(page, 0);
+
+  const lake = await findBiome(page, 'lake');
+  if (lake) {
+    await teleport(page, lake.x - 14, lake.z - 14, Math.atan2(14, 14), 3000);
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(1800);
+      await shot(page, `atmo-water-life-${i}`);
+    }
+  }
+
+  const forest = (await deepIn(page, 'forest')) ?? meadow;
+  await teleport(page, forest.x, forest.z, 1, 4000);
+  await shot(page, 'atmo-leaves');
+
+  // Footprints: walk a little in the snow and look back at them.
+  const snow = await deepIn(page, 'snow');
+  if (snow) {
+    await teleport(page, snow.x, snow.z, 0, 3000);
+    const before = await page.evaluate(
+      () => (window.__dino?.sim as () => { hero: { x: number; z: number } })().hero,
+    );
+    await walk(page, { forward: 1, turn: 0.15 });
+    await page.waitForTimeout(3500);
+    await walk(page, null);
+    const prints = await page.evaluate(() => (window.__dino?.footprints as () => number)());
+    const hero = await page.evaluate(
+      () => (window.__dino?.sim as () => { hero: { x: number; z: number; angle: number } })().hero,
+    );
+    console.log('walked', Math.hypot(hero.x - before.x, hero.z - before.z), 'prints', prints);
+    expect(prints).toBeGreaterThan(4);
+    await teleport(page, hero.x, hero.z, hero.angle + Math.PI, 1500);
+    await lookUp(page, -1);
+    await page.waitForTimeout(300);
+    await shot(page, 'atmo-footprints');
+    await lookUp(page, 0);
+  }
+  await forceWeather(page, null);
+  expect(errors).toEqual([]);
+});

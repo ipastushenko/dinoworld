@@ -3,6 +3,7 @@ import type { Rng } from '@/game/rng';
 import { dartsToSleep, SPECIES } from '@/game/species';
 import type { DinoColor, Species, Upgrades } from '@/game/types';
 import type { DinoSpot } from '@/game/world3d/chunk';
+import { hourAt } from '@/game/world3d/dayNight';
 import { dist, pushOutOfCircle, pushOutOfRect, type Vec2 } from '@/game/world3d/geometry';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
@@ -354,8 +355,58 @@ function moveDino(world: World, d: WildDino, angle: number, speed: number, dt: n
   return { ...d, x: p.x, z: p.z, angle, speed: moved / dt, nextThink: stuck ? 0 : d.nextThink };
 }
 
-function think(d: WildDino, time: number, rng: Rng): WildDino {
+/** In the evening herbivores walk to the water near their home to drink, until dark. */
+export const DRINK_FROM = 18;
+export const DRINK_TO = 20.5;
+const DRINK_REACH = 45;
+const shores = new Map<string, Vec2 | null>();
+
+/** The nearest shore around a point (within 45 m), or null when there is no water. */
+export function shoreNear(world: World, from: Vec2): Vec2 | null {
+  const key = `${world.seed}:${Math.round(from.x)}:${Math.round(from.z)}`;
+  const known = shores.get(key);
+  if (known !== undefined) return known;
+  let best: Vec2 | null = null;
+  let bestR = Infinity;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    for (let r = 4; r <= DRINK_REACH && r < bestR; r += 3) {
+      const p = { x: from.x + Math.sin(a) * r, z: from.z + Math.cos(a) * r };
+      if (world.height(p.x, p.z) < WATER_LEVEL + 0.2) {
+        best = p;
+        bestR = r;
+        break;
+      }
+    }
+  }
+  if (shores.size > 2000) shores.clear();
+  shores.set(key, best);
+  return best;
+}
+
+/** Plain herbivores of the land go to drink; guards, raiders, flyers and swimmers do not. */
+export function goesToDrink(d: WildDino, time: number): boolean {
+  const info = SPECIES[d.species];
+  if (info.predator || info.flies || info.water) return false;
+  if (d.guard !== undefined || d.raid !== undefined) return false;
+  const hour = hourAt(time);
+  return hour >= DRINK_FROM && hour < DRINK_TO;
+}
+
+function think(world: World, d: WildDino, time: number, rng: Rng): WildDino {
   if (time < d.nextThink) return d;
+  if (goesToDrink(d, time)) {
+    const shore = shoreNear(world, d.home);
+    if (shore) {
+      const far = dist(d, shore) > 3;
+      return {
+        ...d,
+        mode: far ? 'wander' : 'idle',
+        angle: headingTo(d, shore),
+        nextThink: time + (far ? 1.5 : 3) + rng.next() * 2,
+      };
+    }
+  }
   const fromHome = dist(d, d.home);
   if (fromHome > WANDER_RADIUS) {
     return {
@@ -448,7 +499,7 @@ function stepDino(
     if (next.mode === 'flee') next = { ...next, mode: 'idle', nextThink: time };
   }
 
-  next = think(next, time, rng);
+  next = think(world, next, time, rng);
   if (next.mode === 'idle') return { dino: { ...next, speed: 0 }, scared: false };
   return {
     dino: moveDino(world, next, next.angle, WANDER_SPEED * (d.baby ? 0.8 : 1), dt),
