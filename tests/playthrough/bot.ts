@@ -1096,13 +1096,9 @@ export class Bot {
       );
     // Guards first: put every awake guard of this camp to sleep.
     // In the Dark Town yard: the smallest awake guard first.
-    // (The game compares real sizes: a baby is half as big. Every awake yard guard counts,
-    // however far it wandered.)
+    // (The game compares real sizes: a baby is half as big.)
     const guard = this.sim.hunt.wild
-      .filter(
-        (d) =>
-          d.guard === camp && d.mode !== 'sleep' && (camp === DARK_CAMP || dist(d, where) < 60),
-      )
+      .filter((d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60)
       .sort((a, b) => sizeOf(a) - sizeOf(b))[0];
     if (guard && dist(this.sim.hero, where) < 70) {
       if (this.state.darts < needOf(guard)) return this.boxTask();
