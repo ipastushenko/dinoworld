@@ -8,10 +8,18 @@
  * It plays like a sensible child: hunt what the farm lacks, build what the next star needs,
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
-import { SHOP_ITEMS, type ShopItemId } from '@/game/city';
+import { HOME_PRICE_FACTOR, shopPrice, type ShopItemId } from '@/game/city';
 import { openBuild, previewBuild } from '@/game/farm/buildMode';
 import { isPen, ITEM, PEN_CAPACITY, penFor, type FarmKind } from '@/game/farm/catalog';
-import { DARK_STARS, farmLink, farmStats, STAR_GOALS, type FarmStats } from '@/game/farm/farm';
+import {
+  DARK_STARS,
+  farmLink,
+  farmStats,
+  moveTargets,
+  penAlerts,
+  STAR_GOALS,
+  type FarmStats,
+} from '@/game/farm/farm';
 import { cellsOf, isInside, type Rot, type Spot } from '@/game/farm/layout';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
@@ -140,6 +148,12 @@ export class Bot {
   private buildPause = 0;
   /** Times the farm board (or a dinosaur's card) was opened by walking up to it. */
   boardReads = 0;
+  /** No room on the farm for a building: buy land in town. */
+  private wantLand = false;
+  /** When each sign over a pen was first seen ("pen id/alert" → seconds played). */
+  private alertsSeen = new Map<string, number>();
+  private alertCheck = 0;
+  private lastRehome = 0;
   private given = new Map<string, number>();
   readonly report: Report;
   /** Saves at the big moments (stars, camps). */
@@ -210,6 +224,9 @@ export class Bot {
   private watch(before: GameState, action: GameAction) {
     const s = this.state;
     if (s.farm.stars > before.farm.stars) this.milestone(`⭐ ${s.farm.stars}`);
+    if (s.farm.grow > before.farm.grow && action.type !== 'buy')
+      this.milestone(`farm grew with the stars (${s.farm.grow})`);
+    if (action.type === 'relocate') this.count('relocate tried');
     if (action.type === 'caught') {
       this.count(`caught ${action.species}${action.baby ? ' (baby)' : ''}`);
       if (!before.dinos.some((d) => d.species === action.species))
@@ -246,6 +263,107 @@ export class Bot {
     if (action.type === 'note' && action.message.key === 'msg.noDarts') this.count('no darts');
     const grown = s.dinos.filter(isAdult).length - before.dinos.filter(isAdult).length;
     if (grown > 0) this.count('baby grew up', grown);
+  }
+
+  /**
+   * The signs over pens: how long each one stays up until the robot has helped (fed, built
+   * water, cheered up). Counted as "sign <kind> fixed" and "sign <kind> seconds".
+   */
+  private watchAlerts() {
+    if (this.played < this.alertCheck) return;
+    this.alertCheck = this.played + 10;
+    const now = new Set<string>();
+    for (const pen of this.state.farm.buildings.filter((b) => isPen(b.kind)))
+      for (const a of penAlerts(this.state, pen)) now.add(`${pen.id}/${a}`);
+    for (const key of now) if (!this.alertsSeen.has(key)) this.alertsSeen.set(key, this.played);
+    for (const [key, since] of this.alertsSeen) {
+      if (now.has(key)) continue;
+      const kind = key.split('/')[1] ?? '?';
+      this.count(`sign ${kind} fixed`);
+      this.count(`sign ${kind} seconds`, Math.round(this.played - since));
+      this.alertsSeen.delete(key);
+    }
+  }
+
+  /**
+   * Moving dinosaurs like a child: a lonely one goes to a pen with friends of its kind, and
+   * when an egg is coming to a full pen, a grown-up moves out to make room for the baby.
+   */
+  private rehome() {
+    if (this.played - this.lastRehome < 60) return;
+    this.lastRehome = this.played;
+    const s = this.state;
+    const avg = () => farmStats(this.state).happy;
+    for (const d of s.dinos.filter((x) => x.pen !== null)) {
+      const now = this.state;
+      const me = now.dinos.find((x) => x.id === d.id);
+      if (!me || me.pen === null) continue;
+      const friendsHere = now.dinos.some(
+        (o) => o.id !== me.id && o.pen === me.pen && o.species === me.species,
+      );
+      if (friendsHere) continue;
+      // Only where a place stays free (for a baby), or they would hop back and forth.
+      const target = moveTargets(now, me).find(
+        (p) =>
+          now.dinos.some((o) => o.pen === p.id && o.species === me.species) &&
+          now.dinos.filter((o) => o.pen === p.id).length < PEN_CAPACITY - 1,
+      );
+      if (!target) continue;
+      const before = avg();
+      this.think(THINK.menu);
+      this.dispatch({ type: 'moveDino', id: me.id, pen: target.id });
+      this.count('moved a dinosaur to friends');
+      this.count('happiness gained by moving', avg() - before);
+    }
+    for (const pen of this.state.farm.buildings.filter((b) => isPen(b.kind))) {
+      if (!penAlerts(this.state, pen).includes('room')) continue;
+      const out = this.state.dinos
+        .filter((o) => o.pen === pen.id && isAdult(o))
+        .map((o) => ({ o, to: moveTargets(this.state, o)[0] }))
+        .find((x) => x.to !== undefined);
+      if (!out?.to) continue;
+      this.think(THINK.menu);
+      this.dispatch({ type: 'moveDino', id: out.o.id, pen: out.to.id });
+      this.count('moved a dinosaur to make room for a baby');
+    }
+  }
+
+  /**
+   * No room for a new building: move small things (trees, flowers, lanterns, paths, beds)
+   * from the middle of the farm to its edge, like a child tidying up, then try again.
+   */
+  private squeeze(kind: FarmKind): boolean {
+    const plot = farmPlotOf(this.state);
+    const n = Math.round((plot.half * 2) / 2);
+    const mid = (n - 1) / 2;
+    const loose = this.state.farm.buildings
+      .filter((b) => !isPen(b.kind) && !ITEM[b.kind].inPen && ITEM[b.kind].w * ITEM[b.kind].d <= 6)
+      .sort((a, b) => Math.hypot(a.i - mid, a.j - mid) - Math.hypot(b.i - mid, b.j - mid));
+    let moved = 0;
+    for (const b of loose.slice(0, 4)) {
+      const edge: { i: number; j: number }[] = [];
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++)
+          if (Math.min(i, j, n - 1 - i, n - 1 - j) <= 1) edge.push({ i, j });
+      edge.sort((a, c) => Math.hypot(c.i - mid, c.j - mid) - Math.hypot(a.i - mid, a.j - mid));
+      for (const e of edge) {
+        if (Math.hypot(e.i - mid, e.j - mid) <= Math.hypot(b.i - mid, b.j - mid)) break;
+        const before = this.state.farm.buildings.find((x) => x.id === b.id);
+        this.dispatch({ type: 'relocate', id: b.id, i: e.i, j: e.j, rot: b.rot });
+        const after = this.state.farm.buildings.find((x) => x.id === b.id);
+        if (after && before && (after.i !== before.i || after.j !== before.j)) {
+          this.think(THINK.menu * 2);
+          this.count(`moved a ${b.kind} to the edge`);
+          moved++;
+          break;
+        }
+      }
+      if (moved > 0 && this.buildSpot(kind)) {
+        this.count('made room by moving buildings');
+        return true;
+      }
+    }
+    return false;
   }
 
   private gear(): Gear {
@@ -360,6 +478,7 @@ export class Bot {
     this.sim = result.sim;
     this.forest += DT;
     for (const e of result.events) this.dispatch(actionFor(e));
+    this.watchAlerts();
     // E next to the farm board opens it; a child reads it and closes it again.
     if (this.state.farmMenu) {
       this.boardReads++;
@@ -474,8 +593,17 @@ export class Bot {
       const prey = this.prey();
       if (prey && this.wanted(prey) >= 3 && dist(prey, hero) < 90) return this.huntTask(prey);
     }
-    // Collect from the farm now and then (ticket booth, garden, pond) and fill the feeders.
-    if (this.played - this.lastFarm > 240 && s.farm.buildings.length > 0) return this.farmRound();
+    this.rehome();
+    // Collect from the farm now and then (ticket booth, garden, pond) and fill the feeders;
+    // sooner when a sign over a pen says its feeder is almost empty.
+    const hungrySign = s.farm.buildings.some(
+      (b) =>
+        isPen(b.kind) &&
+        penAlerts(s, b).includes('food') &&
+        (b.kind === 'penPlants' ? s.veg : s.food) > 0,
+    );
+    const wait = hungrySign ? 60 : 240;
+    if (this.played - this.lastFarm > wait && s.farm.buildings.length > 0) return this.farmRound();
     // The town: buy, claim quests, feed babies, work for coins.
     if (this.wantsTown()) {
       return this.newTask('town', {
@@ -965,10 +1093,12 @@ export class Bot {
   }
 
   private buildTask(kind: FarmKind): Task {
-    const spot = this.buildSpot(kind);
+    let spot = this.buildSpot(kind);
+    if (!spot && this.squeeze(kind)) spot = this.buildSpot(kind);
     if (!spot) {
       this.trouble(`no room on the farm for ${kind}`);
       this.count(`no room ${kind}`);
+      this.wantLand = true;
       return this.exploreTask();
     }
     const goal = spot.hero;
@@ -1036,8 +1166,17 @@ export class Bot {
     const poorDarts = s.darts < 6 && s.coins >= 5;
     const build = this.nextBuild();
     const needCoins = build !== null && s.coins < ITEM[build].cost.coins;
+    const landPrice = shopPrice(s, 'land', HOME_PRICE_FACTOR);
+    const land = this.wantLand && landPrice !== null && s.coins >= landPrice;
+    const metalPrice = shopPrice(s, 'metal', HOME_PRICE_FACTOR) ?? 99;
+    const needMetal =
+      build !== null &&
+      s.metal < ITEM[build].cost.metal &&
+      s.coins >= ITEM[build].cost.coins + metalPrice;
     return (
       claim ||
+      land ||
+      needMetal ||
       babies ||
       (hungry && s.coins >= 6) ||
       poorDarts ||
@@ -1062,7 +1201,7 @@ export class Bot {
         const kind = SPECIES[d.species].diet === 'plants' ? 'veg' : 'food';
         if (this.state[kind] < 1) {
           const item = kind === 'veg' ? 'veg' : 'meat';
-          if (this.state.coins < (SHOP_ITEMS.find((x) => x.id === item)?.price ?? 99)) break;
+          if (this.state.coins < (shopPrice(this.state, item, HOME_PRICE_FACTOR) ?? 99)) break;
           act({ type: 'buy', item });
         }
         act({ type: 'feed', dinoId: d.id });
@@ -1078,14 +1217,39 @@ export class Bot {
       return b ? ITEM[b].cost.coins : 0;
     };
     // Buy while the shop sells and the money for the next building stays.
-    const buy = (item: ShopItemId, more: () => boolean) => {
-      const price = SHOP_ITEMS.find((x) => x.id === item)?.price ?? 99;
-      for (let n = 0; n < 60 && more() && this.state.coins - price >= reserve(); n++) {
+    const buy = (item: ShopItemId, more: () => boolean, keep = reserve) => {
+      for (let n = 0; n < 60 && more(); n++) {
+        const price = shopPrice(this.state, item, HOME_PRICE_FACTOR);
+        if (price === null || this.state.coins - price < keep()) break;
         const before = this.state.coins;
         act({ type: 'buy', item });
         if (this.state.coins === before) break;
+        this.count(`bought ${item}`);
       }
     };
+    // No room left on the farm: more land.
+    if (this.wantLand) {
+      const grow = this.state.farm.grow;
+      buy(
+        'land',
+        () => this.state.farm.grow === grow,
+        () => 0,
+      );
+      if (this.state.farm.grow > grow) {
+        this.wantLand = false;
+        this.milestone(`farm grew (bought land, ${this.state.farm.grow})`);
+      }
+    }
+    // Short of metal for the next building: buy it (but keep the coins it costs).
+    const next = this.nextBuild();
+    if (next) {
+      const need = ITEM[next].cost;
+      buy(
+        'metal',
+        () => this.state.metal < need.metal,
+        () => need.coins,
+      );
+    }
     buy('darts', () => this.state.darts < 25);
     // Rich and the next star wants rare dinosaurs: a rare egg from the shop.
     const goal = STAR_GOALS.find((g) => g.stars === this.state.farm.stars + 1);

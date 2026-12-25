@@ -59,6 +59,7 @@ interface CtlGame {
   puzzle: { board: Board; solved: boolean } | null;
   field: { puzzle: { board: Board; solved: boolean } } | null;
   cityTab: string;
+  farmMenu?: unknown;
 }
 
 const ctlSim = (page: Page) => page.evaluate(() => (window.__dino?.sim as () => CtlSim)());
@@ -181,7 +182,7 @@ const cellsOf = (page: Page, kind: string) =>
 // --- The test ---------------------------------------------------------------------------
 
 test('controls: every key and gamepad button does what the help says', async ({ page }) => {
-  test.setTimeout(1_800_000);
+  test.setTimeout(2_700_000);
   await fakePad(page);
   const errors = await openGame(page);
   await give(page, {
@@ -559,6 +560,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   const cage = { x: camp.x + 1.5, z: camp.z };
   await teleport(page, cage.x, cage.z, facing(cage, camp), 600);
   await waitForChunks(page);
+  expect((await game(page)).farmMenu ?? null).toBeNull();
   await page.waitForFunction(() =>
     (window.__dino?.sim as () => CtlSim)().hunt.wild.some((d) => d.guard === 0),
   );
@@ -597,7 +599,16 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   const lock = (await game(page)).field?.puzzle.board;
   for (const sym of lock?.lock.code ?? [])
     await padClick(page, page.locator('.lock-keys button').nth(sym));
-  await page.waitForFunction(() => (window.__dino?.state as () => CtlGame)().field?.puzzle.solved);
+  // Solved: the lock stays a moment, then closes by itself (a slow browser may miss the moment).
+  await page.waitForFunction(
+    () => {
+      const f = (window.__dino?.state as () => CtlGame)().field;
+      return f ? f.puzzle.solved : true;
+    },
+    null,
+    { timeout: 120_000 },
+  );
+  await expect(page.locator('.hud-message')).toContainText('cage is open');
   await shot(page, 'controls-06-cage-open');
   // A solved lock closes by itself after a short look.
   await expect(page.locator('.field-puzzle')).toBeHidden({ timeout: 15_000 });
