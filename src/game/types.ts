@@ -1,6 +1,7 @@
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { LabState } from '@/game/lab';
+import type { Outfit } from '@/game/outfit';
 import type { FieldPuzzle, Poachers } from '@/game/poachers';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
@@ -177,6 +178,8 @@ export interface GameState {
   field: FieldPuzzle | null;
   /** The farm board or a farm dinosaur's card, open in the forest (the forest waits). */
   farmMenu: FarmMenu | null;
+  /** What the explorer wears (hats and backpacks from the shop). */
+  outfit: Outfit;
   screen: Screen;
   message: Msg | null;
   nextId: number;

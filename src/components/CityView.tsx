@@ -96,6 +96,9 @@ export function CityView({ state, dispatch }: CityViewProps) {
           onBuy={(item) => {
             dispatch({ type: 'buy', item });
           }}
+          onWear={(part, id) => {
+            dispatch({ type: 'wear', part, id });
+          }}
         />
       )}
       {state.cityTab === 'pedia' && (

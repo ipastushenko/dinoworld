@@ -1465,6 +1465,23 @@ main.pad-mode .build-bar button:focus {
   white-space: nowrap;
 }
 
+.wardrobe {
+  margin-top: 1.2rem;
+}
+
+.wardrobe h3 {
+  margin: 0 0 0.2rem;
+}
+
+.wardrobe p {
+  margin: 0 0 0.6rem;
+}
+
+.shop .card .worn {
+  font-weight: bold;
+  color: #2f7a3b;
+}
+
 .shop .card .short {
   font-size: 0.8rem;
   color: #a0522d;

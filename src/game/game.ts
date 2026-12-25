@@ -23,6 +23,7 @@ import {
   recordHatched,
   tickEggs,
 } from '@/game/nest';
+import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
 import {
   createPoachers,
   fieldMove,
@@ -65,6 +66,7 @@ export type GameAction =
   | { type: 'feed'; dinoId: number }
   | { type: 'feast'; dinoId: number }
   | { type: 'buy'; item: ShopItemId }
+  | { type: 'wear'; part: OutfitPart; id: string }
   | { type: 'startPuzzle'; kind: PuzzleKind; difficulty: Difficulty }
   | { type: 'puzzleMove'; index: number }
   | { type: 'labStudy'; species: Species }
@@ -133,6 +135,7 @@ export function newGame(seed: number): GameState {
     poachers: createPoachers(seed),
     field: null,
     farmMenu: null,
+    outfit: createOutfit(),
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -398,6 +401,9 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'buy':
       if (!inCity) return state;
       return withRng(state, (rng) => buy(state, action.item, HOME_PRICE_FACTOR, rng));
+    case 'wear':
+      if (!inCity) return state;
+      return wear(state, action.part, action.id);
     case 'startPuzzle':
       if (!inCity) return state;
       return withRng(state, (rng) => ({
