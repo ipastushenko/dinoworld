@@ -30,7 +30,13 @@ export function nextGoal(state: GameState): Msg {
   if (won && stars >= MAX_STARS) return msg('guide.done');
   if (!won && stars >= DARK_STARS)
     return msg(
-      dark === 'gate' ? 'guide.dark' : dark === 'yard' ? 'guide.dark.yard' : 'guide.dark.tower',
+      dark === 'gate'
+        ? 'guide.dark'
+        : dark === 'yard'
+          ? 'guide.dark.yard'
+          : dark === 'door'
+            ? 'guide.dark.door'
+            : 'guide.dark.tower',
     );
   if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
   // One of ours was led away at night: it waits in a poachers' cage.

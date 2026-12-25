@@ -158,6 +158,7 @@ interface LoopProps {
   farmRef: RefObject<FarmLive | null>;
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
   mount: FarmSceneData['riding'];
+  outfit: FarmSceneData['outfit'];
 }
 
 function GameLoop({
@@ -177,6 +178,7 @@ function GameLoop({
   farmRef,
   onBuildPress,
   mount,
+  outfit,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
@@ -415,7 +417,7 @@ function GameLoop({
 
   return (
     <>
-      <Hero ref={heroRef} />
+      <Hero ref={heroRef} outfit={outfit} />
       {mount && mountKind && (
         <Mount
           key={mount.id}
@@ -605,6 +607,7 @@ export function World3D({
         farmRef={farmRef}
         onBuildPress={onBuildPress}
         mount={farm.riding}
+        outfit={farm.outfit}
       />
       {q.effects && <Effects />}
       {AUTO_QUALITY && quality === 'high' && (

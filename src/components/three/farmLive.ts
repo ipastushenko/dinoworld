@@ -1,6 +1,7 @@
 import type { BuildMode } from '@/game/farm/buildMode';
 import { farmDinoSpots, NO_FARM, type FarmLink } from '@/game/farm/farm';
 import type { FarmBuilding } from '@/game/farm/layout';
+import type { Outfit } from '@/game/outfit';
 import type { Dino, GameState } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { FarmPlot } from '@/game/world3d/landmarks';
@@ -34,4 +35,6 @@ export interface FarmSceneData {
   eggs: number;
   /** The dinosaur the hero rides (it is drawn under the hero, not in its pen). */
   riding: FarmDinoInfo | null;
+  /** What the hero wears (drawn with the hero). */
+  outfit: Outfit;
 }

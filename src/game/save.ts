@@ -1,6 +1,8 @@
+import { cleanCollections } from '@/game/collections';
 import { createFarm } from '@/game/farm/farm';
 import { START_COINS, START_PLANKS } from '@/game/game';
 import { createLab } from '@/game/lab';
+import { cleanOutfit } from '@/game/outfit';
 import { createPoachers } from '@/game/poachers';
 import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
@@ -136,6 +138,13 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the research camp may stand on the old farm tab.
     if (isObject(data.game) && !CITY_TABS.includes(data.game.cityTab as CityTab))
       data.game = { ...data.game, cityTab: 'quests' };
+    // Saves from before the wardrobe get the plain hat and backpack.
+    if (isObject(data.game))
+      data.game = {
+        ...data.game,
+        outfit: cleanOutfit(data.game.outfit),
+        collections: cleanCollections(data.game.collections),
+      };
     const { game, sim } = data;
     if (!isObject(game) || !isObject(sim) || !isObject(sim.hero)) return null;
     if (typeof game.worldSeed !== 'number' || typeof sim.time !== 'number') return null;

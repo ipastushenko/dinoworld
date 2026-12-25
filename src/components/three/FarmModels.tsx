@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import type { Group, Material, Mesh } from 'three';
+import { MeshStandardMaterial, type Group, type Material, type Mesh } from 'three';
 
 import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { GARDEN_MAX, GARDEN_SECONDS } from '@/game/farm/farm';
@@ -340,6 +340,115 @@ function Fountain({ mat }: { mat?: Material | undefined }) {
   );
 }
 
+/** A stone longneck on a pedestal, with a golden plate. */
+function DinoFigure({ m, scale = 1 }: { m: Material; scale?: number }) {
+  return (
+    <group scale={scale}>
+      {/* body */}
+      <mesh position={[0, 0.9, 0]} material={m} castShadow scale={[1.3, 0.75, 0.7]}>
+        <sphereGeometry args={[0.6, 12, 8]} />
+      </mesh>
+      {/* neck and head */}
+      <mesh position={[0.75, 1.55, 0]} rotation={[0, 0, -0.6]} material={m} castShadow>
+        <cylinderGeometry args={[0.13, 0.22, 1.3, 8]} />
+      </mesh>
+      <mesh position={[1.15, 2.15, 0]} material={m} castShadow scale={[1.4, 0.8, 0.8]}>
+        <sphereGeometry args={[0.2, 10, 8]} />
+      </mesh>
+      {/* tail */}
+      <mesh position={[-1.05, 0.75, 0]} rotation={[0, 0, -1.25]} material={m} castShadow>
+        <coneGeometry args={[0.18, 1.3, 8]} />
+      </mesh>
+      {/* legs */}
+      {[
+        [-0.4, -0.22],
+        [-0.4, 0.22],
+        [0.4, -0.22],
+        [0.4, 0.22],
+      ].map(([x, z], k) => (
+        <mesh key={k} position={[x ?? 0, 0.3, z ?? 0]} material={m} castShadow>
+          <cylinderGeometry args={[0.12, 0.13, 0.6, 7]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** A grand dinosaur statue on a stone pedestal. */
+function Statue({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <Box p={[0, 0.35, 0]} s={[2.6, 0.7, 2.6]} m={mat ?? FM.stone} />
+      <Box p={[0, 0.8, 0]} s={[2.2, 0.2, 2.2]} m={mat ?? FM.white} />
+      <Box p={[0, 0.4, 1.31]} s={[0.9, 0.3, 0.04]} m={mat ?? FM.flagYellow} />
+      <group position={[0, 0.9, 0]}>
+        <DinoFigure m={mat ?? FM.white} />
+      </group>
+    </group>
+  );
+}
+
+const RAINBOW = ['#e0453a', '#f08a24', '#f2c234', '#4f9a3a', '#3e7cb1', '#7a4fb0'].map(
+  (c) => new MeshStandardMaterial({ color: c, roughness: 0.6 }),
+);
+
+/** A rainbow arch over a path: visitors and the hero walk under it. */
+function Arch({ mat }: { mat?: Material | undefined }) {
+  const W = 3 * CELL;
+  const r = W / 2 - 0.5;
+  return (
+    <group>
+      {[-1, 1].map((side) => (
+        <Box key={side} p={[side * r, 1.1, 0]} s={[0.5, 2.2, 0.6]} m={mat ?? FM.white} />
+      ))}
+      {RAINBOW.map((m, k) => (
+        <mesh key={k} position={[0, 2.2, 0]} material={mat ?? m} castShadow>
+          <torusGeometry args={[r - 0.05 - k * 0.14, 0.07, 6, 24, Math.PI]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** The grandest decoration: a big round pool where a stone dinosaur sprays water. */
+function DinoFountain({ mat }: { mat?: Material | undefined }) {
+  const spray = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = spray.current;
+    if (!g) return;
+    g.children.forEach((drop, k) => {
+      const t = (clock.elapsedTime * 0.9 + k / g.children.length) % 1;
+      // An arc from the dinosaur's mouth into the pool.
+      drop.position.set(1.4 + t * 1.3, 3.1 + t * 1.2 - t * t * 3.2, 0);
+    });
+  });
+  return (
+    <group>
+      <mesh position={[0, 0.3, 0]} material={mat ?? FM.stone} castShadow receiveShadow>
+        <cylinderGeometry args={[2.8, 2.9, 0.6, 20]} />
+      </mesh>
+      <mesh position={[0, 0.62, 0]} material={mat ?? FM.water}>
+        <cylinderGeometry args={[2.55, 2.55, 0.05, 20]} />
+      </mesh>
+      <mesh position={[0, 0.85, 0]} material={mat ?? FM.stone} castShadow>
+        <cylinderGeometry args={[0.9, 1.1, 0.5, 12]} />
+      </mesh>
+      <group position={[-0.3, 1.1, 0]} scale={1.15}>
+        <DinoFigure m={mat ?? FM.stone} />
+      </group>
+      {!mat && (
+        <group ref={spray}>
+          {Array.from({ length: 8 }, (_, k) => (
+            <mesh key={k} material={FM.water}>
+              <sphereGeometry args={[0.12, 6, 5]} />
+            </mesh>
+          ))}
+        </group>
+      )}
+    </group>
+  );
+}
+
 /** A flat stone tile that visitors like to walk on. */
 function Path({ mat }: { mat?: Material | undefined }) {
   return (
@@ -630,6 +739,12 @@ export function FarmModel({
       return <Lantern mat={mat} />;
     case 'fountain':
       return <Fountain mat={mat} />;
+    case 'statue':
+      return <Statue mat={mat} />;
+    case 'arch':
+      return <Arch mat={mat} />;
+    case 'dinoFountain':
+      return <DinoFountain mat={mat} />;
     case 'path':
       return <Path mat={mat} />;
     case 'kassa':

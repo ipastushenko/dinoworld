@@ -1,7 +1,12 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import {
+  CircleGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  DodecahedronGeometry,
   DoubleSide,
+  SphereGeometry,
   MeshStandardMaterial,
   Shape,
   ShapeGeometry,
@@ -9,16 +14,20 @@ import {
   type Mesh,
 } from 'three';
 
-import { WALL_HEIGHT, type BoxSpot, type Building, type DebrisSpot } from '@/game/world3d/chunk';
+import {
+  WALL_HEIGHT,
+  type BoxSpot,
+  type Building,
+  type BuildingStyle,
+  type DebrisSpot,
+} from '@/game/world3d/chunk';
 
 import { frameState } from './frameState';
 import { mergeParts, type Part } from './mergeParts';
 import { applySeeThrough } from './seeThrough';
 import { hash } from './util';
 
-const HOUSE_WALL = ['#b9a88c', '#a89a80', '#c4b393', '#9e8f78'];
 const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
-const ROOF_COLORS = ['#8a3b2e', '#6e4a3a', '#5d5d66', '#7a5a2f'];
 const ROOF_PITCH = 1.7;
 const EAVE = 0.45;
 
@@ -31,79 +40,400 @@ function seed(id: string, salt: number): number {
   return hash(h, salt);
 }
 
+const pickOf = (list: readonly string[], b: Building, salt: number) =>
+  list[Math.floor(seed(b.id, salt) * list.length)] ?? list[0] ?? '#b9ad96';
+
+type RoofKind = 'gable' | 'flat' | 'thatch' | 'snow' | 'arch' | 'rock' | 'adobe';
+
+/** What each look of an old expedition building is made of. */
+interface Look {
+  walls: readonly string[];
+  floor: string;
+  lintel: string;
+  roof: RoofKind;
+  roofColors: readonly string[];
+  ivy: boolean;
+}
+
+const LOOKS: Record<BuildingStyle, Look> = {
+  forester: {
+    walls: ['#8a6a46', '#7d5f3e', '#96744c'],
+    floor: '#6a5038',
+    lintel: '#4a3320',
+    roof: 'gable',
+    roofColors: ['#3f5a36', '#4a5e3a', '#5a4a36'],
+    ivy: true,
+  },
+  ranger: {
+    walls: ['#7a9064', '#6f8a5a', '#83976b'],
+    floor: '#7a6248',
+    lintel: '#e5b22a',
+    roof: 'gable',
+    roofColors: ['#8a3b2e', '#6e4a3a', '#7a5a2f'],
+    ivy: false,
+  },
+  stilt: {
+    walls: ['#b39a62', '#a68e58', '#bfa66c'],
+    floor: '#7a6040',
+    lintel: '#5a4428',
+    roof: 'thatch',
+    roofColors: ['#c9a85a', '#b8994e', '#d4b466'],
+    ivy: true,
+  },
+  adobe: {
+    walls: ['#d9b48a', '#cfa77c', '#e0bd94'],
+    floor: '#b89468',
+    lintel: '#6b4a2b',
+    roof: 'adobe',
+    roofColors: ['#c9a07a'],
+    ivy: false,
+  },
+  log: {
+    walls: ['#6b4a2b', '#5c3f26', '#73502f'],
+    floor: '#5a4030',
+    lintel: '#3f2a18',
+    roof: 'snow',
+    roofColors: ['#f2f6f8'],
+    ivy: false,
+  },
+  cave: {
+    walls: ['#7d7a74', '#6f6c66', '#88857e'],
+    floor: '#5f5c57',
+    lintel: '#4a4742',
+    roof: 'rock',
+    roofColors: ['#76736d', '#6a6762', '#827f78'],
+    ivy: false,
+  },
+  fieldLab: {
+    walls: ['#d8dde0', '#c9cfd3', '#e2e6e8'],
+    floor: '#6f7478',
+    lintel: '#e5b22a',
+    roof: 'flat',
+    roofColors: ['#6d7377'],
+    ivy: false,
+  },
+  hangar: {
+    walls: ['#6f7a5e', '#66704f', '#788466'],
+    floor: '#5f6458',
+    lintel: '#3f4538',
+    roof: 'arch',
+    roofColors: ['#7d8670', '#737c66'],
+    ivy: true,
+  },
+};
+
+/** Centres (with the golden crate) keep their concrete look in every biome. */
+const CENTER_LOOK: Look = {
+  walls: CENTER_WALL,
+  floor: '#6f7478',
+  lintel: '#e5b22a',
+  roof: 'flat',
+  roofColors: ['#6d7377'],
+  ivy: true,
+};
+
+const lookOf = (b: Building): Look => (b.kind === 'center' ? CENTER_LOOK : LOOKS[b.style]);
+
 function wallParts(b: Building): Part[] {
-  const palette = b.kind === 'center' ? CENTER_WALL : HOUSE_WALL;
+  const look = lookOf(b);
   const ground = b.floor;
   const doorZ = b.z + (b.doorSide * b.d) / 2;
   const parts: Part[] = [
-    {
-      size: [b.w - 0.2, 0.06, b.d - 0.2],
-      position: [b.x, ground + 0.03, b.z],
-      color: b.kind === 'center' ? '#6f7478' : '#7a6248',
-    },
+    { size: [b.w - 0.2, 0.06, b.d - 0.2], position: [b.x, ground + 0.03, b.z], color: look.floor },
   ];
   b.walls.forEach((w, i) => {
     parts.push({
       size: [w.maxX - w.minX, WALL_HEIGHT, w.maxZ - w.minZ],
       position: [(w.minX + w.maxX) / 2, ground + WALL_HEIGHT / 2, (w.minZ + w.maxZ) / 2],
-      color: palette[Math.floor(seed(b.id, i + 40) * palette.length)] ?? '#b9ad96',
+      color: pickOf(look.walls, b, i + 40),
     });
   });
   for (const side of [-1, 1]) {
-    // Windows: dark glass in a wooden frame.
+    // Windows: dark glass in a frame.
     parts.push(
       {
         size: [0.34, 1.0, 1.3],
         position: [b.x + (side * b.w) / 2, ground + 1.5, b.z],
-        color: '#5a3d22',
+        color: look.lintel,
       },
       {
         size: [0.38, 0.8, 1.1],
         position: [b.x + (side * b.w) / 2, ground + 1.5, b.z],
-        color: '#26303a',
+        color: b.style === 'fieldLab' ? '#6fb8d8' : '#26303a',
       },
     );
   }
   parts.push({
     size: [2.1, 0.25, 0.4],
     position: [b.kind === 'center' ? b.x - b.w / 4 : b.x, ground + 2.15, doorZ],
-    color: b.kind === 'center' ? '#e5b22a' : '#5a3d22',
+    color: look.lintel,
   });
-  // Ivy on the outside of the two side walls.
-  b.walls.slice(0, 2).forEach((w, i) => {
-    const out = (w.minX + w.maxX) / 2 < b.x ? -1 : 1;
-    parts.push({
-      size: [0.06, 1.2 + seed(b.id, i + 7) * 0.8, 1.8],
-      position: [
-        out === -1 ? w.minX - 0.03 : w.maxX + 0.03,
-        ground + 0.7 + seed(b.id, i) * 0.4,
-        b.z - b.d / 4,
-      ],
-      color: '#3f7a2a',
+  if (look.ivy) {
+    // Ivy on the outside of the two side walls.
+    b.walls.slice(0, 2).forEach((w, i) => {
+      const out = (w.minX + w.maxX) / 2 < b.x ? -1 : 1;
+      parts.push({
+        size: [0.06, 1.2 + seed(b.id, i + 7) * 0.8, 1.8],
+        position: [
+          out === -1 ? w.minX - 0.03 : w.maxX + 0.03,
+          ground + 0.7 + seed(b.id, i) * 0.4,
+          b.z - b.d / 4,
+        ],
+        color: '#3f7a2a',
+      });
     });
-  });
+  }
+  if (b.kind === 'house') parts.push(...styleExtras(b, look));
   return parts;
 }
 
-function gableRoofParts(b: Building): Part[] {
-  const color = ROOF_COLORS[Math.floor(seed(b.id, 3) * ROOF_COLORS.length)] ?? '#8a3b2e';
+const post = (x: number, y: number, z: number, h: number, color: string, t = 0.14): Part => ({
+  size: [t, h, t],
+  position: [x, y + h / 2, z],
+  color,
+});
+
+/** Things around a building that tell its story: a lookout, a sign, a dig, lanterns... */
+function styleExtras(b: Building, look: Look): Part[] {
+  const g = b.floor;
+  const back = b.z - (b.doorSide * b.d) / 2;
+  const front = b.z + (b.doorSide * b.d) / 2;
+  const out = (k: number) => b.doorSide * k;
+  const parts: Part[] = [];
+  switch (b.style) {
+    case 'forester': {
+      // A small lookout tower behind the house, and a pile of firewood.
+      const tx = b.x + b.w / 2 + 1.4;
+      const tz = back - out(1.4);
+      for (const [dx, dz] of [
+        [-0.7, -0.7],
+        [0.7, -0.7],
+        [-0.7, 0.7],
+        [0.7, 0.7],
+      ] as const) {
+        parts.push(post(tx + dx, g, tz + dz, 5, '#5c3f26'));
+      }
+      parts.push(
+        { size: [1.9, 0.14, 1.9], position: [tx, g + 4.6, tz], color: '#7a5534' },
+        { size: [1.9, 0.5, 0.08], position: [tx, g + 4.95, tz - 0.92], color: '#6b4a2b' },
+        { size: [1.9, 0.5, 0.08], position: [tx, g + 4.95, tz + 0.92], color: '#6b4a2b' },
+        {
+          geometry: new ConeGeometry(1.5, 1, 4).rotateY(Math.PI / 4),
+          position: [tx, g + 6.2, tz],
+          color: look.roofColors[0] ?? '#3f5a36',
+        },
+      );
+      for (let i = 0; i < 3; i++) {
+        parts.push({
+          geometry: new CylinderGeometry(0.14, 0.14, 1.4, 6).rotateX(Math.PI / 2),
+          position: [b.x - b.w / 2 - 0.4, g + 0.15 + i * 0.26, b.z + (i - 1) * 0.3],
+          color: i % 2 ? '#8a6a46' : '#7a5534',
+        });
+      }
+      break;
+    }
+    case 'ranger': {
+      // A big ranger sign by the door and a flag pole.
+      const sx = b.x + b.w / 2 + 0.9;
+      const sz = front + out(1.2);
+      parts.push(
+        post(sx - 0.7, g, sz, 1.8, '#5c3f26', 0.12),
+        post(sx + 0.7, g, sz, 1.8, '#5c3f26', 0.12),
+        { size: [1.9, 0.8, 0.1], position: [sx, g + 1.5, sz], color: '#3f6a2e' },
+        { size: [1.5, 0.18, 0.12], position: [sx, g + 1.6, sz], color: '#e5b22a' },
+        post(b.x - b.w / 2 - 1, g, back, 6, '#c9cfd3', 0.08),
+        {
+          size: [0.05, 0.6, 1],
+          position: [b.x - b.w / 2 - 1, g + 5.6, back + 0.5],
+          color: '#3f8a3a',
+        },
+      );
+      break;
+    }
+    case 'stilt': {
+      // Stilts poking up at the corners and a wooden deck in front of the door.
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          parts.push(
+            post(
+              b.x + (sx * b.w) / 2,
+              g - 0.8,
+              b.z + (sz * b.d) / 2,
+              WALL_HEIGHT + 1.4,
+              '#5a4428',
+              0.24,
+            ),
+          );
+        }
+      }
+      parts.push({
+        size: [b.w * 0.7, 0.14, 1.4],
+        position: [b.x, g + 0.1, front + out(0.75)],
+        color: '#8a6a46',
+      });
+      for (const sx of [-1, 1]) {
+        parts.push(post(b.x + sx * b.w * 0.33, g - 0.6, front + out(1.4), 0.75, '#5a4428', 0.16));
+      }
+      break;
+    }
+    case 'adobe': {
+      // A dig site next to the house: a pit with a rope fence, a pick and a bucket.
+      const dx = b.x - b.w / 2 - 2.4;
+      const dz = b.z;
+      parts.push({ size: [2.6, 0.04, 2.2], position: [dx, g + 0.02, dz], color: '#8a6a46' });
+      for (const [sx, sz] of [
+        [-1.5, -1.3],
+        [1.5, -1.3],
+        [-1.5, 1.3],
+        [1.5, 1.3],
+      ] as const) {
+        parts.push(post(dx + sx, g, dz + sz, 0.8, '#6b4a2b', 0.08));
+      }
+      parts.push(
+        { size: [3, 0.03, 0.03], position: [dx, g + 0.7, dz - 1.3], color: '#e8d8a8' },
+        { size: [3, 0.03, 0.03], position: [dx, g + 0.7, dz + 1.3], color: '#e8d8a8' },
+        { size: [0.03, 0.03, 2.6], position: [dx - 1.5, g + 0.7, dz], color: '#e8d8a8' },
+        { size: [0.03, 0.03, 2.6], position: [dx + 1.5, g + 0.7, dz], color: '#e8d8a8' },
+        {
+          size: [0.06, 0.06, 1],
+          position: [dx + 0.5, g + 0.1, dz + 0.3],
+          rotation: [0, 0.6, 0],
+          color: '#7a5534',
+        },
+        {
+          size: [0.5, 0.06, 0.08],
+          position: [dx + 0.75, g + 0.1, dz + 0.7],
+          rotation: [0, 0.6, 0],
+          color: '#8d969b',
+        },
+        {
+          geometry: new CylinderGeometry(0.22, 0.17, 0.35, 8),
+          position: [dx - 0.6, g + 0.18, dz - 0.4],
+          color: '#5d6a72',
+        },
+      );
+      break;
+    }
+    case 'log': {
+      // Log ends on the walls and a stack of firewood.
+      for (const w of b.walls) {
+        const long = w.maxX - w.minX > w.maxZ - w.minZ;
+        for (let y = 0.25; y < WALL_HEIGHT; y += 0.42) {
+          parts.push({
+            size: long
+              ? [w.maxX - w.minX + 0.1, 0.12, w.maxZ - w.minZ + 0.08]
+              : [w.maxX - w.minX + 0.08, 0.12, w.maxZ - w.minZ + 0.1],
+            position: [(w.minX + w.maxX) / 2, g + y, (w.minZ + w.maxZ) / 2],
+            color: '#4a3320',
+          });
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        parts.push({
+          geometry: new CylinderGeometry(0.15, 0.15, 1.2, 6).rotateZ(Math.PI / 2),
+          position: [
+            b.x + (i % 2 ? 0.2 : -0.2),
+            g + 0.15 + Math.floor(i / 2) * 0.28,
+            back - out(0.45),
+          ],
+          color: '#8a6a46',
+        });
+      }
+      break;
+    }
+    case 'cave': {
+      // Boulders around the entrance and two lanterns by the door.
+      for (const [sx, sz, r] of [
+        [-1, -1, 1.1],
+        [1, -1, 0.9],
+        [-1, 1, 0.8],
+        [1, 1, 1.0],
+      ] as const) {
+        parts.push({
+          geometry: new DodecahedronGeometry(r, 0),
+          position: [b.x + (sx * b.w) / 2, g + r * 0.5, b.z + (sz * b.d) / 2],
+          color: pickOf(look.roofColors, b, 20 + r * 10),
+        });
+      }
+      for (const sx of [-1.4, 1.4]) {
+        parts.push(post(b.x + sx, g, front + out(0.5), 1.7, '#3a332f', 0.08), {
+          size: [0.24, 0.3, 0.24],
+          position: [b.x + sx, g + 1.85, front + out(0.5)],
+          color: '#ffd06a',
+        });
+      }
+      break;
+    }
+    case 'fieldLab': {
+      // A warning stripe along the top, a solar panel and gas tanks.
+      parts.push(
+        {
+          size: [b.w + 0.06, 0.22, 0.06],
+          position: [b.x, g + WALL_HEIGHT - 0.2, front],
+          color: '#e5b22a',
+        },
+        {
+          size: [b.w + 0.06, 0.22, 0.06],
+          position: [b.x, g + WALL_HEIGHT - 0.2, back],
+          color: '#e5b22a',
+        },
+        {
+          size: [1.8, 0.06, 1.2],
+          position: [b.x + b.w / 2 + 1.3, g + 1.1, b.z],
+          rotation: [0, 0, 0.5],
+          color: '#24406a',
+        },
+        post(b.x + b.w / 2 + 1.3, g, b.z, 1, '#8d969b', 0.1),
+      );
+      for (const k of [-0.5, 0.5]) {
+        parts.push({
+          geometry: new CylinderGeometry(0.28, 0.28, 1.3, 10),
+          position: [b.x - b.w / 2 - 0.5, g + 0.65, b.z + k * 1.4],
+          color: k > 0 ? '#c9483a' : '#d8dde0',
+        });
+      }
+      break;
+    }
+    case 'hangar': {
+      // Crates stacked outside.
+      for (let i = 0; i < 3; i++) {
+        parts.push({
+          size: [0.9, 0.9, 0.9],
+          position: [
+            b.x + b.w / 2 + 1 + (i === 2 ? 0.45 : i * 0.95),
+            g + 0.45 + (i === 2 ? 0.9 : 0),
+            back - out(0.3),
+          ],
+          rotation: [0, seed(b.id, i) * 0.4, 0],
+          color: '#8a6a3a',
+        });
+      }
+      break;
+    }
+  }
+  return parts;
+}
+
+function gableRoofParts(b: Building, pitch: number, broken: boolean): Part[] {
+  const look = lookOf(b);
+  const color = pickOf(look.roofColors, b, 3);
   const halfD = b.d / 2 + EAVE;
-  const slope = Math.hypot(halfD, ROOF_PITCH);
-  const tilt = Math.atan2(ROOF_PITCH, halfD);
+  const slope = Math.hypot(halfD, pitch);
+  const tilt = Math.atan2(pitch, halfD);
   const len = b.w + EAVE * 2;
   const panels = 4;
   // One panel may be missing: an old broken roof.
-  const hole = seed(b.id, 5) < 0.8 ? Math.floor(seed(b.id, 7) * panels * 2) : -1;
+  const hole = broken && seed(b.id, 5) < 0.8 ? Math.floor(seed(b.id, 7) * panels * 2) : -1;
   const top = b.floor + WALL_HEIGHT;
   const parts: Part[] = [];
   for (const side of [-1, 1]) {
     for (let i = 0; i < panels; i++) {
       if ((side === -1 ? i : panels + i) === hole) continue;
       parts.push({
-        size: [len / panels - 0.04, 0.12, slope],
+        size: [len / panels - 0.04, look.roof === 'thatch' ? 0.3 : 0.12, slope],
         position: [
           b.x - len / 2 + (len / panels) * (i + 0.5),
-          top + ROOF_PITCH / 2 - 0.02,
+          top + pitch / 2 - 0.02,
           b.z + (side * halfD) / 2,
         ],
         rotation: [side * tilt, 0, 0],
@@ -114,7 +444,7 @@ function gableRoofParts(b: Building): Part[] {
   const s = new Shape();
   s.moveTo(-b.d / 2, 0);
   s.lineTo(b.d / 2, 0);
-  s.lineTo(0, ROOF_PITCH - 0.08);
+  s.lineTo(0, pitch - 0.08);
   s.closePath();
   const gable = new ShapeGeometry(s);
   for (const end of [-1, 1]) {
@@ -122,14 +452,26 @@ function gableRoofParts(b: Building): Part[] {
       geometry: gable,
       position: [b.x + (end * b.w) / 2 - end * 0.15, top, b.z],
       rotation: [0, Math.PI / 2, 0],
-      color: '#a08a6c',
+      color: pickOf(look.walls, b, 41),
     });
   }
-  parts.push({
-    size: [0.5, 1.4, 0.5],
-    position: [b.x + b.w * 0.25, top + ROOF_PITCH * 0.75, b.z - halfD * 0.35],
-    color: '#7d6e66',
-  });
+  if (look.roof === 'snow') {
+    // Dark eaves under the snow.
+    for (const side of [-1, 1]) {
+      parts.push({
+        size: [len, 0.14, 0.2],
+        position: [b.x, top + 0.02, b.z + side * (halfD - 0.1)],
+        color: '#3f2a18',
+      });
+    }
+  }
+  if (look.roof !== 'thatch') {
+    parts.push({
+      size: [0.5, 1.4, 0.5],
+      position: [b.x + b.w * 0.25, top + pitch * 0.75, b.z - halfD * 0.35],
+      color: look.roof === 'snow' ? '#6f6c66' : '#7d6e66',
+    });
+  }
   return parts;
 }
 
@@ -154,7 +496,121 @@ function flatRoofParts(b: Building): Part[] {
       color: '#6d7377',
     });
   }
+  if (b.kind === 'house') {
+    // The field lab has a satellite dish.
+    parts.push({
+      geometry: new SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI / 3).rotateX(-0.8),
+      position: [b.x - b.w / 3, top + 2.4, b.z],
+      color: '#e2e6e8',
+    });
+  }
   return parts;
+}
+
+/** Adobe: a thick flat roof with a low wall around it and wooden beams sticking out. */
+function adobeRoofParts(b: Building): Part[] {
+  const look = lookOf(b);
+  const top = b.floor + WALL_HEIGHT;
+  const wall = pickOf(look.walls, b, 40);
+  const parts: Part[] = [
+    { size: [b.w + 0.2, 0.3, b.d + 0.2], position: [b.x, top + 0.15, b.z], color: wall },
+  ];
+  for (const side of [-1, 1]) {
+    parts.push(
+      {
+        size: [b.w + 0.2, 0.4, 0.2],
+        position: [b.x, top + 0.5, b.z + side * (b.d / 2)],
+        color: wall,
+      },
+      {
+        size: [0.2, 0.4, b.d + 0.2],
+        position: [b.x + side * (b.w / 2), top + 0.5, b.z],
+        color: wall,
+      },
+    );
+  }
+  for (let i = 0; i < 5; i++) {
+    parts.push({
+      geometry: new CylinderGeometry(0.09, 0.09, b.d + 1, 6).rotateX(Math.PI / 2),
+      position: [b.x - b.w / 2 + 0.6 + i * ((b.w - 1.2) / 4), top - 0.1, b.z],
+      color: '#6b4a2b',
+    });
+  }
+  return parts;
+}
+
+/** Cave: a heap of rocks over the room. */
+function rockRoofParts(b: Building): Part[] {
+  const look = lookOf(b);
+  const top = b.floor + WALL_HEIGHT;
+  const parts: Part[] = [];
+  for (let i = 0; i < 7; i++) {
+    const r = 1.4 + seed(b.id, 60 + i) * 1.1;
+    const a = (i / 7) * Math.PI * 2;
+    const k = i === 0 ? 0 : 0.6;
+    parts.push({
+      geometry: new DodecahedronGeometry(r, 0).scale(1, 0.6, 1),
+      position: [
+        b.x + Math.cos(a) * (b.w / 2) * k,
+        top + r * 0.3,
+        b.z + Math.sin(a) * (b.d / 2) * k,
+      ],
+      color: pickOf(look.roofColors, b, 70 + i),
+    });
+  }
+  return parts;
+}
+
+/** Hangar: a round tin roof. */
+function archRoofParts(b: Building): Part[] {
+  const look = lookOf(b);
+  const top = b.floor + WALL_HEIGHT;
+  const r = b.d / 2 + 0.3;
+  const parts: Part[] = [
+    {
+      geometry: new CylinderGeometry(r, r, b.w + 0.6, 14, 1, true, -Math.PI / 2, Math.PI).rotateZ(
+        Math.PI / 2,
+      ),
+      position: [b.x, top - 0.2, b.z],
+      color: pickOf(look.roofColors, b, 3),
+    },
+  ];
+  // Ribs over the tin.
+  for (let i = 0; i < 4; i++) {
+    parts.push({
+      geometry: new TorusGeometry(r + 0.03, 0.05, 4, 12, Math.PI).rotateY(Math.PI / 2),
+      position: [b.x - b.w / 2 + i * (b.w / 3), top - 0.2, b.z],
+      color: '#5a6250',
+    });
+  }
+  // Half-round ends.
+  for (const end of [-1, 1]) {
+    parts.push({
+      geometry: new CircleGeometry(r, 14, 0, Math.PI).rotateY(Math.PI / 2),
+      position: [b.x + end * (b.w / 2 + 0.29), top - 0.2, b.z],
+      color: pickOf(look.walls, b, 41),
+    });
+  }
+  return parts;
+}
+
+function roofParts(b: Building): Part[] {
+  switch (lookOf(b).roof) {
+    case 'flat':
+      return flatRoofParts(b);
+    case 'thatch':
+      return gableRoofParts(b, 2.4, false);
+    case 'snow':
+      return gableRoofParts(b, 2.1, false);
+    case 'adobe':
+      return adobeRoofParts(b);
+    case 'rock':
+      return rockRoofParts(b);
+    case 'arch':
+      return archRoofParts(b);
+    case 'gable':
+      return gableRoofParts(b, ROOF_PITCH, true);
+  }
 }
 
 function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: number, dt: number) {
@@ -165,10 +621,7 @@ function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: num
 
 /** The roof fades away while the hero is inside, so the camera can look in from above. */
 function Roof({ b }: { b: Building }) {
-  const geometry = useMemo(
-    () => mergeParts(b.kind === 'house' ? gableRoofParts(b) : flatRoofParts(b)),
-    [b],
-  );
+  const geometry = useMemo(() => mergeParts(roofParts(b)), [b]);
   const material = useMemo(() => {
     const m = new MeshStandardMaterial({
       vertexColors: true,

@@ -30,9 +30,11 @@ export const BIOME_INFO: Record<Biome, { emoji: string }> = {
   volcano: { emoji: '🌋' },
 };
 
+/** How much bigger biomes are than at first (2 = twice as wide). */
+export const BIOME_SCALE = 2;
 /** New biomes start this far from home and are everywhere past `EXOTIC_FULL`. */
-export const EXOTIC_FROM = 170;
-export const EXOTIC_FULL = 320;
+export const EXOTIC_FROM = 170 * BIOME_SCALE;
+export const EXOTIC_FULL = 320 * BIOME_SCALE;
 
 export interface TerrainNoise {
   /** Natural ground height before roads and buildings flatten it. */
@@ -94,8 +96,8 @@ export function createTerrainNoise(seed: number): TerrainNoise {
 
   const biome = (x: number, z: number, h: number): Biome => {
     if (h < WATER_LEVEL + 0.7) return 'lake';
-    const t = temperature(x * 0.0019, z * 0.0019);
-    const m = moisture(x * 0.0023, z * 0.0023);
+    const t = temperature((x * 0.0019) / BIOME_SCALE, (z * 0.0019) / BIOME_SCALE);
+    const m = moisture((x * 0.0023) / BIOME_SCALE, (z * 0.0023) / BIOME_SCALE);
     // Near home the land is familiar; the new biomes grow in further away.
     const far = Math.hypot(x, z);
     const exotic = Math.min(1, Math.max(0, (far - EXOTIC_FROM) / (EXOTIC_FULL - EXOTIC_FROM)));

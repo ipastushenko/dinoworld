@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { memo, useMemo, useRef } from 'react';
 import {
+  BoxGeometry,
   CircleGeometry,
   Color,
   ConeGeometry,
@@ -71,6 +72,32 @@ const SKELETON = merged([
   new ConeGeometry(0.1, 1.5, 5).rotateZ(Math.PI / 2).translate(-3.2, 0.7, 0),
 ]);
 
+/** An old jeep lying on its side, wheels in the air. */
+const JEEP = merged([
+  new BoxGeometry(3.4, 1.5, 0.9).translate(0, 0.75, 0.45),
+  new BoxGeometry(1.4, 1.2, 0.7).translate(-0.4, 0.6, 1.25),
+]);
+const JEEP_WHEELS = merged(
+  [-1.1, 1.1].flatMap((x) => [
+    new CylinderGeometry(0.45, 0.45, 0.32, 10).rotateX(Math.PI / 2).translate(x, 0.25, -0.1),
+    new CylinderGeometry(0.45, 0.45, 0.32, 10).rotateX(Math.PI / 2).translate(x, 1.25, -0.1),
+  ]),
+);
+/** A broken old helicopter: body, tail, a bent rotor and skids. */
+const WRECK = merged([
+  new SphereGeometry(1.2, 10, 7).scale(1.4, 0.9, 0.9).translate(0, 1.0, 0),
+  new CylinderGeometry(0.18, 0.32, 3.4, 6).rotateZ(Math.PI / 2 - 0.08).translate(-2.9, 1.3, 0),
+  new BoxGeometry(0.1, 0.9, 0.5).translate(-4.5, 1.6, 0),
+  new BoxGeometry(4.2, 0.06, 0.22).rotateY(0.5).rotateZ(-0.12).translate(0.1, 2.15, 0),
+  new BoxGeometry(2.8, 0.06, 0.22).rotateY(-1.2).rotateZ(0.2).translate(0.1, 1.95, 0),
+  new BoxGeometry(2.8, 0.08, 0.1).translate(0, 0.08, 0.7),
+  new BoxGeometry(2.8, 0.08, 0.1).rotateX(0.3).translate(0, 0.12, -0.75),
+]);
+const WRECK_GLASS = new SphereGeometry(0.75, 8, 6, 0, Math.PI)
+  .scale(0.9, 0.8, 1)
+  .rotateY(-Math.PI / 2)
+  .translate(1.05, 1.25, 0);
+
 const M = {
   reed: mat('#7a8a3a'),
   puddle: mat('#3d5a3a', { roughness: 0.2, transparent: true, opacity: 0.85 }),
@@ -81,6 +108,10 @@ const M = {
   lavaGlow: mat('#ff6a1a', { emissive: new Color('#ff4a00'), emissiveIntensity: 1.6 }),
   vent: mat('#3a332f'),
   bone: mat('#ece4d0'),
+  jeep: mat('#5f6b3a'),
+  tyre: mat('#222222'),
+  wreck: mat('#7d8670'),
+  glass: mat('#5a7a8a', { roughness: 0.2 }),
   smoke: mat('#8a8580', { transparent: true, opacity: 0.45, depthWrite: false }),
 };
 
@@ -97,6 +128,10 @@ const SHAPES: { kind: DecorKind; geometry: BufferGeometry; material: MeshStandar
   { kind: 'vent', geometry: VENT, material: M.vent },
   { kind: 'vent', geometry: LAVA_GLOW, material: M.lavaGlow },
   { kind: 'skeleton', geometry: SKELETON, material: M.bone },
+  { kind: 'jeep', geometry: JEEP, material: M.jeep },
+  { kind: 'jeep', geometry: JEEP_WHEELS, material: M.tyre },
+  { kind: 'wreck', geometry: WRECK, material: M.wreck },
+  { kind: 'wreck', geometry: WRECK_GLASS, material: M.glass },
 ];
 
 const PUFF = new SphereGeometry(0.6, 7, 5);
@@ -150,7 +185,7 @@ export const ChunkDecor = memo(function ChunkDecor({
             items={g.items}
             geometry={g.geometry}
             material={g.material}
-            castShadow={g.kind === 'skeleton' || g.kind === 'reed'}
+            castShadow={g.kind !== 'puddle' && g.kind !== 'dune' && g.kind !== 'drift'}
           />
         ) : null,
       )}

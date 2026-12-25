@@ -96,10 +96,17 @@ export function CityView({ state, dispatch }: CityViewProps) {
           onBuy={(item) => {
             dispatch({ type: 'buy', item });
           }}
+          onWear={(part, id) => {
+            dispatch({ type: 'wear', part, id });
+          }}
         />
       )}
       {state.cityTab === 'pedia' && (
-        <Dinopedia pedia={state.dinopedia} hybrids={state.lab.hybrids} />
+        <Dinopedia
+          pedia={state.dinopedia}
+          hybrids={state.lab.hybrids}
+          claimed={state.collections}
+        />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
       {state.cityTab === 'quests' && (

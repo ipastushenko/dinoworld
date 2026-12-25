@@ -18,9 +18,39 @@ const DOOR = 1.8;
 
 export type BuildingKind = 'house' | 'center';
 
+/**
+ * How an old expedition building looks. It depends on the biome (and, rarely, it is a hangar
+ * anywhere); the size, doors, crates and debris stay the same for every look.
+ */
+export type BuildingStyle =
+  'forester' | 'ranger' | 'stilt' | 'adobe' | 'log' | 'cave' | 'fieldLab' | 'hangar';
+
+export const STYLE_OF_BIOME: Record<Biome, BuildingStyle> = {
+  forest: 'forester',
+  pine: 'forester',
+  meadow: 'ranger',
+  rocky: 'cave',
+  lake: 'ranger',
+  desert: 'adobe',
+  swamp: 'stilt',
+  jungle: 'stilt',
+  snow: 'log',
+  volcano: 'fieldLab',
+};
+/** One building in this many is an old hangar, wherever it stands. */
+export const HANGAR_CHANCE = 0.08;
+
+/** The look of a building: from its biome, without any random numbers of the chunk. */
+export function buildingStyle(biome: Biome, id: string): BuildingStyle {
+  let h = 7;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 1000003;
+  return (h % 1000) / 1000 < HANGAR_CHANCE ? 'hangar' : STYLE_OF_BIOME[biome];
+}
+
 export interface Building {
   id: string;
   kind: BuildingKind;
+  style: BuildingStyle;
   x: number;
   z: number;
   w: number;
@@ -113,7 +143,8 @@ export interface ChunkData {
  * Biome marks: reeds and puddles in swamps, snowdrifts, dunes and old skeletons in deserts,
  * lava rocks and smoking vents on volcanoes.
  */
-export type DecorKind = 'reed' | 'puddle' | 'drift' | 'dune' | 'skeleton' | 'lavaRock' | 'vent';
+export type DecorKind =
+  'reed' | 'puddle' | 'drift' | 'dune' | 'skeleton' | 'lavaRock' | 'vent' | 'jeep' | 'wreck';
 
 export interface Decor extends Vec2 {
   kind: DecorKind;
@@ -133,6 +164,10 @@ const DECOR_RULES: { kind: DecorKind; biome: Biome; tries: number; chance: numbe
 ];
 /** One desert chunk in this many has an old dinosaur skeleton, with a crate inside. */
 const SKELETON_CHANCE = 0.18;
+/** Rare leftovers of old expeditions in any land biome: an overturned jeep, a broken helicopter. */
+const WRECK_CHANCE = 0.035;
+/** Wrecks are solid: the hero walks around them. */
+export const WRECK_RADIUS = 1.6;
 export const SKELETON_DARTS = 5;
 
 export const chunkKey = (cx: number, cz: number) => `${cx},${cz}`;
@@ -221,9 +256,11 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
       if (buildings.some((b) => dist(b, p) < radius + Math.hypot(b.w, b.d) / 2 + 18)) continue;
       if (ctx.noise.base(p.x, p.z) < WATER_LEVEL + 1.5) continue;
       const doorSide: -1 | 1 = rng.next() < 0.5 ? -1 : 1;
+      const id = `${chunkKey(cx, cz)}/h${buildings.length}`;
       const base = {
-        id: `${chunkKey(cx, cz)}/h${buildings.length}`,
+        id,
         kind,
+        style: buildingStyle(ctx.noise.biome(p.x, p.z, ctx.noise.base(p.x, p.z)), id),
         x: p.x,
         z: p.z,
         w,
@@ -518,7 +555,13 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     flowers,
     decor,
     dinoSpots,
-    solidCircles: [...trees, ...rocks],
+    solidCircles: [
+      ...trees,
+      ...rocks,
+      ...decor
+        .filter((d) => d.kind === 'jeep' || d.kind === 'wreck')
+        .map((d) => ({ x: d.x, z: d.z, r: WRECK_RADIUS })),
+    ],
     solidRects: buildings.flatMap((b) => b.walls),
   };
 }
@@ -553,6 +596,15 @@ function placeDecor(
       if (!free(p, s)) continue;
       out.push({ ...p, kind: rule.kind, s, rot });
     }
+  }
+  for (const kind of ['jeep', 'wreck'] as const) {
+    const roll = rng.next();
+    const p = { x: x0 + 10 + rng.next() * 44, z: z0 + 10 + rng.next() * 44 };
+    const rot = rng.next() * Math.PI * 2;
+    if (roll >= WRECK_CHANCE || Math.hypot(p.x, p.z) < 120) continue;
+    const h = ctx.height(p.x, p.z);
+    if (h < WATER_LEVEL + 0.6 || ctx.noise.biome(p.x, p.z, h) === 'lake') continue;
+    if (free(p, 3)) out.push({ ...p, kind, s: 1, rot });
   }
   if (rng.next() < SKELETON_CHANCE) {
     const p = { x: x0 + 12 + rng.next() * 40, z: z0 + 12 + rng.next() * 40 };

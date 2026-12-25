@@ -2,6 +2,7 @@ import { DARK_STARS, happiness, refreshFarm } from '@/game/farm/farm';
 import { hasRole } from '@/game/farm/jobs';
 import { isAdult, recordDino } from '@/game/nest';
 import { newPuzzle, puzzleMove, type ActivePuzzle } from '@/game/puzzles';
+import { newDoorPuzzle } from '@/game/puzzles/lock';
 import { createRng, pick, type Rng } from '@/game/rng';
 import { ALL_SPECIES, LEGEND, MEALS_TO_GROW, RARE_SPECIES, SPECIES } from '@/game/species';
 import type { Dino, DinoColor, GameState, Species } from '@/game/types';
@@ -35,10 +36,11 @@ export interface Raid {
 }
 
 /**
- * The three parts of the Dark Town: the gate (a wires puzzle), the yard with its sleeping
- * guards (put to sleep from the smallest to the biggest) and the chief's tower (a big lock).
+ * The parts of the Dark Town: the gate (a wires puzzle), the yard with its sleeping guards
+ * (put to sleep from the smallest to the biggest), the chief's door (a code lock with notes
+ * that tell the code) and the chief's tower (a big lock).
  */
-export type DarkStage = 'gate' | 'yard' | 'tower';
+export type DarkStage = 'gate' | 'yard' | 'door' | 'tower';
 
 export interface Poachers {
   camps: CampState[];
@@ -54,7 +56,10 @@ export interface Poachers {
 
 /** A puzzle out in the world: the lock of a cage or the power of a golden crate. */
 export type FieldGoal =
-  { kind: 'camp'; camp: number } | { kind: 'crate'; id: string } | { kind: 'gate' };
+  | { kind: 'camp'; camp: number }
+  | { kind: 'crate'; id: string }
+  | { kind: 'gate' }
+  | { kind: 'door' };
 
 export interface FieldPuzzle {
   goal: FieldGoal;
@@ -125,14 +130,23 @@ export function visitCamp(
         message: msg('msg.dark.gate'),
       };
     if (guardsAwake > 0) return { ...state, message: msg('msg.dark.yard', { n: guardsAwake }) };
+    // The yard sleeps: first the chief's door, with the guards' notes about its code.
+    if (state.poachers.dark === 'yard' || state.poachers.dark === 'door')
+      return {
+        ...state,
+        poachers: { ...state.poachers, dark: 'door' },
+        field: {
+          goal: { kind: 'door' },
+          puzzle: { difficulty: 'easy', board: newDoorPuzzle(rng), moves: 0, solved: false },
+        },
+        message: msg('msg.dark.door'),
+      };
   } else if (info.freed) {
     return { ...state, message: msg('msg.camp.empty') };
   }
   if (guardsAwake > 0) return { ...state, message: msg('msg.camp.guards', { n: guardsAwake }) };
   return {
     ...state,
-    // The whole yard sleeps: on to the chief's tower.
-    poachers: camp === DARK_CAMP ? { ...state.poachers, dark: 'tower' } : state.poachers,
     field: {
       goal: { kind: 'camp', camp },
       puzzle: newPuzzle('lock', camp === DARK_CAMP ? 'hard' : 'easy', rng),
@@ -215,6 +229,12 @@ export function fieldMove(state: GameState, index: number): GameState {
   if (!puzzle.solved) return next;
   const { goal } = field;
   if (goal.kind === 'camp') return freeCamp(next, goal.camp);
+  if (goal.kind === 'door')
+    return {
+      ...next,
+      poachers: { ...next.poachers, dark: 'tower' },
+      message: msg('msg.dark.doorOpen'),
+    };
   if (goal.kind === 'gate')
     return {
       ...next,

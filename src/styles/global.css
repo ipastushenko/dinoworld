@@ -807,6 +807,47 @@ button:disabled {
   padding: 0.8rem 0.5rem;
 }
 
+.collections ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.collections li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: #fff8e6;
+  min-width: 15rem;
+  flex: 1 1 15rem;
+}
+
+.collections li .big {
+  grid-row: span 3;
+  font-size: 1.8rem;
+}
+
+.collections li.done {
+  background: #e3f4d8;
+}
+
+.collections .progress,
+.collections .reward {
+  font-size: 0.85rem;
+}
+
+.pedia-pic {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
 .pedia .card.unknown {
   opacity: 0.85;
 }
@@ -1465,10 +1506,47 @@ main.pad-mode .build-bar button:focus {
   white-space: nowrap;
 }
 
+.wardrobe {
+  margin-top: 1.2rem;
+}
+
+.wardrobe h3 {
+  margin: 0 0 0.2rem;
+}
+
+.wardrobe p {
+  margin: 0 0 0.6rem;
+}
+
+.shop .card .worn {
+  font-weight: bold;
+  color: #2f7a3b;
+}
+
 .shop .card .short {
   font-size: 0.8rem;
   color: #a0522d;
   text-align: center;
+}
+
+.lock-clues {
+  text-align: left;
+  max-width: 30rem;
+  margin-inline: auto;
+  background: #fff3c4;
+  border: 2px dashed #c9a85a;
+  border-radius: 10px;
+  padding: 0.5rem 0.8rem;
+  margin-bottom: 0.6rem;
+}
+
+.lock-clues li {
+  margin: 0.15rem 0;
+}
+
+.lock-clues ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.2rem;
 }
 
 /* The lab: DNA ladder, studied list, crossing form. */

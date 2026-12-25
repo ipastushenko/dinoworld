@@ -1,4 +1,5 @@
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
+import { claimCollections } from '@/game/collections';
 import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
@@ -23,6 +24,7 @@ import {
   recordHatched,
   tickEggs,
 } from '@/game/nest';
+import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
 import {
   createPoachers,
   fieldMove,
@@ -65,6 +67,7 @@ export type GameAction =
   | { type: 'feed'; dinoId: number }
   | { type: 'feast'; dinoId: number }
   | { type: 'buy'; item: ShopItemId }
+  | { type: 'wear'; part: OutfitPart; id: string }
   | { type: 'startPuzzle'; kind: PuzzleKind; difficulty: Difficulty }
   | { type: 'puzzleMove'; index: number }
   | { type: 'labStudy'; species: Species }
@@ -133,6 +136,8 @@ export function newGame(seed: number): GameState {
     poachers: createPoachers(seed),
     field: null,
     farmMenu: null,
+    outfit: createOutfit(),
+    collections: [],
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -280,7 +285,9 @@ function openFarmMenu(state: GameState, menu: FarmMenu | null): GameState {
 const sameMsg = (a: Msg | null, b: Msg | null) => JSON.stringify(a) === JSON.stringify(b);
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
-  const next = reduce(state, action);
+  const reduced = reduce(state, action);
+  // A fuller Dinopedia may complete a collection.
+  const next = reduced.dinopedia === state.dinopedia ? reduced : claimCollections(reduced);
   const caught = action.type === 'caught' && next !== state ? action.species : null;
   return countTally(state, next, caught);
 }
@@ -398,6 +405,9 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'buy':
       if (!inCity) return state;
       return withRng(state, (rng) => buy(state, action.item, HOME_PRICE_FACTOR, rng));
+    case 'wear':
+      if (!inCity) return state;
+      return wear(state, action.part, action.id);
     case 'startPuzzle':
       if (!inCity) return state;
       return withRng(state, (rng) => ({
