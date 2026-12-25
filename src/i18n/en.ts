@@ -490,6 +490,7 @@ export const EN_TEXT = {
   'ui.work.volcanoOff': 'volcano sleeping',
   'ui.work.cardDown': 'face-down card',
   'ui.farm.nextStar': 'For star number {stars}:',
+  'ui.farm.more': 'ℹ️ More about the night and the guards',
   'ui.farm.allStars':
     '🏆 The farm has all six stars — it is a «Dream Reserve»! You are a true keeper of the valley.',
   'ui.farm.visitors':

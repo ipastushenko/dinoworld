@@ -481,6 +481,7 @@ export const sr: Dict = {
     'ui.work.volcanoOff': 'vulkan spava',
     'ui.work.cardDown': 'zatvorena kartica',
     'ui.farm.nextStar': 'Do {stars}. zvezdice:',
+    'ui.farm.more': 'ℹ️ Više o noći i čuvarima',
     'ui.farm.allStars':
       '🏆 Farma ima svih šest zvezdica — to je «Rezervat snova»! Ti si pravi čuvar doline.',
     'ui.farm.visitors': '🎟️ Posetilaca: {n} · u blagajni 🪙{coins} — uzmi kod blagajne ({@E})',

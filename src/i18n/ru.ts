@@ -481,6 +481,7 @@ export const ru: Dict = {
     'ui.work.volcanoOff': 'вулкан спит',
     'ui.work.cardDown': 'закрытая карточка',
     'ui.farm.nextStar': 'До {stars}-й звезды:',
+    'ui.farm.more': 'ℹ️ Подробнее про ночь и охрану',
     'ui.farm.allStars':
       '🏆 У фермы все шесть звёзд — это «Заповедник мечты»! Ты настоящий хранитель долины.',
     'ui.farm.visitors': '🎟️ Посетителей: {n} · в кассе 🪙{coins} — забери у кассы ({@E})',

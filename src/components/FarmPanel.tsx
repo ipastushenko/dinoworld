@@ -16,6 +16,7 @@ import {
   moodEmoji,
   moveTargets,
   nextStarGoals,
+  type GoalLine,
   penAlerts,
   penNumber,
   STAR_GOALS,
@@ -217,6 +218,21 @@ function HelpList({
   );
 }
 
+/** Big and short on top: what is still missing for the next star, as pictures with numbers. */
+function GoalsLeft({ goals }: { goals: GoalLine[] }) {
+  const { t } = useText();
+  const left = goals.filter((g) => !g.done && g.have !== undefined && g.need !== undefined);
+  return (
+    <>
+      {left.map((g) => (
+        <span key={g.text.key} className="goal-chip" title={t(g.text)}>
+          {g.icon} {(g.need ?? 0) - (g.have ?? 0)}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function FarmPanel({
   state,
   dispatch,
@@ -246,15 +262,31 @@ export function FarmPanel({
       </p>
       {goals.length > 0 ? (
         <div className="goals">
-          <h3>
-            {t(stars + 1 === MAX_STARS ? 'ui.farm.dreamStar' : 'ui.farm.nextStar', {
-              stars: stars + 1,
-            })}
+          <h3 className="goals-left">
+            <span>
+              {t(stars + 1 === MAX_STARS ? 'ui.farm.dreamStar' : 'ui.farm.nextStar', {
+                stars: stars + 1,
+              })}
+            </span>
+            <GoalsLeft goals={goals} />
           </h3>
-          <ul>
+          <ul className="goal-bars">
             {goals.map((g) => (
               <li key={g.text.key} className={g.done ? 'done' : ''}>
-                {g.done ? '✅' : '⬜'} {t(g.text)}
+                <span className="goal-icon">{g.done ? '✅' : (g.icon ?? '⬜')}</span>
+                <span className="goal-body">
+                  <span>{t(g.text)}</span>
+                  {g.have !== undefined && g.need !== undefined && g.need > 0 && (
+                    <span
+                      className="goal-bar"
+                      role="progressbar"
+                      aria-valuenow={Math.min(g.have, g.need)}
+                      aria-valuemax={g.need}
+                    >
+                      <span style={{ width: `${Math.min(100, (g.have / g.need) * 100)}%` }} />
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
@@ -286,9 +318,14 @@ export function FarmPanel({
             : t('ui.farm.kassaLocked', { stars: ITEM.kassa.stars })}
       </p>
       {stars >= 1 && !state.poachers.won && (
-        <p className="visitors night">
-          {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
-        </p>
+        <details className="farm-more">
+          <summary>
+            {t('ui.farm.more')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
+          </summary>
+          <p className="visitors night">
+            {t('ui.farm.night')} {farmGuard(state) ? t('ui.farm.guarded') : ''}
+          </p>
+        </details>
       )}
       <HelpList state={state} pens={pens} onBuild={onBuild} />
       {pens.length === 0 && (
