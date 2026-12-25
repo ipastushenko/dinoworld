@@ -33,13 +33,23 @@ export const FM = {
   /** The lab's flasks and its glass dome. */
   potion: std('#7dff8a', { emissive: new Color('#3aff7a'), emissiveIntensity: 0.8 }),
   glass: std('#bfe8ff', { roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55 }),
+  /** The blinking light on the lab's antenna. */
+  alarm: std('#ff5a4a', { emissive: new Color('#ff2a1a'), emissiveIntensity: 1.2 }),
+  flagBlue: std('#3e7cb1', { side: DoubleSide }),
+  flagYellow: std('#f2c234', { side: DoubleSide }),
+  jeans: std('#3d4a63'),
+  skin: std('#f1c9a0'),
 };
+
+/** Shirts of the visitors standing in line at the ticket booth. */
+export const SHIRT_MATS = ['#e0533a', '#3a7be0', '#7bc043'].map((c) => std(c));
 
 export const PETALS = ['#ff6fa8', '#ffd23f', '#b48cff', '#ff8a3d', '#ffffff'].map((c) => std(c));
 
 /** Lamps and windows glow in the dark. */
 export function setFarmNight(daylight: number) {
   FM.glow.emissiveIntensity = 0.4 + (1 - daylight) * 2.6;
+  FM.potion.emissiveIntensity = 0.8 + (1 - daylight) * 1.8;
 }
 
 /** See-through green or red copies used to show where a building would go. */

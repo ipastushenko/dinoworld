@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openGame, shot, teleport, waitForChunks } from './helpers';
+import { openGame, shot, skipTime, teleport, waitForChunks } from './helpers';
 
 const dispatch = (page: Page, action: unknown) =>
   page.evaluate((a) => {
@@ -124,5 +124,20 @@ test('lab: DNA, crossing and my discoveries', async ({ page }) => {
   await waitForChunks(page);
   await page.waitForTimeout(3000);
   await shot(page, 'lab-07-farm-3d');
+  // The lab up close: a glass dome with a glowing egg, tanks and an antenna; a ticket booth
+  // beside it with visitors in line. Then the same at night, when the flasks glow brighter.
+  const cellSize = 2;
+  const minX = plot.x - 24;
+  const minZ = plot.z - 24;
+  const kassa = { id: 3, kind: 'kassa', i: 12, j: 8, rot: 0, stock: 12, timer: 0 };
+  const farm = ((await state(page)) as unknown as { farm: { buildings: unknown[] } }).farm;
+  await give(page, { farm: { ...farm, buildings: [...farm.buildings, kassa] } });
+  const look = { x: minX + 12 * cellSize, z: minZ + 15.5 * cellSize };
+  const middle = { x: minX + 11.5 * cellSize, z: minZ + 9.5 * cellSize };
+  await teleport(page, look.x, look.z, Math.atan2(middle.x - look.x, middle.z - look.z), 2500);
+  await shot(page, 'lab-08-lab-and-kassa-day');
+  await skipTime(page, 330);
+  await page.waitForTimeout(2500);
+  await shot(page, 'lab-09-lab-and-kassa-night');
   expect(errors).toEqual([]);
 });
