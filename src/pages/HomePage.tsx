@@ -266,6 +266,15 @@ export function HomePage() {
     [dispatch],
   );
   const pad = useGamepad(padMode, onPad);
+  // `?bot`: the playthrough robot plays this very game (only while developing).
+  const seed = state.worldSeed;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('bot')) return;
+    const speed = Number(params.get('speed') ?? '4') || 4;
+    void import('@/dev/liveBot').then((m) => m.startLiveBot(seed, speed));
+  }, [seed]);
   const { learned, showAll } = useLearned(inForest && !overlay);
 
   // The farm for the 3D loop: walls, things to use, and what B would build.

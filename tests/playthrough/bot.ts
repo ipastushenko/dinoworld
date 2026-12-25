@@ -112,6 +112,13 @@ export interface Report {
   spent: { outfit: string[]; grand: FarmKind[]; collections: string[]; coinsEnd: number };
 }
 
+/** The real game in a browser page, for the live robot (`?bot`). */
+export interface LiveGame {
+  state: () => GameState;
+  sim: () => SimState;
+  dispatch: (action: GameAction) => void;
+}
+
 /** Coins kept aside before buying things just for fun. */
 const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
@@ -166,10 +173,17 @@ export class Bot {
   /** Saves at the big moments (stars, camps). */
   readonly saves: { label: string; text: string }[] = [];
 
-  constructor(seed: number) {
+  /** Set when the robot plays the real game in a page instead of its own copy. */
+  private readonly live: LiveGame | null;
+  /** The length of the current step: DT in the robot's own game, a frame in a page. */
+  private dt = DT;
+  private liveInput: SimInput = { ...NO_INPUT };
+
+  constructor(seed: number, live: LiveGame | null = null) {
+    this.live = live;
     this.world = createWorld(seed);
-    this.state = newGame(seed);
-    this.sim = createSim(this.world);
+    this.state = live ? live.state() : newGame(seed);
+    this.sim = live ? live.sim() : createSim(this.world);
     this.rng = createRng(seed * 31 + 7);
     this.report = {
       seed,
@@ -224,7 +238,12 @@ export class Bot {
 
   private dispatch(action: GameAction) {
     const before = this.state;
-    this.state = gameReducer(this.state, action);
+    if (this.live) {
+      this.live.dispatch(action);
+      this.state = this.live.state();
+    } else {
+      this.state = gameReducer(this.state, action);
+    }
     this.watch(before, action);
   }
 
@@ -414,21 +433,7 @@ export class Bot {
         }
         nextShot += 300;
       }
-      const s = this.state;
-      if (s.poachers.finale) {
-        this.report.finished = true;
-        this.dispatch({ type: 'closeFinale' });
-        break;
-      }
-      if (s.field) {
-        this.solveField();
-        continue;
-      }
-      if (s.screen === 'city') {
-        this.town();
-        continue;
-      }
-      this.step();
+      this.turn();
     }
     this.report.played = Math.round(this.played);
     this.report.forest = Math.round(this.forest);
@@ -441,6 +446,52 @@ export class Bot {
       coinsEnd: s.coins,
     };
     return this.report;
+  }
+
+  /** One turn of play: the finale, a puzzle out in the world, the camp, or a step outside. */
+  private turn() {
+    const s = this.state;
+    if (s.poachers.finale) {
+      this.report.finished = true;
+      this.dispatch({ type: 'closeFinale' });
+    } else if (s.field) {
+      this.solveField();
+    } else if (s.screen === 'city') {
+      this.town();
+    } else {
+      this.step();
+    }
+  }
+
+  /**
+   * One frame of the real game in a page (`?bot`): read the game, do one turn, and give back
+   * the keys to hold for this frame.
+   */
+  liveTick(dt: number): Partial<SimInput> {
+    const live = this.live;
+    if (!live || this.report.finished) return NO_INPUT;
+    const before = this.state;
+    this.state = live.state();
+    this.sim = live.sim();
+    // Things the page did by itself (a dinosaur caught, a camp freed) count for the report.
+    this.watch(before, { type: 'note', message: { key: 'msg.welcome' } });
+    // E next to the farm board opens it; a child reads it and closes it again.
+    if (this.state.farmMenu) {
+      this.boardReads++;
+      this.dispatch({ type: 'farmMenu', menu: null });
+    }
+    this.dt = dt;
+    this.liveInput = { ...NO_INPUT };
+    this.turn();
+    this.report.played = Math.round(this.played);
+    this.report.forest = Math.round(this.forest);
+    this.report.thinking = Math.round(this.thinking);
+    return this.liveInput;
+  }
+
+  /** What the live robot is busy with, for the page's report. */
+  get doing(): string {
+    return this.task?.kind ?? this.state.screen;
   }
 
   /** One small step in the forest. */
@@ -502,11 +553,17 @@ export class Bot {
       input = this.input;
     }
     const kind = task.kind;
-    this.report.taskTime[kind] = (this.report.taskTime[kind] ?? 0) + DT;
+    this.report.taskTime[kind] = (this.report.taskTime[kind] ?? 0) + this.dt;
     this.advance(input);
   }
 
   private advance(input: SimInput) {
+    // In a page the game itself walks the hero with this input, and sends its events.
+    if (this.live) {
+      this.liveInput = input;
+      this.forest += this.dt;
+      return;
+    }
     const result = stepSim(
       this.world,
       this.sim,

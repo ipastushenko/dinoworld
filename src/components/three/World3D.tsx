@@ -262,12 +262,18 @@ function GameLoop({
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
-    const gameDt = Math.min(rawDt, 0.25);
+    // Tests and the live robot can run the game faster (`__dino.speed`).
+    const clockSpeed = typeof debugApi.speed === 'number' ? debugApi.speed : 1;
+    const gameDt = Math.min(rawDt, 0.25) * clockSpeed;
     let sim = simRef.current ?? start;
     if (active) {
       const keys = readInput();
       const forced = forcedInput.current;
       let input = forced ? { ...keys, ...forced } : keys;
+      // The live robot (`?bot`) holds the keys itself, a new choice every frame.
+      const drive = debugApi.drive as ((dt: number) => Partial<SimInput>) | undefined;
+      if (drive)
+        input = { ...keys, ...ONE_SHOTS_OFF, forward: 0, turn: 0, run: false, ...drive(gameDt) };
       if (forced) forcedInput.current = { ...forced, ...ONE_SHOTS_OFF };
       const gear = getGear();
       const live = farmRef.current;
@@ -295,6 +301,9 @@ function GameLoop({
         events.push(...result.events);
       }
       if (events.length > 0) onEvents(events);
+    } else {
+      // The camp, a puzzle or a board is open: the live robot handles it (no time passes).
+      (debugApi.drive as ((dt: number) => unknown) | undefined)?.(0);
     }
     simRef.current = sim;
 
