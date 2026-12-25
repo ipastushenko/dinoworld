@@ -143,7 +143,15 @@ const turned = (a: Hero, b: Hero) =>
  * Moves the gamepad focus to `target` with the cross, then presses A: a gamepad-only click.
  */
 async function padClick(page: Page, target: Locator) {
+  const trail: string[] = [];
   for (let k = 0; k < 40; k++) {
+    trail.push(
+      await page.evaluate(() => {
+        const a = document.activeElement;
+        const r = a?.getBoundingClientRect();
+        return `${a?.textContent.slice(0, 12) ?? '-'}@${Math.round(r?.left ?? 0)},${Math.round(r?.top ?? 0)}`;
+      }),
+    );
     const where = await target.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const a = document.activeElement;
@@ -167,7 +175,11 @@ async function padClick(page: Page, target: Locator) {
     if (Math.abs(where.dy) > Math.abs(where.dx)) await press(page, where.dy > 0 ? DOWN : UP);
     else await press(page, where.dx > 0 ? RIGHT : LEFT);
   }
-  throw new Error('the gamepad focus never got to the button');
+  const goal = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return `${el.textContent.slice(0, 12)}@${Math.round(r.left)},${Math.round(r.top)}`;
+  });
+  throw new Error(`the gamepad focus never got to ${goal}; trail ${trail.join(' > ')}`);
 }
 
 const cellsOf = (page: Page, kind: string) =>

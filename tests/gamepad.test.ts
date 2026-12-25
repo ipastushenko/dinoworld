@@ -191,3 +191,15 @@ describe('gamepad', () => {
     }
   });
 });
+
+describe('menu moves with the cross: uneven cards', () => {
+  it('down goes to the next row, not to a slightly lower card beside', () => {
+    const boxes = [
+      { x: 400, y: 400, w: 60, h: 30 }, // Easy, first card
+      { x: 640, y: 420, w: 60, h: 30 }, // Easy, next card (a little lower)
+      { x: 170, y: 660, w: 60, h: 30 }, // Easy, the card in the next row
+    ];
+    expect(nextInDirection(boxes, 0, 'down')).toBe(2);
+    expect(nextInDirection(boxes, 0, 'right')).toBe(1);
+  });
+});

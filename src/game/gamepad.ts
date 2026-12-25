@@ -176,22 +176,31 @@ export function nextInDirection(
   if (!a) return boxes.length > 0 ? 0 : null;
   const ax = a.x + a.w / 2;
   const ay = a.y + a.h / 2;
+  // Buttons inside a cone in that direction come first: a card a little lower in the next
+  // column is not "down". Anything further to the side is only a fallback.
   let best: number | null = null;
   let bestScore = Infinity;
-  boxes.forEach((b, k) => {
-    if (k === from) return;
+  let fallback: number | null = null;
+  let fallbackScore = Infinity;
+  for (const [k, b] of boxes.entries()) {
+    if (k === from) continue;
     const dx = b.x + b.w / 2 - ax;
     const dy = b.y + b.h / 2 - ay;
     const along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
     const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 1) return;
+    if (along <= 1) continue;
     const score = along + side * 2;
-    if (score < bestScore) {
-      bestScore = score;
-      best = k;
+    if (side <= along * 2) {
+      if (score < bestScore) {
+        bestScore = score;
+        best = k;
+      }
+    } else if (score < fallbackScore) {
+      fallbackScore = score;
+      fallback = k;
     }
-  });
-  return best;
+  }
+  return best ?? fallback;
 }
 
 /** Keyboard and gamepad together: the stronger push wins, any button press counts. */
