@@ -23,9 +23,17 @@ OUT="$REPO/notes/e2e"
 LOG="$OUT/$STAMP-$SHA.log"
 mkdir -p "$OUT"
 
+# The GPU (WSL2), when there is one and the copy knows how to use it.
+GPU_FILES=()
+gpu_files() {
+  if [ -e /dev/dxg ] && [ -f "$COPY/docker-compose.gpu.yml" ]; then
+    GPU_FILES=(-f "$COPY/docker-compose.gpu.yml")
+  fi
+}
+
 compose() {
   docker compose -p "$PROJECT" --project-directory "$COPY" \
-    -f "$COPY/docker-compose.yml" -f "$REPO/scripts/e2e-bg.compose.yml" "$@"
+    -f "$COPY/docker-compose.yml" "${GPU_FILES[@]}" -f "$REPO/scripts/e2e-bg.compose.yml" "$@"
 }
 
 cleanup() {
@@ -38,10 +46,11 @@ cleanup() {
 if [ -e "$COPY" ]; then cleanup; fi
 git -C "$REPO" worktree add --detach "$COPY" "$REF" >/dev/null || exit 1
 trap cleanup EXIT
+gpu_files
 
 {
   echo "# e2e on $SHA ($(git -C "$REPO" log -1 --format=%s "$REF"))"
-  echo "started $(date '+%F %T'), args: ${ARGS[*]}"
+  echo "started $(date '+%F %T'), args: ${ARGS[*]}, gpu: ${GPU_FILES[*]:-no}"
 } >"$LOG"
 
 export WEB_PORT=5175

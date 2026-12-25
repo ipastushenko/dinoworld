@@ -1,0 +1,12 @@
+# The GPU of a WSL2 computer for the browser tests (Mesa's d3d12 driver over /dev/dxg).
+# Used automatically when it exists: COMPOSE_FILE in .env lists it (see scripts/e2e-gpu-check.sh).
+services:
+  e2e:
+    devices:
+      - /dev/dxg
+    volumes:
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+    environment:
+      - LD_LIBRARY_PATH=/usr/lib/wsl/lib
+      - GALLIUM_DRIVER=d3d12
+      - E2E_GPU=1

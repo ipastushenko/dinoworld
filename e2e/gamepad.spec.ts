@@ -57,14 +57,31 @@ test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ 
   });
   await expect(page.locator('.city')).toBeVisible();
   // Move along until the focus is on another tent (not the open one, not "Back outside").
-  let focused = '';
-  for (let i = 0; i < 8 && !focused; i++) {
-    await tap(page, 15);
-    focused = await page.evaluate(() => {
+  // The cross moves by direction: down from the top row to the tents, then along them.
+  const where = () =>
+    page.evaluate(() => {
       const el = document.activeElement;
       const tent = el?.closest('.tabs button');
-      return tent && tent.getAttribute('aria-pressed') !== 'true' ? (el?.textContent ?? '') : '';
+      if (!tent) return { inTents: false, text: '' };
+      return {
+        inTents: true,
+        text: tent.getAttribute('aria-pressed') === 'true' ? '' : (el?.textContent ?? ''),
+      };
     });
+  let focused = '';
+  let step = 15;
+  for (let i = 0; i < 12 && !focused; i++) {
+    const now = await where();
+    if (now.text) {
+      focused = now.text;
+      break;
+    }
+    if (!now.inTents) await tap(page, 13);
+    else {
+      await tap(page, step);
+      // At the end of the row, go the other way.
+      if (!(await where()).text && i > 6) step = 14;
+    }
   }
   expect(focused.length).toBeGreaterThan(0);
   await shot(page, 'pad-03-town-focus');

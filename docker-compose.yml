@@ -12,7 +12,8 @@ services:
       - .:/app
       - node_modules:/app/node_modules
 
-  # Browser tests with a real (software-rendered) Chromium: `docker compose run --rm e2e`.
+  # Browser tests with a real Chromium: `docker compose run --rm e2e`.
+  # On WSL2 the GPU comes in through /dev/dxg (Mesa d3d12); see docker-compose.gpu.yml.
   e2e:
     image: mcr.microsoft.com/playwright:v1.65.2-noble
     profiles: ['e2e']
