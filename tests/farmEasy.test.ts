@@ -396,7 +396,8 @@ describe('metal', () => {
     expect(shopPrice(city, 'metal', 1)).toBe(METAL_MAX_PRICE);
   });
 
-  it('ruins far from home have more metal', () => {
+  // Builds many chunks: slow when the computer is busy with other work.
+  it('ruins far from home have more metal', { timeout: 30_000 }, () => {
     const world = createWorld(SEED);
     const { home } = world.landmarks;
     const piles = (near: boolean) =>

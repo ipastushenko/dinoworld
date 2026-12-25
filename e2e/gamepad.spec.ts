@@ -17,6 +17,28 @@ test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ 
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
   await shot(page, 'pad-01-walk');
 
+  // R3 changes the camera view; the right stick brings it farther.
+  const view = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('dinoworld.camera') ?? '{}') as {
+          mode?: string;
+          zoom?: number;
+        },
+    );
+  /** R3 until this view is on (a busy test browser now and then misses a press). */
+  const viewTo = async (want: string) => {
+    for (let k = 0; k < 6 && (await view()).mode !== want; k++) await tap(page, 11);
+    expect((await view()).mode).toBe(want);
+  };
+  await viewTo('close');
+  await setPad(page, [], [0, 0, 0, 1]);
+  await page.waitForTimeout(1500);
+  await setPad(page, []);
+  expect((await view()).zoom ?? 1).toBeGreaterThan(1.2);
+  await shot(page, 'pad-01b-camera');
+  await viewTo('normal');
+
   // Start opens build mode, RB flips to the next building, B closes it.
   await tap(page, 9);
   await expect(page.locator('.build-bar')).toBeVisible({ timeout: 30_000 });

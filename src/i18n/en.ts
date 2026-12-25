@@ -352,9 +352,14 @@ export const EN_TEXT = {
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
   'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
-    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride',
+    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera',
   'ui.help.pad':
-    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build',
+    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther',
+  'ui.camera.normal': '🎥 View: behind the hero (V — change, wheel — nearer or farther)',
+  'ui.camera.close': '🎥 View: close up (V — change, wheel — nearer or farther)',
+  'ui.camera.high': '🎥 View: from above, like a bird (V — change, wheel — nearer or farther)',
+  'ui.camera.first':
+    '👀 View: through the hero’s eyes — aim with the cross in the middle (V — change)',
   'ui.build.toolbar': 'Building',
   'ui.build.remove': 'Remove',
   'ui.build.removeCost': 'all comes back',

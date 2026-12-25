@@ -343,9 +343,13 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje',
+    'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.first': '👀 Pogled: očima junaka — niši krstićem u sredini (V — promeni)',
     'ui.build.toolbar': 'Gradnja',
     'ui.build.remove': 'Ukloni',
     'ui.build.removeCost': 'sve se vraća',

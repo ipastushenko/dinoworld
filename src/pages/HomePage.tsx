@@ -33,14 +33,18 @@ import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
+import type { CameraMode } from '@/game/world3d/camera';
+import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { grownPlot } from '@/game/world3d/landmarks';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
+import { useCameraControls } from '@/hooks/useCameraControls';
 import { useDinoGame } from '@/hooks/useDinoGame';
 import { useGamepad } from '@/hooks/useGamepad';
 import { setControls, useText } from '@/i18n/lang';
+import type { TextKey } from '@/i18n/msg';
 
 const Scene = memo(World3D);
 
@@ -114,6 +118,13 @@ function useBuildKeys(
   }, [enabled, building, setBuild]);
 }
 
+const CAMERA_NAME = {
+  normal: 'ui.camera.normal',
+  close: 'ui.camera.close',
+  high: 'ui.camera.high',
+  first: 'ui.camera.first',
+} as const satisfies Record<CameraMode, TextKey>;
+
 /** A solved lock or wires puzzle in the forest closes by itself after a short look. */
 export const FIELD_CLOSE_MS = 3000;
 function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => void) {
@@ -164,6 +175,7 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
+  const camera = useCameraControls(inForest && !overlay);
   useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
@@ -213,6 +225,12 @@ export function HomePage() {
           break;
         case 'click':
           clickFocused();
+          break;
+        case 'camera':
+          cycleCamera();
+          break;
+        case 'zoom':
+          zoomCamera(c.step);
           break;
         case 'back':
           dispatch(
@@ -352,6 +370,14 @@ export function HomePage() {
         </p>
       )}
       <PadNote />
+      {inForest && !overlay && camera.view.mode === 'first' && (
+        <div className="crosshair" aria-hidden="true" />
+      )}
+      {inForest && camera.hint && (
+        <p className="camera-hint" data-mode={camera.view.mode}>
+          {t(CAMERA_NAME[camera.view.mode])}
+        </p>
+      )}
 
       {inForest && (
         <>

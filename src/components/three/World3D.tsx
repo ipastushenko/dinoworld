@@ -23,7 +23,8 @@ import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
-import { cameraSpot } from '@/game/world3d/camera';
+import { cameraSpot, EYE_HEIGHT } from '@/game/world3d/camera';
+import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { dayLight } from '@/game/world3d/dayNight';
 import type { Vec2 } from '@/game/world3d/geometry';
@@ -312,9 +313,18 @@ function GameLoop({
     frameState.insideBuilding = world.buildingAt(hero)?.id ?? null;
 
     // Camera follows from behind and above, and comes closer when trees or walls are in the way.
+    // Inside a house it comes close by itself (the far views show only walls there).
     const fx = Math.sin(hero.angle);
     const fz = Math.cos(hero.angle);
-    const wanted = cameraSpot(world, hero, hero.angle);
+    const indoors = frameState.insideBuilding !== null;
+    const view =
+      indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
+        ? { mode: 'close' as const, zoom: Math.min(1, cameraView.zoom) }
+        : cameraView;
+    const first = view.mode === 'first';
+    if (g) g.visible = !first;
+    if (m) m.visible = !first;
+    const wanted = cameraSpot(world, hero, hero.angle, view);
     const current = camSpot.current;
     if (snapCamera.current) Object.assign(current, wanted);
     const closer = wanted.distance < current.distance || wanted.height > current.height;
@@ -323,16 +333,20 @@ function GameLoop({
     current.height += (wanted.height - current.height) * ease;
     const cam = state.camera;
     const ride = seat * 0.8;
+    // Through the eyes: a little in front of the face, so the hat does not get in the way.
+    const back = first ? -0.25 : current.distance + ride * 0.6;
     camTarget.set(
-      hero.x - fx * (current.distance + ride * 0.6),
-      groundY + current.height + ride,
-      hero.z - fz * (current.distance + ride * 0.6),
+      hero.x - fx * back,
+      groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride),
+      hero.z - fz * back,
     );
     if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
       cam.position.copy(camTarget);
       snapCamera.current = false;
-    } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * 8));
-    lookAt.set(hero.x + fx * 2, groundY + 1.4 + seat * 0.7, hero.z + fz * 2);
+    } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * (first ? 20 : 8)));
+    if (first) {
+      lookAt.set(hero.x + fx * 10, camTarget.y - 0.6, hero.z + fz * 10);
+    } else lookAt.set(hero.x + fx * 2, groundY + 1.4 + seat * 0.7, hero.z + fz * 2);
     cam.lookAt(lookAt);
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);

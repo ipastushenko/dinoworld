@@ -136,7 +136,10 @@ main.game:has(.overlay) .hud-message {
 .hud-help {
   bottom: 14px;
   left: 14px;
+  /* Leaves room for the log button on the right; a long line wraps upwards. */
+  max-width: calc(100vw - 340px);
   padding: 0.35rem 0.8rem;
+  line-height: 1.7;
   color: #fff;
   background: rgba(0, 0, 0, 0.45);
   border-radius: 10px;
@@ -715,7 +718,7 @@ button:disabled {
 }
 
 .hud-minimap {
-  bottom: 60px;
+  bottom: 92px;
   left: 14px;
   border-radius: 50%;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
@@ -1659,4 +1662,37 @@ main.pad-mode .build-bar button:focus {
 
 .pen-alerts {
   font-size: 1.1rem;
+}
+
+/* Camera views: the name of a new view, and the cross for aiming through the eyes. */
+.camera-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(20, 40, 30, 0.75);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.crosshair {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) center / 3px 100% no-repeat,
+    linear-gradient(#fff, #fff) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+  opacity: 0.85;
 }
