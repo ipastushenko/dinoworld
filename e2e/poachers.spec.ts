@@ -388,7 +388,9 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
 
 /** A solved field puzzle closes by itself after a few seconds; "Done" closes it at once. */
 async function closeSolvedField(page: Page) {
+  // The button may appear a moment after the last move (or the window may already be gone).
   const done = page.getByRole('button', { name: /Done/ });
-  if (await done.isVisible()) await done.click({ timeout: 2000 }).catch(() => undefined);
-  await expect(page.locator('.field-overlay')).toBeHidden({ timeout: 10_000 });
+  await done.waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
+  await done.click({ timeout: 2000 }).catch(() => undefined);
+  await expect(page.locator('.field-overlay')).toBeHidden({ timeout: 20_000 });
 }
