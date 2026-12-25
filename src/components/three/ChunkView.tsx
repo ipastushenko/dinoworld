@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { Color, MeshStandardMaterial } from 'three';
 
+import { NO_PAGES } from '@/game/diary';
 import type { ChunkData } from '@/game/world3d/chunk';
 import type { Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
@@ -9,7 +10,7 @@ import { BuildingView, BoxView, DebrisView, FlaskView } from './Buildings';
 import { terrainGeometry } from './chunkGeometry';
 import { ChunkDecor } from './DecorView';
 import { Instances } from './Instances';
-import { FoodView } from './Pickups';
+import { FoodView, PageView } from './Pickups';
 import { placement, type Placement } from './placement';
 import {
   BUSH,
@@ -250,6 +251,18 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
           ))}
           {chunk.food.map((f) =>
             empty.has(f.id) ? null : <FoodView key={f.id} world={world} food={f} />,
+          )}
+          {chunk.pages.map((p) =>
+            empty.has(p.id) || empty.has(NO_PAGES) ? null : (
+              <PageView
+                key={p.id}
+                spot={p}
+                ground={
+                  chunk.buildings.find((b) => p.id.startsWith(`${b.id}/`))?.floor ??
+                  world.height(p.x, p.z)
+                }
+              />
+            ),
           )}
         </>
       )}

@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { bagItems, type InventoryProps } from '@/game/bag';
+import { DIARY_PAGES, pagesFound, pageText, pageTitle, type Diary } from '@/game/diary';
 import { useText } from '@/i18n/lang';
 
 import { KeyLine } from './KeyText';
@@ -11,20 +12,23 @@ export function Backpack({
   pad,
   onClose,
 }: {
-  state: InventoryProps;
+  state: InventoryProps & { diary: Diary };
   pad: boolean;
   onClose: () => void;
 }) {
   const { t } = useText();
+  const [reading, setReading] = useState<number | null>(null);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code === 'Escape') onClose();
+      if (e.code !== 'Escape') return;
+      if (reading !== null) setReading(null);
+      else onClose();
     };
     window.addEventListener('keydown', down);
     return () => {
       window.removeEventListener('keydown', down);
     };
-  }, [onClose]);
+  }, [onClose, reading]);
   return (
     <div className="overlay backpack-overlay">
       <div className="panel backpack" role="dialog" aria-label={t('ui.bag')}>
@@ -42,6 +46,7 @@ export function Backpack({
             </li>
           ))}
         </ul>
+        <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
         <h3>{t('ui.bag.keys')}</h3>
         <p className="bag-keys">
           <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />
@@ -51,5 +56,68 @@ export function Backpack({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The diary of the lost expedition: the pages found, and the one being read. */
+function DiaryBook({
+  diary,
+  reading,
+  onRead,
+}: {
+  diary: Diary;
+  reading: number | null;
+  onRead: (n: number | null) => void;
+}) {
+  const { t } = useText();
+  const found = pagesFound(diary);
+  if (reading !== null && diary[reading]) {
+    return (
+      <section className="diary diary-reading" data-page={reading}>
+        <h3>
+          {t('ui.diary.page', { n: reading })}. {t(pageTitle(reading))}
+        </h3>
+        <p className="diary-text">{t(pageText(reading))}</p>
+        <button
+          type="button"
+          className="diary-back"
+          onClick={() => {
+            onRead(null);
+          }}
+        >
+          {t('ui.diary.back')}
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section className="diary">
+      <h3>{t('ui.diary')}</h3>
+      <p className="diary-count">
+        {found > 0 ? t('ui.diary.count', { n: found, total: DIARY_PAGES }) : t('ui.diary.none')}
+      </p>
+      <ol className="diary-pages">
+        {Array.from({ length: DIARY_PAGES }, (_, i) => i + 1).map((n) =>
+          diary[n] ? (
+            <li key={n}>
+              <button
+                type="button"
+                className="diary-page"
+                data-page={n}
+                onClick={() => {
+                  onRead(n);
+                }}
+              >
+                <span className="diary-n">{n}</span> {t(pageTitle(n))}
+              </button>
+            </li>
+          ) : (
+            <li key={n} className="diary-missing">
+              <span className="diary-n">{n}</span> {t('ui.diary.missing')}
+            </li>
+          ),
+        )}
+      </ol>
+    </section>
   );
 }

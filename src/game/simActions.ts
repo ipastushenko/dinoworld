@@ -37,6 +37,8 @@ export function actionFor(event: SimEvent): GameAction {
         type: 'openFlask',
         flask: { id: event.id, biome: event.biome, puzzle: event.puzzle },
       };
+    case 'page':
+      return { type: 'pickPage', id: event.id };
     case 'nightfall':
       return { type: 'nightfall' };
     case 'raidStopped':

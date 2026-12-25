@@ -21,6 +21,7 @@ import {
 
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
+import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
@@ -124,8 +125,12 @@ interface DynamicView {
 
 /** Ids of things that are gone right now (opened boxes, taken debris, eaten food). */
 /** Used crates, piles and food, opened golden crates and flasks of lost labs. */
-function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): string[] {
-  const ids: string[] = Object.keys(flasks);
+function emptyIds(
+  sim: SimState,
+  flasks: Readonly<Record<string, true>> = {},
+  diary: Diary = {},
+): string[] {
+  const ids: string[] = [...Object.keys(flasks), ...pagesGone(diary)];
   for (const record of [sim.boxes, sim.debris, sim.food]) {
     for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
   }
@@ -133,13 +138,17 @@ function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): s
   return ids.sort();
 }
 
-const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>) =>
-  `${emptyIds(sim, flasks).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>, diary?: Diary) =>
+  `${emptyIds(sim, flasks, diary).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
-const dynamicView = (sim: SimState, flasks?: Readonly<Record<string, true>>): DynamicView => ({
-  empty: new Set(emptyIds(sim, flasks)),
+const dynamicView = (
+  sim: SimState,
+  flasks?: Readonly<Record<string, true>>,
+  diary?: Diary,
+): DynamicView => ({
+  empty: new Set(emptyIds(sim, flasks, diary)),
   glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
@@ -597,7 +606,9 @@ function GameLoop({
     const prompt =
       build || isAirborne(sim.hero)
         ? null
-        : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
+        : interactionLabel(
+            nearestInteraction(world, sim, liveLink(live), getGear().labs, getGear().diary),
+          );
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
@@ -620,10 +631,11 @@ function GameLoop({
       onHud({ prompt, heat, glowLeft, hour, courage, target, build, weather });
     }
     const flasks = getGear().labs;
-    const vk = viewKeyOf(sim, flasks);
+    const diary = getGear().diary;
+    const vk = viewKeyOf(sim, flasks, diary);
     if (vk !== viewKey.current) {
       viewKey.current = vk;
-      onView(dynamicView(sim, flasks));
+      onView(dynamicView(sim, flasks, diary));
     }
   });
 

@@ -1,5 +1,6 @@
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
 import { claimCollections } from '@/game/collections';
+import { pickPage } from '@/game/diary';
 import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
@@ -83,6 +84,7 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  | { type: 'pickPage'; id: string }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
   | { type: 'nightfall' }
@@ -140,6 +142,7 @@ export function newGame(seed: number): GameState {
     farmMenu: null,
     outfit: createOutfit(),
     flasks: {},
+    diary: {},
     collections: [],
     screen: 'forest',
     message: msg('msg.welcome'),
@@ -457,6 +460,8 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'crateLocked':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => lockedCrate(state, action.id, rng));
+    case 'pickPage':
+      return inForest ? pickPage(state, action.id) : state;
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));

@@ -124,6 +124,8 @@ export interface Gear {
   poach: PoachGear;
   /** Flasks of lost labs already opened. */
   labs?: Readonly<Record<string, true>>;
+  /** Diary pages found (page → spot), so the spots they came from stay empty. */
+  diary?: Readonly<Record<number, string>>;
 }
 
 /** What the forest needs to know about the poachers. */

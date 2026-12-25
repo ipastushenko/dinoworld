@@ -1932,6 +1932,60 @@ button.inventory:focus-visible {
   line-height: 2;
 }
 
+/* The diary of the lost expedition: a list of pages, and a page to read like a book. */
+.diary {
+  padding: 0.6rem 0.8rem 0.8rem;
+  margin: 0 0 1rem;
+  background: #fbf3df;
+  border: 1px solid #e3d2a6;
+  border-radius: 12px;
+}
+
+.diary h3 {
+  margin: 0.2rem 0 0.4rem;
+}
+
+.diary-count {
+  margin: 0 0 0.5rem;
+}
+
+.diary-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.35rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.diary-page {
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  font-size: 1rem;
+  text-align: left;
+  background: #fffaf0;
+  border: 1px solid #e8d9b0;
+  border-radius: 8px;
+}
+
+.diary-missing {
+  padding: 0.35rem 0.5rem;
+  font-size: 1rem;
+  color: #9a8a6a;
+}
+
+.diary-n {
+  display: inline-block;
+  min-width: 1.6rem;
+  font-weight: 700;
+}
+
+.diary-text {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.15rem;
+  line-height: 1.6;
+}
+
 .bag-close {
   margin-top: 0.5rem;
 }

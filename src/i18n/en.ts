@@ -144,6 +144,66 @@ export const EN_TEXT = {
   'msg.dark.locked':
     '🏯 The poachers’ Dark Town. The gates are locked! Grow your farm — with five stars ⭐ the way opens.',
   'msg.glow.appeared': '✨ A glowing egg appeared nearby! Hurry!',
+  'prompt.page': '{@E} — pick up a page of the old diary 📖',
+  'msg.diary.found':
+    '📖 You found page {n} of {total} of the lost expedition’s diary: “{title}”. Read it in the backpack (click your things at the top).',
+  'msg.diary.done':
+    '📖 All 16 pages are found! Now you can read the whole story of the lost expedition in the backpack.',
+  'ui.diary': '📖 Diary of the lost expedition',
+  'ui.diary.count': '{n} of {total} pages found',
+  'ui.diary.none':
+    'Pages of the old diary lie in ruined houses and lost labs. Look around inside them and press {@E} by a 📖!',
+  'ui.diary.missing': 'Not found yet',
+  'ui.diary.back': '← All pages',
+  'ui.diary.page': 'Page {n}',
+  'diary.title.1': 'Day 1. We have arrived',
+  'diary.text.1':
+    'The old truck stopped at the edge of the valley, and we could not believe our eyes. We are five: Professor Lina Vale, who leads us; Tom, who draws maps; Mira, who knows every plant; Bo, who cooks; and me, Sam, who writes this diary. Down below walk real, living dinosaurs!',
+  'diary.title.2': 'Our little houses',
+  'diary.text.2':
+    'We built little houses from planks at the edge of the forest and put a crate of darts in each one, the sleepy kind that do no harm. Lina says a scientist must never hurt an animal. A triceratops watched us all day and sneezed when Bo fried onions.',
+  'diary.title.3': "Tom's big map",
+  'diary.text.3':
+    'Tom walked for ten days and came back with a big map. The valley is much larger than we thought: snowy mountains, hot deserts, swamps where frogs sing at night, and a volcano that glows red in the dark.',
+  'diary.title.4': 'The first lab',
+  'diary.text.4':
+    'We built a lab with glass flasks. Mira found that every kind of dinosaur has its own DNA, like a recipe written in tiny letters. To keep the recipes safe, Lina locked each flask with a puzzle that only a clever head can open.',
+  'diary.title.5': 'A light in the bushes',
+  'diary.text.5':
+    'Last night Bo saw a light in the bushes. We crept closer... and found an egg that glowed like a little moon! By the time we came back with a basket, the egg was gone. Who took it? Or did it go away by itself?',
+  'diary.title.6': 'More glowing eggs',
+  'diary.text.6':
+    'We have seen seven glowing eggs now. They come at night, never stay long, and our detector gets warm when one is near. Mira thinks the valley itself lays them. Tom thinks it is a joke. I think it is a little bit of magic.',
+  'diary.title.7': 'Poachers!',
+  'diary.text.7':
+    'Bad news: poachers have set up camps in the valley. They want to catch dinosaurs and sell them. We hid our labs deep in the wild, far from each other, so that the poachers would never find them all.',
+  'diary.title.8': 'Labs everywhere',
+  'diary.text.8':
+    'Now there is a lab in almost every corner of the valley: in the jungle, in the snow, by the volcano. In each one a rare dinosaur sleeps safely in a flask. Some puzzles are so hard that even Lina needs two cups of tea to solve them.',
+  'diary.title.9': 'The great storm',
+  'diary.text.9':
+    'A great storm broke the roofs of our houses. Rain poured in, and the old walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
+  'diary.title.10': "Mira's discovery",
+  'diary.text.10':
+    'Mira looked at the shell of a glowing egg through her magnifying glass. On the inside there are tiny letters, older than any book! Together we read them out: “The light comes back when someone takes care of the valley.”',
+  'diary.title.11': 'The giant bones',
+  'diary.text.11':
+    'Tom found giant bones in the grass, bigger than our truck. Next to them stood a circle of stones. On the biggest stone somebody had drawn an egg with rays of light around it. Someone knew about the glowing eggs long, long before us.',
+  'diary.title.12': 'A talk by the fire',
+  'diary.text.12':
+    'We sat by the fire until late. If the glowing eggs need a keeper, then the keeper must live here and look after the dinosaurs: feed them, build them pens and keep them safe from the poachers. But who will it be?',
+  'diary.title.13': 'Northern lights',
+  'diary.text.13':
+    'In the snow tonight the sky turned green and purple, and the lights danced like curtains in the wind. Lina was quiet for a long time. Then she said: “Tomorrow we go further. Beyond the mountains is the place where the light begins.”',
+  'diary.title.14': 'Packing up',
+  'diary.text.14':
+    'We are taking only what we can carry. We leave the houses, the labs, the crates of darts and the flasks with their sleeping dinosaurs. Whoever comes after us will need them more than we do.',
+  'diary.title.15': 'Good-bye, valley',
+  'diary.text.15':
+    "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in our old houses and labs, so that the next keeper can find them one by one.",
+  'diary.title.16': 'To the new keeper',
+  'diary.text.16':
+    'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':

@@ -167,6 +167,22 @@ export interface ChunkFeatures {
   flat: (Circle & { level: number })[];
 }
 
+/** A page of the lost expedition's diary, left in an old house or a lost lab. */
+export interface PageSpot extends Vec2 {
+  id: string;
+}
+
+/** About two of every five old houses hold a diary page; every lost lab holds one. */
+export const PAGE_CHANCE = 0.4;
+
+/** Where the diary page of a building lies, if it has one. */
+export function pageOf(b: Building): PageSpot | null {
+  if (b.kind === 'lab') return { id: `${b.id}/p`, x: b.x + b.w / 4, z: b.z };
+  if (b.kind !== 'house' || idHash(b.id, 307) >= PAGE_CHANCE) return null;
+  // On the floor in the middle of the room, left of the debris pile.
+  return { id: `${b.id}/p`, x: b.x - 1.1, z: b.z };
+}
+
 export interface ChunkData {
   key: string;
   cx: number;
@@ -175,6 +191,7 @@ export interface ChunkData {
   boxes: BoxSpot[];
   debris: DebrisSpot[];
   flasks: FlaskSpot[];
+  pages: PageSpot[];
   trees: Tree[];
   rocks: Tree[];
   bushes: Bush[];
@@ -600,6 +617,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     boxes.push(...inside.boxes);
     debris.push(...inside.debris);
   }
+  const pages = buildings.flatMap((b) => pageOf(b) ?? []);
 
   const place = (
     tries: number,
@@ -693,6 +711,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     boxes,
     debris,
     flasks,
+    pages,
     trees,
     rocks,
     bushes,

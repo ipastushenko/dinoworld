@@ -135,6 +135,8 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the lost labs have no flask opened.
     if (isObject(data.game) && !isObject(data.game.flasks))
       data.game = { ...data.game, flasks: {} };
+    // Saves from before the expedition diary have no page found.
+    if (isObject(data.game) && !isObject(data.game.diary)) data.game = { ...data.game, diary: {} };
     // Saves from before the farm board have no menu open.
     if (isObject(data.game) && !('farmMenu' in data.game))
       data.game = { ...data.game, farmMenu: null };

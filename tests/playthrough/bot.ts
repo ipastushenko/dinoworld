@@ -9,6 +9,7 @@
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
 import { HOME_PRICE_FACTOR, shopPrice, type ShopItemId } from '@/game/city';
+import { pageWaits, pagesFound } from '@/game/diary';
 import { openBuild, previewBuild } from '@/game/farm/buildMode';
 import { isPen, ITEM, PEN_CAPACITY, penFor, type FarmKind } from '@/game/farm/catalog';
 import {
@@ -116,6 +117,8 @@ export interface Report {
   spent: { outfit: string[]; grand: FarmKind[]; collections: string[]; coinsEnd: number };
   /** Lost labs whose flask was opened, and the rare kinds that slept in them. */
   labs: { opened: number; kinds: string[] };
+  /** Diary pages picked up on the way. */
+  pages: number;
 }
 
 /** The real game in a browser page, for the live robot (`?bot`). */
@@ -130,6 +133,8 @@ const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 /** A lost lab this near the robot's way is worth a visit. */
 const LAB_DETOUR = 80;
+/** A diary page this close is picked up on the way (no detour for it). */
+const PAGE_REACH = 12;
 
 interface Task {
   kind: string;
@@ -208,6 +213,7 @@ export class Bot {
       timeline: [],
       spent: { outfit: [], grand: [], collections: [], coinsEnd: 0 },
       labs: { opened: 0, kinds: [] },
+      pages: 0,
     };
   }
 
@@ -418,6 +424,7 @@ export class Bot {
       mount: mountOf(s),
       poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
       labs: s.flasks,
+      diary: s.diary,
     };
   }
 
@@ -463,6 +470,7 @@ export class Bot {
       coinsEnd: s.coins,
     };
     this.report.labs = { opened: openedCount(s), kinds: this.labKinds };
+    this.report.pages = pagesFound(s.diary);
     return this.report;
   }
 
@@ -710,6 +718,9 @@ export class Bot {
     // walk past one).
     const lab = this.labTask();
     if (lab) return lab;
+    // A diary page lying right here: pick it up (no detour for it).
+    const page = this.pageTask();
+    if (page) return page;
     // Build what the next star needs, if we can pay for it.
     const build = this.played < this.buildPause ? null : this.nextBuild();
     if (build && this.canPay(build)) {
@@ -941,6 +952,34 @@ export class Bot {
       arrived: () => {
         if (dist(this.sim.hero, flask) > 2.3) return false;
         this.given.set(flask.id, this.played + 120);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** A diary page a few steps away (in the house or lab the robot is in): pick it up. */
+  private pageTask(): Task | null {
+    const s = this.state;
+    const hero = this.sim.hero;
+    const pages = this.world
+      .chunksNear(hero, PAGE_REACH)
+      .flatMap((c) => c.pages)
+      .filter(
+        (p) =>
+          dist(p, hero) < PAGE_REACH &&
+          pageWaits(s.diary, p.id) &&
+          (this.given.get(p.id) ?? 0) <= this.played,
+      );
+    const page = this.nearest(pages);
+    if (!page) return null;
+    return this.newTask('diary page', {
+      target: () => this.viaDoor(page),
+      near: 1.4,
+      limit: 60,
+      arrived: () => {
+        if (dist(this.sim.hero, page) > 1.8) return false;
+        this.given.set(page.id, this.played + 600);
         this.press({ interact: true });
         return true;
       },

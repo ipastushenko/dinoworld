@@ -82,10 +82,10 @@ describe('wild old buildings', () => {
     expect(length(ruin)).toBeLessThan(length(whole) * 0.8);
   });
 
-  it('crates and debris stay out of the walls, and the hero can walk up to each', () => {
+  it('crates, debris and diary pages stay out of the walls, and the hero can walk up to each', () => {
     for (const c of chunks) {
       for (const b of c.buildings) {
-        const inside = [...c.boxes, ...c.debris].filter((x) => inRect(x, b.rect, 0.5));
+        const inside = [...c.boxes, ...c.debris, ...c.pages].filter((x) => inRect(x, b.rect, 0.5));
         for (const thing of inside) {
           expect(
             b.walls.some((w) => inRect(thing, w, 0.2)),

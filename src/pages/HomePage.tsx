@@ -456,6 +456,7 @@ export function HomePage() {
             stolen={stolen}
             seek={seek}
             flasks={state.flasks}
+            diary={state.diary}
           />
         </>
       )}
