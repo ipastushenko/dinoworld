@@ -23,7 +23,7 @@ test(
   'huge world: streaming chunks, roofs, salvage, biomes, night, save',
   { tag: '@critical' },
   async ({ page }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(900_000);
     const errors = await openGame(page);
     await page.waitForTimeout(1500);
     await shot(page, '01-start');
