@@ -375,6 +375,7 @@ export const EN_TEXT = {
   'ui.build.group.pens': 'Pens',
   'ui.build.group.care': 'Food and care',
   'ui.build.group.beauty': 'Beauty',
+  'ui.build.group.grand': 'Grand',
   'ui.build.group.special': 'Special',
   'ui.build.keys':
     'Tab — tabs · 1…9 — pick · Z/C — flip through · Q — turn · X — remove · M — move · B — stop building',
@@ -829,6 +830,9 @@ export const en: Dict = {
     kassa: { name: 'Ticket booth', about: 'visitors come and pay' },
     pond: { name: 'Fish pond', about: 'fish — food for meat-eaters' },
     fountain: { name: 'Fountain', about: 'very pretty!' },
+    statue: { name: 'Dinosaur statue', about: 'grand! pens nearby get happier still' },
+    arch: { name: 'Rainbow arch', about: 'grand! walk under it; pens nearby get happier still' },
+    dinoFountain: { name: 'Dino fountain', about: 'the grandest! a stone dinosaur sprays water' },
     tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
     lab: { name: 'Lab', about: 'study DNA and make new kinds' },
   },

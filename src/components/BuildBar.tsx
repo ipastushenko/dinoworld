@@ -19,6 +19,7 @@ const GROUP_NAME = {
   pens: 'ui.build.group.pens',
   care: 'ui.build.group.care',
   beauty: 'ui.build.group.beauty',
+  grand: 'ui.build.group.grand',
   special: 'ui.build.group.special',
 } as const satisfies Record<FarmGroup, TextKey>;
 

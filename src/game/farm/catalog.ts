@@ -14,6 +14,9 @@ export type FarmKind =
   | 'flowers'
   | 'lantern'
   | 'fountain'
+  | 'statue'
+  | 'arch'
+  | 'dinoFountain'
   | 'path'
   | 'kassa'
   | 'tower'
@@ -41,6 +44,9 @@ export interface FarmItem {
   /** Decoration: makes pens nearby prettier. */
   beauty: number;
 }
+
+/** Grand decorations (a statue, an arch, the dino fountain) let pens nearby be happier still. */
+export const GRAND_BEAUTY = 3;
 
 const cost = (coins: number, planks: number, metal: number): Cost => ({ coins, planks, metal });
 
@@ -200,6 +206,39 @@ export const FARM_ITEMS: FarmItem[] = [
     beauty: 2,
   },
   {
+    kind: 'statue',
+    emoji: '🗿',
+    w: 2,
+    d: 2,
+    cost: cost(90, 0, 8),
+    stars: 3,
+    solid: true,
+    inPen: false,
+    beauty: 3,
+  },
+  {
+    kind: 'arch',
+    emoji: '🌈',
+    w: 3,
+    d: 1,
+    cost: cost(140, 10, 10),
+    stars: 4,
+    solid: false,
+    inPen: false,
+    beauty: 3,
+  },
+  {
+    kind: 'dinoFountain',
+    emoji: '🦕',
+    w: 3,
+    d: 3,
+    cost: cost(220, 0, 16),
+    stars: 5,
+    solid: true,
+    inPen: false,
+    beauty: 4,
+  },
+  {
     kind: 'tower',
     emoji: '🗼',
     w: 2,
@@ -258,12 +297,13 @@ export function costText(c: Cost): string {
 }
 
 /** The tabs of the build bar: a few buildings each, so they all fit on the screen. */
-export type FarmGroup = 'pens' | 'care' | 'beauty' | 'special';
+export type FarmGroup = 'pens' | 'care' | 'beauty' | 'grand' | 'special';
 
 export const FARM_GROUPS: { group: FarmGroup; emoji: string }[] = [
   { group: 'pens', emoji: '🏡' },
   { group: 'care', emoji: '🥕' },
   { group: 'beauty', emoji: '🌸' },
+  { group: 'grand', emoji: '👑' },
   { group: 'special', emoji: '⭐' },
 ];
 
@@ -280,6 +320,9 @@ const GROUP_OF: Record<FarmKind, FarmGroup> = {
   path: 'beauty',
   lantern: 'beauty',
   fountain: 'beauty',
+  statue: 'grand',
+  arch: 'grand',
+  dinoFountain: 'grand',
   incubator: 'special',
   kassa: 'special',
   tower: 'special',

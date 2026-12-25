@@ -365,6 +365,7 @@ export const sr: Dict = {
     'ui.build.group.pens': 'Torovi',
     'ui.build.group.care': 'Hrana i nega',
     'ui.build.group.beauty': 'Lepota',
+    'ui.build.group.grand': 'Raskoš',
     'ui.build.group.special': 'Posebno',
     'ui.build.keys':
       'Tab — kartice · 1…9 — izaberi · Z/C — listaj · Q — okreni · X — ukloni · M — pomeri · B — završi gradnju',
@@ -807,6 +808,12 @@ export const sr: Dict = {
     kassa: { name: 'Blagajna', about: 'dolaze posetioci i plaćaju' },
     pond: { name: 'Riblje jezerce', about: 'riba — hrana za mesojede' },
     fountain: { name: 'Fontana', about: 'veoma lepo!' },
+    statue: { name: 'Statua dinosaurusa', about: 'raskošno! torovi pored su još srećniji' },
+    arch: {
+      name: 'Dugin luk',
+      about: 'raskošno! može se proći ispod; torovi pored su još srećniji',
+    },
+    dinoFountain: { name: 'Dino fontana', about: 'najraskošnije! kameni dinosaurus prska vodu' },
     tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
     lab: { name: 'Laboratorija', about: 'proučavaj DNK i pravi nove vrste' },
   },

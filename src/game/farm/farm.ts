@@ -7,6 +7,7 @@ import {
   penFor,
   type Cost,
   type FarmKind,
+  GRAND_BEAUTY,
 } from '@/game/farm/catalog';
 import {
   BREED_HAPPY,
@@ -65,6 +66,8 @@ export const POND_MAX = 4;
 export const INCUBATOR_STEP_SECONDS = 6;
 /** Decorations this many cells from a pen make it prettier. */
 export const BEAUTY_CELLS = 3;
+export const BEAUTY_MAX = 2;
+export const BEAUTY_MAX_GRAND = 4;
 
 /** Seconds between visitors when the farm is small; more species bring them faster. */
 export const VISIT_SECONDS = 40;
@@ -202,11 +205,14 @@ export function happiness(dino: Dino, farm: FarmState, dinos: readonly Dino[]): 
   const friend = dinos.some(
     (o) => o.id !== dino.id && o.pen === pen.id && kindKey(o) === kindKey(dino),
   );
+  const pretty = farm.buildings.filter(
+    (b) => ITEM[b.kind].beauty > 0 && cellGap(b, pen) <= BEAUTY_CELLS,
+  );
+  // Small decorations give up to 2; a grand one nearby lets beauty grow up to 4.
+  const grand = pretty.some((b) => ITEM[b.kind].beauty >= GRAND_BEAUTY);
   const beauty = Math.min(
-    2,
-    farm.buildings
-      .filter((b) => ITEM[b.kind].beauty > 0 && cellGap(b, pen) <= BEAUTY_CELLS)
-      .reduce((sum, b) => sum + ITEM[b.kind].beauty, 0),
+    grand ? BEAUTY_MAX_GRAND : BEAUTY_MAX,
+    pretty.reduce((sum, b) => sum + ITEM[b.kind].beauty, 0),
   );
   const safe = onDuty(dinos, 'guard');
   const music = onDuty(dinos, 'music');
