@@ -868,7 +868,7 @@ export function FlaskView({
   useFrame(({ clock }) => {
     if (opened) return;
     const t = clock.elapsedTime + seed(spot.id, 3) * 10;
-    if (liquid.current) liquid.current.emissiveIntensity = 1.6 + Math.sin(t * 2) * 0.5;
+    if (liquid.current) liquid.current.emissiveIntensity = 1.0 + Math.sin(t * 2) * 0.3;
     if (sleeper.current) {
       sleeper.current.position.y = 1.2 + Math.sin(t * 0.9) * 0.03;
       sleeper.current.rotation.y = t * 0.3;
@@ -908,7 +908,7 @@ export function FlaskView({
               ref={liquid}
               color="#5dffa8"
               emissive="#2dff8a"
-              emissiveIntensity={1.6}
+              emissiveIntensity={1.0}
               transparent
               opacity={0.8}
             />
@@ -927,7 +927,7 @@ export function FlaskView({
               }}
               geometry={BUBBLE}
             >
-              <meshStandardMaterial color="#eafff4" emissive="#aaffd0" emissiveIntensity={1.5} />
+              <meshStandardMaterial color="#eafff4" emissive="#aaffd0" emissiveIntensity={0.9} />
             </mesh>
           ))}
           <mesh geometry={FLASK_BODY} material={flaskGlass} position={[0, 1.23, 0]} />
@@ -938,7 +938,7 @@ export function FlaskView({
           </mesh>
           <mesh position={[0, 2.25, 0]}>
             <octahedronGeometry args={[0.13]} />
-            <meshStandardMaterial color="#7dff9a" emissive="#3dff6a" emissiveIntensity={2.5} />
+            <meshStandardMaterial color="#7dff9a" emissive="#3dff6a" emissiveIntensity={1.2} />
           </mesh>
         </>
       )}

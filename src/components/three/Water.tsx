@@ -15,8 +15,8 @@ export function Water({ followRef, shiny }: { followRef: RefObject<Vec2>; shiny:
   const material = useMemo(() => {
     const m = new MeshStandardMaterial({
       color: new Color('#2f86c4'),
-      // "Beautiful": a smoother surface with bright sun glints.
-      roughness: shiny ? 0.12 : 0.32,
+      // "Very beautiful": a smoother surface with sun glints (soft ones, see below).
+      roughness: shiny ? 0.14 : 0.3,
       metalness: 0,
       transparent: true,
       opacity: 0.82,
@@ -47,6 +47,12 @@ export function Water({ followRef, shiny }: { followRef: RefObject<Vec2>; shiny:
             vec3 waveNormal = normalize(vec3(w.x, 1.0, w.y));
             normal = normalize((viewMatrix * vec4(waveNormal, 0.0)).xyz);
           }`,
+        )
+        // The sun on the water glitters but never blinds: weaker, and capped under the bloom.
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+          reflectedLight.directSpecular = min(reflectedLight.directSpecular * 0.05, vec3(0.1));`,
         );
     };
     return m;

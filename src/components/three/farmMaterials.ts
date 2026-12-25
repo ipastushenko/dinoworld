@@ -27,12 +27,13 @@ export const FM = {
   ball: std('#e0453a'),
   trunk: std('#7a5233'),
   /** Warm windows and lamps: brighter at night (see setFarmNight). */
-  glow: std('#ffd27a', { emissive: new Color('#ffb347'), emissiveIntensity: 0.4 }),
+  glow: std('#e8b860', { emissive: new Color('#e08a2a'), emissiveIntensity: 0.4 }),
   sign: std('#e8d2a0'),
   path: std('#c9b48a'),
   /** The lab's flasks and its glass dome. */
   potion: std('#7dff8a', { emissive: new Color('#3aff7a'), emissiveIntensity: 0.8 }),
-  glass: std('#bfe8ff', { roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.55 }),
+  // Not too smooth: a mirror-like dome caught the moon in a blinding spot.
+  glass: std('#bfe8ff', { roughness: 0.45, metalness: 0, transparent: true, opacity: 0.55 }),
   /** The blinking light on the lab's antenna. */
   alarm: std('#ff5a4a', { emissive: new Color('#ff2a1a'), emissiveIntensity: 1.2 }),
   flagBlue: std('#3e7cb1', { side: DoubleSide }),
@@ -46,10 +47,13 @@ export const SHIRT_MATS = ['#e0533a', '#3a7be0', '#7bc043'].map((c) => std(c));
 
 export const PETALS = ['#ff6fa8', '#ffd23f', '#b48cff', '#ff8a3d', '#ffffff'].map((c) => std(c));
 
-/** Lamps and windows glow in the dark. */
+/**
+ * Lamps and windows glow in the dark: softly, below the bloom threshold, so a window at night
+ * is warm and lit, not a blinding spot.
+ */
 export function setFarmNight(daylight: number) {
-  FM.glow.emissiveIntensity = 0.4 + (1 - daylight) * 2.6;
-  FM.potion.emissiveIntensity = 0.8 + (1 - daylight) * 1.8;
+  FM.glow.emissiveIntensity = 0.4 + (1 - daylight) * 0.6;
+  FM.potion.emissiveIntensity = 0.6 + (1 - daylight) * 0.5;
 }
 
 /** See-through green or red copies used to show where a building would go. */
