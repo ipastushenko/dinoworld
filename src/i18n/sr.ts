@@ -272,6 +272,16 @@ export const sr: Dict = {
       '🟢 pravi znak na pravom mestu · 🟡 pravi znak na drugom mestu · ⚪ nijedan',
     'ui.hud.raid': '🦹 Krivolovac ide ka farmi!',
     'ui.field.camp': '⛺ Brava kaveza',
+    'prompt.flask': '{@E} — pogledaj svetleću epruvetu 🧪',
+    'msg.flask.found':
+      '🧪 U ovoj epruveti spava redak dinosaurus! Laboratorija je davno napuštena, a epruveta ima težak katanac. Reši zadatak da je otvoriš.',
+    'msg.flask.empty': '🧪 Epruveta je sada prazna: njen dinosaurus živi na tvojoj farmi.',
+    'msg.flask.opened':
+      '🧪 Epruveta se otvorila! {species:emoji} Unutra je spavala beba {species:lc} {colorTag}. Već je na farmi — nađi joj tor i nahrani je!',
+    'ui.field.flask': '🧪 Epruveta napuštene laboratorije',
+    'ui.labs.opened': '🧪 Otvorenih napuštenih laboratorija: {n}',
+    'ui.labs.hint':
+      'U svakom biomu može da se krije jedna napuštena laboratorija, a u njenoj svetlećoj epruveti spava redak dinosaurus. Traži 🧪 na kompasu!',
     'ui.field.crate': '🔌 Struja sefa',
     'ui.field.leave': '🚶 Odmakni se',
     'ui.field.done': '👍 Gotovo',

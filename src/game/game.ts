@@ -14,6 +14,7 @@ import {
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
+import { openFlask, type FlaskInfo } from '@/game/lostLabs';
 import {
   addEgg,
   feastDino,
@@ -81,6 +82,7 @@ export type GameAction =
   | { type: 'moveDino'; id: number; pen: number }
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
+  | { type: 'openFlask'; flask: FlaskInfo }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
   | { type: 'nightfall' }
@@ -137,6 +139,7 @@ export function newGame(seed: number): GameState {
     field: null,
     farmMenu: null,
     outfit: createOutfit(),
+    flasks: {},
     collections: [],
     screen: 'forest',
     message: msg('msg.welcome'),
@@ -445,6 +448,9 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'crateLocked':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => lockedCrate(state, action.id, rng));
+    case 'openFlask':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => openFlask(state, action.flask, rng));
     case 'fieldMove':
       return inForest ? fieldMove(state, action.index) : state;
     case 'closeField':

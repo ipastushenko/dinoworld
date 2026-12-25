@@ -67,18 +67,24 @@ export function Dinopedia({
   hybrids,
   claimed = [],
   worldSeed,
+  labsOpened = 0,
 }: {
   pedia: Pedia;
   hybrids: readonly Hybrid[];
   claimed?: readonly CollectionId[];
   /** With it, "lives from N m" tells where the biomes begin in this world. */
   worldSeed?: number;
+  /** Flasks of lost labs opened so far. */
+  labsOpened?: number;
 }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
   return (
     <div className="pedia">
       <p className="about">{t('ui.pedia.found', { have: found, need: ALL_SPECIES.length })}</p>
+      <p className="about labs-line">
+        {t('ui.labs.opened', { n: labsOpened })} {t('ui.labs.hint')}
+      </p>
       <Collections pedia={pedia} claimed={claimed} />
       <div className="pedia-grid">
         {ALL_SPECIES.map((s) => {

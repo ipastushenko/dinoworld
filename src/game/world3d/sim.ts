@@ -24,7 +24,8 @@ import {
   type HuntEvent,
   type HuntState,
 } from '@/game/world3d/hunt';
-import { WATER_LEVEL } from '@/game/world3d/noise';
+import type { FlaskPuzzle } from '@/game/world3d/labs';
+import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
 
@@ -120,6 +121,7 @@ export type SimEvent =
   | { type: 'enter'; place: 'home'; tab: TentTab }
   | { type: 'camp'; id: number; guards: number }
   | { type: 'crateLocked'; id: string }
+  | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
   | { type: 'goldCrate' }
@@ -131,6 +133,8 @@ export type Interaction =
   | { kind: 'box'; id: string; gold: boolean }
   | { kind: 'debris'; id: string }
   | { kind: 'bush'; id: string }
+  /** The flask in a lost lab (opened ones are not offered). */
+  | { kind: 'flask'; id: string }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
@@ -209,6 +213,7 @@ export function nearestInteraction(
   world: World,
   sim: SimState,
   farm: FarmLink = NO_FARM,
+  labs: Readonly<Record<string, true>> = {},
 ): Interaction | null {
   const h = sim.hero;
   const options: { d: number; i: Interaction }[] = [];
@@ -226,6 +231,12 @@ export function nearestInteraction(
     for (const b of chunk.bushes) {
       const d = dist(h, b);
       if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'bush', id: b.id } });
+    }
+    for (const f of chunk.flasks) {
+      if (labs[f.id]) continue;
+      const d = dist(h, f);
+      // The flask is what a lab is about: it comes before the crate next to it.
+      if (d < INTERACT_DISTANCE + 0.4) options.push({ d: d - 0.3, i: { kind: 'flask', id: f.id } });
     }
   }
   for (const d of sim.hunt.wild) {
@@ -308,7 +319,7 @@ function interact(
   events: SimEvent[],
   gear: Gear,
 ): SimState {
-  const target = nearestInteraction(world, sim, farm);
+  const target = nearestInteraction(world, sim, farm, gear.labs);
   if (!target) return sim;
   switch (target.kind) {
     case 'box': {
@@ -353,6 +364,13 @@ function interact(
       }
       events.push({ type: 'egg', rare: false });
       return { ...sim, searched: { ...sim.searched, [bush.id]: true } };
+    }
+    case 'flask': {
+      const flask = findById(world, sim, (c) => c.flasks, target.id);
+      if (flask) {
+        events.push({ type: 'flask', id: flask.id, biome: flask.biome, puzzle: flask.puzzle });
+      }
+      return sim;
     }
     case 'home':
       events.push({ type: 'enter', place: 'home', tab: target.tab });
@@ -557,6 +575,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg(i.gold ? 'prompt.box.gold' : 'prompt.box');
     case 'debris':
       return msg('prompt.debris');
+    case 'flask':
+      return msg('prompt.flask');
     case 'bush':
       return msg('prompt.bush');
     case 'home':

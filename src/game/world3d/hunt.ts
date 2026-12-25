@@ -117,6 +117,8 @@ export interface Gear {
   /** The farm dinosaur the hero rides: wild predators leave a rider alone. */
   mount: Mount | null;
   poach: PoachGear;
+  /** Flasks of lost labs already opened. */
+  labs?: Readonly<Record<string, true>>;
 }
 
 /** What the forest needs to know about the poachers. */

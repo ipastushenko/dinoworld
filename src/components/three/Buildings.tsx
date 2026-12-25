@@ -20,6 +20,7 @@ import {
   type Building,
   type BuildingStyle,
   type DebrisSpot,
+  type FlaskSpot,
 } from '@/game/world3d/chunk';
 
 import { frameState } from './frameState';
@@ -132,7 +133,18 @@ const CENTER_LOOK: Look = {
   ivy: true,
 };
 
-const lookOf = (b: Building): Look => (b.kind === 'center' ? CENTER_LOOK : LOOKS[b.style]);
+/** Lost labs: white tiles gone grey, green glass, a broken flat roof, ivy climbing in. */
+const LAB_LOOK: Look = {
+  walls: ['#e4e8e6', '#d3dad7', '#c8d0cc'],
+  floor: '#b9c4c0',
+  lintel: '#3f9a6a',
+  roof: 'flat',
+  roofColors: ['#8d9592'],
+  ivy: true,
+};
+
+const lookOf = (b: Building): Look =>
+  b.kind === 'center' ? CENTER_LOOK : b.kind === 'lab' ? LAB_LOOK : LOOKS[b.style];
 
 function wallParts(b: Building): Part[] {
   const look = lookOf(b);
@@ -159,7 +171,7 @@ function wallParts(b: Building): Part[] {
       {
         size: [0.38, 0.8, 1.1],
         position: [b.x + (side * b.w) / 2, ground + 1.5, b.z],
-        color: b.style === 'fieldLab' ? '#6fb8d8' : '#26303a',
+        color: b.kind === 'lab' ? '#7fd8a8' : b.style === 'fieldLab' ? '#6fb8d8' : '#26303a',
       },
     );
   }
@@ -184,6 +196,74 @@ function wallParts(b: Building): Part[] {
     });
   }
   if (b.kind === 'house') parts.push(...styleExtras(b, look));
+  if (b.kind === 'lab') parts.push(...labExtras(b));
+  return parts;
+}
+
+/** Inside a lost lab: an overturned table, a fallen shelf, broken glass and old papers. */
+function labExtras(b: Building): Part[] {
+  const g = b.floor;
+  const back = b.z - (b.doorSide * b.d) / 2;
+  const front = b.z + (b.doorSide * b.d) / 2;
+  const inward = (from: number, k: number) => from - b.doorSide * k * (from === back ? -1 : 1);
+  const parts: Part[] = [
+    // An overturned table in the middle, legs up.
+    { size: [1.6, 0.08, 0.8], position: [b.x + 0.6, g + 0.06, b.z], color: '#9aa3a0' },
+    ...[-0.7, 0.7].flatMap((dx) =>
+      [-0.32, 0.32].map((dz): Part => ({
+        size: [0.07, 0.7, 0.07],
+        position: [b.x + 0.6 + dx, g + 0.45, b.z + dz],
+        color: '#6d7572',
+      })),
+    ),
+    // A shelf fallen against the side wall, with spilled jars.
+    {
+      size: [0.35, 2.0, 1.4],
+      position: [b.x - b.w / 2 + 0.7, g + 0.8, b.z + 0.4],
+      rotation: [0, 0, -0.45],
+      color: '#7d8682',
+    },
+    // Old papers on the floor.
+    ...[0, 1, 2, 3].map((i): Part => ({
+      size: [0.32, 0.01, 0.42],
+      position: [
+        b.x - 1 + seed(b.id, 80 + i) * 2.4,
+        g + 0.07,
+        inward(front, 1.2 + seed(b.id, 90 + i) * 2),
+      ],
+      rotation: [0, seed(b.id, 100 + i) * 3, 0],
+      color: '#f1efe4',
+    })),
+    // Broken glass by the hole in the back wall.
+    ...[0, 1, 2, 3, 4].map((i): Part => ({
+      size: [0.18, 0.02, 0.12],
+      position: [
+        b.x + b.w / 8 + 1.1 + (seed(b.id, 110 + i) - 0.5) * 2,
+        g + 0.07,
+        inward(back, 0.6 + seed(b.id, 120 + i)),
+      ],
+      rotation: [0, seed(b.id, 130 + i) * 3, 0],
+      color: '#bfeedd',
+    })),
+    // Fallen bricks outside the hole.
+    ...[0, 1, 2].map((i): Part => ({
+      size: [0.45, 0.25, 0.3],
+      position: [b.x + b.w / 8 + 0.5 + i * 0.6, g + 0.13, back - b.doorSide * (0.6 + i * 0.3)],
+      rotation: [0, i, 0.2],
+      color: '#cfd6d3',
+    })),
+    // A green cross over the door: it was a lab.
+    {
+      size: [0.6, 0.18, 0.06],
+      position: [b.x, g + 2.5, front + b.doorSide * 0.18],
+      color: '#3f9a6a',
+    },
+    {
+      size: [0.18, 0.6, 0.06],
+      position: [b.x, g + 2.5, front + b.doorSide * 0.18],
+      color: '#3f9a6a',
+    },
+  ];
   return parts;
 }
 
@@ -723,6 +803,145 @@ export function DebrisView({ spot, ground }: { spot: DebrisSpot; ground: number 
         <octahedronGeometry args={[0.1]} />
         <meshStandardMaterial color="#ffd27a" emissive="#ffae2a" emissiveIntensity={2.5} />
       </mesh>
+    </group>
+  );
+}
+
+const FLASK_TABLE = mergeParts([
+  { size: [1.3, 0.08, 0.8], position: [0, 0.82, 0], color: '#d8dedb' },
+  ...[-0.55, 0.55].flatMap((dx) =>
+    [-0.32, 0.32].map((dz): Part => ({
+      size: [0.07, 0.82, 0.07],
+      position: [dx, 0.41, dz],
+      color: '#8a9390',
+    })),
+  ),
+  // A stand that holds the flask, and old tubes.
+  { size: [0.5, 0.06, 0.5], position: [0, 0.89, 0], color: '#5d6663' },
+  { size: [0.08, 0.3, 0.08], position: [0.42, 1.0, 0.2], color: '#cfe9df' },
+  { size: [0.08, 0.24, 0.08], position: [0.5, 0.97, -0.15], color: '#cfe9df' },
+]);
+const flaskGlass = new MeshStandardMaterial({
+  color: '#d8fff0',
+  transparent: true,
+  opacity: 0.32,
+  roughness: 0.05,
+  metalness: 0.1,
+  depthWrite: false,
+});
+const brokenGlass = new MeshStandardMaterial({ color: '#c8e6da', roughness: 0.3 });
+const FLASK_BODY = new CylinderGeometry(0.24, 0.24, 0.62, 16, 1, true);
+const FLASK_TOP = new SphereGeometry(0.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+const FLASK_NECK = new CylinderGeometry(0.08, 0.1, 0.18, 10);
+const FLASK_CAP = new CylinderGeometry(0.11, 0.11, 0.06, 10);
+const LIQUID = new CylinderGeometry(0.21, 0.21, 0.5, 14);
+const BUBBLE = new SphereGeometry(0.025, 6, 4);
+/** A tiny dinosaur asleep in the liquid: a body, a head and a tail. */
+const SLEEPER = mergeParts([
+  { size: [0.16, 0.1, 0.09], position: [0, 0, 0], color: '#2c4a3a' },
+  { size: [0.08, 0.07, 0.07], position: [0.1, 0.06, 0], color: '#2c4a3a' },
+  {
+    size: [0.12, 0.04, 0.04],
+    position: [-0.12, -0.02, 0],
+    rotation: [0, 0, 0.3],
+    color: '#2c4a3a',
+  },
+]);
+const sleeperMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+
+/**
+ * The flask of a lost lab on its table: green light, bubbles and a tiny dinosaur asleep inside.
+ * Opened, it stands empty and dark with its top broken off.
+ */
+export function FlaskView({
+  spot,
+  ground,
+  opened,
+}: {
+  spot: FlaskSpot;
+  ground: number;
+  opened: boolean;
+}) {
+  const liquid = useRef<MeshStandardMaterial>(null);
+  const sleeper = useRef<Mesh>(null);
+  const bubbles = useRef<(Mesh | null)[]>([]);
+  useFrame(({ clock }) => {
+    if (opened) return;
+    const t = clock.elapsedTime + seed(spot.id, 3) * 10;
+    if (liquid.current) liquid.current.emissiveIntensity = 1.6 + Math.sin(t * 2) * 0.5;
+    if (sleeper.current) {
+      sleeper.current.position.y = 1.2 + Math.sin(t * 0.9) * 0.03;
+      sleeper.current.rotation.y = t * 0.3;
+    }
+    bubbles.current.forEach((m, i) => {
+      if (!m) return;
+      const k = (t * 0.35 + i / 5) % 1;
+      m.position.set(Math.sin(i * 2.1) * 0.12, 0.98 + k * 0.45, Math.cos(i * 2.1) * 0.12);
+    });
+  });
+  return (
+    <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 2) * 0.6 - 0.3, 0]}>
+      <mesh geometry={FLASK_TABLE} material={propMaterial} castShadow receiveShadow />
+      {opened ? (
+        <>
+          <mesh
+            geometry={FLASK_BODY}
+            material={brokenGlass}
+            position={[0, 1.08, 0]}
+            scale={[1, 0.5, 1]}
+          />
+          {[0, 1, 2].map((i) => (
+            <mesh
+              key={i}
+              position={[0.3 + i * 0.12, 0.88, -0.2 + i * 0.15]}
+              rotation={[0, i, 0]}
+              material={brokenGlass}
+            >
+              <boxGeometry args={[0.12, 0.02, 0.08]} />
+            </mesh>
+          ))}
+        </>
+      ) : (
+        <>
+          <mesh geometry={LIQUID} position={[0, 1.17, 0]}>
+            <meshStandardMaterial
+              ref={liquid}
+              color="#5dffa8"
+              emissive="#2dff8a"
+              emissiveIntensity={1.6}
+              transparent
+              opacity={0.8}
+            />
+          </mesh>
+          <mesh
+            ref={sleeper}
+            geometry={SLEEPER}
+            material={sleeperMaterial}
+            position={[0, 1.2, 0]}
+          />
+          {[0, 1, 2, 3, 4].map((i) => (
+            <mesh
+              key={i}
+              ref={(m) => {
+                bubbles.current[i] = m;
+              }}
+              geometry={BUBBLE}
+            >
+              <meshStandardMaterial color="#eafff4" emissive="#aaffd0" emissiveIntensity={1.5} />
+            </mesh>
+          ))}
+          <mesh geometry={FLASK_BODY} material={flaskGlass} position={[0, 1.23, 0]} />
+          <mesh geometry={FLASK_TOP} material={flaskGlass} position={[0, 1.54, 0]} />
+          <mesh geometry={FLASK_NECK} material={flaskGlass} position={[0, 1.83, 0]} />
+          <mesh geometry={FLASK_CAP} position={[0, 1.94, 0]}>
+            <meshStandardMaterial color="#3f9a6a" metalness={0.5} roughness={0.4} />
+          </mesh>
+          <mesh position={[0, 2.25, 0]}>
+            <octahedronGeometry args={[0.13]} />
+            <meshStandardMaterial color="#7dff9a" emissive="#3dff6a" emissiveIntensity={2.5} />
+          </mesh>
+        </>
+      )}
     </group>
   );
 }

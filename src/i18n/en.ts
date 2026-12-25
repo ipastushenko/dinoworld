@@ -279,6 +279,16 @@ export const EN_TEXT = {
     '🟢 right symbol in the right place · 🟡 right symbol in another place · ⚪ none of them',
   'ui.hud.raid': '🦹 A poacher is going to the farm!',
   'ui.field.camp': '⛺ The lock of the cage',
+  'prompt.flask': '{@E} — look at the glowing flask 🧪',
+  'msg.flask.found':
+    '🧪 A rare dinosaur is asleep in this flask! The lab is long abandoned, and the flask has a hard lock. Solve the puzzle to open it.',
+  'msg.flask.empty': '🧪 This flask is empty now: its dinosaur lives on your farm.',
+  'msg.flask.opened':
+    '🧪 The flask opened! {species:emoji} A baby {species:acc} {colorTag} was asleep inside. It is at your farm now — give it a pen and feed it!',
+  'ui.field.flask': '🧪 The flask of a lost lab',
+  'ui.labs.opened': '🧪 Lost labs opened: {n}',
+  'ui.labs.hint':
+    'In every biome one lost lab may hide, and a rare dinosaur sleeps in its glowing flask. Look for 🧪 on the compass!',
   'ui.field.crate': '🔌 The power of the safe',
   'ui.field.leave': '🚶 Walk away',
   'ui.field.done': '👍 Done',

@@ -55,6 +55,8 @@ function summary(r: Report): string {
     '',
     farmCare(r),
     '',
+    `**Lost labs opened:** ${r.labs.opened}${r.labs.kinds.length > 0 ? ` (${r.labs.kinds.join(', ')})` : ''}.`,
+    '',
     `**Spent spare coins on:** outfit ${r.spent.outfit.join(', ') || '-'}; grand ${r.spent.grand.join(', ') || '-'}; collections ${r.spent.collections.join(', ') || '-'}; coins at the end ${r.spent.coinsEnd}.`,
     '',
     '**Troubles:**',

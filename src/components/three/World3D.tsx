@@ -103,8 +103,9 @@ interface DynamicView {
 }
 
 /** Ids of things that are gone right now (opened boxes, taken debris, eaten food). */
-function emptyIds(sim: SimState): string[] {
-  const ids: string[] = [];
+/** Used crates, piles and food, opened golden crates and flasks of lost labs. */
+function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): string[] {
+  const ids: string[] = Object.keys(flasks);
   for (const record of [sim.boxes, sim.debris, sim.food]) {
     for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
   }
@@ -112,13 +113,13 @@ function emptyIds(sim: SimState): string[] {
   return ids.sort();
 }
 
-const viewKeyOf = (sim: SimState) =>
-  `${emptyIds(sim).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>) =>
+  `${emptyIds(sim, flasks).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
-const dynamicView = (sim: SimState): DynamicView => ({
-  empty: new Set(emptyIds(sim)),
+const dynamicView = (sim: SimState, flasks?: Readonly<Record<string, true>>): DynamicView => ({
+  empty: new Set(emptyIds(sim, flasks)),
   glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
@@ -425,7 +426,9 @@ function GameLoop({
     const live = farmRef.current;
     const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
     const build = preview ? { ok: preview.ok, text: preview.text } : null;
-    const prompt = build ? null : interactionLabel(nearestInteraction(world, sim, liveLink(live)));
+    const prompt = build
+      ? null
+      : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
@@ -445,10 +448,11 @@ function GameLoop({
       hudKey.current = key;
       onHud({ prompt, heat, glowLeft, hour, courage, target, build });
     }
-    const vk = viewKeyOf(sim);
+    const flasks = getGear().labs;
+    const vk = viewKeyOf(sim, flasks);
     if (vk !== viewKey.current) {
       viewKey.current = vk;
-      onView(dynamicView(sim));
+      onView(dynamicView(sim, flasks));
     }
   });
 
