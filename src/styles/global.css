@@ -842,6 +842,12 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+.pedia-pic {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+
 .pedia .card.unknown {
   opacity: 0.85;
 }

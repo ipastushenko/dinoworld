@@ -1,4 +1,6 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
+import { useLayoutEffect, useRef } from 'react';
+import { Box3, Vector3, type Group, type PerspectiveCamera } from 'three';
 
 import { dinoGeometry, dinoMaterial } from '@/components/three/dinoShapes';
 import { EVERY_SPECIES, SPECIES } from '@/game/species';
@@ -10,16 +12,23 @@ function Dino({
   color,
   x,
   z,
+  groupRef,
 }: {
   species: Species;
   color: DinoColor;
   x: number;
   z: number;
+  groupRef?: React.Ref<Group>;
 }) {
   const g = dinoGeometry(species, color);
   const m = dinoMaterial(color);
   return (
-    <group position={[x, 0, z]} rotation={[0, -0.9, 0]} scale={SPECIES[species].size}>
+    <group
+      ref={groupRef ?? null}
+      position={[x, 0, z]}
+      rotation={[0, -0.9, 0]}
+      scale={SPECIES[species].size}
+    >
       <mesh geometry={g.body} material={m} />
       {g.legs.map((l, i) => (
         <mesh key={i} geometry={l.geometry} material={m} position={[l.x, l.y, l.z]} />
@@ -31,8 +40,45 @@ function Dino({
   );
 }
 
+/** Points the camera so the whole dinosaur fills the picture. */
+function FitCamera({ target }: { target: React.RefObject<Group | null> }) {
+  const camera = useThree((st) => st.camera) as PerspectiveCamera;
+  useLayoutEffect(() => {
+    const g = target.current;
+    if (!g) return;
+    const box = new Box3().setFromObject(g);
+    const center = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3());
+    const radius = Math.max(size.x, size.y, size.z) * 0.62;
+    const dist = radius / Math.tan(((camera.fov / 2) * Math.PI) / 180);
+    camera.position.set(center.x + dist * 0.25, center.y + dist * 0.25, center.z + dist);
+    camera.lookAt(center);
+    camera.updateProjectionMatrix();
+  }, [camera, target]);
+  return null;
+}
+
+/** One dinosaur on a see-through background, for the Dinopedia pictures (?zoo&portrait=trex). */
+function Portrait({ species }: { species: Species }) {
+  const ref = useRef<Group>(null);
+  return (
+    <div style={{ width: '100vw', height: '100vh' }} className="portrait">
+      <Canvas camera={{ fov: 35 }} gl={{ alpha: true, preserveDrawingBuffer: true }}>
+        <ambientLight intensity={1.3} />
+        <directionalLight position={[5, 10, 7]} intensity={2.2} />
+        <Dino species={species} color="normal" x={0} z={0} groupRef={ref} />
+        <FitCamera target={ref} />
+      </Canvas>
+    </div>
+  );
+}
+
 export function ZooPage() {
   const params = new URLSearchParams(location.search);
+  const portrait = params.get('portrait');
+  const kind = EVERY_SPECIES.find((s) => s === portrait);
+  if (kind) return <Portrait species={kind} />;
+  if (portrait === 'list') return <pre id="species">{EVERY_SPECIES.join(' ')}</pre>;
   const page = Number(params.get('zoo') ?? '0');
   const color = (params.get('color') ?? 'normal') as DinoColor;
   const list = EVERY_SPECIES.slice(page * 12, page * 12 + 12);
