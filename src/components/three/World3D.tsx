@@ -78,6 +78,7 @@ import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
+import { BreathMist } from './BreathMist';
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
@@ -964,6 +965,7 @@ export function World3D({
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       <Wildlife world={world} followRef={followRef} rich={q.effects} />
       <Footprints world={world} simRef={simRef} />
+      <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}
         simRef={simRef}

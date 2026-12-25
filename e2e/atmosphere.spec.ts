@@ -284,3 +284,46 @@ test('mystery places: giant bones, standing stones, an abandoned camp, old nests
   await forceWeather(page, null);
   expect(errors).toEqual([]);
 });
+
+test('how it feels: breath and frost in the snow, heat haze in the desert, raindrops on the screen', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errors = await openGame(page, { quality: 'high' });
+  await forceWeather(page, { kind: 'clear', strength: 0, rainbow: 0 });
+
+  // Night in the snow: the breath clouds and frost at the edges.
+  const snow = await deepIn(page, 'snow');
+  expect(snow).not.toBeNull();
+  if (snow) {
+    await skipTo(page, 22.5);
+    await teleport(page, snow.x, snow.z, 0.5, 9000);
+    await expect(page.locator('.screen-frost')).toHaveAttribute('data-on', '1', {
+      timeout: 15_000,
+    });
+    await page.waitForTimeout(2500);
+    await shot(page, 'atmo-frost');
+  }
+
+  // Midday in the desert: the air shimmers (and no frost).
+  const desert = await deepIn(page, 'desert');
+  expect(desert).not.toBeNull();
+  if (desert) {
+    await skipTo(page, 13);
+    await teleport(page, desert.x, desert.z, 0.5, 6000);
+    await expect(page.locator('.screen-frost')).toHaveAttribute('data-on', '0', {
+      timeout: 30_000,
+    });
+    await shot(page, 'atmo-heat-haze');
+  }
+
+  // Rain on a meadow: drops on the edges of the screen.
+  const meadow = (await findBiome(page, 'meadow')) ?? { x: 60, z: 60 };
+  await teleport(page, meadow.x, meadow.z, 0.5, 2000);
+  await forceWeather(page, { kind: 'rain', strength: 1, rainbow: 0 });
+  await expect(page.locator('.screen-rain')).toHaveAttribute('data-on', '1', { timeout: 10_000 });
+  await page.waitForTimeout(3000);
+  await shot(page, 'atmo-raindrops');
+  await forceWeather(page, null);
+  expect(errors).toEqual([]);
+});

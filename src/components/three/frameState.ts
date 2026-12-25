@@ -17,5 +17,5 @@ export const frameState = {
   prints: 0,
   /** The nearest flock of birds (for the tests' pictures). */
   flock: { x: 0, y: 0, z: 0 },
-  sky: { volcano: 0, volcanoDir: [0, 0], snow: 0, jungle: false } as SkyAround,
+  sky: { volcano: 0, volcanoDir: [0, 0], snow: 0, jungle: false, desert: false } as SkyAround,
 };

@@ -10,6 +10,7 @@ describe('skyAround', () => {
     expect(s.snow).toBe(0);
     expect(s.volcanoDir).toEqual([0, 0]);
     expect(s.jungle).toBe(false);
+    expect(s.desert).toBe(false);
   });
 
   it('points to a volcano to the east and glows more the closer it is', () => {
@@ -29,6 +30,7 @@ describe('skyAround', () => {
     expect(skyAround(() => 'snow', 0, 0).snow).toBe(1);
     expect(skyAround(() => 'volcano', 0, 0).volcano).toBe(1);
     expect(skyAround(() => 'jungle', 0, 0).jungle).toBe(true);
+    expect(skyAround(() => 'desert', 0, 0).desert).toBe(true);
   });
 
   it('shows the snow sky only weakly from a meadow next to the snow', () => {

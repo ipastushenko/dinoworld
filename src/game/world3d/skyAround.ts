@@ -10,6 +10,8 @@ export interface SkyAround {
   snow: number;
   /** True when the hero stands in the jungle (rays of light through the leaves). */
   jungle: boolean;
+  /** True when the hero stands in the desert (the air shimmers in the heat). */
+  desert: boolean;
 }
 
 const DIRS = 16;
@@ -48,5 +50,6 @@ export function skyAround(biome: (x: number, z: number) => Biome, x: number, z: 
     volcanoDir: len > 1e-6 ? [vx / len, vz / len] : [0, 0],
     snow: Math.min(1, (snow / snowAll) * 1.6),
     jungle: here === 'jungle',
+    desert: here === 'desert',
   };
 }
