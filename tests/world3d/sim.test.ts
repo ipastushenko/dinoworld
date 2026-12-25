@@ -129,7 +129,33 @@ describe('stepSim', () => {
   it('E at the city gate enters the city', () => {
     const { gate } = world.landmarks.home;
     const r = stepSim(world, at(start, gate.x + 0.5, gate.z), press, 0.05, rng);
-    expect(r.events).toContainEqual({ type: 'enter', place: 'home' });
+    expect(r.events).toContainEqual({ type: 'enter', place: 'home', tab: 'quests' });
+  });
+
+  it('E at a tent door of the camp opens that tent', () => {
+    for (const tent of world.camp.tents) {
+      const r = stepSim(world, at(start, tent.front.x, tent.front.z), press, 0.05, rng);
+      expect(r.events).toContainEqual({ type: 'enter', place: 'home', tab: tent.tab });
+    }
+  });
+
+  it('the camp can be walked into through its gate', () => {
+    const { home } = world.landmarks;
+    const inside = { x: home.x + 2.5, z: home.z };
+    const { rects } = world.solidsNear(inside, 0.5);
+    const blocked = rects.some(
+      (r) => inside.x > r.minX && inside.x < r.maxX && inside.z > r.minZ && inside.z < r.maxZ,
+    );
+    expect(blocked).toBe(false);
+    // The fence still stands on the sides.
+    const side = { x: home.x - home.half + 0.1, z: home.z };
+    expect(
+      world
+        .solidsNear(side, 0.5)
+        .rects.some(
+          (r) => side.x >= r.minX && side.x <= r.maxX && side.z >= r.minZ && side.z <= r.maxZ,
+        ),
+    ).toBe(true);
   });
 
   it('a glowing egg appears, and gives a rare egg when reached', () => {

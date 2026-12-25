@@ -2,6 +2,7 @@ import { NO_FARM, type FarmLink, type FarmUse } from '@/game/farm/farm';
 import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
+import { tentAt, type TentTab } from '@/game/world3d/camp';
 import { hourAt } from '@/game/world3d/dayNight';
 import {
   dist,
@@ -25,7 +26,15 @@ import {
 } from '@/game/world3d/hunt';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
-import { msg, type Msg } from '@/i18n/msg';
+import { msg, type Msg, type TextKey } from '@/i18n/msg';
+
+const TENT_PROMPT = {
+  quests: 'prompt.tent.quests',
+  shop: 'prompt.tent.shop',
+  nest: 'prompt.tent.nest',
+  work: 'prompt.tent.work',
+  pedia: 'prompt.tent.pedia',
+} as const satisfies Record<TentTab, TextKey>;
 
 export const HERO_RADIUS = 0.45;
 export const HERO_SPEED = 6;
@@ -108,7 +117,7 @@ export type SimEvent =
   | { type: 'egg'; rare: boolean }
   | { type: 'bushEmpty' }
   | { type: 'food'; kind: 'berry' | 'meat' }
-  | { type: 'enter'; place: 'home' }
+  | { type: 'enter'; place: 'home'; tab: TentTab }
   | { type: 'camp'; id: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'nightfall' }
@@ -122,7 +131,8 @@ export type Interaction =
   | { kind: 'box'; id: string; gold: boolean }
   | { kind: 'debris'; id: string }
   | { kind: 'bush'; id: string }
-  | { kind: 'home' }
+  /** The camp gate (opens the quests) or the door of one of its tents. */
+  | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
   | { kind: 'camp'; id: number }
   | { kind: 'dino'; id: string; species: Species }
@@ -243,7 +253,14 @@ export function nearestInteraction(
     if (d < INTERACT_DISTANCE + 1) options.push({ d, i: { kind: 'camp', id: c.id } });
   }
   const homeD = dist(h, home.gate);
-  if (homeD < INTERACT_DISTANCE + 1.5) options.push({ d: homeD, i: { kind: 'home' } });
+  if (homeD < INTERACT_DISTANCE + 1.5) {
+    options.push({ d: homeD, i: { kind: 'home', tab: 'quests', tent: false } });
+  }
+  const tent = tentAt(world.camp, h, INTERACT_DISTANCE + 0.6);
+  if (tent) {
+    const d = dist(h, tent.front) - 0.5;
+    options.push({ d, i: { kind: 'home', tab: tent.tab, tent: true } });
+  }
   const darkD = dist(h, dark.gate);
   if (darkD < INTERACT_DISTANCE + 1.5) options.push({ d: darkD, i: { kind: 'dark' } });
   options.sort((a, b) => a.d - b.d);
@@ -338,7 +355,7 @@ function interact(
       return { ...sim, searched: { ...sim.searched, [bush.id]: true } };
     }
     case 'home':
-      events.push({ type: 'enter', place: 'home' });
+      events.push({ type: 'enter', place: 'home', tab: target.tab });
       return sim;
     case 'dark':
       events.push({ type: 'camp', id: DARK_CAMP, guards: guardsAwake(sim, DARK_CAMP) });
@@ -543,7 +560,7 @@ export function interactionLabel(i: Interaction | null): Msg | null {
     case 'bush':
       return msg('prompt.bush');
     case 'home':
-      return msg('prompt.home');
+      return i.tent ? msg(TENT_PROMPT[i.tab]) : msg('prompt.home');
     case 'dark':
       return msg('prompt.dark');
     case 'camp':

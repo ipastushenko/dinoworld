@@ -50,10 +50,12 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal }: HudProps)
         <div className="goal-line">
           <KeyText text={rt(msg('goal.next', { goal }))} />
         </div>
-        <div className="courage" title={t('ui.hud.courage')}>
-          {t('ui.hud.courage')} {'❤️'.repeat(hud.courage)}
-          {'🤍'.repeat(Math.max(0, COURAGE_MAX - hud.courage))}
-        </div>
+        {hud.courage < COURAGE_MAX && (
+          <div className="courage" title={t('ui.hud.courage')}>
+            {t('ui.hud.courage')} {'❤️'.repeat(hud.courage)}
+            {'🤍'.repeat(Math.max(0, COURAGE_MAX - hud.courage))}
+          </div>
+        )}
         {raid && <div className="raid">{t('ui.hud.raid')}</div>}
         {riding && <div className="riding">{t('ui.hud.riding', { species: riding })}</div>}
         <div className={`heat heat-${hud.heat}`}>

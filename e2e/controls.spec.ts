@@ -143,7 +143,15 @@ const turned = (a: Hero, b: Hero) =>
  * Moves the gamepad focus to `target` with the cross, then presses A: a gamepad-only click.
  */
 async function padClick(page: Page, target: Locator) {
+  const trail: string[] = [];
   for (let k = 0; k < 40; k++) {
+    trail.push(
+      await page.evaluate(() => {
+        const a = document.activeElement;
+        const r = a?.getBoundingClientRect();
+        return `${a?.textContent.slice(0, 12) ?? '-'}@${Math.round(r?.left ?? 0)},${Math.round(r?.top ?? 0)}`;
+      }),
+    );
     const where = await target.evaluate((el) => {
       const r = el.getBoundingClientRect();
       const a = document.activeElement;
@@ -167,7 +175,11 @@ async function padClick(page: Page, target: Locator) {
     if (Math.abs(where.dy) > Math.abs(where.dx)) await press(page, where.dy > 0 ? DOWN : UP);
     else await press(page, where.dx > 0 ? RIGHT : LEFT);
   }
-  throw new Error('the gamepad focus never got to the button');
+  const goal = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return `${el.textContent.slice(0, 12)}@${Math.round(r.left)},${Math.round(r.top)}`;
+  });
+  throw new Error(`the gamepad focus never got to ${goal}; trail ${trail.join(' > ')}`);
 }
 
 const cellsOf = (page: Page, kind: string) =>
@@ -195,8 +207,20 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   });
 
   // ---------- The help lines: every key there is one this test presses ----------
-  const KEYS_TESTED = ['WASD', 'Shift', 'Space', 'Пробел', 'Razmak', 'F', 'T', 'E', 'B', 'R'];
-  const PAD_TESTED = ['🎮 Stick', '🎮 Стик', '🎮 Palica', 'LT', 'RT', 'A', 'X', '↓', 'Y', 'Start'];
+  const KEYS_TESTED = ['WASD', 'Shift', 'Space', 'Пробел', 'Razmak', 'F', 'T', 'E', 'B', 'R', 'V'];
+  const PAD_TESTED = [
+    '🎮 Stick',
+    '🎮 Стик',
+    '🎮 Palica',
+    'LT',
+    'RT',
+    'A',
+    'X',
+    '↓',
+    'Y',
+    'Start',
+    'R3',
+  ];
   const helpKeys = async () =>
     (await page.locator('.hud-help').innerText())
       .split('·')
@@ -318,6 +342,30 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     );
   }
   await shot(page, 'controls-01-walked');
+
+  // ---------- Camera views: V goes round them, the wheel brings it nearer or farther ----------
+  const savedView = () =>
+    page.evaluate(
+      () => JSON.parse(localStorage.getItem('dinoworld.camera') ?? '{}') as { zoom?: number },
+    );
+  for (const mode of ['close', 'high', 'first']) {
+    await page.keyboard.press('KeyV');
+    await expect(page.locator(`.camera-hint[data-mode="${mode}"]`)).toBeVisible();
+    await expect(page.locator('.crosshair')).toHaveCount(mode === 'first' ? 1 : 0);
+    await page.waitForTimeout(900);
+    await shot(page, `controls-01-camera-${mode}`);
+  }
+  await page.keyboard.press('KeyV');
+  await expect(page.locator('.camera-hint[data-mode="normal"]')).toBeVisible();
+  await page.mouse.move(640, 420);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(async () => (await savedView()).zoom ?? 1).toBeGreaterThan(1.1);
+  await page.waitForTimeout(800);
+  await shot(page, 'controls-01-camera-far');
+  for (let k = 0; k < 8; k++) await page.mouse.wheel(0, -400);
+  await expect.poll(async () => (await savedView()).zoom ?? 1).toBeLessThan(0.7);
+  for (let k = 0; k < 4; k++) await page.mouse.wheel(0, 400);
+  await expect.poll(async () => (await savedView()).zoom ?? 1).toBeGreaterThan(0.9);
 
   // ---------- The forest: darts, the cloud, nets, E ----------
   /** Waits until the game state passes a check. */

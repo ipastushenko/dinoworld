@@ -49,10 +49,13 @@ test('hints: the next goal, where the missing kinds live, riddles and the shop',
   await expect(page.locator('.goal-line')).toContainText('Найди новый вид', { timeout: 30_000 });
   await shot(page, 'guide-02-goal-species');
 
-  // The town: the farm tab lists the missing kinds with their homes.
-  await dispatch(page, { type: 'enterCity' });
+  // The farm board lists the missing kinds with their homes.
+  await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
   await expect(page.locator('.goals .missing li')).toHaveCount(3, { timeout: 30_000 });
   await shot(page, 'guide-03-farm-missing');
+  await dispatch(page, { type: 'farmMenu', menu: null });
+  // The camp: the Dinopedia and shop tents.
+  await dispatch(page, { type: 'enterCity' });
   await page.getByRole('button', { name: /Динопедия/ }).click();
   await expect(page.locator('.pedia .riddle').first()).toBeVisible();
   await shot(page, 'guide-04-pedia-riddles');

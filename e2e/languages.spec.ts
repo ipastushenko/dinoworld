@@ -89,14 +89,16 @@ test(
       await shot(page, `lang-${lang}-build`);
       await page.keyboard.press('b');
 
-      // The town: quests and the farm tab.
+      // The camp: quests; then the farm board.
       await dispatch(page, { type: 'enterCity' });
       await page.getByRole('button', { name: new RegExp(says.tab) }).click();
       await expect(page.locator('.quest-board')).toBeVisible();
       await shot(page, `lang-${lang}-quests`);
-      await page.locator('.tabs button').first().click();
-      await shot(page, `lang-${lang}-farm`);
       await dispatch(page, { type: 'leaveCity' });
+      await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
+      await expect(page.locator('.farm-menu .farm-panel')).toBeVisible();
+      await shot(page, `lang-${lang}-farm`);
+      await dispatch(page, { type: 'farmMenu', menu: null });
     }
 
     // The choice survives a reload.

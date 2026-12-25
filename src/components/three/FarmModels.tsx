@@ -1,13 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import type { Group, Material } from 'three';
+import type { Group, Material, Mesh } from 'three';
 
 import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { GARDEN_MAX, GARDEN_SECONDS } from '@/game/farm/farm';
 import { CELL, GATE_WIDTH } from '@/game/farm/layout';
 import { useText } from '@/i18n/lang';
 
-import { FM, PETALS } from './farmMaterials';
+import { FM, PETALS, SHIRT_MATS } from './farmMaterials';
 import { labelTexture } from './sprites';
 
 type V3 = [number, number, number];
@@ -355,28 +355,95 @@ function Path({ mat }: { mat?: Material | undefined }) {
   );
 }
 
-/** The lab: a white house with a glass dome, a chimney and glowing flasks at the window. */
+/**
+ * The lab: a round white building under a big glass dome. Inside the dome a glowing egg turns
+ * on a stand; tanks of green liquid stand by the wall, tubes run up to the dome, an antenna
+ * blinks on top. The flasks and the egg glow brighter at night (see setFarmNight).
+ */
 function Lab({ mat }: { mat?: Material | undefined }) {
-  const size = CELL * 3 - 0.6;
+  const egg = useRef<Group>(null);
+  const tip = useRef<Mesh>(null);
+  useFrame(({ clock }) => {
+    if (egg.current) egg.current.rotation.y = clock.elapsedTime * 0.6;
+    if (tip.current) tip.current.visible = Math.sin(clock.elapsedTime * 3) > -0.2;
+  });
+  const front = CELL * 1.5 - 0.3;
+  const tanks: V3[] = [
+    [-2.15, 0, -1.2],
+    [-2.15, 0, 0.2],
+    [2.15, 0, -1.2],
+  ];
   return (
     <group>
-      <Box p={[0, 1.3, 0]} s={[size, 2.6, size]} m={mat ?? FM.white} />
-      <Box p={[0, 2.65, 0]} s={[size + 0.3, 0.15, size + 0.3]} m={mat ?? FM.metal} />
-      <mesh position={[0, 2.7, 0]} material={mat ?? FM.glass}>
-        <sphereGeometry args={[1.9, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      {/* Stone footing and the round white hall. */}
+      <mesh position={[0, 0.12, 0]} material={mat ?? FM.stone} receiveShadow>
+        <cylinderGeometry args={[2.75, 2.85, 0.24, 8]} />
       </mesh>
-      <Box p={[1.8, 3.4, -1.6]} s={[0.5, 1.6, 0.5]} m={mat ?? FM.metal} />
-      {/* Door and a window with flasks. */}
-      <Box p={[-1.2, 0.9, size / 2 + 0.02]} s={[1.1, 1.8, 0.06]} m={mat ?? FM.darkWood} />
-      <Box p={[1.2, 1.5, size / 2 + 0.02]} s={[1.8, 1, 0.06]} m={mat ?? FM.glow} />
-      {[0.7, 1.2, 1.7].map((x, i) => (
-        <mesh key={x} position={[x, 1.25 + i * 0.05, size / 2 + 0.2]} material={mat ?? FM.potion}>
-          <sphereGeometry args={[0.16, 8, 6]} />
+      <mesh position={[0, 1.35, -0.1]} material={mat ?? FM.white} castShadow receiveShadow>
+        <cylinderGeometry args={[2.05, 2.15, 2.3, 8]} />
+      </mesh>
+      <mesh position={[0, 2.55, -0.1]} material={mat ?? FM.metal}>
+        <cylinderGeometry args={[2.2, 2.2, 0.16, 16]} />
+      </mesh>
+      {/* The glass dome and the glowing egg inside it. */}
+      <mesh position={[0, 2.62, -0.1]} material={mat ?? FM.glass}>
+        <sphereGeometry args={[2, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+      </mesh>
+      <mesh position={[0, 2.95, -0.1]} material={mat ?? FM.metal}>
+        <cylinderGeometry args={[0.35, 0.5, 0.55, 10]} />
+      </mesh>
+      <group ref={egg} position={[0, 3.6, -0.1]}>
+        <mesh scale={[0.5, 0.68, 0.5]} material={mat ?? FM.potion}>
+          <sphereGeometry args={[1, 14, 10]} />
+        </mesh>
+        <mesh position={[0.22, 0.2, 0.36]} material={mat ?? FM.white}>
+          <sphereGeometry args={[0.08, 6, 5]} />
+        </mesh>
+      </group>
+      {/* Antenna with a blinking light. */}
+      <mesh position={[1.1, 4.4, -1.3]} material={mat ?? FM.metal}>
+        <cylinderGeometry args={[0.05, 0.07, 2.6, 6]} />
+      </mesh>
+      <mesh position={[1.1, 5.2, -1.3]} rotation={[0, 0, Math.PI / 2]} material={mat ?? FM.metal}>
+        <cylinderGeometry args={[0.03, 0.03, 0.9, 6]} />
+      </mesh>
+      <mesh ref={tip} position={[1.1, 5.75, -1.3]} material={mat ?? FM.alarm}>
+        <sphereGeometry args={[0.12, 8, 6]} />
+      </mesh>
+      {/* Tanks of glowing liquid, with tubes up to the dome. */}
+      {tanks.map(([x, , z]) => (
+        <group key={`${x}${z}`} position={[x, 0, z]}>
+          <mesh position={[0, 0.95, 0]} material={mat ?? FM.potion}>
+            <cylinderGeometry args={[0.32, 0.32, 1.3, 10]} />
+          </mesh>
+          <mesh position={[0, 1.05, 0]} material={mat ?? FM.glass}>
+            <cylinderGeometry args={[0.4, 0.4, 1.7, 10]} />
+          </mesh>
+          <mesh position={[0, 1.95, 0]} material={mat ?? FM.metal}>
+            <cylinderGeometry args={[0.42, 0.42, 0.12, 10]} />
+          </mesh>
+          <mesh position={[-Math.sign(x) * 0.0, 2.35, 0]} material={mat ?? FM.metal}>
+            <cylinderGeometry args={[0.07, 0.07, 0.8, 6]} />
+          </mesh>
+          <mesh
+            position={[-Math.sign(x) * 0.25, 2.75, 0]}
+            rotation={[0, 0, Math.PI / 2]}
+            material={mat ?? FM.metal}
+          >
+            <cylinderGeometry args={[0.07, 0.07, 0.6, 6]} />
+          </mesh>
+        </group>
+      ))}
+      {/* The door in a little porch, a round window with flasks. */}
+      <Box p={[-0.7, 1.05, front - 0.75]} s={[1.5, 2.1, 1.1]} m={mat ?? FM.white} />
+      <Box p={[-0.7, 2.15, front - 0.7]} s={[1.75, 0.14, 1.3]} m={mat ?? FM.metal} />
+      <Box p={[-0.7, 0.9, front - 0.18]} s={[0.95, 1.75, 0.06]} m={mat ?? FM.darkWood} />
+      <Box p={[1.05, 1.5, 1.8]} s={[1.2, 0.8, 0.06]} m={mat ?? FM.glow} r={[0, 0.38, 0]} />
+      {[0.7, 1.05, 1.4].map((x, i) => (
+        <mesh key={x} position={[x, 1.2 + i * 0.05, 2.05 - i * 0.12]} material={mat ?? FM.potion}>
+          <sphereGeometry args={[0.13, 8, 6]} />
         </mesh>
       ))}
-      <mesh position={[0, 3.2, 0]} material={mat ?? FM.potion}>
-        <cylinderGeometry args={[0.25, 0.4, 0.9, 10]} />
-      </mesh>
     </group>
   );
 }
@@ -418,34 +485,93 @@ function Tower({ mat }: { mat?: Material | undefined }) {
   );
 }
 
-/** The ticket booth: a little striped house with a window; coins wait in it. */
+const FLAGS = [
+  { x: -1.45, flag: FM.flagBlue },
+  { x: 0.55, flag: FM.flagYellow },
+];
+
+/** A visitor standing in line (only for the eyes). */
+function Waiting({ p, shirt }: { p: V3; shirt: Material }) {
+  return (
+    <group position={p} rotation={[0, Math.PI, 0]}>
+      <Box p={[-0.11, 0.35, 0]} s={[0.15, 0.7, 0.16]} m={FM.jeans} />
+      <Box p={[0.11, 0.35, 0]} s={[0.15, 0.7, 0.16]} m={FM.jeans} />
+      <Box p={[0, 0.98, 0]} s={[0.46, 0.6, 0.28]} m={shirt} />
+      <mesh position={[0, 1.47, 0]} material={FM.skin} castShadow>
+        <sphereGeometry args={[0.19, 10, 8]} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * The ticket booth: a striped booth with an awning and a glowing window, a turnstile and
+ * flags. While coins wait in it, a few visitors stand in line in front.
+ */
 function Kassa({ stock, mat }: { stock: number; mat?: Material | undefined }) {
   const kassaSign = useText().t('ui.kassa');
-  const size = CELL * 2 - 0.6;
+  const turn = useRef<Group>(null);
+  useFrame((_, dt) => {
+    if (turn.current && stock > 0) turn.current.rotation.y += dt * 1.2;
+  });
+  const queue = mat ? 0 : Math.min(3, Math.ceil(stock / 4));
   return (
     <group>
-      <Box p={[0, 1.1, -0.3]} s={[size, 2.2, size - 0.8]} m={mat ?? FM.white} />
-      {/* Striped awning over the window. */}
-      {[-1.2, -0.4, 0.4, 1.2].map((x, k) => (
+      {/* The booth, with red and white stripes. */}
+      <Box p={[-0.45, 1.15, -0.35]} s={[2.2, 2.3, 2.2]} m={mat ?? FM.white} />
+      {[-1.3, -0.45, 0.4].map((x) => (
+        <Box key={x} p={[x, 1.15, 0.77]} s={[0.42, 2.3, 0.04]} m={mat ?? FM.roofRed} />
+      ))}
+      <Box p={[-0.45, 1.5, 0.8]} s={[1.3, 0.75, 0.05]} m={mat ?? FM.glow} />
+      <Box p={[-0.45, 1.0, 1.0]} s={[1.6, 0.1, 0.45]} m={mat ?? FM.wood} />
+      {/* Striped awning. */}
+      {[-1.25, -0.72, -0.18, 0.35].map((x, k) => (
         <Box
           key={x}
-          p={[x, 2.45, 1.05]}
-          s={[0.8, 0.08, 1.1]}
-          r={[0.35, 0, 0]}
+          p={[x, 2.4, 1.1]}
+          s={[0.54, 0.07, 0.9]}
+          r={[0.4, 0, 0]}
           m={mat ?? (k % 2 === 0 ? FM.roofRed : FM.white)}
         />
       ))}
-      <Box p={[0, 1.45, 1.12]} s={[1.6, 0.9, 0.06]} m={mat ?? FM.glow} />
-      <Box p={[0, 0.95, 1.3]} s={[2.2, 0.12, 0.5]} m={mat ?? FM.wood} />
-      <mesh
-        position={[0, 2.9, -0.3]}
-        rotation={[0, Math.PI / 4, 0]}
-        material={mat ?? FM.roofRed}
-        castShadow
-      >
-        <coneGeometry args={[2.6, 1.1, 4]} />
-      </mesh>
-      {!mat && <Label text={stock > 0 ? `🎟️ 🪙${stock}` : kassaSign} y={4.2} scale={0.8} />}
+      <Box p={[-0.45, 2.38, -0.35]} s={[2.4, 0.16, 2.4]} m={mat ?? FM.roofRed} />
+      {/* Flags on the roof. */}
+      {FLAGS.map(({ x, flag }) => (
+        <group key={x} position={[x, 2.45, -1.35]}>
+          <mesh position={[0, 0.7, 0]} material={mat ?? FM.metal}>
+            <cylinderGeometry args={[0.03, 0.03, 1.4, 6]} />
+          </mesh>
+          <mesh position={[0.25, 1.2, 0]} rotation={[0, 0, -Math.PI / 2]} material={mat ?? flag}>
+            <coneGeometry args={[0.2, 0.5, 3]} />
+          </mesh>
+        </group>
+      ))}
+      {/* The turnstile beside the booth. */}
+      <Box p={[1.3, 0.5, 0.4]} s={[0.3, 1, 0.3]} m={mat ?? FM.metal} />
+      <group ref={turn} position={[1.3, 0.85, 0.4]}>
+        {[0, 1, 2].map((k) => (
+          <mesh
+            key={k}
+            rotation={[0, (k * Math.PI * 2) / 3, Math.PI / 2]}
+            position={[
+              Math.cos((k * Math.PI * 2) / 3) * 0.32,
+              0,
+              -Math.sin((k * Math.PI * 2) / 3) * 0.32,
+            ]}
+            material={mat ?? FM.metal}
+          >
+            <cylinderGeometry args={[0.03, 0.03, 0.62, 6]} />
+          </mesh>
+        ))}
+      </group>
+      {Array.from({ length: queue }, (_, k) => (
+        <Waiting
+          key={k}
+          p={[-0.45 + (k % 2 === 0 ? -0.2 : 0.25), 0, 1.55 + k * 0.7]}
+          shirt={SHIRT_MATS[k] ?? FM.white}
+        />
+      ))}
+      {!mat && <Label text={stock > 0 ? `🎟️ 🪙${stock}` : kassaSign} y={4.4} scale={0.8} />}
     </group>
   );
 }

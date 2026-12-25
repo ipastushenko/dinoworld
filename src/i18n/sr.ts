@@ -71,7 +71,8 @@ export const sr: Dict = {
     'msg.berry': 'Našao si bobice 🍓 — hrana za biljojede 🥕',
     'msg.meat': 'Našao si meso 🍖 — hrana za mesojede',
     'msg.trap.placed': '🪤 Mreža je postavljena. Čekaj da biljojed prođe pored nje!',
-    'msg.city.enter': '🏘️ Kod kuće si! Ovde su farma, gnezdo, prodavnica i posao.',
+    'msg.city.enter':
+      '🏕️ Dobro došao u istraživački kamp! Ovde je pet šatora: zadaci, prodavnica, gnezdo, posao i Dinopedija.',
     'msg.shop.noCoins': 'Nemaš dovoljno novčića: treba 🪙{price}. Reši zagonetku!',
     'msg.shop.meat': 'Kupio si 🍖 ×3!',
     'msg.shop.veg': 'Kupio si 🥕 ×3!',
@@ -144,7 +145,15 @@ export const sr: Dict = {
     'prompt.box.gold': '{@E} — otvori zlatni sanduk ✨',
     'prompt.debris': '{@E} — rastavi olupinu 🪵',
     'prompt.bush': '{@E} — pretraži žbun 🌿',
-    'prompt.home': '{@E} — uđi u svoj grad 🏘️',
+    'prompt.home': '{@E} — uđi u istraživački kamp 🏕️ (unutra je tabla sa zadacima)',
+    'prompt.tent.quests': '{@E} — 📋 šator sa zadacima: ovde traže pomoć',
+    'prompt.tent.shop': '{@E} — 🏪 šator-prodavnica',
+    'prompt.tent.nest': '{@E} — 🪺 šator-gnezdo: jaja i bebe',
+    'prompt.tent.work': '{@E} — 🧩 radni šator: zagonetke za novčiće',
+    'prompt.tent.pedia': '{@E} — 📖 šator Dinopedije',
+    'prompt.lab': '{@E} — uđi u laboratoriju 🧪',
+    'msg.lab.enter': '🧪 U laboratoriji si: proučavaj DNK dinosaurusa i ukrsti dve vrste!',
+    'ui.camp.close': '✕ Izađi napolje',
     'prompt.dark': '{@E} — priđi Mračnom gradu 🏯',
     'prompt.camp': '{@E} — otvori kavez ⛺',
     'prompt.dino': '{@E} — {species:emoji} {species}: kartica, preseli u drugi tor',
@@ -179,8 +188,14 @@ export const sr: Dict = {
     'guide.happy': 'Usreći dinosauruse: hrana, voda, igračke i prijatelji',
     'guide.homeless':
       'Dinosaurusa bez doma: {n}. Napravi za njih {item:emoji} {item:lc} ({@B}) — zvezde broje samo one koji žive u toru',
+    'guide.land':
+      '{item:emoji} Na farmi nema mesta za „{item:lc}“. Kupi zemlju u prodavnici 🗺️ — farma raste za red polja sa svih strana',
+    'guide.noRoomFull':
+      '{item:emoji} Za „{item:lc}“ nema mesta, a farma je već najveća. Pomeri (M) ili ukloni (X) građevinu u režimu gradnje ({@B})',
+    'guide.stolen':
+      '🔓 Krivolovci su odveli tvog dinosaurusa: {species:lc}! Čeka u njihovom kavezu: {dir}, oko {dist} m od farme. Otvori bravu i vrati ga kući',
     'guide.metal':
-      'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u prodavnici u gradu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
+      'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u šatoru-prodavnici u kampu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
     'guide.rare':
       'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (svetleće jaje ili prodavnica)',
     'guide.kassa': 'Napravi blagajnu 🎟️ — doći će posetioci',
@@ -192,6 +207,10 @@ export const sr: Dict = {
     'problem.gate': 'Ne zaklanjaj kapiju tora',
     'problem.hero': 'Odmakni se malo nazad',
     'problem.way': '🚧 Tako ćeš zatvoriti prolaz — ostavi stazu',
+    'build.noRoomLand':
+      '🗺️ Za ovo nigde na farmi nema mesta. Kupi zemlju u prodavnici — farma će porasti!',
+    'build.noRoomFull':
+      '🧹 Nigde nema mesta, a farma je već najveća. Prvo pomeri (M) ili ukloni (X) nešto.',
 
     'goal.dinos': 'Dinosaurusa u torovima: {have} od {need}',
     'goal.species': 'Različitih vrsta: {have} od {need}',
@@ -300,14 +319,12 @@ export const sr: Dict = {
     'ui.farmSign': '🏡 Farma',
     'ui.farmBoard': '📋 Tabla',
     'ui.kassa': '🎟️ Blagajna',
-    'ui.city.title': '🏘️ Tvoj grad',
-    'ui.tab.farm': '🏡 Farma',
+    'ui.city.title': '🏕️ Istraživački kamp',
     'ui.tab.quests': '📋 Zadaci',
     'ui.tab.nest': '🪺 Gnezdo',
     'ui.tab.shop': '🏪 Prodavnica',
     'ui.tab.work': '🧩 Posao',
     'ui.tab.pedia': '📖 Dinopedija',
-    'ui.toForest': '🌲 U šumu',
     'ui.inv.coins': 'Novčići',
     'ui.inv.food': 'Meso i riba (hrana za mesojede)',
     'ui.inv.veg': 'Šargarepa i bobice (hrana za biljojede)',
@@ -333,9 +350,13 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje',
+    'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',
+    'ui.camera.first': '👀 Pogled: očima junaka — niši krstićem u sredini (V — promeni)',
     'ui.build.toolbar': 'Gradnja',
     'ui.build.remove': 'Ukloni',
     'ui.build.removeCost': 'sve se vraća',
@@ -363,7 +384,8 @@ export const sr: Dict = {
     'ui.shop.short': 'nedostaje 🪙{n} — zaradi na Poslu 🧩',
     'ui.shop.landMax': 'farma je već najveća',
     'ui.shop.landLocked': 'prodaje se od {stars} ⭐',
-    'ui.quests.hint': 'Stanovnici grada traže pomoć. Ispuni zadatak — i dobićeš nagradu!',
+    'ui.quests.hint':
+      'Naučnicima i rendžerima u kampu treba pomoć. Ispuni zadatak — i dobićeš nagradu!',
     'ui.quests.progress': '{have} od {need}',
     'ui.quests.reward': 'Nagrada: {reward}',
     'ui.quests.claim': '🎁 Uzmi nagradu',
@@ -408,6 +430,10 @@ export const sr: Dict = {
     'ui.farmMenu.close': 'Zatvori',
     'ui.dino.lives': 'Živi: {item:emoji} {item:lc} br. {n}',
     'ui.dino.ride': '🐎 Jaši',
+    'ui.dino.noRide.species':
+      '🐾 Na njemu ne možeš da jašeš: junaka nose samo odrasli 🦖 raptor i 🦕 dugovrati.',
+    'ui.dino.noRide.young': '🍼 Još je mali. Kad poraste — moći ćeš da ga jašeš!',
+    'ui.dino.noRide.pen': '🏠 Prvo ga smesti u tor — onda ćeš moći da ga jašeš.',
     'ui.dino.rideOff': '🐎 Siđi',
     'ui.dino.moveTo': '🔁 Preseli u drugi tor:',
     'ui.dino.penTo': '{item:emoji} br. {n} · {living}/{cap} {who}',
@@ -416,6 +442,7 @@ export const sr: Dict = {
     'ui.dino.why': 'Prijateljima iste vrste je veselije u istom toru 💕',
     'ui.farm.help': '⚠️ Treba pomoć',
     'ui.farm.allGood': '✅ Na farmi je sve u redu!',
+    'ui.farm.buildTrough': '💧 Postavi pojilo — pojaviće se tačno ispred tebe',
     'ui.alert.food': '{food} {item} br. {n}: hranilica je skoro prazna — stavi hranu u nju',
     'ui.alert.water': '💧 {item} br. {n}: nema šta da se pije — napravi pojilo unutar tora',
     'ui.alert.sad': '😢 {item} br. {n}: neko je tužan — pogledaj šta mu nedostaje',

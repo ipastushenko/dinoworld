@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+
+import { CHUNK_SIZE, SKELETON_DARTS, type ChunkData } from '@/game/world3d/chunk';
+import { createTerrainNoise, type Biome } from '@/game/world3d/noise';
+import { createWorld } from '@/game/world3d/world';
+
+const world = createWorld(7919);
+const noise = createTerrainNoise(7919);
+
+/** Walks along a line and returns the first place where the biome changes. */
+function findBorder(): { x: number; z: number; from: Biome; to: Biome } {
+  const z = 400;
+  let prev = noise.biome(-2000, z, world.height(-2000, z));
+  for (let x = -2000; x < 2000; x += 1) {
+    const b = noise.biome(x, z, world.height(x, z));
+    if (b !== prev && b !== 'lake' && prev !== 'lake') return { x, z, from: prev, to: b };
+    prev = b;
+  }
+  throw new Error('no border');
+}
+
+describe('soft biome borders', () => {
+  it('the mix rises towards a border and the other side is the neighbour', () => {
+    const border = findBorder();
+    const t = (x: number) => noise.biomeMix(x, border.z, world.height(x, border.z));
+    const far = t(border.x - 40);
+    const near = t(border.x - 1);
+    expect(far.t).toBe(0);
+    expect(near.t).toBeGreaterThan(0);
+    expect(near.t).toBeLessThanOrEqual(0.5);
+    expect(near.biome).toBe(border.from);
+    expect(near.other).toBe(border.to);
+  });
+
+  it('the mix never jumps: neighbouring steps differ only a little', () => {
+    const border = findBorder();
+    let last = -1;
+    for (let x = border.x - 20; x < border.x; x += 0.5) {
+      const m = noise.biomeMix(x, border.z, world.height(x, border.z));
+      if (last >= 0) expect(Math.abs(m.t - last)).toBeLessThanOrEqual(0.101);
+      last = m.t;
+    }
+  });
+
+  it('the biome for dinosaurs and quests stays exactly where it was', () => {
+    for (let i = 0; i < 300; i++) {
+      const x = Math.sin(i * 7.1) * 1500;
+      const z = Math.cos(i * 3.3) * 1500;
+      const h = world.height(x, z);
+      expect(noise.biomeMix(x, z, h).biome).toBe(noise.biome(x, z, h));
+      expect(world.biome(x, z)).toBe(noise.biome(x, z, h));
+    }
+  });
+});
+
+/** Chunks in a square around a point. */
+function chunks(radius: number): ChunkData[] {
+  const out: ChunkData[] = [];
+  for (let cx = -radius; cx <= radius; cx++) {
+    for (let cz = -radius; cz <= radius; cz++) out.push(world.chunk(cx, cz));
+  }
+  return out;
+}
+
+describe('biome marks', () => {
+  const all = chunks(14);
+  const decor = all.flatMap((c) => c.decor);
+
+  it('each mark stands in its own biome', () => {
+    const home: Record<string, Biome> = {
+      reed: 'swamp',
+      puddle: 'swamp',
+      drift: 'snow',
+      dune: 'desert',
+      skeleton: 'desert',
+      lavaRock: 'volcano',
+      vent: 'volcano',
+    };
+    expect(decor.length).toBeGreaterThan(50);
+    for (const d of decor) expect(world.biome(d.x, d.z)).toBe(home[d.kind]);
+  });
+
+  it('marks stay inside their chunk', () => {
+    for (const c of all) {
+      for (const d of c.decor) {
+        expect(Math.floor(d.x / CHUNK_SIZE)).toBe(c.cx);
+        expect(Math.floor(d.z / CHUNK_SIZE)).toBe(c.cz);
+      }
+    }
+  });
+
+  it('a skeleton in the desert hides a crate of darts', () => {
+    const big = [...all, ...chunksFar()];
+    const withBones = big.filter((c) => c.decor.some((d) => d.kind === 'skeleton'));
+    expect(withBones.length).toBeGreaterThan(0);
+    for (const c of withBones) {
+      const bones = c.decor.find((d) => d.kind === 'skeleton');
+      const box = c.boxes.find((b) => b.id === `${c.key}/sk`);
+      expect(box).toBeDefined();
+      expect(box?.darts).toBe(SKELETON_DARTS);
+      expect(box?.x).toBe(bones?.x);
+    }
+  });
+
+  it('the same world gives the same marks again', () => {
+    const again = createWorld(7919);
+    expect(JSON.stringify(again.chunk(5, -3).decor)).toBe(JSON.stringify(world.chunk(5, -3).decor));
+  });
+});
+
+function chunksFar(): ChunkData[] {
+  const out: ChunkData[] = [];
+  for (let cx = -40; cx <= 40; cx += 2) {
+    for (let cz = -40; cz <= 40; cz += 2) out.push(world.chunk(cx, cz));
+  }
+  return out;
+}

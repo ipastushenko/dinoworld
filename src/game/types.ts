@@ -46,7 +46,8 @@ export type Species =
   | 'giganoto'
   | 'tyrannotitan';
 export type Screen = 'forest' | 'city';
-export type CityTab = 'farm' | 'quests' | 'nest' | 'shop' | 'work' | 'pedia' | 'lab';
+/** A tent of the research camp, or the lab (opened at the lab on the farm). */
+export type CityTab = 'quests' | 'nest' | 'shop' | 'work' | 'pedia' | 'lab';
 export type DinoColor =
   | 'normal'
   | 'gold'

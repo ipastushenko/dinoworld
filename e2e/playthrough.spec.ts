@@ -173,17 +173,17 @@ test('playthrough tour: the first minutes with real keys, then every star of the
   await page.waitForTimeout(1500);
   await step('first-catch');
 
-  // The town: E at the gate, then every tab.
+  // The camp: E at the gate, then every tent.
   const gate = marks.home.gate;
   await teleport(page, gate.x + 2, gate.z, facing({ x: gate.x + 2, z: gate.z }, gate), 800);
   await page.keyboard.press('KeyE');
   await expect(page.locator('.city')).toBeVisible({ timeout: 30_000 });
-  for (const tab of ['Farm', 'Quests', 'Nest', 'Shop', 'Work', 'Dinopedia']) {
+  for (const tab of ['Quests', 'Shop', 'Nest', 'Work', 'Dinopedia']) {
     await page.locator('.tabs button', { hasText: tab }).click();
     await page.waitForTimeout(600);
     await step(`town-${tab.toLowerCase()}`);
   }
-  await page.locator('button', { hasText: 'To the forest' }).click();
+  await page.locator('.city .leave').click();
   await expect(page.locator('.city')).toBeHidden({ timeout: 30_000 });
 
   // The first evening and night at the farm.

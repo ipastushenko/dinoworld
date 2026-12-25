@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   freshMemory,
+  PAD_ZOOM_SPEED,
   mergeInput,
   nextInDirection,
   PAD,
@@ -11,13 +12,17 @@ import {
 } from '@/game/gamepad';
 import { NO_INPUT } from '@/game/world3d/sim';
 
-function pad(buttons: number[] = [], axes: [number, number] = [0, 0]): PadLike {
+function pad(
+  buttons: number[] = [],
+  axes: [number, number] = [0, 0],
+  right: [number, number] = [0, 0],
+): PadLike {
   return {
     buttons: Array.from({ length: 17 }, (_, b) => {
       const down = buttons.includes(b);
       return { pressed: down, value: down ? 1 : 0 };
     }),
-    axes: [...axes, 0, 0],
+    axes: [...axes, ...right],
   };
 }
 
@@ -106,6 +111,14 @@ describe('gamepad', () => {
     expect(both).toMatchObject({ forward: 1, turn: -0.4, run: true, fire: true, interact: true });
   });
 
+  it('the right stick brings the camera nearer or farther, only while walking', () => {
+    const down = readPad(pad([], [0, 0], [0, 1]), freshMemory(), 'walk', 0.5);
+    expect(down.commands).toEqual([{ type: 'zoom', step: PAD_ZOOM_SPEED * 0.5 }]);
+    const small = readPad(pad([], [0, 0], [0, 0.1]), freshMemory(), 'walk', 0.5);
+    expect(small.commands).toEqual([]);
+    expect(readPad(pad([], [0, 0], [0, 1]), freshMemory(), 'build', 0.5).commands).toEqual([]);
+  });
+
   it('every button in every mode does exactly what the table says, and nothing else', () => {
     type Effect = string;
     /** What a single press shows up as, in short words. */
@@ -137,6 +150,7 @@ describe('gamepad', () => {
         [PAD.DOWN]: ['trap'],
         [PAD.Y]: ['ride'],
         [PAD.START]: ['build'],
+        [PAD.R3]: ['camera'],
         [PAD.LT]: ['run'],
         [PAD.UP]: ['forward'],
         [PAD.LEFT]: ['left'],
@@ -175,5 +189,17 @@ describe('gamepad', () => {
         );
       }
     }
+  });
+});
+
+describe('menu moves with the cross: uneven cards', () => {
+  it('down goes to the next row, not to a slightly lower card beside', () => {
+    const boxes = [
+      { x: 400, y: 400, w: 60, h: 30 }, // Easy, first card
+      { x: 640, y: 420, w: 60, h: 30 }, // Easy, next card (a little lower)
+      { x: 170, y: 660, w: 60, h: 30 }, // Easy, the card in the next row
+    ];
+    expect(nextInDirection(boxes, 0, 'down')).toBe(2);
+    expect(nextInDirection(boxes, 0, 'right')).toBe(1);
   });
 });

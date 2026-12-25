@@ -72,10 +72,11 @@ main.game {
 
 .hud-message {
   z-index: 4;
-  top: 126px;
+  top: 132px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(720px, 90vw);
+  width: max-content;
+  max-width: min(560px, 62vw);
   margin: 0;
   padding: 0.6rem 1.1rem;
   font-size: 1.15rem;
@@ -135,7 +136,10 @@ main.game:has(.overlay) .hud-message {
 .hud-help {
   bottom: 14px;
   left: 14px;
+  /* Leaves room for the log button on the right; a long line wraps upwards. */
+  max-width: calc(100vw - 340px);
   padding: 0.35rem 0.8rem;
+  line-height: 1.7;
   color: #fff;
   background: rgba(0, 0, 0, 0.45);
   border-radius: 10px;
@@ -556,6 +560,27 @@ button:disabled {
   margin-bottom: 1rem;
 }
 
+/* The camp window: its title with the way out, then the five tents as small buttons. */
+.city-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.city-head h2 {
+  margin: 0;
+}
+
+.city .tents {
+  flex-wrap: wrap;
+}
+
+.city .tents button {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
+  border-radius: 999px;
+}
+
 .leave {
   margin-left: auto;
 }
@@ -714,7 +739,7 @@ button:disabled {
 }
 
 .hud-minimap {
-  bottom: 60px;
+  bottom: 92px;
   left: 14px;
   border-radius: 50%;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
@@ -788,8 +813,12 @@ button:disabled {
 
 .pedia-colors {
   display: flex;
-  gap: 0.3rem;
-  font-size: 1.1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.25rem;
+  max-width: 100%;
+  margin-top: auto;
+  font-size: 1rem;
 }
 
 .pedia-colors .missing {
@@ -1626,6 +1655,22 @@ main.pad-mode .build-bar button:focus {
   padding-left: 1.1rem;
 }
 
+.farm-help .help-build {
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #fff;
+  background: #3a9ad9;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.farm-help .help-build:hover {
+  background: #2f86c0;
+}
+
 .farm-help.ok {
   margin: 0;
   background: #e8f6dc;
@@ -1638,4 +1683,37 @@ main.pad-mode .build-bar button:focus {
 
 .pen-alerts {
   font-size: 1.1rem;
+}
+
+/* Camera views: the name of a new view, and the cross for aiming through the eyes. */
+.camera-hint {
+  position: absolute;
+  z-index: 3;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.4rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(20, 40, 30, 0.75);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.crosshair {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background:
+    linear-gradient(#fff, #fff) center / 3px 100% no-repeat,
+    linear-gradient(#fff, #fff) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+  opacity: 0.85;
 }

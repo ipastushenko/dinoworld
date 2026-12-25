@@ -1,3 +1,4 @@
+import { campLayout, type CampLayout } from '@/game/world3d/camp';
 import {
   chunkKey,
   chunkOf,
@@ -26,7 +27,7 @@ import {
   type Landmarks,
   type Segment,
 } from '@/game/world3d/landmarks';
-import { createTerrainNoise, WATER_LEVEL, type Biome } from '@/game/world3d/noise';
+import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
 
 export const CAMP_RADIUS = 1.8;
 
@@ -36,6 +37,8 @@ export interface World {
   height: (x: number, z: number) => number;
   /** Biome at a point; pass the height if it is already known. */
   biome: (x: number, z: number, h?: number) => Biome;
+  /** The biome and its neighbour near a border, for colours and plants (not for the game). */
+  biomeMix: (x: number, z: number, h?: number) => BiomeMix;
   chunk: (cx: number, cz: number) => ChunkData;
   /** Chunks whose area is within `r` metres of the point. */
   chunksNear: (p: Vec2, r: number) => ChunkData[];
@@ -44,6 +47,8 @@ export interface World {
   /** The building whose walls surround the point, if any. */
   buildingAt: (p: Vec2) => Building | null;
   roadDistance: (p: Vec2) => number;
+  /** The research camp at home: its tents, fence and the rest. */
+  camp: CampLayout;
 }
 
 const CHUNK_CACHE = 160;
@@ -158,7 +163,8 @@ export function createWorld(seed: number): World {
     z: c.z,
     r: CAMP_RADIUS,
   }));
-  const landmarkRects: Rect[] = [landmarks.home.rect, landmarks.dark.rect];
+  const camp = campLayout(landmarks.home);
+  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect];
 
   const solidsNear = (p: Vec2, r: number) => {
     const circles: Circle[] = [];
@@ -196,11 +202,16 @@ export function createWorld(seed: number): World {
     landmarks,
     height,
     biome: (x, z, h) => (onFarm(x, z) ? 'meadow' : noise.biome(x, z, h ?? height(x, z))),
+    biomeMix: (x, z, h) =>
+      onFarm(x, z)
+        ? { biome: 'meadow', other: 'meadow', t: 0 }
+        : noise.biomeMix(x, z, h ?? height(x, z)),
     chunk,
     chunksNear,
     solidsNear,
     buildingAt,
     roadDistance,
+    camp,
   };
 }
 

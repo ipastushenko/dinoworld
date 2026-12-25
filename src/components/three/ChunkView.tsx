@@ -7,6 +7,7 @@ import type { World } from '@/game/world3d/world';
 
 import { BuildingView, BoxView, DebrisView } from './Buildings';
 import { terrainGeometry } from './chunkGeometry';
+import { ChunkDecor } from './DecorView';
 import { Instances } from './Instances';
 import { FoodView } from './Pickups';
 import { placement, type Placement } from './placement';
@@ -211,7 +212,8 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
       {lod === 0 && (
         <>
           <ChunkFlowers world={world} chunk={chunk} />
-          {chunk.buildings.length > 0 &&
+          <ChunkDecor world={world} chunk={chunk} />
+          {(chunk.buildings.length > 0 || chunk.decor.length > 0) &&
             chunk.boxes.map((box) => (
               <BoxView
                 key={box.id}

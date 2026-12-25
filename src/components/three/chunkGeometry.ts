@@ -31,11 +31,13 @@ const ROAD = new Color('#c4a068');
 const DIRT = new Color('#9b7b55');
 
 function groundColor(world: World, x: number, z: number, y: number, slope: number): Color {
-  const biome = world.biome(x, z, y);
-  const c = BIOME_GRASS[biome].clone();
+  // Near a border the neighbouring biome's colour shows through, more and more.
+  const { biome, other, t } = world.biomeMix(x, z, y);
+  const c = BIOME_GRASS[biome].clone().lerp(BIOME_GRASS[other], t);
   const patch = hash(Math.floor(x / 5), Math.floor(z / 5));
   if (biome === 'volcano') {
-    if (patch > 0.86) c.lerp(LAVA, 0.85);
+    // Glowing cracks, fewer towards the edge of the volcano land.
+    if (patch > 0.84 + t * 0.3) c.lerp(LAVA, 0.85);
   } else if (biome !== 'snow' && biome !== 'desert') c.lerp(DRY, patch * 0.18);
   c.multiplyScalar(0.92 + hash(Math.floor(x), Math.floor(z)) * 0.1);
   if (slope > 0.55) c.lerp(ROCK, Math.min(1, (slope - 0.55) * 2.2));

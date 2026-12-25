@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { CAMERA_DISTANCE, CAMERA_HEIGHT, CAMERA_HIGH, cameraSpot } from '@/game/world3d/camera';
+import {
+  CAMERA_DISTANCE,
+  CAMERA_HEIGHT,
+  CAMERA_HIGH,
+  CAMERA_MODES,
+  cameraSpot,
+  EYE_HEIGHT,
+  nextMode,
+  viewSpot,
+  ZOOM_MAX,
+  ZOOM_MIN,
+} from '@/game/world3d/camera';
 import { dist } from '@/game/world3d/geometry';
 import { createWorld } from '@/game/world3d/world';
 
@@ -45,5 +56,49 @@ describe('cameraSpot', () => {
     const spot = cameraSpot(world, { x: b.x, z: b.z }, facingDoor);
     expect(spot.height).toBe(CAMERA_HIGH);
     expect(spot.distance).toBeGreaterThan(4);
+  });
+});
+
+describe('camera views', () => {
+  const road = world.landmarks.roads[0]!;
+  const a = road[3]!;
+  const b = road[4]!;
+  const angle = Math.atan2(b.x - a.x, b.z - a.z);
+
+  it('close is nearer and lower, high is higher, through the eyes sits at the eyes', () => {
+    const normal = viewSpot({ mode: 'normal', zoom: 1 });
+    const close = viewSpot({ mode: 'close', zoom: 1 });
+    const high = viewSpot({ mode: 'high', zoom: 1 });
+    expect(normal).toEqual({ distance: CAMERA_DISTANCE, height: CAMERA_HEIGHT });
+    expect(close.distance).toBeLessThan(normal.distance);
+    expect(close.height).toBeLessThan(normal.height);
+    expect(high.height).toBeGreaterThan(CAMERA_HIGH);
+    expect(cameraSpot(world, b, angle, { mode: 'first', zoom: 1.5 })).toEqual({
+      distance: 0,
+      height: EYE_HEIGHT,
+    });
+  });
+
+  it('zoom moves the camera farther or nearer, within limits', () => {
+    const far = viewSpot({ mode: 'normal', zoom: 1.5 });
+    const near = viewSpot({ mode: 'normal', zoom: 0.6 });
+    expect(far.distance).toBeCloseTo(CAMERA_DISTANCE * 1.5);
+    expect(near.distance).toBeCloseTo(CAMERA_DISTANCE * 0.6);
+    expect(viewSpot({ mode: 'normal', zoom: 9 }).distance).toBeCloseTo(CAMERA_DISTANCE * ZOOM_MAX);
+    expect(viewSpot({ mode: 'normal', zoom: 0 }).distance).toBeCloseTo(CAMERA_DISTANCE * ZOOM_MIN);
+    expect(cameraSpot(world, b, angle, { mode: 'normal', zoom: 0.6 }).distance).toBeLessThan(
+      CAMERA_DISTANCE * 0.6 + 0.01,
+    );
+  });
+
+  it('V goes round all four views', () => {
+    let mode = CAMERA_MODES[0]!;
+    const seen = new Set([mode]);
+    for (let k = 0; k < 4; k++) {
+      mode = nextMode(mode);
+      seen.add(mode);
+    }
+    expect(seen.size).toBe(4);
+    expect(mode).toBe(CAMERA_MODES[0]);
   });
 });

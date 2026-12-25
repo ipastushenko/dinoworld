@@ -4,7 +4,7 @@ import { createLab } from '@/game/lab';
 import { createPoachers } from '@/game/poachers';
 import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
-import type { Dino, Egg, GameState } from '@/game/types';
+import type { CityTab, Dino, Egg, GameState } from '@/game/types';
 import type { SimState } from '@/game/world3d/sim';
 import { EN_TEXT } from '@/i18n/en';
 import { msg } from '@/i18n/msg';
@@ -45,7 +45,7 @@ function fromVersion4(game: GameState): GameState {
     coins: game.coins + START_COINS,
     planks: game.planks + START_PLANKS,
     farm: createFarm(),
-    cityTab: 'farm',
+    cityTab: 'quests',
     message: msg('msg.farmGift'),
   };
 }
@@ -95,6 +95,8 @@ function fromVersion7(game: GameState): GameState {
 }
 
 /** Reads a save; returns null for anything broken or from an unknown version. */
+const CITY_TABS: readonly CityTab[] = ['quests', 'nest', 'shop', 'work', 'pedia', 'lab'];
+
 export function decodeSave(text: string | null): SaveData | null {
   if (!text) return null;
   try {
@@ -131,6 +133,9 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the farm board have no menu open.
     if (isObject(data.game) && !('farmMenu' in data.game))
       data.game = { ...data.game, farmMenu: null };
+    // Saves from before the research camp may stand on the old farm tab.
+    if (isObject(data.game) && !CITY_TABS.includes(data.game.cityTab as CityTab))
+      data.game = { ...data.game, cityTab: 'quests' };
     const { game, sim } = data;
     if (!isObject(game) || !isObject(sim) || !isObject(sim.hero)) return null;
     if (typeof game.worldSeed !== 'number' || typeof sim.time !== 'number') return null;

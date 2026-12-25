@@ -16,7 +16,13 @@ export const PAD = {
   DOWN: 13,
   LEFT: 14,
   RIGHT: 15,
+  /** Pressing the left or right stick down. */
+  L3: 10,
+  R3: 11,
 } as const;
+
+/** Right stick up and down: the camera comes nearer or goes farther, this much a second. */
+export const PAD_ZOOM_SPEED = 1.2;
 
 export const DEAD_ZONE = 0.25;
 /** Holding a direction in a menu moves the focus again after this long, then faster. */
@@ -43,7 +49,9 @@ export type PadCommand =
   | { type: 'group'; step: 1 | -1 }
   | { type: 'focus'; direction: Direction }
   | { type: 'click' }
-  | { type: 'back' };
+  | { type: 'back' }
+  | { type: 'camera' }
+  | { type: 'zoom'; step: number };
 
 export type PadMode = 'walk' | 'build' | 'menu';
 
@@ -132,6 +140,9 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
       };
       if (tap(PAD.Y)) commands.push({ type: 'ride' });
       if (tap(PAD.START)) commands.push({ type: 'build' });
+      if (tap(PAD.R3)) commands.push({ type: 'camera' });
+      const zoom = dead(pad.axes[3] ?? 0);
+      if (zoom !== 0) commands.push({ type: 'zoom', step: zoom * PAD_ZOOM_SPEED * dt });
     } else {
       if (tap(PAD.LB)) commands.push({ type: 'group', step: -1 });
       if (tap(PAD.RB)) commands.push({ type: 'group', step: 1 });
@@ -165,22 +176,31 @@ export function nextInDirection(
   if (!a) return boxes.length > 0 ? 0 : null;
   const ax = a.x + a.w / 2;
   const ay = a.y + a.h / 2;
+  // Buttons inside a cone in that direction come first: a card a little lower in the next
+  // column is not "down". Anything further to the side is only a fallback.
   let best: number | null = null;
   let bestScore = Infinity;
-  boxes.forEach((b, k) => {
-    if (k === from) return;
+  let fallback: number | null = null;
+  let fallbackScore = Infinity;
+  for (const [k, b] of boxes.entries()) {
+    if (k === from) continue;
     const dx = b.x + b.w / 2 - ax;
     const dy = b.y + b.h / 2 - ay;
     const along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy;
     const side = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 1) return;
+    if (along <= 1) continue;
     const score = along + side * 2;
-    if (score < bestScore) {
-      bestScore = score;
-      best = k;
+    if (side <= along * 2) {
+      if (score < bestScore) {
+        bestScore = score;
+        best = k;
+      }
+    } else if (score < fallbackScore) {
+      fallbackScore = score;
+      fallback = k;
     }
-  });
-  return best;
+  }
+  return best ?? fallback;
 }
 
 /** Keyboard and gamepad together: the stronger push wins, any button press counts. */

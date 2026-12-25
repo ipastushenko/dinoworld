@@ -9,6 +9,8 @@ export const CAMERA_HIGH = 8.5;
 const HEAD = 1.6;
 const MIN_DISTANCE = 1.6;
 const STEP = 0.35;
+/** Height of the camp's tents and fence, for the camera. */
+const CAMP_TOP = 2.6;
 /** Height of a roof ridge above the walls. */
 const ROOF_TOP = 2.2;
 
@@ -17,8 +19,45 @@ export interface CameraSpot {
   height: number;
 }
 
+/** How the camera looks at the hero: from behind, close up, from above, or through the eyes. */
+export type CameraMode = 'normal' | 'close' | 'high' | 'first';
+export const CAMERA_MODES: readonly CameraMode[] = ['normal', 'close', 'high', 'first'];
+export const ZOOM_MIN = 0.6;
+export const ZOOM_MAX = 1.8;
+
+export interface CameraView {
+  mode: CameraMode;
+  /** Farther (more than 1) or nearer (less than 1) than usual. */
+  zoom: number;
+}
+
+export const DEFAULT_VIEW: CameraView = { mode: 'normal', zoom: 1 };
+
+/** Eye height of the hero, for the view through the eyes. */
+export const EYE_HEIGHT = 1.55;
+
+const BASE: Record<Exclude<CameraMode, 'first'>, CameraSpot> = {
+  normal: { distance: CAMERA_DISTANCE, height: CAMERA_HEIGHT },
+  close: { distance: 4.2, height: 2.6 },
+  high: { distance: 9, height: 13 },
+};
+
+export const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+
+/** Where the camera would like to be in this view, with nothing in the way. */
+export function viewSpot(view: CameraView): CameraSpot {
+  if (view.mode === 'first') return { distance: 0, height: EYE_HEIGHT };
+  const b = BASE[view.mode];
+  const z = clampZoom(view.zoom);
+  return { distance: b.distance * z, height: HEAD + (b.height - HEAD) * z };
+}
+
+export const nextMode = (mode: CameraMode): CameraMode =>
+  CAMERA_MODES[(CAMERA_MODES.indexOf(mode) + 1) % CAMERA_MODES.length] ?? 'normal';
+
 /** Normal height of the camera above the hero's feet when it is `d` metres behind. */
-export const cameraHeightAt = (d: number) => HEAD + (CAMERA_HEIGHT - HEAD) * (d / CAMERA_DISTANCE);
+export const cameraHeightAt = (d: number, base: CameraSpot = BASE.normal) =>
+  HEAD + (base.height - HEAD) * (d / base.distance);
 
 function blockedAt(
   world: World,
@@ -37,10 +76,12 @@ function blockedAt(
     const inside =
       p.x > r.minX - 0.3 && p.x < r.maxX + 0.3 && p.z > r.minZ - 0.3 && p.z < r.maxZ + 0.3;
     if (!inside) continue;
-    const isCity = r === world.landmarks.home.rect || r === world.landmarks.dark.rect;
+    const isCity = r === world.landmarks.dark.rect;
+    // Tents, the fence and the rest of the research camp are low.
+    const isCamp = world.camp.rects.includes(r);
     // Roofs count as walls, except the roof of the house the hero is in (it fades away).
     const roof = own.includes(r) ? 0.4 : ROOF_TOP;
-    const top = world.height(p.x, p.z) + (isCity ? 6 : WALL_HEIGHT + roof);
+    const top = world.height(p.x, p.z) + (isCity ? 6 : isCamp ? CAMP_TOP : WALL_HEIGHT + roof);
     if (y < top) return true;
   }
   return false;
@@ -67,24 +108,33 @@ function clearLine(
 }
 
 /**
- * Where to put the camera behind the hero: as far back as possible at the normal height;
+ * Where to put the camera behind the hero: as far back as the view wants at its height;
  * if something is in the way, try looking down from above; else come closer.
  */
-export function cameraSpot(world: World, hero: Vec2, angle: number): CameraSpot {
+export function cameraSpot(
+  world: World,
+  hero: Vec2,
+  angle: number,
+  view: CameraView = DEFAULT_VIEW,
+): CameraSpot {
+  const base = viewSpot(view);
+  if (view.mode === 'first') return base;
+  const heightAt = (d: number) => cameraHeightAt(d, base);
+  const high = Math.max(CAMERA_HIGH, base.height);
   const f = { x: Math.sin(angle), z: Math.cos(angle) };
-  const reach = CAMERA_DISTANCE + 3;
+  const reach = base.distance + 3;
   const near = world
     .chunksNear(hero, reach)
     .flatMap((c) => c.trees.filter((t) => dist(t, hero) < reach));
   const { rects } = world.solidsNear(hero, reach);
   const own = world.buildingAt(hero)?.walls ?? [];
-  for (let d = CAMERA_DISTANCE; d >= MIN_DISTANCE; d -= STEP) {
-    if (clearLine(world, hero, f, d, cameraHeightAt(d), near, rects, own)) {
-      return { distance: d, height: cameraHeightAt(d) };
+  for (let d = base.distance; d >= MIN_DISTANCE; d -= STEP) {
+    if (clearLine(world, hero, f, d, heightAt(d), near, rects, own)) {
+      return { distance: d, height: heightAt(d) };
     }
-    if (d >= CAMERA_DISTANCE * 0.6 && clearLine(world, hero, f, d, CAMERA_HIGH, near, rects, own)) {
-      return { distance: d, height: CAMERA_HIGH };
+    if (d >= base.distance * 0.6 && clearLine(world, hero, f, d, high, near, rects, own)) {
+      return { distance: d, height: high };
     }
   }
-  return { distance: MIN_DISTANCE, height: cameraHeightAt(MIN_DISTANCE) };
+  return { distance: MIN_DISTANCE, height: heightAt(MIN_DISTANCE) };
 }

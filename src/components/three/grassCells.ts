@@ -1,5 +1,5 @@
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
-import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
+import { BLEND_RADIUS, WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
 import { hash } from './util';
@@ -66,7 +66,10 @@ export function tuftAt(
   const z = (gz + hash(gz, gx)) * cell;
   const y = world.height(x, z);
   if (y < WATER_LEVEL + 0.9) return null;
-  if (hash(gx * 3.1, gz * 7.7) > GRASS_DENSITY[world.biome(x, z, y)]) return null;
+  // Looked up a little to the side: at a border the two biomes' grass mixes in a band.
+  const jx = x + (hash(gx * 0.7, gz * 1.3) - 0.5) * 2 * BLEND_RADIUS;
+  const jz = z + (hash(gz * 1.9, gx * 0.3) - 0.5) * 2 * BLEND_RADIUS;
+  if (hash(gx * 3.1, gz * 7.7) > GRASS_DENSITY[world.biome(jx, jz, y)]) return null;
   if (world.roadDistance({ x, z }) < 2.3 || world.buildingAt({ x, z })) return null;
   const size = (0.45 + hash(gx, gz * 2.3) * 0.4) * scale;
   return {

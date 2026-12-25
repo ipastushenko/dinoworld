@@ -77,7 +77,8 @@ export const EN_TEXT = {
   'msg.berry': 'You found berries 🍓 — food for plant-eaters 🥕',
   'msg.meat': 'You found meat 🍖 — food for meat-eaters',
   'msg.trap.placed': '🪤 The net is set. Wait for a plant-eater to walk by!',
-  'msg.city.enter': '🏘️ You are home! Here are the farm, the nest, the shop and work.',
+  'msg.city.enter':
+    '🏕️ Welcome to the research camp! Five tents: quests, shop, nest, work and the Dinopedia.',
   'msg.shop.noCoins': 'Not enough coins: you need 🪙{price}. Solve a puzzle!',
   'msg.shop.meat': 'You bought 🍖 ×3!',
   'msg.shop.veg': 'You bought 🥕 ×3!',
@@ -149,7 +150,15 @@ export const EN_TEXT = {
   'prompt.box.gold': '{@E} — open the golden crate ✨',
   'prompt.debris': '{@E} — take the wreckage apart 🪵',
   'prompt.bush': '{@E} — search the bush 🌿',
-  'prompt.home': '{@E} — enter your town 🏘️',
+  'prompt.home': '{@E} — enter the research camp 🏕️ (the quest board is inside)',
+  'prompt.tent.quests': '{@E} — 📋 the quest tent: people ask for help',
+  'prompt.tent.shop': '{@E} — 🏪 the shop tent',
+  'prompt.tent.nest': '{@E} — 🪺 the nest tent: eggs and babies',
+  'prompt.tent.work': '{@E} — 🧩 the work tent: puzzles for coins',
+  'prompt.tent.pedia': '{@E} — 📖 the Dinopedia tent',
+  'prompt.lab': '{@E} — go into the lab 🧪',
+  'msg.lab.enter': '🧪 You are in the lab: study dinosaur DNA and cross two kinds!',
+  'ui.camp.close': '✕ Back outside',
   'prompt.dark': '{@E} — go up to the Dark Town 🏯',
   'prompt.camp': '{@E} — open the cage ⛺',
   'prompt.dino': '{@E} — {species:emoji} {species}: card, move to another pen',
@@ -185,8 +194,14 @@ export const EN_TEXT = {
   'guide.happy': 'Make the dinosaurs happier: food, water, toys and friends',
   'guide.homeless':
     'Dinosaurs without a home: {n}. Build {item:emoji} {item:lc} for them ({@B}) — only dinosaurs in pens count for stars',
+  'guide.land':
+    '{item:emoji} There is no room on the farm for a {item:lc}. Buy more land in the shop 🗺️ — the farm grows by a row of cells on every side',
+  'guide.noRoomFull':
+    '{item:emoji} There is no room for a {item:lc}, and the farm is as big as it gets. Move (M) or remove (X) a building in build mode ({@B})',
+  'guide.stolen':
+    '🔓 Your {species:lc} was led away by poachers! It waits in their cage: {dir}, about {dist} m from the farm. Open the lock and bring it home',
   'guide.metal':
-    'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the town shop, or find it in ruins (far from home there is more)',
+    'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the shop tent at the camp, or find it in ruins (far from home there is more)',
   'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
   'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
   'guide.visitors': 'Wait for visitors 🎟️: {n} more to come',
@@ -197,6 +212,10 @@ export const EN_TEXT = {
   'problem.gate': 'Do not block the gate of a pen',
   'problem.hero': 'Step back a little',
   'problem.way': '🚧 That would block the way — leave a path',
+  'build.noRoomLand':
+    '🗺️ No room for it anywhere on the farm. Buy more land in the shop — the farm will grow!',
+  'build.noRoomFull':
+    '🧹 No room for it anywhere, and the farm is as big as it gets. Move (M) or remove (X) something first.',
 
   // Farm goals and homes.
   'goal.dinos': 'Dinosaurs in pens: {have} of {need}',
@@ -309,14 +328,12 @@ export const EN_TEXT = {
   'ui.farmSign': '🏡 Farm',
   'ui.farmBoard': '📋 Farm board',
   'ui.kassa': '🎟️ Tickets',
-  'ui.city.title': '🏘️ Your town',
-  'ui.tab.farm': '🏡 Farm',
+  'ui.city.title': '🏕️ Research camp',
   'ui.tab.quests': '📋 Quests',
   'ui.tab.nest': '🪺 Nest',
   'ui.tab.shop': '🏪 Shop',
   'ui.tab.work': '🧩 Work',
   'ui.tab.pedia': '📖 Dinopedia',
-  'ui.toForest': '🌲 To the forest',
   'ui.inv.coins': 'Coins',
   'ui.inv.food': 'Meat and fish (food for meat-eaters)',
   'ui.inv.veg': 'Carrots and berries (food for plant-eaters)',
@@ -342,9 +359,14 @@ export const EN_TEXT = {
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
   'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
-    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride',
+    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera',
   'ui.help.pad':
-    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build',
+    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther',
+  'ui.camera.normal': '🎥 View: behind the hero (V — change, wheel — nearer or farther)',
+  'ui.camera.close': '🎥 View: close up (V — change, wheel — nearer or farther)',
+  'ui.camera.high': '🎥 View: from above, like a bird (V — change, wheel — nearer or farther)',
+  'ui.camera.first':
+    '👀 View: through the hero’s eyes — aim with the cross in the middle (V — change)',
   'ui.build.toolbar': 'Building',
   'ui.build.remove': 'Remove',
   'ui.build.removeCost': 'all comes back',
@@ -372,7 +394,7 @@ export const EN_TEXT = {
   'ui.shop.short': 'short of 🪙{n} — earn some at Work 🧩',
   'ui.shop.landMax': 'the farm is as big as it gets',
   'ui.shop.landLocked': 'on sale from {stars} ⭐',
-  'ui.quests.hint': 'People in town need help. Do a quest and get a reward!',
+  'ui.quests.hint': 'Scientists and rangers at the camp need help. Do a quest and get a reward!',
   'ui.quests.progress': '{have} of {need}',
   'ui.quests.reward': 'Reward: {reward}',
   'ui.quests.claim': '🎁 Get the reward',
@@ -418,6 +440,10 @@ export const EN_TEXT = {
   'ui.farmMenu.close': 'Close',
   'ui.dino.lives': 'Lives in {item:emoji} {item} No. {n}',
   'ui.dino.ride': '🐎 Ride it',
+  'ui.dino.noRide.species':
+    '🐾 You cannot ride this one: only a grown-up 🦖 raptor or 🦕 longneck can carry you.',
+  'ui.dino.noRide.young': '🍼 It is still little. When it grows up you can ride it!',
+  'ui.dino.noRide.pen': '🏠 First give it a home in a pen — then you can ride it.',
   'ui.dino.rideOff': '🐎 Climb down',
   'ui.dino.moveTo': '🔁 Move to another pen:',
   'ui.dino.penTo': '{item:emoji} No. {n} · {living}/{cap} {who}',
@@ -426,6 +452,7 @@ export const EN_TEXT = {
   'ui.dino.why': 'Friends of the same kind in one pen are happier together 💕',
   'ui.farm.help': '⚠️ Needs help',
   'ui.farm.allGood': '✅ All is well on the farm!',
+  'ui.farm.buildTrough': '💧 Put a water trough — it goes right in front of you',
   'ui.alert.food': '{food} {item} No. {n}: the feeder is almost empty — put food in it',
   'ui.alert.water': '💧 {item} No. {n}: nothing to drink — build a water trough inside the pen',
   'ui.alert.sad': '😢 {item} No. {n}: somebody is sad — look what it is missing',

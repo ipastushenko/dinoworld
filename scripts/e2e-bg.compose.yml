@@ -1,0 +1,7 @@
+# Extra settings for e2e runs on a frozen copy of the code (scripts/e2e-bg.sh):
+# keep some CPU free, so work next to the tests stays quick.
+services:
+  web:
+    cpus: ${E2E_CPUS:-10}
+  e2e:
+    cpus: ${E2E_CPUS:-10}

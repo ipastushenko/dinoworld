@@ -17,6 +17,8 @@ export const CAMP_COUNT = 4;
 export interface Captive {
   species: Species;
   color: DinoColor;
+  /** Taken from the player's farm by a night raid. */
+  stolen?: true;
 }
 
 export interface CampState {
@@ -299,7 +301,13 @@ export function raidArrived(state: GameState, id: number): GameState {
   if (!sad) return { ...state, poachers: done, message: msg('msg.raid.happy') };
   const camps = done.camps.map((c, i) =>
     i === raid.camp
-      ? { freed: false, captives: [...c.captives, { species: sad.species, color: sad.color }] }
+      ? {
+          freed: false,
+          captives: [
+            ...c.captives,
+            { species: sad.species, color: sad.color, stolen: true as const },
+          ],
+        }
       : c,
   );
   return refreshFarm({
