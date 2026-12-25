@@ -1,4 +1,4 @@
-import { NO_FARM, type FarmLink } from '@/game/farm/farm';
+import { NO_FARM, type FarmLink, type FarmUse } from '@/game/farm/farm';
 import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
@@ -114,7 +114,7 @@ export type SimEvent =
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
   | { type: 'goldCrate' }
-  | { type: 'farmUse'; id: number }
+  | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }
   | HuntEvent;
 
@@ -126,7 +126,7 @@ export type Interaction =
   | { kind: 'dark' }
   | { kind: 'camp'; id: number }
   | { kind: 'dino'; id: string; species: Species }
-  | { kind: 'farm'; id: number; label: Msg };
+  | { kind: 'farm'; id: number; use: FarmUse; label: Msg };
 
 export const NO_INPUT: SimInput = {
   forward: 0,
@@ -230,7 +230,12 @@ export function nearestInteraction(
     const dx = Math.max(area.minX - h.x, 0, h.x - area.maxX);
     const dz = Math.max(area.minZ - h.z, 0, h.z - area.maxZ);
     const d = Math.hypot(dx, dz);
-    if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'farm', id: f.id, label: f.label } });
+    if (d < INTERACT_DISTANCE) {
+      options.push({
+        d: d + (f.bias ?? 0),
+        i: { kind: 'farm', id: f.id, use: f.use, label: f.label },
+      });
+    }
   }
   const { home, dark, camps } = world.landmarks;
   for (const c of camps) {
@@ -342,7 +347,7 @@ function interact(
       events.push({ type: 'camp', id: target.id, guards: guardsAwake(sim, target.id) });
       return sim;
     case 'farm':
-      events.push({ type: 'farmUse', id: target.id });
+      events.push({ type: 'farmUse', id: target.id, use: target.use });
       return sim;
     case 'dino': {
       const { hunt, dino } = catchDino(sim.hunt, target.id, sim.time);

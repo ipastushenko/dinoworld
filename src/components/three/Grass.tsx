@@ -4,6 +4,7 @@ import { Color, InstancedBufferAttribute, Object3D, type InstancedMesh } from 't
 
 import { worldRect, type FarmBuilding } from '@/game/farm/layout';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
+import type { FarmPlot } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
 import {
@@ -75,12 +76,15 @@ export function Grass({
   followRef,
   field,
   farm,
+  plot,
 }: {
   world: World;
   followRef: RefObject<Vec2>;
   field: GrassField;
   /** Farm buildings: no grass grows on pens, beds and ponds. */
   farm: readonly FarmBuilding[];
+  /** The farm as big as it has grown (buildings count their cells from its corner). */
+  plot: FarmPlot;
 }) {
   const nearRef = useRef<InstancedMesh>(null);
   const farRef = useRef<InstancedMesh>(null);
@@ -99,8 +103,8 @@ export function Grass({
     () =>
       farm
         .filter((b) => b.kind !== 'tree' && b.kind !== 'flowers' && b.kind !== 'lantern')
-        .map((b) => worldRect(world.landmarks.farm, b)),
-    [farm, world],
+        .map((b) => worldRect(plot, b)),
+    [farm, plot],
   );
 
   useEffect(() => {

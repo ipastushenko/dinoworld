@@ -1,4 +1,4 @@
-import { isPen, ITEM } from '@/game/farm/catalog';
+import { isPen, ITEM, penFor } from '@/game/farm/catalog';
 import { DARK_STARS, farmStats, MAX_STARS, STAR_GOALS } from '@/game/farm/farm';
 import { ALL_SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
@@ -30,6 +30,17 @@ export function nextGoal(state: GameState): Msg {
     );
   if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
   if (state.dinos.length === 0) return msg('guide.catch');
+  // Dinosaurs without a pen do not count for stars: first a home for them.
+  const homeless = state.dinos.filter((d) => d.pen === null);
+  const first = homeless[0];
+  if (first) {
+    const item = penFor(first.species);
+    if (stars >= ITEM[item].stars) {
+      const short = ITEM[item].cost.metal - state.metal;
+      if (short > 0) return msg('guide.metal', { item, n: short });
+      return msg('guide.homeless', { n: homeless.length, item });
+    }
+  }
   const goal = STAR_GOALS.find((g) => g.stars === stars + 1);
   if (!goal) return msg('guide.done');
   const have = farmStats(state);

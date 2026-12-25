@@ -18,7 +18,14 @@ import {
   type Rect,
   type Vec2,
 } from '@/game/world3d/geometry';
-import { createLandmarks, type Landmarks, type Segment } from '@/game/world3d/landmarks';
+import {
+  createLandmarks,
+  FARM_GROW_MAX,
+  FARM_HALF_MAX,
+  grownPlot,
+  type Landmarks,
+  type Segment,
+} from '@/game/world3d/landmarks';
 import { createTerrainNoise, WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 
 export const CAMP_RADIUS = 1.8;
@@ -77,7 +84,7 @@ export function createWorld(seed: number): World {
 
   const zones: (Circle & { level: number })[] = [
     { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 8, level: 2 },
-    { x: landmarks.farm.x, z: landmarks.farm.z, r: landmarks.farm.half * 1.45, level: 2 },
+    { x: landmarks.farm.x, z: landmarks.farm.z, r: FARM_HALF_MAX * 1.45, level: 2 },
     { x: landmarks.dark.x, z: landmarks.dark.z, r: landmarks.dark.half * 1.6 + 4, level: 0 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
   ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
@@ -177,7 +184,7 @@ export function createWorld(seed: number): World {
   };
 
   // The farm is always a green meadow, whatever the land around it.
-  const farmLawn = landmarks.farm.rect;
+  const farmLawn = grownPlot(landmarks.farm, FARM_GROW_MAX).rect;
   const onFarm = (x: number, z: number) =>
     x > farmLawn.minX - 6 &&
     x < farmLawn.maxX + 6 &&

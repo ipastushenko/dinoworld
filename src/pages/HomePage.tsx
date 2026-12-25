@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
+import { FarmMenu } from '@/components/FarmMenu';
 import { FieldPuzzle } from '@/components/FieldPuzzle';
 import { Finale } from '@/components/Finale';
 import { Hud } from '@/components/Hud';
@@ -14,15 +15,26 @@ import { PadBadge, PadNote } from '@/components/PadNote';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
-import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
-import { FARM_ITEMS } from '@/game/farm/catalog';
+import {
+  openBuild,
+  pickIndex,
+  pickItem,
+  pickTool,
+  previewBuild,
+  stepGroup,
+  stepItem,
+  turn,
+  type BuildMode,
+} from '@/game/farm/buildMode';
+import { itemsIn } from '@/game/farm/catalog';
 import { farmLink } from '@/game/farm/farm';
-import type { Rot } from '@/game/farm/layout';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
+import type { Vec2 } from '@/game/world3d/geometry';
+import { grownPlot } from '@/game/world3d/landmarks';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
@@ -52,42 +64,46 @@ const DIGITS = [
   'Digit7',
   'Digit8',
   'Digit9',
-  'Digit0',
 ];
 
-/** The next or previous building in the list (Z / C), skipping "remove". */
-function cycle(mode: BuildMode, step: number): BuildMode {
-  const at = FARM_ITEMS.findIndex((i) => i.kind === mode.kind);
-  const n = FARM_ITEMS.length;
-  const item = FARM_ITEMS[(((at < 0 ? 0 : at + step) % n) + n) % n];
-  return item ? { kind: item.kind, rot: mode.rot } : mode;
-}
-
-/** Keys of build mode: B opens and closes it, Q turns, 1…0 pick, Z/C flip, X removes, Esc closes. */
+/**
+ * Keys of build mode: B opens and closes it, Tab changes the tab, 1…9 pick on the tab,
+ * Z/C flip, Q turns, X removes, M moves, Esc closes.
+ */
 function useBuildKeys(
   enabled: boolean,
+  building: boolean,
   setBuild: (update: (mode: BuildMode | null) => BuildMode | null) => void,
 ) {
   useEffect(() => {
     if (!enabled) return;
     const down = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      const change = (f: (mode: BuildMode) => BuildMode) => {
+        setBuild((mode) => (mode ? f(mode) : mode));
+      };
       if (e.code === 'KeyB') {
-        setBuild((mode) => (mode ? null : { kind: 'penPlants', rot: 0 }));
+        setBuild((mode) => (mode ? null : openBuild()));
       } else if (e.code === 'Escape') {
         setBuild(() => null);
       } else if (e.code === 'KeyQ') {
-        setBuild((mode) => (mode ? { ...mode, rot: ((mode.rot + 1) % 4) as Rot } : mode));
+        change(turn);
       } else if (e.code === 'KeyX') {
-        setBuild((mode) => (mode ? { kind: 'remove', rot: mode.rot } : mode));
+        change((mode) => pickTool(mode, 'remove'));
+      } else if (e.code === 'KeyM') {
+        change((mode) => pickTool(mode, 'move'));
+      } else if (e.code === 'Tab') {
+        // Without build mode Tab moves between buttons as usual.
+        if (!building) return;
+        const step = e.shiftKey ? -1 : 1;
+        change((mode) => stepGroup(mode, step));
       } else if (e.code === 'KeyZ' || e.code === 'KeyC') {
         const step = e.code === 'KeyC' ? 1 : -1;
-        setBuild((mode) => (mode ? cycle(mode, step) : mode));
+        change((mode) => stepItem(mode, step));
       } else {
         const index = DIGITS.indexOf(e.code);
-        const item = FARM_ITEMS[index];
-        if (index < 0 || !item) return;
-        setBuild((mode) => (mode ? { kind: item.kind, rot: mode.rot } : mode));
+        if (index < 0) return;
+        change((mode) => pickIndex(mode, index));
       }
       e.preventDefault();
     };
@@ -95,7 +111,7 @@ function useBuildKeys(
     return () => {
       window.removeEventListener('keydown', down);
     };
-  }, [enabled, setBuild]);
+  }, [enabled, building, setBuild]);
 }
 
 /** A solved lock or wires puzzle in the forest closes by itself after a short look. */
@@ -133,15 +149,16 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const world = useMemo(() => createWorld(state.worldSeed), [state.worldSeed]);
-  const plot = world.landmarks.farm;
+  const grow = state.farm.grow;
+  const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
   const goal = useMemo(() => nextGoal(state), [state]);
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
-  const overlay = state.field !== null || state.poachers.finale;
+  const overlay = state.field !== null || state.poachers.finale || state.farmMenu !== null;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
-  useBuildKeys(inForest && !overlay, setBuild);
+  useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
   useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
@@ -155,12 +172,16 @@ export function HomePage() {
   useEffect(() => {
     fieldOpen.current = state.field !== null || state.poachers.finale;
   }, [state.field, state.poachers.finale]);
+  const menuOpen = useRef(false);
+  useEffect(() => {
+    menuOpen.current = state.farmMenu !== null;
+  }, [state.farmMenu]);
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
       switch (c.type) {
         case 'build':
-          setBuild((mode) => (mode ? null : { kind: 'penPlants', rot: 0 }));
+          setBuild((mode) => (mode ? null : openBuild()));
           break;
         case 'closeBuild':
           setBuild(() => null);
@@ -169,13 +190,19 @@ export function HomePage() {
           dispatch({ type: 'ride' });
           break;
         case 'rotate':
-          setBuild((mode) => (mode ? { ...mode, rot: ((mode.rot + 1) % 4) as Rot } : mode));
+          setBuild((mode) => (mode ? turn(mode) : mode));
           break;
         case 'remove':
-          setBuild((mode) => (mode ? { kind: 'remove', rot: mode.rot } : mode));
+          setBuild((mode) => (mode ? pickTool(mode, 'remove') : mode));
+          break;
+        case 'move':
+          setBuild((mode) => (mode ? pickTool(mode, 'move') : mode));
           break;
         case 'flip':
-          setBuild((mode) => (mode ? cycle(mode, c.step) : mode));
+          setBuild((mode) => (mode ? stepItem(mode, c.step) : mode));
+          break;
+        case 'group':
+          setBuild((mode) => (mode ? stepGroup(mode, c.step) : mode));
           break;
         case 'focus':
           moveFocus(c.direction);
@@ -185,11 +212,13 @@ export function HomePage() {
           break;
         case 'back':
           dispatch(
-            fieldOpen.current
-              ? { type: 'closeField' }
-              : puzzleOpen.current
-                ? { type: 'closePuzzle' }
-                : { type: 'leaveCity' },
+            menuOpen.current
+              ? { type: 'farmMenu', menu: null }
+              : fieldOpen.current
+                ? { type: 'closeField' }
+                : puzzleOpen.current
+                  ? { type: 'closePuzzle' }
+                  : { type: 'leaveCity' },
           );
           break;
       }
@@ -200,8 +229,15 @@ export function HomePage() {
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
   const farmRef = useRef<FarmLive | null>(null);
+  const dinoPos = useRef(new Map<number, Vec2>());
   useEffect(() => {
-    farmRef.current = { state, link: farmLink(state, plot), build: inForest ? build : null };
+    farmRef.current = {
+      state,
+      link: farmLink(state, plot),
+      plot,
+      build: inForest ? build : null,
+      dinoPos: dinoPos.current,
+    };
   }, [state, plot, build, inForest]);
   const onBuildPress = useCallback(
     (hero: { x: number; z: number; angle: number }) => {
@@ -210,8 +246,22 @@ export function HomePage() {
       const preview = previewBuild(live.state, plot, live.build, hero);
       if (!preview.ok) {
         dispatch({ type: 'note', message: preview.text });
+      } else if (preview.target && live.build.kind === 'move') {
+        const { id, rot } = preview.target;
+        setBuild((mode) => (mode ? { ...mode, carry: id, rot } : mode));
       } else if (preview.target) {
         dispatch({ type: 'demolish', id: preview.target.id });
+      } else if (preview.carry && preview.spot) {
+        const { i, j, rot } = preview.spot;
+        dispatch({
+          type: 'relocate',
+          id: preview.carry.id,
+          i,
+          j,
+          rot,
+          hero: { x: hero.x, z: hero.z },
+        });
+        setBuild((mode) => (mode ? { ...mode, carry: null } : mode));
       } else if (preview.spot) {
         const { kind, i, j, rot } = preview.spot;
         dispatch({ type: 'build', kind, i, j, rot, hero: { x: hero.x, z: hero.z } });
@@ -236,8 +286,14 @@ export function HomePage() {
   const ridingId = state.riding;
   const farmScene = useMemo<FarmSceneData>(() => {
     const dinos = JSON.parse(dinoJson) as FarmDinoInfo[];
-    return { buildings, eggs, dinos, riding: dinos.find((d) => d.id === ridingId) ?? null };
-  }, [buildings, eggs, dinoJson, ridingId]);
+    return {
+      plot,
+      buildings,
+      eggs,
+      dinos,
+      riding: dinos.find((d) => d.id === ridingId) ?? null,
+    };
+  }, [plot, buildings, eggs, dinoJson, ridingId]);
   const campJson = JSON.stringify({
     camps: state.poachers.camps,
     won: state.poachers.won,
@@ -311,7 +367,19 @@ export function HomePage() {
               status={hud.build}
               pad={pad.connected}
               onSelect={(kind) => {
-                setBuild((mode) => ({ kind, rot: mode?.rot ?? 0 }));
+                setBuild((mode) => {
+                  const base = mode ?? openBuild();
+                  return kind === 'remove' || kind === 'move'
+                    ? pickTool(base, kind)
+                    : pickItem(base, kind);
+                });
+              }}
+              onGroup={(group) => {
+                setBuild((mode) => {
+                  const base = mode ?? openBuild();
+                  const first = itemsIn(group)[0];
+                  return first ? pickItem(base, first.kind) : base;
+                });
               }}
             />
           )}
@@ -329,6 +397,9 @@ export function HomePage() {
             dispatch({ type: 'closeField' });
           }}
         />
+      )}
+      {inForest && state.farmMenu && !state.field && (
+        <FarmMenu menu={state.farmMenu} state={state} dispatch={dispatch} />
       )}
       {state.poachers.finale && !state.field && (
         <Finale

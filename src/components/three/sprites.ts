@@ -115,3 +115,24 @@ export const emojiTexture = (emoji: string) =>
     64,
     64,
   );
+
+/** An orange bubble with emoji, for "this pen needs help" over a pen. */
+export const alertTexture = (text: string) =>
+  textSprite(
+    `farm-alert-${text}`,
+    (ctx, w, h) => {
+      ctx.fillStyle = 'rgba(255,170,40,0.95)';
+      ctx.beginPath();
+      ctx.roundRect(4, 4, w - 8, h - 8, 30);
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#7a3d00';
+      ctx.stroke();
+      ctx.font = canvasFont('48px');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w / 2, h / 2 + 3);
+    },
+    256,
+    80,
+  );

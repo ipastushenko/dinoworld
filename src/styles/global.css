@@ -872,6 +872,38 @@ button:disabled {
   opacity: 0.5;
 }
 
+.build-item.tool {
+  background: #f4f0e6;
+  border-style: dashed;
+}
+
+.build-item.tool.remove {
+  margin-left: 0.6rem;
+}
+
+/* The tabs above the buildings: pens, food and care, beauty, special. */
+.build-tabs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.build-tab {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2f4a22;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid #d9e6c9;
+  border-radius: 12px 12px 6px 6px;
+  cursor: pointer;
+}
+
+.build-tab[aria-pressed='true'] {
+  color: #fff;
+  background: #2f6b1f;
+  border-color: #2f6b1f;
+}
+
 .build-status {
   padding: 0.45rem 1rem;
   font-size: 1.05rem;
@@ -1522,4 +1554,88 @@ main.pad-mode .build-bar button:focus {
 .card.legend {
   border-color: #e0b030;
   background: linear-gradient(#fff8dc, #f4e8ff);
+}
+
+/* The farm board and a farm dinosaur's card, opened with E on the farm (over the messages). */
+.overlay.farm-menu {
+  z-index: 5;
+}
+
+.farm-menu .panel {
+  width: min(760px, 100%);
+}
+
+.farm-menu h2 .big {
+  font-size: 2.4rem;
+  vertical-align: middle;
+}
+
+.farm-menu .row {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+
+.dino-card {
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  list-style: none;
+  background: #fff;
+  border: 2px solid #d9e6c9;
+  border-radius: 14px;
+}
+
+.move-dino {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.move-to {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.9rem;
+  color: #2f4a22;
+  background: #eaf5dc;
+  border: 2px solid #9cc47f;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.move-to:hover,
+.move-to:focus-visible {
+  background: #d8f0bf;
+}
+
+/* "Needs help": what the farm wants from the child now. */
+.farm-help {
+  padding: 0.6rem 0.9rem;
+  background: #fff4dc;
+  border: 2px solid #f0a830;
+  border-radius: 14px;
+}
+
+.farm-help h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+
+.farm-help ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.farm-help.ok {
+  margin: 0;
+  background: #e8f6dc;
+  border-color: #9cc47f;
+}
+
+.pen-card.alert {
+  border-color: #f0a830;
+}
+
+.pen-alerts {
+  font-size: 1.1rem;
 }

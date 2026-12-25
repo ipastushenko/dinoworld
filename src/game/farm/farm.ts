@@ -27,7 +27,9 @@ import {
 import {
   cellGap,
   gatePoint,
+  boardPoint,
   isInside,
+  movedTogether,
   placementProblem,
   PROBLEM_KEY,
   solidRects,
@@ -47,7 +49,7 @@ import {
 } from '@/game/species';
 import type { Dino, DinoColor, Egg, FarmState, GameState, HybridTag, Species } from '@/game/types';
 import type { Rect, Vec2 } from '@/game/world3d/geometry';
-import type { FarmPlot } from '@/game/world3d/landmarks';
+import { FARM_GROW_MAX, type FarmPlot } from '@/game/world3d/landmarks';
 import { joinMsgs, msg, type Msg } from '@/i18n/msg';
 
 /** Seconds for a full dinosaur to become very hungry. */
@@ -78,7 +80,31 @@ export const createFarm = (): FarmState => ({
   clock: 0,
   visitors: 0,
   visitAt: 0,
+  grow: 0,
 });
+
+/** How much the farm has grown by its stars alone: ⭐2 and ⭐4 make it bigger. */
+export function growByStars(stars: number): number {
+  return stars >= 4 ? 2 : stars >= 2 ? 1 : 0;
+}
+
+/**
+ * The farm grows to `to` cells on every side. Nothing moves in the world: buildings only
+ * count their cells from the new corner.
+ */
+export function growFarm(state: GameState, to: number): GameState {
+  const grow = Math.min(FARM_GROW_MAX, to);
+  const d = grow - state.farm.grow;
+  if (d <= 0) return state;
+  return {
+    ...state,
+    farm: {
+      ...state.farm,
+      grow,
+      buildings: state.farm.buildings.map((b) => ({ ...b, i: b.i + d, j: b.j + d })),
+    },
+  };
+}
 
 const penOf = (farm: FarmState, dino: Dino) =>
   dino.pen === null ? undefined : farm.buildings.find((b) => b.id === dino.pen);
@@ -324,12 +350,14 @@ export function refreshFarm(state: GameState): GameState {
   const stars = Math.max(next.farm.stars, starsFor(farmStats(next), next.poachers.won));
   if (stars > next.farm.stars) {
     const opened = unlockedBy(stars);
+    const grown = growFarm(next, growByStars(stars));
     next = {
-      ...next,
-      farm: { ...next.farm, stars },
+      ...grown,
+      farm: { ...grown.farm, stars },
       message: joinMsgs(
         msg(stars === MAX_STARS ? 'msg.star.dream' : 'msg.star', { stars }),
         opened.length > 0 ? msg('msg.star.opened', { items: opened }) : null,
+        grown !== next ? msg('msg.farm.grew') : null,
       ),
     };
   }
@@ -389,6 +417,41 @@ export function demolish(state: GameState, id: number): GameState {
     dinos: left,
     farm: { ...state.farm, buildings: state.farm.buildings.filter((x) => x.id !== id) },
     message: msg('msg.demolished', { item: b.kind, cost: costText(item.cost) }),
+  });
+}
+
+/**
+ * Moves a building to a new place for free: everything stays with it (dinosaurs, food,
+ * an egg in the nest, and the water and toys inside a pen).
+ */
+export function relocate(
+  state: GameState,
+  plot: FarmPlot,
+  id: number,
+  i: number,
+  j: number,
+  rot: Rot,
+  hero?: Vec2,
+): GameState {
+  const carry = state.farm.buildings.find((x) => x.id === id);
+  if (!carry) return state;
+  const spot = { kind: carry.kind, i, j, rot };
+  const { moved, rest } = movedTogether(state.farm.buildings, carry, spot);
+  const problem = placementProblem(plot, rest, spot, hero);
+  if (problem) return { ...state, message: msg(PROBLEM_KEY[problem]) };
+  if (
+    moved.some((b) => b.id !== id && placementProblem(plot, [...rest, { ...carry, ...spot }], b))
+  ) {
+    return { ...state, message: msg('problem.blocked') };
+  }
+  const byId = new Map(moved.map((b) => [b.id, b]));
+  return refreshFarm({
+    ...state,
+    farm: {
+      ...state.farm,
+      buildings: state.farm.buildings.map((b) => byId.get(b.id) ?? b),
+    },
+    message: msg('msg.moved', { item: carry.kind }),
   });
 }
 
@@ -648,12 +711,19 @@ export function speciesOnFarm(dinos: readonly Dino[]): Species[] {
   return [...new Set(dinos.filter((d) => d.pen !== null).map((d) => d.species))];
 }
 
+/** What E does at a farm spot: use a building, read the farm board, or meet a dinosaur. */
+export type FarmUse = 'building' | 'board' | 'dino';
+
 /** Something on the farm the hero can use with E. */
 export interface FarmSpot {
+  /** A building's id, a dinosaur's id, or 0 for the board. */
   id: number;
+  use: FarmUse;
   /** The hero must be this close to the rectangle (a point for a gate). */
   area: Rect;
   label: Msg;
+  /** Metres added to the distance: a strolling dinosaur yields to a feeder next to it. */
+  bias?: number;
 }
 
 /** What the walking simulation needs to know about the farm: walls and things to use. */
@@ -692,9 +762,92 @@ export function farmLink(state: GameState, plot: FarmPlot): FarmLink {
     if (label === null) continue;
     spots.push({
       id: b.id,
+      use: 'building',
       area: isPen(b.kind) ? pointArea(gatePoint(plot, b)) : worldRect(plot, b),
       label,
     });
   }
+  spots.push({
+    id: 0,
+    use: 'board',
+    area: pointArea(boardPoint(plot)),
+    label: msg('prompt.board'),
+  });
   return { rects, spots };
+}
+
+/** The dinosaurs strolling in their pens, as things to walk up to (E opens their card). */
+export function farmDinoSpots(state: GameState, where: ReadonlyMap<number, Vec2>): FarmSpot[] {
+  const spots: FarmSpot[] = [];
+  for (const d of state.dinos) {
+    const p = where.get(d.id);
+    if (!p || d.pen === null || d.id === state.riding) continue;
+    spots.push({
+      id: d.id,
+      use: 'dino',
+      area: pointArea(p),
+      label: msg('prompt.dino', { species: d.species }),
+      bias: 0.6,
+    });
+  }
+  return spots;
+}
+
+/** Pens of one kind are numbered in the order they were built: "plant-eaters' pen No. 2". */
+export function penNumber(buildings: readonly FarmBuilding[], pen: FarmBuilding): number {
+  return buildings.filter((b) => b.kind === pen.kind && b.id <= pen.id).length;
+}
+
+/** The pens a dinosaur could move to: its kind of pen, not its own, with a place for it. */
+export function moveTargets(state: Pick<GameState, 'farm' | 'dinos'>, dino: Dino): FarmBuilding[] {
+  const kind = penFor(dino.species);
+  return state.farm.buildings.filter(
+    (b) =>
+      b.kind === kind &&
+      b.id !== dino.pen &&
+      (isAdult(dino)
+        ? state.dinos.filter((d) => d.pen === b.id).length < PEN_CAPACITY
+        : babyRoom(state.dinos, b.id)),
+  );
+}
+
+/** The child moves a dinosaur to another pen (to be with friends, or to make room). */
+export function moveDino(state: GameState, id: number, penId: number): GameState {
+  const dino = state.dinos.find((d) => d.id === id);
+  const pen = dino ? moveTargets(state, dino).find((b) => b.id === penId) : undefined;
+  if (!dino || !pen) return { ...state, message: msg('msg.dino.noMove') };
+  const dinos = state.dinos.map((d) => (d.id === id ? { ...d, pen: pen.id } : d));
+  return refreshFarm({
+    ...state,
+    dinos,
+    message: msg('msg.dino.moved', {
+      species: dino.species,
+      item: pen.kind,
+      n: penNumber(state.farm.buildings, pen),
+    }),
+  });
+}
+
+export type PenAlert = 'food' | 'water' | 'sad' | 'room';
+
+/** What is wrong in a pen, for the signs over it and the "needs help" list. */
+export function penAlerts(state: Pick<GameState, 'farm' | 'dinos' | 'riding'>, pen: FarmBuilding) {
+  const alerts: PenAlert[] = [];
+  const living = state.dinos.filter((d) => d.pen === pen.id && d.id !== state.riding);
+  if (living.length === 0) return alerts;
+  const moods = living.map((d) => happiness(d, state.farm, state.dinos));
+  if (pen.stock < 2) alerts.push('food');
+  if (moods.some((h) => !h.water)) alerts.push('water');
+  if (moods.some((h) => !h.fed || h.score < SAD_BELOW)) alerts.push('sad');
+  if (pen.timer > 0 && !babyRoom(state.dinos, pen.id)) alerts.push('room');
+  return alerts;
+}
+
+/** Below this a dinosaur counts as sad (it does not work either). */
+export const SAD_BELOW = 35;
+
+/** The emoji of an alert over a pen (food: what this pen eats). */
+export function alertEmoji(alert: PenAlert, pen: Pick<FarmBuilding, 'kind'>): string {
+  if (alert === 'food') return pen.kind === 'penPool' ? '🐟' : pen.kind === 'penMeat' ? '🍖' : '🥕';
+  return { water: '💧', sad: '😢', room: '🏠' }[alert];
 }

@@ -53,11 +53,38 @@ function summary(r: Report): string {
         .map(([k, v]) => `${k} ${v}`)
         .join(', '),
     '',
+    farmCare(r),
+    '',
     '**Troubles:**',
     ...summarise(r.troubles).map((t) => `- ${t}`),
     '',
   ];
   return lines.join('\n');
+}
+
+/** The new farm tools: signs over pens, moving dinosaurs and buildings, metal and land. */
+function farmCare(r: Report): string {
+  const c = (k: string) => r.counts[k] ?? 0;
+  const signs = ['food', 'water', 'sad', 'room']
+    .filter((k) => c(`sign ${k} fixed`) > 0)
+    .map(
+      (k) =>
+        `${k} ${c(`sign ${k} fixed`)}× ~${mmss(c(`sign ${k} seconds`) / c(`sign ${k} fixed`))}`,
+    );
+  const edge = Object.entries(r.counts)
+    .filter(([k]) => k.startsWith('moved a ') && k.endsWith(' to the edge'))
+    .reduce((a, [, v]) => a + v, 0);
+  return [
+    '**Farm care:**',
+    `signs over pens fixed (count, average time up): ${signs.join(', ') || '-'};`,
+    `dinosaurs moved to friends ${c('moved a dinosaur to friends')} (happiness +${c('happiness gained by moving')}), out of a full pen for a baby ${c('moved a dinosaur to make room for a baby')};`,
+    `buildings moved to the edge ${edge}, room made that way ${c('made room by moving buildings')};`,
+    `metal bought ${c('bought metal')}×3, land bought ${c('bought land')}, no room left ${Object.entries(
+      r.counts,
+    )
+      .filter(([k]) => k.startsWith('no room '))
+      .reduce((a, [, v]) => a + v, 0)}×.`,
+  ].join(' ');
 }
 
 /** The same trouble many times becomes one line with a count. */

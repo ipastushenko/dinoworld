@@ -256,3 +256,39 @@ export function costText(c: Cost): string {
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(' ') : '🆓';
 }
+
+/** The tabs of the build bar: a few buildings each, so they all fit on the screen. */
+export type FarmGroup = 'pens' | 'care' | 'beauty' | 'special';
+
+export const FARM_GROUPS: { group: FarmGroup; emoji: string }[] = [
+  { group: 'pens', emoji: '🏡' },
+  { group: 'care', emoji: '🥕' },
+  { group: 'beauty', emoji: '🌸' },
+  { group: 'special', emoji: '⭐' },
+];
+
+const GROUP_OF: Record<FarmKind, FarmGroup> = {
+  penPlants: 'pens',
+  penMeat: 'pens',
+  penPool: 'pens',
+  garden: 'care',
+  trough: 'care',
+  playground: 'care',
+  pond: 'care',
+  tree: 'beauty',
+  flowers: 'beauty',
+  path: 'beauty',
+  lantern: 'beauty',
+  fountain: 'beauty',
+  incubator: 'special',
+  kassa: 'special',
+  tower: 'special',
+  lab: 'special',
+};
+
+export const groupOf = (kind: FarmKind): FarmGroup => GROUP_OF[kind];
+
+/** The buildings on one tab, the ones that open first at the front. */
+export function itemsIn(group: FarmGroup): FarmItem[] {
+  return FARM_ITEMS.filter((i) => GROUP_OF[i.kind] === group).sort((a, b) => a.stars - b.stars);
+}

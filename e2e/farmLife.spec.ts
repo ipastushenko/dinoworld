@@ -19,6 +19,8 @@ interface LifeGame {
   quests: { id: number; kind: string }[];
   farm: {
     stars: number;
+    /** Cells the farm has grown on every side: building cells count from the new corner. */
+    grow: number;
     visitors: number;
     buildings: { id: number; kind: string; stock: number; i: number; j: number }[];
   };
@@ -138,7 +140,11 @@ test('farm life: jobs, babies, visitors, the ticket booth, quests and riding', a
   await shot(page, 'life-02-visitors');
 
   // E at the ticket booth takes the coins.
-  const booth = cell(plot, 16, 11, 2, 2);
+  // The farm may have grown with its stars: the booth's cells count from the new corner.
+  const atBooth = await game(page);
+  const booth0 = atBooth.farm.buildings.find((b) => b.kind === 'kassa');
+  const g0 = atBooth.farm.grow;
+  const booth = cell(plot, (booth0?.i ?? 16) - g0, (booth0?.j ?? 11) - g0, 2, 2);
   await teleport(page, booth.x, booth.z + 3.2, Math.PI, 1200);
   await expect(page.locator('.hud-prompt')).toContainText('take the money', { timeout: 30_000 });
   await shot(page, 'life-03-kassa');

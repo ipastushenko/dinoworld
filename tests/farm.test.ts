@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { previewBuild } from '@/game/farm/buildMode';
+import { openBuild, previewBuild } from '@/game/farm/buildMode';
 import { ITEM, PEN_CAPACITY } from '@/game/farm/catalog';
 import {
   assignPens,
@@ -189,13 +189,13 @@ describe('building and taking away', () => {
   it('shows in the build preview why a spot does not work', () => {
     const state = rich();
     const hero = { x: plot.x, z: plot.z, angle: 0 };
-    expect(previewBuild(state, plot, { kind: 'penPlants', rot: 0 }, hero).ok).toBe(true);
+    expect(previewBuild(state, plot, { ...openBuild(), kind: 'penPlants' }, hero).ok).toBe(true);
     const far = { x: plot.x + 200, z: plot.z, angle: 0 };
-    expect(ru(previewBuild(state, plot, { kind: 'penPlants', rot: 0 }, far).text)).toContain(
-      'ферме',
-    );
-    expect(previewBuild(state, plot, { kind: 'penMeat', rot: 0 }, hero).ok).toBe(false);
-    expect(previewBuild(state, plot, { kind: 'remove', rot: 0 }, hero).ok).toBe(false);
+    expect(
+      ru(previewBuild(state, plot, { ...openBuild(), kind: 'penPlants' }, far).text),
+    ).toContain('ферме');
+    expect(previewBuild(state, plot, { ...openBuild(), kind: 'penMeat' }, hero).ok).toBe(false);
+    expect(previewBuild(state, plot, { ...openBuild(), kind: 'remove' }, hero).ok).toBe(false);
   });
 });
 
@@ -426,7 +426,7 @@ describe('the farm in the 3D world', () => {
     expect(near).toMatchObject({ kind: 'farm', id: pen.id });
     const r = stepSim(world, sim, { ...NO_INPUT, interact: true }, 0.05, rng, undefined, link);
     const use = r.events.find((e) => e.type === 'farmUse');
-    expect(use).toEqual({ type: 'farmUse', id: pen.id });
+    expect(use).toEqual({ type: 'farmUse', id: pen.id, use: 'building' });
     state = gameReducer(state, { type: 'farmUse', id: pen.id });
     expect(state.farm.buildings[0]!.stock).toBe(3);
     const ticks = walkTo(state, { x: plot.x, z: plot.z }, 0, 4.1).events.filter(

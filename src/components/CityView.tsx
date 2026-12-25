@@ -74,7 +74,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
       )}
       {state.cityTab === 'shop' && (
         <Shop
-          coins={state.coins}
+          state={state}
           priceFactor={HOME_PRICE_FACTOR}
           onBuy={(item) => {
             dispatch({ type: 'buy', item });
@@ -85,7 +85,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
         <Dinopedia pedia={state.dinopedia} hybrids={state.lab.hybrids} />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
-      {state.cityTab === 'farm' && <FarmPanel state={state} />}
+      {state.cityTab === 'farm' && <FarmPanel state={state} dispatch={dispatch} />}
       {state.cityTab === 'quests' && (
         <QuestBoard
           state={state}

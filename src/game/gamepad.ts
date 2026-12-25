@@ -38,7 +38,9 @@ export type PadCommand =
   | { type: 'ride' }
   | { type: 'rotate' }
   | { type: 'remove' }
+  | { type: 'move' }
   | { type: 'flip'; step: 1 | -1 }
+  | { type: 'group'; step: 1 | -1 }
   | { type: 'focus'; direction: Direction }
   | { type: 'click' }
   | { type: 'back' };
@@ -131,10 +133,12 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
       if (tap(PAD.Y)) commands.push({ type: 'ride' });
       if (tap(PAD.START)) commands.push({ type: 'build' });
     } else {
-      if (tap(PAD.LB)) commands.push({ type: 'flip', step: -1 });
-      if (tap(PAD.RB)) commands.push({ type: 'flip', step: 1 });
+      if (tap(PAD.LB)) commands.push({ type: 'group', step: -1 });
+      if (tap(PAD.RB)) commands.push({ type: 'group', step: 1 });
+      if (tap(PAD.RT)) commands.push({ type: 'flip', step: 1 });
       if (tap(PAD.X)) commands.push({ type: 'rotate' });
       if (tap(PAD.Y)) commands.push({ type: 'remove' });
+      if (tap(PAD.BACK)) commands.push({ type: 'move' });
       if (tap(PAD.B) || tap(PAD.START)) commands.push({ type: 'closeBuild' });
     }
   }

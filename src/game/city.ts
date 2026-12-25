@@ -1,10 +1,12 @@
+import { growFarm } from '@/game/farm/farm';
 import { addEgg } from '@/game/nest';
 import { isGoodScore, type ActivePuzzle } from '@/game/puzzles';
 import type { Rng } from '@/game/rng';
 import type { GameState } from '@/game/types';
+import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg } from '@/i18n/msg';
 
-export type ShopItemId = 'meat' | 'veg' | 'feast' | 'darts' | 'rareEgg';
+export type ShopItemId = 'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'rareEgg' | 'land';
 
 export interface ShopItem {
   id: ShopItemId;
@@ -17,8 +19,35 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'veg', emoji: '🥕', price: 3 },
   { id: 'feast', emoji: '🥩', price: 8 },
   { id: 'darts', emoji: '💉', price: 5 },
+  { id: 'metal', emoji: '🔩', price: 10 },
   { id: 'rareEgg', emoji: '🥚', price: 60 },
+  { id: 'land', emoji: '🗺️', price: 150 },
 ];
+
+/** Metal gets dearer: +2 coins every 3 packs bought, up to this much. */
+export const METAL_MAX_PRICE = 30;
+/** Each piece of land costs this much more than the one before. */
+export const LAND_STEP = 100;
+/** Land is sold once the farm has this many stars. */
+export const LAND_STARS = 1;
+
+/**
+ * What an item costs now, or null if it cannot be bought (the farm is as big as it gets,
+ * or has too few stars for more land).
+ */
+export function shopPrice(state: GameState, id: ShopItemId, factor: number): number | null {
+  const item = SHOP_ITEMS.find((i) => i.id === id);
+  if (!item) return null;
+  if (id === 'metal') {
+    const bought = state.tally.metal ?? 0;
+    return Math.min(METAL_MAX_PRICE, priceOf(item, factor) + 2 * Math.floor(bought / 3));
+  }
+  if (id === 'land') {
+    if (state.farm.grow >= FARM_GROW_MAX || state.farm.stars < LAND_STARS) return null;
+    return priceOf(item, factor) + LAND_STEP * state.farm.grow;
+  }
+  return priceOf(item, factor);
+}
 
 export const HOME_PRICE_FACTOR = 1;
 export const PUZZLE_REWARD = { easy: 5, hard: 12 } as const;
@@ -29,9 +58,15 @@ export function priceOf(item: ShopItem, factor: number): number {
 }
 
 export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng): GameState {
-  const item = SHOP_ITEMS.find((i) => i.id === id);
-  if (!item) return state;
-  const price = priceOf(item, factor);
+  const price = shopPrice(state, id, factor);
+  if (price === null) {
+    return {
+      ...state,
+      message: msg(state.farm.grow >= FARM_GROW_MAX ? 'msg.shop.landMax' : 'msg.shop.landLocked', {
+        stars: LAND_STARS,
+      }),
+    };
+  }
   if (state.coins < price) {
     return { ...state, message: msg('msg.shop.noCoins', { price }) };
   }
@@ -41,6 +76,11 @@ export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng):
   if (id === 'veg') return { ...paid, veg: paid.veg + 3, message };
   if (id === 'feast') return { ...paid, feasts: paid.feasts + 1, message };
   if (id === 'darts') return { ...paid, darts: paid.darts + 20, message };
+  if (id === 'metal') {
+    const tally = { ...paid.tally, metal: (paid.tally.metal ?? 0) + 1 };
+    return { ...paid, metal: paid.metal + 3, tally, message };
+  }
+  if (id === 'land') return { ...growFarm(paid, paid.farm.grow + 1), message };
   return { ...addEgg(paid, rng, true), message };
 }
 

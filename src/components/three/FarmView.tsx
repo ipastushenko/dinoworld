@@ -2,11 +2,18 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
-import { previewBuild, type BuildMode } from '@/game/farm/buildMode';
-import { isPen, PEN_CAPACITY, PEN_EMOJI } from '@/game/farm/catalog';
-import { happiness, moodEmoji } from '@/game/farm/farm';
+import { isTool, previewBuild, type BuildMode } from '@/game/farm/buildMode';
+import { isPen, PEN_CAPACITY, PEN_EMOJI, type FarmKind } from '@/game/farm/catalog';
+import { alertEmoji, happiness, moodEmoji, penAlerts } from '@/game/farm/farm';
 import { isStar, jobOf } from '@/game/farm/jobs';
-import { centerOf, gridSize, isInside, worldRect, type FarmBuilding } from '@/game/farm/layout';
+import {
+  boardPoint,
+  centerOf,
+  gridSize,
+  isInside,
+  worldRect,
+  type FarmBuilding,
+} from '@/game/farm/layout';
 import { visitorRoute } from '@/game/farm/visitors';
 import { SPECIES } from '@/game/species';
 import type { FarmPlot } from '@/game/world3d/landmarks';
@@ -19,7 +26,7 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
 import { FM, GHOST_BAD, GHOST_OK, gridMaterial, setFarmNight } from './farmMaterials';
 import { FarmModel } from './FarmModels';
 import { frameState } from './frameState';
-import { emojiTexture, labelTexture } from './sprites';
+import { alertTexture, emojiTexture, labelTexture } from './sprites';
 
 const turnOf = (rot: number) => (rot * Math.PI) / 2;
 
@@ -36,8 +43,28 @@ function PlotMarks({ world, plot }: { world: World; plot: FarmPlot }) {
     [rect.maxX, rect.maxZ],
   ];
   const y = world.height(entrance.x, entrance.z);
+  const board = boardPoint(plot);
+  const boardSign = labelTexture(t('ui.farmBoard'));
   return (
     <>
+      <group
+        position={[board.x, world.height(board.x, board.z), board.z]}
+        rotation={[0, alongZ ? Math.PI / 2 : 0, 0]}
+      >
+        {[-0.7, 0.7].map((x) => (
+          <mesh key={x} position={[x, 0.8, 0]} material={FM.wood} castShadow>
+            <boxGeometry args={[0.15, 1.6, 0.15]} />
+          </mesh>
+        ))}
+        <mesh position={[0, 1.55, 0]} material={FM.darkWood} castShadow>
+          <boxGeometry args={[1.8, 1.1, 0.12]} />
+        </mesh>
+        {boardSign && (
+          <sprite position={[0, 2.6, 0]} scale={[2.6, 0.73, 1]}>
+            <spriteMaterial map={boardSign} transparent depthWrite={false} />
+          </sprite>
+        )}
+      </group>
       <group position={[entrance.x, y, entrance.z]} rotation={[0, alongZ ? Math.PI / 2 : 0, 0]}>
         {[-1.8, 1.8].map((x) => (
           <mesh key={x} position={[x, 1.6, 0]} material={FM.wood} castShadow>
@@ -109,12 +136,15 @@ function BuildGhost({
   world,
   plot,
   mode,
+  ghostKind,
   simRef,
   farmRef,
 }: {
   world: World;
   plot: FarmPlot;
   mode: BuildMode;
+  /** What is about to be built or put down (nothing while removing or picking up). */
+  ghostKind: FarmKind | null;
   simRef: RefObject<SimState | null>;
   farmRef: RefObject<FarmLive | null>;
 }) {
@@ -152,7 +182,7 @@ function BuildGhost({
   return (
     <>
       <group ref={ghost}>
-        {mode.kind !== 'remove' && <FarmModel kind={mode.kind} mat={GHOST_OK} />}
+        {ghostKind && <FarmModel key={ghostKind} kind={ghostKind} mat={GHOST_OK} />}
       </group>
       <mesh ref={marker} material={GHOST_BAD} visible={false}>
         <boxGeometry args={[1, 1, 1]} />
@@ -207,6 +237,7 @@ function FarmDino({
     const pen = live.state.farm.buildings.find((x) => x.id === dino.pen);
     if (!pen || live.state.riding === dino.id) {
       g.visible = false;
+      live.dinoPos.delete(dino.id);
       return;
     }
     g.visible = true;
@@ -256,6 +287,7 @@ function FarmDino({
     // Sea reptiles swim half under the water of their pool.
     const sink = SPECIES[dino.species].water ? -0.3 * size : 0;
     g.position.set(w.x, world.height(w.x, w.z) + sink, w.z);
+    live.dinoPos.set(dino.id, { x: w.x, z: w.z });
     g.rotation.y = w.angle;
     b.scale.setScalar(size);
     w.phase += speed * dt * (3.2 / Math.max(0.6, size));
@@ -536,6 +568,54 @@ function Visitors({
   );
 }
 
+/** Orange bubbles over pens that need help: 🥕 food, 💧 water, 😢 someone sad, 🏠 no room. */
+function PenAlertSign({
+  world,
+  plot,
+  pen,
+  farmRef,
+}: {
+  world: World;
+  plot: FarmPlot;
+  pen: FarmBuilding;
+  farmRef: RefObject<FarmLive | null>;
+}) {
+  const sprite = useRef<Sprite>(null);
+  const next = useRef(0);
+  const shown = useRef('');
+  useFrame((state) => {
+    const s = sprite.current;
+    const live = farmRef.current;
+    if (!s || !live) return;
+    const now = state.clock.elapsedTime;
+    if (now < next.current) return;
+    next.current = now + 1;
+    const current = live.state.farm.buildings.find((b) => b.id === pen.id) ?? pen;
+    const text = penAlerts(live.state, current)
+      .map((a) => alertEmoji(a, current))
+      .join(' ');
+    if (text === shown.current) return;
+    shown.current = text;
+    const map = text ? alertTexture(text) : null;
+    s.visible = map !== null;
+    if (map) {
+      s.material.map = map;
+      s.material.needsUpdate = true;
+    }
+  });
+  const c = centerOf(plot, pen);
+  return (
+    <sprite
+      ref={sprite}
+      position={[c.x, world.height(c.x, c.z) + 4.6, c.z]}
+      scale={[4.4, 1.375, 1]}
+      visible={false}
+    >
+      <spriteMaterial transparent depthWrite={false} />
+    </sprite>
+  );
+}
+
 export function FarmView({
   world,
   scene,
@@ -549,7 +629,7 @@ export function FarmView({
   simRef: RefObject<SimState | null>;
   farmRef: RefObject<FarmLive | null>;
 }) {
-  const plot = world.landmarks.farm;
+  const { plot } = scene;
   const living = (penId: number) => scene.dinos.filter((d) => d.pen === penId).length;
   return (
     <>
@@ -565,13 +645,37 @@ export function FarmView({
           label={isPen(b.kind) ? `${PEN_EMOJI[b.kind] ?? ''} ${living(b.id)}/${PEN_CAPACITY}` : ''}
         />
       ))}
+      {scene.buildings
+        .filter((b) => isPen(b.kind))
+        .map((b) => (
+          <PenAlertSign
+            key={`${b.id}-${b.i}-${b.j}`}
+            world={world}
+            plot={plot}
+            pen={b}
+            farmRef={farmRef}
+          />
+        ))}
       {scene.dinos
         .filter((d) => d.pen !== null && d.id !== scene.riding?.id)
         .map((d) => (
           <FarmDino key={d.id} world={world} plot={plot} dino={d} farmRef={farmRef} />
         ))}
       {build && (
-        <BuildGhost world={world} plot={plot} mode={build} simRef={simRef} farmRef={farmRef} />
+        <BuildGhost
+          world={world}
+          plot={plot}
+          mode={build}
+          ghostKind={
+            build.kind === 'move'
+              ? (scene.buildings.find((b) => b.id === build.carry)?.kind ?? null)
+              : isTool(build.kind)
+                ? null
+                : build.kind
+          }
+          simRef={simRef}
+          farmRef={farmRef}
+        />
       )}
       <Visitors world={world} plot={plot} buildings={scene.buildings} farmRef={farmRef} />
       <FarmNight />
