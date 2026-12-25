@@ -18,7 +18,7 @@ docker compose run --rm e2e
 ```
 
 To run them in the background while you keep working, test a frozen copy of a commit (its own
-dev server on port 5175, 6 CPU cores; the report goes to `notes/e2e/`):
+dev server on port 5175, 10 CPU cores; the report goes to `notes/e2e/`):
 
 ```sh
 scripts/e2e-bg.sh                          # HEAD, the tests not tagged @critical

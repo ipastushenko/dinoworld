@@ -6,7 +6,7 @@
 #
 # The copy is a git worktree in ../dinoworld-e2e with its own dev server on port 5175
 # (compose project "dinoworld-e2e"), so editing src/ here does not reload the pages
-# under test. The tests get E2E_CPUS cores (6 by default). The report goes to notes/e2e/.
+# under test. The tests get E2E_CPUS cores (10 of 16 by default). The report goes to notes/e2e/.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
