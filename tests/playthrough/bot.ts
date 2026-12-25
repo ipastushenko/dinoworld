@@ -785,7 +785,10 @@ export class Bot {
       hero.x > b.rect.minX && hero.x < b.rect.maxX && hero.z > b.rect.minZ && hero.z < b.rect.maxZ;
     if (inside) return p;
     const door = { x: b.x, z: b.z + b.doorSide * (b.d / 2 + 1.2) };
-    return dist(hero, door) < 1.2 ? { x: b.x, z: b.z + b.doorSide * (b.d / 2 - 1) } : door;
+    // Step inside once close to the door: tasks count "arrived" from 1.9 m, so this must be wider.
+    const doorway = { x: b.x, z: b.z + b.doorSide * (b.d / 2 - 1) };
+    if (dist(hero, doorway) < 2.2) return p;
+    return dist(hero, door) < 2.2 ? doorway : door;
   }
 
   private boxTask(): Task | null {
