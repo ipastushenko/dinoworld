@@ -17,6 +17,14 @@ Browser tests (Playwright, software WebGL) walk through the 3D world and save sc
 docker compose run --rm e2e
 ```
 
+To run them in the background while you keep working, test a frozen copy of a commit (its own
+dev server on port 5175, 6 CPU cores; the report goes to `notes/e2e/`):
+
+```sh
+scripts/e2e-bg.sh                          # HEAD, the tests not tagged @critical
+scripts/e2e-bg.sh main e2e/farm.spec.ts    # any commit, any tests
+```
+
 The tests open the game with `?hq` so the screenshots show the best graphics. Normally the game
 switches itself to simpler graphics if the first seconds are not smooth; `?lite` starts with them.
 

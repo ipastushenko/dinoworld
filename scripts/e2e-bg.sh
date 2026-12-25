@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Runs e2e tests on a frozen copy of a commit, next to normal work.
+#
+#   scripts/e2e-bg.sh [ref] [playwright args...]
+#   scripts/e2e-bg.sh HEAD --grep-invert @critical     (what `npm run e2e:extra:bg` runs)
+#
+# The copy is a git worktree in ../dinoworld-e2e with its own dev server on port 5175
+# (compose project "dinoworld-e2e"), so editing src/ here does not reload the pages
+# under test. The tests get E2E_CPUS cores (6 by default). The report goes to notes/e2e/.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REF="${1:-HEAD}"
+shift || true
+ARGS=("$@")
+[ ${#ARGS[@]} -eq 0 ] && ARGS=(--grep-invert @critical)
+
+COPY="$(dirname "$REPO")/dinoworld-e2e"
+PROJECT=dinoworld-e2e
+SHA="$(git -C "$REPO" rev-parse --short "$REF")" || exit 1
+STAMP="$(date +%Y-%m-%d_%H-%M)"
+OUT="$REPO/notes/e2e"
+LOG="$OUT/$STAMP-$SHA.log"
+mkdir -p "$OUT"
+
+compose() {
+  docker compose -p "$PROJECT" --project-directory "$COPY" \
+    -f "$COPY/docker-compose.yml" -f "$REPO/scripts/e2e-bg.compose.yml" "$@"
+}
+
+cleanup() {
+  compose --profile e2e down -v --remove-orphans >/dev/null 2>&1
+  git -C "$REPO" worktree remove --force "$COPY" >/dev/null 2>&1
+  git -C "$REPO" worktree prune
+}
+
+# A copy left over from a run that was stopped.
+if [ -e "$COPY" ]; then cleanup; fi
+git -C "$REPO" worktree add --detach "$COPY" "$REF" >/dev/null || exit 1
+trap cleanup EXIT
+
+{
+  echo "# e2e on $SHA ($(git -C "$REPO" log -1 --format=%s "$REF"))"
+  echo "started $(date '+%F %T'), args: ${ARGS[*]}"
+} >"$LOG"
+
+export WEB_PORT=5175
+compose up -d --build web >>"$LOG" 2>&1 || { echo "dev server did not start" >>"$LOG"; exit 1; }
+START=$(date +%s)
+compose run --rm e2e npx playwright test "${ARGS[@]}" >>"$LOG" 2>&1
+CODE=$?
+MIN=$(( ($(date +%s) - START) / 60 ))
+
+# Keep what failed (traces, screenshots) before the copy goes away.
+if [ $CODE -ne 0 ] && [ -d "$COPY/e2e/.results" ]; then
+  cp -r "$COPY/e2e/.results" "$OUT/$STAMP-$SHA-results"
+fi
+echo "finished $(date '+%F %T') after $MIN min, exit code $CODE" >>"$LOG"
+echo "$LOG"
+exit $CODE
