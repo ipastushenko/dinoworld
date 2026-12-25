@@ -6,3 +6,4 @@ dist/
 e2e/.results/
 e2e/screenshots/
 notes/
+.claude/
