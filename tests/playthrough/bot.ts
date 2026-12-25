@@ -612,7 +612,10 @@ export class Bot {
     }
     // Build what the next star needs, if we can pay for it.
     const build = this.played < this.buildPause ? null : this.nextBuild();
-    if (build && this.canPay(build)) return this.buildTask(build);
+    if (build && this.canPay(build)) {
+      const t = this.buildTask(build);
+      if (t) return t;
+    }
     // A new kind is what the next star waits for: look for one that is close.
     const goal = STAR_GOALS.find((g) => g.stars === s.farm.stars + 1);
     if (goal && this.stats().species < goal.need.species) {
@@ -1118,14 +1121,16 @@ export class Bot {
     return best ? { hero: best.hero, rot: best.rot, spot: best.spot } : null;
   }
 
-  private buildTask(kind: FarmKind): Task {
+  private buildTask(kind: FarmKind): Task | null {
     let spot = this.buildSpot(kind);
     if (!spot && this.squeeze(kind)) spot = this.buildSpot(kind);
     if (!spot) {
       this.trouble(`no room on the farm for ${kind}`);
       this.count(`no room ${kind}`);
       this.wantLand = true;
-      return this.exploreTask();
+      // Do something else for a while (the town sells land).
+      this.buildPause = this.played + 60;
+      return null;
     }
     const goal = spot.hero;
     return this.newTask('build', {
@@ -1238,9 +1243,11 @@ export class Bot {
     const pens = this.state.farm.buildings.filter((b) => isPen(b.kind));
     const meat = pens.filter((b) => b.kind === 'penMeat').length;
     const plants = pens.filter((b) => b.kind === 'penPlants').length;
+    // Keep the money for the next building, and for land when the farm is full.
     const reserve = () => {
       const b = this.nextBuild();
-      return b ? ITEM[b].cost.coins : 0;
+      const land = this.wantLand ? (shopPrice(this.state, 'land', HOME_PRICE_FACTOR) ?? 0) : 0;
+      return (b ? ITEM[b].cost.coins : 0) + land;
     };
     // Buy while the shop sells and the money for the next building stays.
     const buy = (item: ShopItemId, more: () => boolean, keep = reserve) => {
