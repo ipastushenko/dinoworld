@@ -1,5 +1,5 @@
 import { Stars } from '@react-three/drei';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   useCallback,
   useEffect,
@@ -21,6 +21,7 @@ import {
 
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import {
   autoStep,
   getQualityChoice,
@@ -319,6 +320,7 @@ function GameLoop({
       slotsRef.current = next;
       onSlots(next);
     }
+    noteChunks(next.length, inView.length);
 
     const groundY = world.height(hero.x, hero.z);
     // On a dinosaur the hero sits in the saddle and the camera rises with them.
@@ -572,14 +574,20 @@ const MEASURE_SECONDS = 4;
 
 /**
  * "Auto": after a warm-up, counts the frames for a few seconds and moves a step up or down
- * (tests can pretend a speed with `__dino.fakeFps`).
+ * (tests can pretend a speed with `__dino.fakeFps`). The F1 panel shows the countdown and the
+ * result.
  */
 function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) => void }) {
-  const s = useRef({ elapsed: 0, frames: 0, done: false });
+  const s = useRef({ elapsed: 0, frames: 0, done: false, shownLeft: -1 });
   useFrame((_, dt) => {
     const m = s.current;
     if (m.done) return;
     m.elapsed += dt;
+    const left = Math.ceil(WARMUP_SECONDS + MEASURE_SECONDS - m.elapsed);
+    if (left !== m.shownLeft) {
+      m.shownLeft = left;
+      publishStats({ measure: { kind: 'wait', left: Math.max(0, left) } });
+    }
     if (m.elapsed < WARMUP_SECONDS) return;
     m.frames++;
     const measured = m.elapsed - WARMUP_SECONDS;
@@ -588,13 +596,65 @@ function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) =
     const fake = debugApi.fakeFps;
     const fps = typeof fake === 'number' ? fake : m.frames / measured;
     const next = autoStep(level, fps);
+    publishStats({ measure: { kind: 'done', fps: Math.round(fps), to: next } });
     if (next) onStep(next);
   });
   return null;
 }
 
+/** Twice a second: how the drawing goes, for the F1 panel. */
+const PROBE_SECONDS = 0.5;
+
+function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
+  const get = useThree((st) => st.get);
+  const acc = useRef({ time: 0, frames: 0, worst: 0, triangles: 0, calls: 0 });
+  useEffect(() => {
+    // Count every pass of a frame (shadows, effects), not only the last one.
+    const { info } = get().gl;
+    info.autoReset = false;
+    return () => {
+      info.autoReset = true;
+    };
+  }, [get]);
+  useEffect(() => {
+    publishStats({ level, auto });
+  }, [level, auto]);
+  useFrame((_, dt) => {
+    const { info } = get().gl;
+    const a = acc.current;
+    a.time += dt;
+    a.frames++;
+    a.worst = Math.max(a.worst, dt);
+    a.triangles = info.render.triangles;
+    a.calls = info.render.calls;
+    info.reset();
+    if (a.time < PROBE_SECONDS) return;
+    const memory = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+    publishStats({
+      fps: a.frames / a.time,
+      frameAvg: (a.time / a.frames) * 1000,
+      frameWorst: a.worst * 1000,
+      triangles: a.triangles,
+      calls: a.calls,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
+      chunks: getChunks(),
+    });
+    a.time = 0;
+    a.frames = 0;
+    a.worst = 0;
+  });
+  return null;
+}
+
 /** The quality the world uses now: a fixed choice, or "auto" measured from the frames. */
-function useQuality(): { level: Quality; auto: boolean; step: (q: Quality) => void } {
+function useQuality(): {
+  level: Quality;
+  auto: boolean;
+  choseAuto: boolean;
+  step: (q: Quality) => void;
+} {
   const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
   const [autoLevel, setAutoLevel] = useState<Quality>('high');
   // Once "Beautiful" was too slow, "auto" does not try it again.
@@ -611,7 +671,12 @@ function useQuality(): { level: Quality; auto: boolean; step: (q: Quality) => vo
     setAutoLevel(q);
   }, []);
   const auto = choice === 'auto' && !tried.includes('low') && tried.length < 2;
-  return { level: choice === 'auto' ? autoLevel : choice, auto, step };
+  return {
+    level: choice === 'auto' ? autoLevel : choice,
+    auto,
+    choseAuto: choice === 'auto',
+    step,
+  };
 }
 
 export function World3D({
@@ -645,6 +710,7 @@ export function World3D({
   const q = QUALITY[quality.level];
   useEffect(() => {
     debugApi.quality = () => quality.level;
+    debugApi.graphicsInfo = getStats;
   }, [quality.level]);
 
   return (
@@ -700,6 +766,7 @@ export function World3D({
         softShadows={q.softShadows}
       />
       {q.effects && <Effects />}
+      <StatsProbe level={quality.level} auto={quality.choseAuto} />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { measureFps, openGame, skipTime, TEST_SEED, waitForChunks } from './helpers';
+import { measureFps, openGame, setLanguage, skipTime, TEST_SEED, waitForChunks } from './helpers';
 
 /**
  * The graphics levels — only on demand (the usual tests run on "Fast"):
@@ -72,5 +72,42 @@ test.describe('graphics levels', () => {
     await page.waitForFunction(() => typeof window.__dino?.quality === 'function');
     await waitForChunks(page);
     expect(await quality(page)).toBe('ultra');
+  });
+
+  test('F1 shows how the graphics go right now, in three languages', async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = await openGame(page, { quality: 'auto' });
+    const panel = page.locator('.graphics-info');
+    await expect(panel).toHaveCount(0);
+    await page.keyboard.press('F1');
+    await expect(panel).toBeVisible();
+    // The countdown of "auto", then its result.
+    await expect(panel.locator('.gfx-measure')).toBeVisible();
+    await expect(panel).toHaveAttribute('data-level', await quality(page));
+    await expect.poll(async () => Number(await panel.getAttribute('data-fps'))).toBeGreaterThan(0);
+    const info = () =>
+      page.evaluate(() =>
+        (window.__dino?.graphicsInfo as () => { triangles: number; history: number[] })(),
+      );
+    expect((await info()).triangles).toBeGreaterThan(0);
+    await page.waitForTimeout(12_000);
+    expect((await info()).history.length).toBeGreaterThan(10);
+    await expect(panel).toHaveAttribute('data-level', await quality(page));
+    for (const [label, name] of [
+      ['English', 'en'],
+      ['Русский', 'ru'],
+      ['Srpski', 'sr'],
+    ] as const) {
+      await setLanguage(page, label);
+      await panel.screenshot({ path: `${OUT}/info-${name}.png` });
+    }
+    await page.screenshot({ path: `${OUT}/info-whole.png` });
+    // Kept after a reload, hidden by F1 again.
+    await page.reload();
+    await page.waitForFunction(() => typeof window.__dino?.quality === 'function');
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('F1');
+    await expect(panel).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 });
