@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { COLLECTIONS, isComplete } from '@/game/collections';
 import { groupOf, ITEM, itemsIn } from '@/game/farm/catalog';
 import { BEAUTY_MAX, BEAUTY_MAX_GRAND, happiness } from '@/game/farm/farm';
 import { gameReducer } from '@/game/game';
 import { createOutfit, HATS, PACKS } from '@/game/outfit';
 import { decodeSave, encodeSave } from '@/game/save';
-import type { Dino, GameState } from '@/game/types';
+import { ALL_SPECIES, DINO_COLORS, SPECIES } from '@/game/species';
+import type { Dino, Dinopedia, GameState, Species } from '@/game/types';
 import { createSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { EN_TEXT as en } from '@/i18n/en';
@@ -112,5 +114,52 @@ describe('the wardrobe: hats and backpacks', () => {
       pack: 'rocket',
       owned: ['pack:rocket'],
     });
+  });
+});
+
+describe('collections in the Dinopedia', () => {
+  const catchAll = (state: GameState, list: readonly Species[]) =>
+    list.reduce(
+      (s, species) => gameReducer(s, { type: 'caught', species, color: 'normal', baby: false }),
+      state,
+    );
+
+  it('all flyers: the reward comes once, at the last catch', () => {
+    const flyers = ALL_SPECIES.filter((s) => SPECIES[s].flies);
+    expect(flyers.length).toBeGreaterThan(1);
+    let s = catchAll(openForest({ coins: 0 }), flyers.slice(0, -1));
+    expect(s.collections).not.toContain('flyers');
+    const coins = s.coins;
+    s = catchAll(s, flyers.slice(-1));
+    expect(s.collections).toContain('flyers');
+    expect(s.coins).toBe(coins + 60);
+    expect(JSON.stringify(s.message)).toContain('msg.collection');
+    // Catching one again gives nothing more.
+    const again = catchAll(s, flyers.slice(0, 1));
+    expect(again.coins).toBe(s.coins);
+  });
+
+  it('a rainbow (all six colours of one kind) gives a rare egg', () => {
+    let s = openForest();
+    const eggs = s.eggs.length;
+    for (const color of DINO_COLORS)
+      s = gameReducer(s, { type: 'caught', species: 'trex', color, baby: false });
+    expect(s.collections).toContain('rainbow');
+    expect(s.eggs.length).toBe(eggs + 1);
+  });
+
+  it('every collection can be finished, and the whole Dinopedia finishes them all', () => {
+    const all: Dinopedia = Object.fromEntries(ALL_SPECIES.map((s) => [s, [...DINO_COLORS]]));
+    for (const c of COLLECTIONS) expect(isComplete(c, all)).toBe(true);
+    expect(isComplete(COLLECTIONS[0]!, {})).toBe(false);
+  });
+
+  it('an old save has no collections; unknown ones are dropped', () => {
+    const sim = createSim(createWorld(42));
+    const old = JSON.parse(encodeSave(openForest(), sim, 1)) as { game: Record<string, unknown> };
+    delete old.game.collections;
+    expect(decodeSave(JSON.stringify(old))?.game.collections).toEqual([]);
+    old.game.collections = ['sea', 'nonsense', 3];
+    expect(decodeSave(JSON.stringify(old))?.game.collections).toEqual(['sea']);
   });
 });

@@ -1,16 +1,62 @@
+import { COLLECTIONS, type CollectionId, type Reward } from '@/game/collections';
 import { habitatText } from '@/game/guide';
 import type { Hybrid } from '@/game/lab';
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, LEGEND, SPECIES } from '@/game/species';
 import type { Dinopedia as Pedia } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
+const rewardText = (r: Reward) =>
+  [r.coins > 0 ? `🪙${r.coins}` : '', r.metal > 0 ? `🔩${r.metal}` : '', r.egg ? '🥚' : '']
+    .filter(Boolean)
+    .join(' ');
+
+/** Whole sets to collect, with how far along each one is. */
+function Collections({ pedia, claimed }: { pedia: Pedia; claimed: readonly CollectionId[] }) {
+  const { t } = useText();
+  return (
+    <section className="collections">
+      <h3>{t('ui.collection.title')}</h3>
+      <p className="about">{t('ui.collection.about')}</p>
+      <ul>
+        {COLLECTIONS.map((c) => {
+          const { have, need } = c.progress(pedia);
+          const done = claimed.includes(c.id);
+          return (
+            <li key={c.id} className={done ? 'done' : ''} data-collection={c.id}>
+              <span className="big">{c.emoji}</span>
+              <strong>{t(`ui.collection.${c.id}`)}</strong>
+              <span className="progress">
+                {done
+                  ? t('ui.collection.done')
+                  : t('ui.collection.progress', { have: Math.min(have, need), need })}
+              </span>
+              <span className="reward">
+                {t('ui.collection.reward', { what: rewardText(c.reward) })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Album of every species and colour: filled in when you catch, hatch or breed one. */
-export function Dinopedia({ pedia, hybrids }: { pedia: Pedia; hybrids: readonly Hybrid[] }) {
+export function Dinopedia({
+  pedia,
+  hybrids,
+  claimed = [],
+}: {
+  pedia: Pedia;
+  hybrids: readonly Hybrid[];
+  claimed?: readonly CollectionId[];
+}) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
   return (
     <div className="pedia">
       <p className="about">{t('ui.pedia.found', { have: found, need: ALL_SPECIES.length })}</p>
+      <Collections pedia={pedia} claimed={claimed} />
       <div className="pedia-grid">
         {ALL_SPECIES.map((s) => {
           const info = SPECIES[s];

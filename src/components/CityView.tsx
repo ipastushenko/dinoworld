@@ -102,7 +102,11 @@ export function CityView({ state, dispatch }: CityViewProps) {
         />
       )}
       {state.cityTab === 'pedia' && (
-        <Dinopedia pedia={state.dinopedia} hybrids={state.lab.hybrids} />
+        <Dinopedia
+          pedia={state.dinopedia}
+          hybrids={state.lab.hybrids}
+          claimed={state.collections}
+        />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
       {state.cityTab === 'quests' && (

@@ -1,3 +1,4 @@
+import type { CollectionId } from '@/game/collections';
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { LabState } from '@/game/lab';
@@ -178,6 +179,8 @@ export interface GameState {
   field: FieldPuzzle | null;
   /** The farm board or a farm dinosaur's card, open in the forest (the forest waits). */
   farmMenu: FarmMenu | null;
+  /** Dinopedia sets already completed (their rewards are given). */
+  collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */
   outfit: Outfit;
   screen: Screen;

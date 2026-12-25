@@ -1,4 +1,5 @@
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
+import { claimCollections } from '@/game/collections';
 import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
@@ -136,6 +137,7 @@ export function newGame(seed: number): GameState {
     field: null,
     farmMenu: null,
     outfit: createOutfit(),
+    collections: [],
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -283,7 +285,9 @@ function openFarmMenu(state: GameState, menu: FarmMenu | null): GameState {
 const sameMsg = (a: Msg | null, b: Msg | null) => JSON.stringify(a) === JSON.stringify(b);
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
-  const next = reduce(state, action);
+  const reduced = reduce(state, action);
+  // A fuller Dinopedia may complete a collection.
+  const next = reduced.dinopedia === state.dinopedia ? reduced : claimCollections(reduced);
   const caught = action.type === 'caught' && next !== state ? action.species : null;
   return countTally(state, next, caught);
 }

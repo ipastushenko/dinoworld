@@ -807,6 +807,41 @@ button:disabled {
   padding: 0.8rem 0.5rem;
 }
 
+.collections ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.collections li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: #fff8e6;
+  min-width: 15rem;
+  flex: 1 1 15rem;
+}
+
+.collections li .big {
+  grid-row: span 3;
+  font-size: 1.8rem;
+}
+
+.collections li.done {
+  background: #e3f4d8;
+}
+
+.collections .progress,
+.collections .reward {
+  font-size: 0.85rem;
+}
+
 .pedia .card.unknown {
   opacity: 0.85;
 }
