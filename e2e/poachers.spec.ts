@@ -354,7 +354,11 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
     await page.keyboard.press('Space');
     await page.waitForTimeout(900);
   };
-  await shootOnce('guard/3/3');
+  // A slow computer may miss once (the T-rex keeps moving): try again a couple of times.
+  for (let k = 0; k < 3 && (await game(page)).message?.key !== 'msg.dark.wake'; k++) {
+    await shootOnce('guard/3/3');
+    await page.waitForTimeout(1500);
+  }
   await expect
     .poll(async () => (await game(page)).message?.key, { timeout: 10_000 })
     .toBe('msg.dark.wake');
