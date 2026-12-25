@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { openGame, shot } from './helpers';
 
-test('our emoji font draws 🪙 🪵 🪤 🪺 on any computer', async ({ page }) => {
+test('our emoji font draws 🪙 🪵 🪤 🪺 on any computer', { tag: '@critical' }, async ({ page }) => {
   test.setTimeout(240_000);
   const errors = await openGame(page);
   await page.waitForFunction(

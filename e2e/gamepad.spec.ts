@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { fakePad, openGame, setPad, shot, sim, tap } from './helpers';
 
-test('gamepad: walk, build mode, the town menu', async ({ page }) => {
+test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ page }) => {
   test.setTimeout(300_000);
   await fakePad(page);
   const errors = await openGame(page);
