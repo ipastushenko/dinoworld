@@ -11,6 +11,7 @@ export interface Vec2 {
 export interface DebugBuilding extends Vec2 {
   id: string;
   kind: string;
+  style: string;
   w: number;
   d: number;
   doorSide: number;

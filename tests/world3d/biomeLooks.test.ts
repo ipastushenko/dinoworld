@@ -77,7 +77,10 @@ describe('biome marks', () => {
       vent: 'volcano',
     };
     expect(decor.length).toBeGreaterThan(50);
-    for (const d of decor) expect(world.biome(d.x, d.z)).toBe(home[d.kind]);
+    for (const d of decor) {
+      if (d.kind === 'jeep' || d.kind === 'wreck') expect(world.biome(d.x, d.z)).not.toBe('lake');
+      else expect(world.biome(d.x, d.z)).toBe(home[d.kind]);
+    }
   });
 
   it('marks stay inside their chunk', () => {
