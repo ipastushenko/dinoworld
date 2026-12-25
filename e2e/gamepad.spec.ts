@@ -56,10 +56,16 @@ test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ 
     (window.__dino?.dispatch as (x: unknown) => void)({ type: 'enterCity' });
   });
   await expect(page.locator('.city')).toBeVisible();
-  await tap(page, 15);
-  await tap(page, 15);
-  await tap(page, 15);
-  const focused = await page.evaluate(() => document.activeElement?.textContent ?? '');
+  // Move along until the focus is on another tent (not the open one, not "Back outside").
+  let focused = '';
+  for (let i = 0; i < 8 && !focused; i++) {
+    await tap(page, 15);
+    focused = await page.evaluate(() => {
+      const el = document.activeElement;
+      const tent = el?.closest('.tabs button');
+      return tent && tent.getAttribute('aria-pressed') !== 'true' ? (el?.textContent ?? '') : '';
+    });
+  }
   expect(focused.length).toBeGreaterThan(0);
   await shot(page, 'pad-03-town-focus');
   await tap(page, 0);
