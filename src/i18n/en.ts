@@ -144,6 +144,7 @@ export const EN_TEXT = {
   'msg.dark.locked':
     '🏯 The poachers’ Dark Town. The gates are locked! Grow your farm — with five stars ⭐ the way opens.',
   'msg.glow.appeared': '✨ A glowing egg appeared nearby! Hurry!',
+  'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',

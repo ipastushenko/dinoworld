@@ -141,6 +141,7 @@ export const sr: Dict = {
     'msg.dark.locked':
       '🏯 Mračni grad krivolovaca. Kapija je zaključana! Gradi farmu — sa pet zvezdica ⭐ put će se otvoriti.',
     'msg.glow.appeared': '✨ U blizini se pojavilo svetleće jaje! Požuri!',
+    'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
     'msg.dartHit':
       '🎯 Pogodak! {species:emoji} {species}: još {left} {left#strelica|strelice|strelica} — i zaspaće.',

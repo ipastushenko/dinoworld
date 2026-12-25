@@ -133,6 +133,8 @@ export type SimEvent =
   | { type: 'landFirst' }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
+  /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
+  | { type: 'rainbow' }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }

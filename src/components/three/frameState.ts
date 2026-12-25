@@ -1,3 +1,5 @@
+import type { WeatherNow } from '@/game/world3d/weather';
+
 /** Things the game loop finds out every frame, read by small animated parts of the scene. */
 export const frameState = {
   /** Id of the building the hero stands in, or null. */
@@ -6,4 +8,7 @@ export const frameState = {
   daylight: 1,
   /** Id of the wild dinosaur the dart gun aims at. */
   target: null as string | null,
+  /** The weather here (see weather.ts), and a lightning flash fading out (0…1). */
+  weather: { kind: 'clear', strength: 0, rainbow: 0 } as WeatherNow,
+  flash: 0,
 };
