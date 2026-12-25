@@ -31,7 +31,7 @@ import {
 } from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
-import { cameraSpot, EYE_HEIGHT } from '@/game/world3d/camera';
+import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { dayLight } from '@/game/world3d/dayNight';
@@ -43,9 +43,14 @@ import {
   type Gear,
   type Trap,
   type WildDino,
+  FLYERS,
+  type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import {
   createSim,
+  FLY_ALT,
+  heroAlt,
+  isAirborne,
   eggHeat,
   interactionLabel,
   nearestInteraction,
@@ -132,6 +137,9 @@ const dynamicView = (sim: SimState, flasks?: Readonly<Record<string, true>>): Dy
   traps: sim.hunt.traps,
 });
 
+const RIDDEN: readonly Species[] = ['raptor', 'longneck', ...FLYERS];
+const isMountKind = (s: Species): s is MountKindType => RIDDEN.includes(s);
+
 /** Keys that act once per press are switched off after the first step. */
 const ONE_SHOTS_OFF = { interact: false, fire: false, cloud: false, trap: false } as const;
 
@@ -163,6 +171,8 @@ interface LoopProps {
   followRef: RefObject<Vec2>;
   start: SimState;
   viewDistance: number;
+  /** How far the world is seen from the sky. */
+  flyView: number;
   getGear: () => Gear;
   farmRef: RefObject<FarmLive | null>;
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
@@ -186,6 +196,7 @@ function GameLoop({
   followRef,
   start,
   viewDistance,
+  flyView,
   getGear,
   farmRef,
   onBuildPress,
@@ -197,8 +208,9 @@ function GameLoop({
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
   const mountRef = useRef<Group>(null);
-  const mountKind =
-    mount?.species === 'raptor' || mount?.species === 'longneck' ? mount.species : null;
+  const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
+  // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
+  const flyY = useRef(0);
   const sunRef = useRef<DirectionalLight>(null);
   // A new shadow size needs a new shadow map.
   useEffect(() => {
@@ -314,7 +326,8 @@ function GameLoop({
     sharedUniforms.uTime.value = state.clock.elapsedTime;
 
     // Chunk streaming: unload far chunks, build a couple of new ones per frame.
-    const inView = wantedChunks(hero, viewDistance);
+    // From the sky the world is seen farther (not on "Fast": it would only slow down).
+    const inView = wantedChunks(hero, isAirborne(hero) ? flyView : viewDistance);
     wantedRef.current = inView.length;
     const next = streamStep(slotsRef.current, inView, CHUNK_BUDGET);
     if (!sameSlots(next, slotsRef.current)) {
@@ -323,7 +336,13 @@ function GameLoop({
     }
     noteChunks(next.length, inView.length);
 
-    const groundY = world.height(hero.x, hero.z);
+    const land = world.height(hero.x, hero.z);
+    const alt = heroAlt(hero);
+    // Absolute height of the flyer, eased so that the ground below can change quickly.
+    const wantY = land + alt;
+    flyY.current = alt === 0 ? land : flyY.current + (wantY - flyY.current) * Math.min(1, dt * 5);
+    const groundY = alt === 0 ? land : flyY.current;
+    const flying = alt > 0.2;
     // On a dinosaur the hero sits in the saddle and the camera rises with them.
     const seat = mountKind ? MOUNT_SEAT[mountKind] : 0;
     const g = heroRef.current;
@@ -345,13 +364,22 @@ function GameLoop({
     if (m) {
       m.position.set(hero.x, groundY, hero.z);
       m.rotation.y = hero.angle;
+      // A flyer leans into the flight and flaps; on the ground its wings rest.
+      m.rotation.x = flying && hero.moving ? 0.12 : 0;
+      const flap = flying
+        ? Math.sin(state.clock.elapsedTime * (hero.running ? 6 : 4)) * 0.55
+        : 0.15;
       m.traverse((child) => {
+        if (child.name.startsWith('wing')) {
+          child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
+          return;
+        }
         if (!child.name.startsWith('leg')) return;
         const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
         child.rotation.x = swing * 0.8 * odd;
       });
     }
-    frameState.insideBuilding = world.buildingAt(hero)?.id ?? null;
+    frameState.insideBuilding = flying ? null : (world.buildingAt(hero)?.id ?? null);
 
     // Camera follows from behind and above, and comes closer when trees or walls are in the way.
     // Inside a house it comes close by itself (the far views show only walls there).
@@ -365,7 +393,8 @@ function GameLoop({
     const first = view.mode === 'first';
     if (g) g.visible = !first;
     if (m) m.visible = !first;
-    const wanted = cameraSpot(world, hero, hero.angle, view);
+    // Up in the sky trees and walls are below: nothing comes between the camera and the hero.
+    const wanted = flying ? viewSpot(view) : cameraSpot(world, hero, hero.angle, view);
     const current = camSpot.current;
     if (snapCamera.current) Object.assign(current, wanted);
     const closer = wanted.distance < current.distance || wanted.height > current.height;
@@ -375,10 +404,12 @@ function GameLoop({
     const cam = state.camera;
     const ride = seat * 0.8;
     // Through the eyes: a little in front of the face, so the hat does not get in the way.
-    const back = first ? -0.25 : current.distance + ride * 0.6;
+    // From the sky the camera hangs farther back and higher, to see the land below.
+    const sky = flying ? Math.min(1, alt / FLY_ALT) : 0;
+    const back = first ? -0.25 : current.distance + ride * 0.6 + sky * 7;
     camTarget.set(
       hero.x - fx * back,
-      groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride),
+      groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride + sky * 4),
       hero.z - fz * back,
     );
     if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
@@ -387,7 +418,12 @@ function GameLoop({
     } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * (first ? 20 : 8)));
     if (first) {
       lookAt.set(hero.x + fx * 10, camTarget.y - 0.6, hero.z + fz * 10);
-    } else lookAt.set(hero.x + fx * 2, groundY + 1.4 + seat * 0.7, hero.z + fz * 2);
+    } else
+      lookAt.set(
+        hero.x + fx * (2 + sky * 8),
+        groundY + 1.4 + seat * 0.7 - sky * 3,
+        hero.z + fz * (2 + sky * 8),
+      );
     cam.lookAt(lookAt);
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
@@ -426,13 +462,15 @@ function GameLoop({
     const live = farmRef.current;
     const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
     const build = preview ? { ok: preview.ok, text: preview.text } : null;
-    const prompt = build
-      ? null
-      : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
+    const prompt =
+      build || isAirborne(sim.hero)
+        ? null
+        : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
-    const aimed = aimTarget(sim.hunt, hero, getGear());
+    // No darts from the sky, so nothing to aim at up there.
+    const aimed = isAirborne(hero) ? null : aimTarget(sim.hunt, hero, getGear());
     frameState.target = aimed?.id ?? null;
     const target = aimed
       ? {
@@ -761,6 +799,7 @@ export function World3D({
         followRef={followRef}
         start={start}
         viewDistance={q.view}
+        flyView={quality.level === 'low' ? q.view : Math.round(q.view * 1.35)}
         getGear={getGear}
         farmRef={farmRef}
         onBuildPress={onBuildPress}

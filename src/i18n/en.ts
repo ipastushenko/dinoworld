@@ -66,11 +66,21 @@ export const EN_TEXT = {
   'msg.caught.build': 'Build a {item:lc} {item:emoji} on the farm ({@B}).',
   'msg.caught.home': 'It lives {home}.',
   'msg.ride.off': 'You got off the dinosaur. It walks back to its pen by itself 🏡',
-  'msg.ride.none': 'You can ride a grown-up 🐉 raptor or 🦕 longneck that lives on the farm.',
+  'msg.ride.none':
+    'You can ride a grown-up 🐉 raptor or 🦕 longneck, or fly on a 🦅 quetzalcoatlus or a pterodactyl, that lives on the farm.',
   'msg.ride.raptor':
     '{species:emoji} You are riding a raptor! It is very fast! Predators do not scare you. {@R} — get off.',
   'msg.ride.longneck':
     '{species:emoji} You are riding a longneck! It is tall and walks through water easily! Predators do not scare you. {@R} — get off.',
+  'msg.ride.quetzal':
+    '{species:emoji} You are riding a quetzalcoatlus! Hold {@FWD} to take off and fly over forests, lakes and mountains; {@RUN} flies higher. Let go and it lands by itself. {@R} — climb down.',
+  'msg.ride.ptero':
+    '{species:emoji} You are riding a pterodactyl! Hold {@FWD} to take off and fly over the trees; {@RUN} flies higher. Let go and it lands by itself. {@R} — climb down.',
+  'msg.fly.up': '🌤️ Up into the sky! Everything is small down there. Let go of {@FWD} to land.',
+  'msg.fly.down': '🌿 Landed softly. {@FWD} — back into the sky.',
+  'msg.fly.nets':
+    '🕸️ The poachers stretched nets over the Dark Town! Your flyer turns away and lands. Walk in on foot.',
+  'msg.fly.landFirst': '🌤️ Land first ({@E}): darts, clouds and nets do not work from the sky.',
   'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur of a rare colour is inside! 🌟',
   'msg.egg.found': 'You found an egg 🥚! It is in the nest already.',
   'msg.darts.box': '📦 {n} {n#dart|darts} in the box!',

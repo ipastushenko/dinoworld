@@ -80,5 +80,13 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.noNets');
     case 'yardWake':
       return note('msg.dark.wake', { species: event.species });
+    case 'tookOff':
+      return note('msg.fly.up');
+    case 'landed':
+      return note('msg.fly.down');
+    case 'flyNets':
+      return note('msg.fly.nets');
+    case 'landFirst':
+      return note('msg.fly.landFirst');
   }
 }

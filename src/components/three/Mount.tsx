@@ -6,7 +6,7 @@ import type { DinoColor, Species } from '@/game/types';
 import type { Mount as MountKind } from '@/game/world3d/hunt';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
-import { MOUNT_FORWARD, MOUNT_SCALE } from './mountSeat';
+import { MOUNT_FORWARD, MOUNT_SCALE, SADDLE_SIZE, SADDLE_Y } from './mountSeat';
 
 interface MountProps {
   species: MountKind;
@@ -15,7 +15,7 @@ interface MountProps {
   parts?: Species | undefined;
 }
 
-/** The farm dinosaur under the hero. Its parent moves it; legs are named "leg0"… */
+/** The farm dinosaur under the hero. Its parent moves it; legs are "leg0"…, wings "wing-1"/"wing1". */
 export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color, parts }, ref) {
   const geometry = dinoGeometry(species, color, parts);
   const material = dinoMaterial(color);
@@ -34,8 +34,18 @@ export const Mount = forwardRef<Group, MountProps>(function Mount({ species, col
             castShadow
           />
         ))}
+        {geometry.wings.map((w) => (
+          <mesh
+            key={`w${w.side}`}
+            name={`wing${w.side}`}
+            geometry={w.geometry}
+            material={material}
+            position={[w.x, w.y, w.z]}
+            castShadow
+          />
+        ))}
         {/* A little saddle. */}
-        <mesh position={[0, species === 'raptor' ? 1.08 : 2.02, -0.05]}>
+        <mesh position={[0, SADDLE_Y[species], -0.05]} scale={SADDLE_SIZE[species]}>
           <boxGeometry args={[0.5, 0.08, 0.55]} />
           <meshStandardMaterial color="#8a3b2a" />
         </mesh>

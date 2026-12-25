@@ -46,8 +46,8 @@ const EMOJI: Record<Table, EmojiTable> = {
 export type Controls = 'keys' | 'pad';
 
 const KEYS: Record<Controls, Record<string, string>> = {
-  keys: { E: 'E', B: 'B', R: 'R', F: 'F', T: 'T', Q: 'Q', RUN: 'Shift' },
-  pad: { E: 'A', B: 'Start', R: 'Y', F: 'X', T: '↓', Q: 'X', RUN: 'LT', FIRE: 'RT' },
+  keys: { E: 'E', B: 'B', R: 'R', F: 'F', T: 'T', Q: 'Q', RUN: 'Shift', FWD: 'W' },
+  pad: { E: 'A', B: 'Start', R: 'Y', F: 'X', T: '↓', Q: 'X', RUN: 'LT', FIRE: 'RT', FWD: '🕹️↑' },
 };
 
 /** Which plural form (0, 1 or 2) a number takes. */

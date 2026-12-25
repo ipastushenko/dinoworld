@@ -20,6 +20,7 @@ import {
   stepHunt,
   syncWild,
   type Gear,
+  isFlyer,
   type Mount,
   type HuntEvent,
   type HuntState,
@@ -65,6 +66,10 @@ export interface Hero extends Vec2 {
   angle: number;
   moving: boolean;
   running: boolean;
+  /** Height above the ground while flying on a pterosaur (missing or 0 on the ground). */
+  alt?: number;
+  /** Seconds in the air without "forward": after a while the flyer lands by itself. */
+  idle?: number;
 }
 
 export interface GlowEgg extends Vec2 {
@@ -122,6 +127,10 @@ export type SimEvent =
   | { type: 'camp'; id: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
+  | { type: 'tookOff' }
+  | { type: 'landed' }
+  | { type: 'flyNets' }
+  | { type: 'landFirst' }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
   | { type: 'goldCrate' }
@@ -478,8 +487,32 @@ function updateTimers(
   return next;
 }
 
-/** How much faster the hero goes on a dinosaur. */
-export const MOUNT_SPEED: Record<Mount, number> = { raptor: 2.2, longneck: 1.5 };
+/** How much faster the hero goes on a dinosaur (flyers: in the air). */
+export const MOUNT_SPEED: Record<Mount, number> = {
+  raptor: 2.2,
+  longneck: 1.5,
+  quetzal: 2.6,
+  ptero: 2.2,
+};
+
+/** Flying: the usual height over the ground, with Shift higher, and how fast it changes. */
+export const FLY_ALT = 18;
+export const FLY_HIGH = 30;
+const CLIMB_SPEED = 7;
+const SINK_SPEED = 5;
+/** Without "forward" for this long, a flyer lands by itself. */
+export const LAND_AFTER = 2;
+/** Higher than this, the hero is in the air: walls and trees are below. */
+export const AIRBORNE = 1.5;
+
+export const heroAlt = (hero: Hero) => hero.alt ?? 0;
+export const isAirborne = (hero: Hero) => heroAlt(hero) > AIRBORNE;
+
+/** The poachers stretched nets over the Dark Town: no flying over it. */
+export function inNets(world: World, p: Vec2): boolean {
+  const { dark } = world.landmarks;
+  return dist(dark, p) < dark.half * 1.6 + 12;
+}
 
 export function speedAt(
   world: World,
@@ -487,11 +520,44 @@ export function speedAt(
   run: boolean,
   mount: Mount | null = null,
 ): number {
-  const swimming = world.height(hero.x, hero.z) < WATER_LEVEL - 0.6;
+  const swimming = !isAirborne(hero as Hero) && world.height(hero.x, hero.z) < WATER_LEVEL - 0.6;
   // A longneck walks through water as if it were grass.
   const swim = swimming && mount !== 'longneck' ? SWIM_FACTOR : 1;
   const ride = mount ? MOUNT_SPEED[mount] : 1;
   return HERO_SPEED * (run ? RUN_FACTOR : 1) * swim * ride;
+}
+
+/**
+ * The height of a flyer: "forward" takes off and climbs (higher with Shift), letting go for a
+ * while or E brings it down. Without a flyer (got off in the air) the hero floats down.
+ */
+function fly(
+  world: World,
+  hero: Hero,
+  input: SimInput,
+  dt: number,
+  gear: Gear,
+  events: SimEvent[],
+): { alt: number; idle: number } {
+  const alt = heroAlt(hero);
+  const flyer = isFlyer(gear.mount);
+  if (!flyer && alt === 0) return { alt: 0, idle: 0 };
+  let idle = input.forward > 0 ? 0 : (hero.idle ?? 0) + dt;
+  if (input.interact && alt > 0) idle = LAND_AFTER;
+  if (!flyer) idle = LAND_AFTER;
+  const target =
+    idle >= LAND_AFTER || (alt === 0 && input.forward <= 0) ? 0 : input.run ? FLY_HIGH : FLY_ALT;
+  // Never sink into the water: the flyer keeps above the lake while landing too.
+  const next =
+    target > alt
+      ? Math.min(target, alt + CLIMB_SPEED * dt)
+      : Math.max(target, alt - SINK_SPEED * dt);
+  const ground = world.height(hero.x, hero.z);
+  const floor = ground < WATER_LEVEL ? WATER_LEVEL - ground + 0.5 : 0;
+  const out = Math.max(next, target === 0 ? Math.min(floor, alt) : floor);
+  if (alt === 0 && out > 0) events.push({ type: 'tookOff' });
+  if (alt > 0 && out === 0) events.push({ type: 'landed' });
+  return { alt: out, idle: out === 0 ? 0 : idle };
 }
 
 const nextGlow = (time: number, rng: Rng) =>
@@ -509,14 +575,28 @@ export function stepSim(
   const events: SimEvent[] = [];
   const angle = sim.hero.angle + input.turn * TURN_SPEED * dt;
   const running = input.run && input.forward > 0;
+  const flight = fly(world, sim.hero, input, dt, gear, events);
+  const airborne = flight.alt > AIRBORNE;
   const speed =
     input.forward * speedAt(world, sim.hero, running, gear.mount) * (input.forward < 0 ? 0.6 : 1);
   const wanted = {
     x: sim.hero.x + Math.sin(angle) * speed * dt,
     z: sim.hero.z + Math.cos(angle) * speed * dt,
   };
-  const moved =
-    input.forward === 0 ? sim.hero : moveWithCollisions(world, sim.hero, wanted, farm.rects);
+  let moved: Vec2 =
+    input.forward === 0
+      ? sim.hero
+      : airborne
+        ? wanted
+        : moveWithCollisions(world, sim.hero, wanted, farm.rects);
+  if (airborne && input.forward !== 0 && inNets(world, wanted) && !inNets(world, sim.hero)) {
+    // Nets over the Dark Town: the flyer turns away and goes down outside.
+    moved = sim.hero;
+    flight.idle = LAND_AFTER;
+    if (!sim.hero.idle || sim.hero.idle < LAND_AFTER) events.push({ type: 'flyNets' });
+  }
+  // Coming down onto a tree or a wall: step off it.
+  if (flight.alt === 0 && heroAlt(sim.hero) > 0) moved = settle(world, moved, farm.rects);
   const walkedNow = dist(sim.hero, moved);
   let walked = sim.walked + walkedNow;
   const steps = Math.floor(walked / STEP_METERS);
@@ -535,9 +615,11 @@ export function stepSim(
       angle,
       moving: walkedNow > 0.001,
       running: running && walkedNow > 0.001,
+      ...(flight.alt > 0 || heroAlt(sim.hero) > 0 ? { alt: flight.alt, idle: flight.idle } : {}),
     },
   };
-  if (input.interact) next = interact(world, next, farm, events, gear);
+  // In the air E means "land"; on the ground it does what it always does.
+  if (input.interact && !airborne) next = interact(world, next, farm, events, gear);
   if (hourAt(sim.time) < NIGHTFALL_HOUR && hourAt(next.time) >= NIGHTFALL_HOUR) {
     events.push({ type: 'nightfall' });
   }
@@ -547,12 +629,15 @@ export function stepSim(
   if (Math.floor(next.time * 2) !== Math.floor(sim.time * 2) || sim.time === 0) {
     next = { ...next, hunt: syncWild(world, next.hunt, next.hero, next.time, rng, gear.poach) };
   }
+  // No darts, clouds or nets from the air: they would fly anywhere.
+  const shoot = airborne && (input.fire || input.cloud || input.trap);
+  if (shoot) events.push({ type: 'landFirst' });
   const hunted = stepHunt(
     world,
     next.hunt,
     next.hero,
     spawnPoint(world),
-    input,
+    airborne ? { ...input, fire: false, cloud: false, trap: false } : input,
     gear,
     next.time,
     dt,

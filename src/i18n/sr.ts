@@ -60,11 +60,21 @@ export const sr: Dict = {
     'msg.caught.build': 'Napravi {item:lc} {item:emoji} na farmi ({@B}).',
     'msg.caught.home': 'Živi {home}.',
     'msg.ride.off': 'Sišao si sa dinosaurusa. Sam će se vratiti u tor 🏡',
-    'msg.ride.none': 'Možeš da jašeš odraslog 🐉 raptora ili 🦕 dugovratog koji živi na farmi.',
+    'msg.ride.none':
+      'Možeš da jašeš odraslog 🐉 raptora ili 🦕 dugovratog, a da letiš na odraslom 🦅 kecalkoatlu ili pterodaktilu koji živi na farmi.',
     'msg.ride.raptor':
       '{species:emoji} Jašeš raptora! Veoma je brz! Grabljivci te ne plaše. {@R} — siđi.',
     'msg.ride.longneck':
       '{species:emoji} Jašeš dugovratog! Visok je i lako ide kroz vodu! Grabljivci te ne plaše. {@R} — siđi.',
+    'msg.ride.quetzal':
+      '{species:emoji} Letiš na kecalkoatlu! Drži {@FWD} — poleteće i poneti te iznad šuma, jezera i planina; sa {@RUN} — još više. Pusti — i sam će sleteti. {@R} — siđi.',
+    'msg.ride.ptero':
+      '{species:emoji} Letiš na pterodaktilu! Drži {@FWD} — poleteće iznad drveća; sa {@RUN} — još više. Pusti — i sam će sleteti. {@R} — siđi.',
+    'msg.fly.up': '🌤️ U nebo! Dole je sve tako malo. Pusti {@FWD} da sletiš.',
+    'msg.fly.down': '🌿 Meko smo sleteli. {@FWD} — ponovo u nebo.',
+    'msg.fly.nets':
+      '🕸️ Krivolovci su razapeli mreže iznad Mračnog grada! Letač je skrenuo i sleteo. Idi tamo peške.',
+    'msg.fly.landFirst': '🌤️ Prvo sleti ({@E}): sa neba strelice, oblaci i mreže ne rade.',
     'msg.egg.glow': '✨ Uhvatio si svetleće jaje! Unutra je redak dinosaurus retke boje! 🌟',
     'msg.egg.found': 'Našao si jaje 🥚! Već je u gnezdu.',
     'msg.darts.box': '📦 U kutiji je {n} {n#strelica|strelice|strelica}!',

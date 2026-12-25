@@ -108,7 +108,11 @@ export interface HuntState {
 }
 
 /** What the hero carries; read from the game state every frame. */
-export type Mount = 'raptor' | 'longneck';
+export type Mount = 'raptor' | 'longneck' | 'quetzal' | 'ptero';
+
+/** Mounts that fly: the hero rides them through the sky. */
+export const FLYERS: readonly Mount[] = ['quetzal', 'ptero'];
+export const isFlyer = (m: Mount | null): boolean => m !== null && FLYERS.includes(m);
 
 export interface Gear {
   darts: number;
