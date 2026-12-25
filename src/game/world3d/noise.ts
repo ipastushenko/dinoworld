@@ -39,7 +39,34 @@ export interface TerrainNoise {
   base: (x: number, z: number) => number;
   /** Biome at a point with natural height `h`. */
   biome: (x: number, z: number, h: number) => Biome;
+  /**
+   * For the eyes only: the biome here, the neighbouring one, and how far (0 to 0.5) the
+   * neighbour already shows. Borders become a band of about 18 m instead of a line.
+   */
+  biomeMix: (x: number, z: number, h: number) => BiomeMix;
 }
+
+export interface BiomeMix {
+  biome: Biome;
+  other: Biome;
+  t: number;
+}
+
+/** Half the width of the band where two biomes mix. */
+export const BLEND_RADIUS = 9;
+const BLEND_DIRS: [number, number][] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.7, 0.7],
+  [-0.7, -0.7],
+  [0.7, -0.7],
+  [-0.7, 0.7],
+];
+
+const BLEND_RINGS = [0.5, 1];
+const BLEND_LOOKS = BLEND_DIRS.length * BLEND_RINGS.length;
 
 export function createTerrainNoise(seed: number): TerrainNoise {
   const rng = createRng(seed ^ 0x51ab);
@@ -88,5 +115,30 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     return 'forest';
   };
 
-  return { base, biome };
+  const biomeMix = (x: number, z: number, h: number): BiomeMix => {
+    const here = biome(x, z, h);
+    // Water edges keep their sand; only land biomes mix.
+    if (here === 'lake') return { biome: here, other: here, t: 0 };
+    const counts = new Map<Biome, number>();
+    // Two rings of looks (near and far), so the mix grows in small steps.
+    for (const ring of BLEND_RINGS) {
+      for (const [dx, dz] of BLEND_DIRS) {
+        const px = x + dx * BLEND_RADIUS * ring;
+        const pz = z + dz * BLEND_RADIUS * ring;
+        const b = biome(px, pz, Math.max(h, WATER_LEVEL + 1));
+        if (b !== here && b !== 'lake') counts.set(b, (counts.get(b) ?? 0) + 1);
+      }
+    }
+    let other: Biome = here;
+    let n = 0;
+    for (const [b, c] of counts) {
+      if (c > n) {
+        other = b;
+        n = c;
+      }
+    }
+    return { biome: here, other, t: Math.min(0.5, (n / BLEND_LOOKS) * 0.8) };
+  };
+
+  return { base, biome, biomeMix };
 }

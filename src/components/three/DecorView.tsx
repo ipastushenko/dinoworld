@@ -1,0 +1,162 @@
+import { useFrame } from '@react-three/fiber';
+import { memo, useMemo, useRef } from 'react';
+import {
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DodecahedronGeometry,
+  MeshStandardMaterial,
+  SphereGeometry,
+  TorusGeometry,
+  type BufferGeometry,
+  type Group,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+import type { ChunkData, Decor, DecorKind } from '@/game/world3d/chunk';
+import type { World } from '@/game/world3d/world';
+
+import { Instances } from './Instances';
+import { placement } from './placement';
+
+function merged(parts: BufferGeometry[]): BufferGeometry {
+  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
+  g.computeVertexNormals();
+  return g;
+}
+
+const mat = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
+  Object.assign(
+    new MeshStandardMaterial({ color, flatShading: true, roughness: 0.9, vertexColors: false }),
+    extra,
+  );
+
+/** A clump of reeds with brown cattails. */
+const REED = merged(
+  [-0.18, 0, 0.2, 0.05, -0.12].flatMap((dx, k) => {
+    const dz = [0.1, -0.2, 0.05, 0.22, -0.05][k] ?? 0;
+    const h = 1.1 + k * 0.12;
+    return [
+      new CylinderGeometry(0.025, 0.035, h, 4).translate(dx, h / 2, dz),
+      new CylinderGeometry(0.06, 0.06, 0.28, 5).translate(dx, h - 0.1, dz),
+    ];
+  }),
+);
+/** A flat swamp puddle (lily pads are drawn on it separately). */
+const PUDDLE = new CircleGeometry(1.4, 10).rotateX(-Math.PI / 2).translate(0, 0.06, 0);
+const LILY = merged([
+  new CircleGeometry(0.22, 7).rotateX(-Math.PI / 2).translate(0.5, 0.08, 0.2),
+  new CircleGeometry(0.18, 7).rotateX(-Math.PI / 2).translate(-0.4, 0.08, -0.3),
+  new CircleGeometry(0.15, 7).rotateX(-Math.PI / 2).translate(0.1, 0.08, -0.6),
+]);
+/** A soft heap of snow, and a sand dune. */
+const DRIFT = new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.6, 0.45, 1.1);
+const DUNE = new SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(4.5, 0.9, 2.6);
+/** A black rock with glowing cracks around its foot. */
+const LAVA_ROCK = new DodecahedronGeometry(0.6, 0).scale(1, 0.7, 1).translate(0, 0.3, 0);
+const LAVA_GLOW = new CircleGeometry(0.9, 7).rotateX(-Math.PI / 2).translate(0, 0.04, 0);
+/** A smoking crack in the ground. */
+const VENT = merged([
+  new ConeGeometry(1.1, 0.5, 8, 1, true).translate(0, 0.25, 0),
+  new CircleGeometry(0.45, 8).rotateX(-Math.PI / 2).translate(0, 0.42, 0),
+]);
+/** An old dinosaur skeleton: a spine, ribs and a skull. */
+const SKELETON = merged([
+  new CylinderGeometry(0.12, 0.12, 5, 6).rotateZ(Math.PI / 2).translate(0, 0.9, 0),
+  ...[-1.5, -0.9, -0.3, 0.3, 0.9].map((x) =>
+    new TorusGeometry(0.9, 0.07, 4, 10, Math.PI).rotateY(Math.PI / 2).translate(x, 0, 0),
+  ),
+  new SphereGeometry(0.55, 7, 5).scale(1.4, 0.8, 0.8).translate(3, 0.8, 0),
+  new ConeGeometry(0.1, 1.5, 5).rotateZ(Math.PI / 2).translate(-3.2, 0.7, 0),
+]);
+
+const M = {
+  reed: mat('#7a8a3a'),
+  puddle: mat('#3d5a3a', { roughness: 0.2, transparent: true, opacity: 0.85 }),
+  lily: mat('#5aa040'),
+  drift: mat('#f5f9fc', { roughness: 0.6 }),
+  dune: mat('#e3c587'),
+  lavaRock: mat('#2a2522'),
+  lavaGlow: mat('#ff6a1a', { emissive: new Color('#ff4a00'), emissiveIntensity: 1.6 }),
+  vent: mat('#3a332f'),
+  bone: mat('#ece4d0'),
+  smoke: mat('#8a8580', { transparent: true, opacity: 0.45, depthWrite: false }),
+};
+
+const WHITE = new Color('#ffffff');
+
+const SHAPES: { kind: DecorKind; geometry: BufferGeometry; material: MeshStandardMaterial }[] = [
+  { kind: 'reed', geometry: REED, material: M.reed },
+  { kind: 'puddle', geometry: PUDDLE, material: M.puddle },
+  { kind: 'puddle', geometry: LILY, material: M.lily },
+  { kind: 'drift', geometry: DRIFT, material: M.drift },
+  { kind: 'dune', geometry: DUNE, material: M.dune },
+  { kind: 'lavaRock', geometry: LAVA_ROCK, material: M.lavaRock },
+  { kind: 'lavaRock', geometry: LAVA_GLOW, material: M.lavaGlow },
+  { kind: 'vent', geometry: VENT, material: M.vent },
+  { kind: 'vent', geometry: LAVA_GLOW, material: M.lavaGlow },
+  { kind: 'skeleton', geometry: SKELETON, material: M.bone },
+];
+
+const PUFF = new SphereGeometry(0.6, 7, 5);
+
+/** Smoke rising from a vent: a few grey puffs going up and fading, again and again. */
+function Smoke({ x, y, z }: { x: number; y: number; z: number }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    g.children.forEach((puff, k) => {
+      const t = (clock.elapsedTime * 0.25 + k / 4) % 1;
+      puff.position.set(Math.sin(t * 4 + k) * 0.4, 0.6 + t * 6, Math.cos(t * 3 + k) * 0.4);
+      const s = 0.6 + t * 2;
+      puff.scale.set(s, s, s);
+    });
+  });
+  return (
+    <group ref={ref} position={[x, y, z]}>
+      {[0, 1, 2, 3].map((k) => (
+        <mesh key={k} geometry={PUFF} material={M.smoke} />
+      ))}
+    </group>
+  );
+}
+
+/** The biome marks of one chunk (near chunks only). */
+export const ChunkDecor = memo(function ChunkDecor({
+  world,
+  chunk,
+}: {
+  world: World;
+  chunk: ChunkData;
+}) {
+  const groups = useMemo(() => {
+    const at = (d: Decor) => world.height(d.x, d.z);
+    return SHAPES.map((shape) => ({
+      ...shape,
+      items: chunk.decor
+        .filter((d) => d.kind === shape.kind)
+        .map((d) => placement(d.x, at(d) - (d.kind === 'dune' ? 0.3 : 0), d.z, d.s, d.rot, WHITE)),
+    }));
+  }, [world, chunk]);
+  const vents = chunk.decor.filter((d) => d.kind === 'vent');
+  return (
+    <>
+      {groups.map((g, k) =>
+        g.items.length > 0 ? (
+          <Instances
+            key={k}
+            items={g.items}
+            geometry={g.geometry}
+            material={g.material}
+            castShadow={g.kind === 'skeleton' || g.kind === 'reed'}
+          />
+        ) : null,
+      )}
+      {vents.map((v, k) => (
+        <Smoke key={k} x={v.x} y={world.height(v.x, v.z)} z={v.z} />
+      ))}
+    </>
+  );
+});

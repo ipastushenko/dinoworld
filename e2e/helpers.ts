@@ -21,6 +21,7 @@ interface DebugChunk {
   boxes: (Vec2 & { id: string; darts: number })[];
   debris: (Vec2 & { id: string; planks: number; metal: number })[];
   bushes: (Vec2 & { id: string; egg: boolean })[];
+  decor: (Vec2 & { kind: string })[];
 }
 
 /** The parts of the world object the tests use inside the page. */
@@ -133,6 +134,22 @@ export const findBiome = (page: Page, biome: string) =>
     }
     return null;
   }, biome);
+
+/** The nearest biome mark of a kind (reed, drift, skeleton, vent...) around home. */
+export const findDecor = (page: Page, kind: string) =>
+  page.evaluate((want) => {
+    const w = window.__dino?.world as DebugWorld;
+    for (let r = 0; r < 30; r++) {
+      for (let cx = -r; cx <= r; cx++) {
+        for (let cz = -r; cz <= r; cz++) {
+          if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+          const d = w.chunk(cx, cz).decor.find((m) => m.kind === want);
+          if (d) return { x: d.x, z: d.z };
+        }
+      }
+    }
+    return null;
+  }, kind);
 
 export async function teleport(page: Page, x: number, z: number, angle: number, wait = 1500) {
   await page.evaluate(

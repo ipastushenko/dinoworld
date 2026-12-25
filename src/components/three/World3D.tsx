@@ -54,6 +54,7 @@ import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
+import { BiomeWeather } from './BiomeWeather';
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
@@ -579,6 +580,12 @@ export function World3D({
       />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
+      <BiomeWeather
+        world={world}
+        followRef={followRef}
+        baseFog={q.fog}
+        flakes={q.effects ? 500 : 180}
+      />
       {view.glow && <GlowEgg world={world} at={view.glow} />}
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       <GameLoop

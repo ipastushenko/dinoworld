@@ -3,7 +3,13 @@ import { ALL_SPECIES, SPECIES, WILD_RARE_COLORS } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 import { dist, distToSegment, type Circle, type Rect, type Vec2 } from '@/game/world3d/geometry';
 import { FARM_HALF_MAX, type Landmarks, type Segment } from '@/game/world3d/landmarks';
-import { BIOME_INFO, WATER_LEVEL, type Biome, type TerrainNoise } from '@/game/world3d/noise';
+import {
+  BIOME_INFO,
+  BLEND_RADIUS,
+  WATER_LEVEL,
+  type Biome,
+  type TerrainNoise,
+} from '@/game/world3d/noise';
 
 export const CHUNK_SIZE = 64;
 export const WALL_HEIGHT = 2.6;
@@ -96,10 +102,38 @@ export interface ChunkData {
   bushes: Bush[];
   food: FoodSpot[];
   flowers: Flower[];
+  /** Things that make a biome look like itself (only for the eyes). */
+  decor: Decor[];
   dinoSpots: DinoSpot[];
   solidCircles: Circle[];
   solidRects: Rect[];
 }
+
+/**
+ * Biome marks: reeds and puddles in swamps, snowdrifts, dunes and old skeletons in deserts,
+ * lava rocks and smoking vents on volcanoes.
+ */
+export type DecorKind = 'reed' | 'puddle' | 'drift' | 'dune' | 'skeleton' | 'lavaRock' | 'vent';
+
+export interface Decor extends Vec2 {
+  kind: DecorKind;
+  /** Size, 1 = usual. */
+  s: number;
+  rot: number;
+}
+
+/** How many tries per chunk, and how often each try sticks, for each mark in its biome. */
+const DECOR_RULES: { kind: DecorKind; biome: Biome; tries: number; chance: number }[] = [
+  { kind: 'reed', biome: 'swamp', tries: 40, chance: 0.7 },
+  { kind: 'puddle', biome: 'swamp', tries: 10, chance: 0.6 },
+  { kind: 'drift', biome: 'snow', tries: 18, chance: 0.7 },
+  { kind: 'dune', biome: 'desert', tries: 8, chance: 0.6 },
+  { kind: 'lavaRock', biome: 'volcano', tries: 16, chance: 0.6 },
+  { kind: 'vent', biome: 'volcano', tries: 2, chance: 0.5 },
+];
+/** One desert chunk in this many has an old dinosaur skeleton, with a crate inside. */
+const SKELETON_CHANCE = 0.18;
+export const SKELETON_DARTS = 5;
 
 export const chunkKey = (cx: number, cz: number) => `${cx},${cz}`;
 export const chunkOf = (v: number) => Math.floor(v / CHUNK_SIZE);
@@ -279,6 +313,21 @@ const FOOD_DENSITY: Record<Biome, number> = {
   volcano: 0.2,
 };
 
+/**
+ * The biome a tree or rock takes after: looked up a little to the side, so plants of two
+ * biomes mix in a band at their border. (Only for the eyes: dinosaurs use the real biome.)
+ */
+function lookBiome(ctx: WorldContext, x: number, z: number, h: number): Biome {
+  const a = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  const b = Math.sin(x * 39.3468 + z * 11.135) * 24634.6345;
+  const jx = (a - Math.floor(a) - 0.5) * 2 * BLEND_RADIUS;
+  const jz = (b - Math.floor(b) - 0.5) * 2 * BLEND_RADIUS;
+  const here = ctx.noise.biome(x, z, h);
+  if (here === 'lake') return here;
+  const near = ctx.noise.biome(x + jx, z + jz, h);
+  return near === 'lake' ? here : near;
+}
+
 /** Which tree grows in a biome. */
 function treeKind(biome: Biome, roll: number): TreeKind {
   switch (biome) {
@@ -384,7 +433,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       const roll = rng.next();
       const r = radius(rng);
       const h = ctx.height(p.x, p.z);
-      const biome = ctx.noise.biome(p.x, p.z, h);
+      const biome = lookBiome(ctx, p.x, p.z, h);
       if (roll >= density[biome]) continue;
       if (h < WATER_LEVEL + 0.5) continue;
       if (zones.some((z) => dist(z, p) < z.r)) continue;
@@ -449,6 +498,11 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   }));
 
   const dinoSpots = placeDinos(ctx, cx, cz, taken);
+  const decor = placeDecor(ctx, cx, cz, taken, zones, segments);
+  for (const d of decor) {
+    if (d.kind === 'skeleton')
+      boxes.push({ x: d.x, z: d.z, id: `${key}/sk`, darts: SKELETON_DARTS, gold: false });
+  }
 
   return {
     key,
@@ -462,10 +516,52 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     bushes,
     food,
     flowers,
+    decor,
     dinoSpots,
     solidCircles: [...trees, ...rocks],
     solidRects: buildings.flatMap((b) => b.walls),
   };
+}
+
+/** Biome marks, from their own random numbers (so trees, boxes and dinosaurs stay put). */
+function placeDecor(
+  ctx: WorldContext,
+  cx: number,
+  cz: number,
+  taken: readonly Circle[],
+  zones: readonly Circle[],
+  segments: Segment[],
+): Decor[] {
+  const rng = createRng(chunkSeed(ctx.seed, cx, cz, 0xdec0));
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+  const out: Decor[] = [];
+  const free = (p: Vec2, r: number) =>
+    !zones.some((z) => dist(z, p) < z.r) &&
+    !taken.some((t) => dist(t, p) < t.r + r) &&
+    !nearRoad(segments, p, r + 1.5);
+  for (const rule of DECOR_RULES) {
+    for (let i = 0; i < rule.tries; i++) {
+      const p = { x: x0 + rng.next() * CHUNK_SIZE, z: z0 + rng.next() * CHUNK_SIZE };
+      const roll = rng.next();
+      const s = 0.7 + rng.next() * 0.7;
+      const rot = rng.next() * Math.PI * 2;
+      if (roll >= rule.chance) continue;
+      const h = ctx.height(p.x, p.z);
+      if (h < WATER_LEVEL + 0.4) continue;
+      if (ctx.noise.biome(p.x, p.z, h) !== rule.biome) continue;
+      if (!free(p, s)) continue;
+      out.push({ ...p, kind: rule.kind, s, rot });
+    }
+  }
+  if (rng.next() < SKELETON_CHANCE) {
+    const p = { x: x0 + 12 + rng.next() * 40, z: z0 + 12 + rng.next() * 40 };
+    const h = ctx.height(p.x, p.z);
+    if (ctx.noise.biome(p.x, p.z, h) === 'desert' && free(p, 3)) {
+      out.push({ ...p, kind: 'skeleton', s: 1, rot: rng.next() * Math.PI * 2 });
+    }
+  }
+  return out;
 }
 
 /** No predators this close to home, so the first walk is calm. */
