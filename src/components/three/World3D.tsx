@@ -19,6 +19,9 @@ import {
   type HemisphereLight,
 } from 'three';
 
+import { engine as soundEngine } from '@/game/audio/engine';
+import { listen } from '@/game/audio/listen';
+import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
@@ -62,21 +65,31 @@ import {
   type SimState,
 } from '@/game/world3d/sim';
 import { sameSlots, streamStep, wantedChunks, type ChunkSlot } from '@/game/world3d/streaming';
+import {
+  localWeather,
+  SPELL,
+  weatherAt,
+  type Weather,
+  type WeatherNow,
+} from '@/game/world3d/weather';
 import type { World } from '@/game/world3d/world';
 import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
+import { BreathMist } from './BreathMist';
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
+import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { LightShafts } from './LightShafts';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { GlowEgg } from './Pickups';
@@ -85,7 +98,9 @@ import { sharedUniforms } from './seeThrough';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
 import { Water } from './Water';
+import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
+import { Wildlife } from './Wildlife';
 
 export interface HudInfo {
   prompt: Msg | null;
@@ -97,6 +112,8 @@ export interface HudInfo {
   target: { species: Species; color: DinoColor; sleepiness: number; need: number } | null;
   /** In build mode: what E would do, and whether it can. */
   build: { ok: boolean; text: Msg } | null;
+  /** The weather here, for the little picture by the clock. */
+  weather?: Weather;
 }
 
 interface DynamicView {
@@ -109,8 +126,12 @@ interface DynamicView {
 
 /** Ids of things that are gone right now (opened boxes, taken debris, eaten food). */
 /** Used crates, piles and food, opened golden crates and flasks of lost labs. */
-function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): string[] {
-  const ids: string[] = Object.keys(flasks);
+function emptyIds(
+  sim: SimState,
+  flasks: Readonly<Record<string, true>> = {},
+  diary: Diary = {},
+): string[] {
+  const ids: string[] = [...Object.keys(flasks), ...pagesGone(diary)];
   for (const record of [sim.boxes, sim.debris, sim.food]) {
     for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
   }
@@ -118,13 +139,17 @@ function emptyIds(sim: SimState, flasks: Readonly<Record<string, true>> = {}): s
   return ids.sort();
 }
 
-const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>) =>
-  `${emptyIds(sim, flasks).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>, diary?: Diary) =>
+  `${emptyIds(sim, flasks, diary).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
-const dynamicView = (sim: SimState, flasks?: Readonly<Record<string, true>>): DynamicView => ({
-  empty: new Set(emptyIds(sim, flasks)),
+const dynamicView = (
+  sim: SimState,
+  flasks?: Readonly<Record<string, true>>,
+  diary?: Diary,
+): DynamicView => ({
+  empty: new Set(emptyIds(sim, flasks, diary)),
   glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
@@ -157,6 +182,10 @@ const DUSK_TOP = new Color('#6a7fc0');
 const SUN_DAY = new Color('#fff1d6');
 const SUN_LOW = new Color('#ffb070');
 const MOON = new Color('#9fb4ff');
+const RAIN_GREY = new Color('#7a838c');
+const FOG_GREY = new Color('#d4d9dc');
+const FLASH = new Color('#eef2ff');
+const tmpColor = new Color();
 
 interface LoopProps {
   world: World;
@@ -181,6 +210,8 @@ interface LoopProps {
   /** Shadow map size and soft edges: nicer shadows on "Beautiful". */
   shadowSize: number;
   softShadows: boolean;
+  /** Raindrops around the hero in the rain. */
+  rainDrops: number;
 }
 
 function GameLoop({
@@ -204,6 +235,7 @@ function GameLoop({
   outfit,
   shadowSize,
   softShadows,
+  rainDrops,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
@@ -274,6 +306,26 @@ function GameLoop({
     };
   }, [world, simRef, rng, farmRef]);
 
+  // Sound: starts on the first press or click (browsers want that), then listens 10 times a
+  // second to where the hero is.
+  const soundAt = useRef({ x: 0, z: 0, wait: 0, dt: 0, run: false });
+  const noticed = useRef(new Set<string>());
+  // Lightning: when the next flash comes, and the thunder that follows it.
+  const storm = useRef({ next: 8, thunderIn: -1, rainbowSaid: -1 });
+  useEffect(() => {
+    const wake = () => {
+      soundEngine.start();
+    };
+    window.addEventListener('keydown', wake);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('gamepadconnected', wake);
+    return () => {
+      window.removeEventListener('keydown', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('gamepadconnected', wake);
+    };
+  }, []);
+
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
     // Tests and the live robot can run the game faster (`__dino.speed`).
@@ -314,7 +366,11 @@ function GameLoop({
         sim = result.sim;
         events.push(...result.events);
       }
-      if (events.length > 0) onEvents(events);
+      if (events.length > 0) {
+        onEvents(events);
+        soundEngine.onEvents(events);
+      }
+      soundAt.current.run = input.run;
     } else {
       // The camp, a puzzle or a board is open: the live robot handles it (no time passes).
       (debugApi.drive as ((dt: number) => unknown) | undefined)?.(0);
@@ -322,6 +378,43 @@ function GameLoop({
     simRef.current = sim;
 
     const { hero } = sim;
+    const heard = soundAt.current;
+    heard.wait -= dt;
+    heard.dt += dt;
+    if (heard.wait <= 0) {
+      const moved = Math.hypot(hero.x - heard.x, hero.z - heard.z);
+      const here = world.biome(hero.x, hero.z);
+      // Tests can ask for a weather (`__dino.forceWeather`).
+      const forced = debugApi.forceWeather as WeatherNow | undefined;
+      frameState.weather = localWeather(forced ?? weatherAt(world.seed, sim.time), here);
+      // A mystery place close by: say what it is (once per visit).
+      for (const m of world.mysteries()) {
+        const near = Math.hypot(m.x - hero.x, m.z - hero.z) < MYSTERY_NOTICE;
+        if (near && !noticed.current.has(m.id) && active) {
+          noticed.current.add(m.id);
+          onEvents([{ type: 'mystery', kind: m.kind }]);
+        } else if (!near && Math.hypot(m.x - hero.x, m.z - hero.z) > MYSTERY_NOTICE * 3) {
+          noticed.current.delete(m.id);
+        }
+      }
+      soundEngine.update(
+        listen(world, {
+          hero,
+          speed: active && heard.dt > 0 && moved < 30 ? moved / heard.dt : 0,
+          running: heard.run,
+          flying: isAirborne(hero),
+          underRoof: frameState.insideBuilding !== null,
+          daylight: frameState.daylight,
+          weather: frameState.weather.strength > 0.3 ? frameState.weather.kind : 'clear',
+          wild: sim.hunt.wild,
+        }),
+        heard.dt,
+      );
+      heard.x = hero.x;
+      heard.z = hero.z;
+      heard.wait = 0.1;
+      heard.dt = 0;
+    }
     followRef.current = { x: hero.x, z: hero.z };
     sharedUniforms.uTime.value = state.clock.elapsedTime;
 
@@ -424,7 +517,8 @@ function GameLoop({
         groundY + 1.4 + seat * 0.7 - sky * 3,
         hero.z + fz * (2 + sky * 8),
       );
-    cam.lookAt(lookAt);
+    // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
+    cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
 
@@ -455,6 +549,65 @@ function GameLoop({
     skyColors.sun.copy(SUN_DAY).lerp(SUN_LOW, dusk);
     skyColors.sunDir.set(sx, sy, sz);
     skyColors.sunStrength = light.isNight ? 0 : Math.min(1, light.daylight * 1.5);
+    skyColors.gold = light.isNight
+      ? 0
+      : Math.max(0, 1 - light.sun[1] * 3.2) * Math.min(1, light.daylight * 4);
+    // Clouds, rain and fog grey the sky and dim the sun; lightning lights it all up.
+    const w = frameState.weather;
+    const gloom =
+      w.strength *
+      (w.kind === 'storm'
+        ? 0.8
+        : w.kind === 'rain'
+          ? 0.6
+          : w.kind === 'fog'
+            ? 0.45
+            : w.kind === 'cloudy'
+              ? 0.28
+              : 0);
+    if (gloom > 0) {
+      const grey = w.kind === 'fog' ? FOG_GREY : RAIN_GREY;
+      skyColors.horizon.lerp(
+        tmpColor.copy(grey).multiplyScalar(0.35 + 0.65 * light.daylight),
+        gloom,
+      );
+      skyColors.top.lerp(tmpColor.copy(grey).multiplyScalar(0.3 + 0.6 * light.daylight), gloom);
+      skyColors.sunStrength *= 1 - gloom;
+      if (sun) sun.intensity *= 1 - gloom * 0.85;
+      if (hemiRef.current) hemiRef.current.intensity *= 1 - gloom * 0.5;
+      if (ambientRef.current) ambientRef.current.intensity *= 1 - gloom * 0.4;
+    }
+    sharedUniforms.uWind.value +=
+      (1 +
+        w.strength * (w.kind === 'storm' ? 1.4 : w.kind === 'rain' ? 0.6 : 0) -
+        sharedUniforms.uWind.value) *
+      Math.min(1, dt);
+    const st = storm.current;
+    if (w.kind === 'storm' && w.strength > 0.5 && active) {
+      st.next -= dt;
+      if (st.next <= 0) {
+        st.next = 6 + Math.random() * 9;
+        frameState.flash = 1;
+        st.thunderIn = 0.8 + Math.random() * 2;
+      }
+    }
+    if (st.thunderIn > 0) {
+      st.thunderIn -= dt;
+      if (st.thunderIn <= 0) soundEngine.onEvents([{ type: 'thunder' }]);
+    }
+    if (frameState.flash > 0) {
+      const f = frameState.flash;
+      skyColors.horizon.lerp(FLASH, f * 0.5);
+      skyColors.top.lerp(FLASH, f * 0.4);
+      if (hemiRef.current) hemiRef.current.intensity += f * 0.9;
+      frameState.flash = Math.max(0, f - dt * 5);
+    }
+    // A rainbow came out: say so, once.
+    const spell = Math.floor(sim.time / SPELL);
+    if (w.rainbow > 0.3 && st.rainbowSaid !== spell && active) {
+      st.rainbowSaid = spell;
+      onEvents([{ type: 'rainbow' }]);
+    }
     if (state.scene.fog instanceof FogExp2) state.scene.fog.color.copy(skyColors.horizon);
     if (starsRef.current) starsRef.current.visible = light.daylight < 0.4;
     state.scene.background = skyColors.horizon;
@@ -465,7 +618,9 @@ function GameLoop({
     const prompt =
       build || isAirborne(sim.hero)
         ? null
-        : interactionLabel(nearestInteraction(world, sim, liveLink(live), getGear().labs));
+        : interactionLabel(
+            nearestInteraction(world, sim, liveLink(live), getGear().labs, getGear().diary),
+          );
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
@@ -481,16 +636,18 @@ function GameLoop({
         }
       : null;
     const courage = sim.hunt.courage;
-    const key = `${JSON.stringify(prompt)}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${JSON.stringify(build?.text)}`;
+    const weather = frameState.weather.strength > 0.4 ? frameState.weather.kind : 'clear';
+    const key = `${JSON.stringify(prompt)}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${JSON.stringify(build?.text)}|${weather}`;
     if (key !== hudKey.current) {
       hudKey.current = key;
-      onHud({ prompt, heat, glowLeft, hour, courage, target, build });
+      onHud({ prompt, heat, glowLeft, hour, courage, target, build, weather });
     }
     const flasks = getGear().labs;
-    const vk = viewKeyOf(sim, flasks);
+    const diary = getGear().diary;
+    const vk = viewKeyOf(sim, flasks, diary);
     if (vk !== viewKey.current) {
       viewKey.current = vk;
-      onView(dynamicView(sim, flasks));
+      onView(dynamicView(sim, flasks, diary));
     }
   });
 
@@ -506,7 +663,9 @@ function GameLoop({
           parts={mount.hybrid?.parts}
         />
       )}
-      <SkyDome />
+      <SkyDome world={world} followRef={followRef} />
+      <Rain drops={rainDrops} />
+      <Rainbow />
       <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
       <hemisphereLight ref={hemiRef} args={['#dff3ff', '#5d7a3a', 0.9]} />
       <ambientLight ref={ambientRef} intensity={0.25} />
@@ -573,6 +732,9 @@ interface QualityLook {
   dpr: [number, number];
   flakes: number;
   shinyWater: boolean;
+  rain: number;
+  /** Beams of sunlight through the jungle leaves. */
+  shafts: boolean;
 }
 
 const QUALITY: Record<Quality, QualityLook> = {
@@ -586,6 +748,8 @@ const QUALITY: Record<Quality, QualityLook> = {
     dpr: [1, 2],
     flakes: 800,
     shinyWater: true,
+    rain: 2400,
+    shafts: true,
   },
   high: {
     view: 210,
@@ -597,6 +761,8 @@ const QUALITY: Record<Quality, QualityLook> = {
     dpr: [1, 1.5],
     flakes: 500,
     shinyWater: false,
+    rain: 1600,
+    shafts: false,
   },
   low: {
     view: 150,
@@ -608,8 +774,13 @@ const QUALITY: Record<Quality, QualityLook> = {
     dpr: [1, 1.5],
     flakes: 180,
     shinyWater: false,
+    rain: 700,
+    shafts: false,
   },
 };
+
+/** A mystery place is noticed (a message about it) this close. */
+const MYSTERY_NOTICE = 14;
 
 const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;
@@ -753,6 +924,11 @@ export function World3D({
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
+    debugApi.sound = () => soundEngine.info();
+    debugApi.weather = () => frameState.weather;
+    debugApi.sky = () => frameState.sky;
+    debugApi.footprints = () => frameState.prints;
+    debugApi.flock = () => frameState.flock;
   }, [quality.level]);
 
   return (
@@ -784,8 +960,12 @@ export function World3D({
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
+      {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
+      <Wildlife world={world} followRef={followRef} rich={q.effects} />
+      <Footprints world={world} simRef={simRef} />
+      <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}
         simRef={simRef}
@@ -807,6 +987,7 @@ export function World3D({
         outfit={farm.outfit}
         shadowSize={q.shadowSize}
         softShadows={q.softShadows}
+        rainDrops={q.rain}
       />
       {q.effects && <Effects />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />

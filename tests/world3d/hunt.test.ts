@@ -9,6 +9,9 @@ import {
   CLOUD_DARTS,
   COURAGE_MAX,
   createHunt,
+  DRINK_FROM,
+  goesToDrink,
+  shoreNear,
   DART_RANGE,
   LONG_RANGE,
   NO_GEAR,
@@ -349,5 +352,49 @@ describe('poachers in the forest', () => {
     expect(slept.hunt.wild[0]?.raid).toBeUndefined();
     expect(slept.hunt.wild[0]?.leaving).toBe(true);
     expect(step(away).events).toEqual([]);
+  });
+});
+
+describe('evening at the water', () => {
+  /** A herbivore spot with water nearby, and the shore it goes to. */
+  const spots = chunksAround(world, 8).flatMap((c) => c.dinoSpots);
+  const thirsty = spots
+    .filter((s) =>
+      [
+        'triceratops',
+        'longneck',
+        'ankylo',
+        'stegosaurus',
+        'iguanodon',
+        'maiasaura',
+        'edmonto',
+      ].includes(s.species),
+    )
+    .map((s) => ({ s, shore: shoreNear(world, s) }))
+    .find((x) => x.shore && dist(x.s, x.shore) > 12);
+
+  it('herbivores go to drink in the evening, predators and guards do not', () => {
+    const evening = ((DRINK_FROM + 0.5 - 8) / 24) * 600;
+    const noon = ((12 - 8) / 24) * 600;
+    const herb = dino('triceratops', 0, 0);
+    expect(goesToDrink(herb, evening)).toBe(true);
+    expect(goesToDrink(herb, noon)).toBe(false);
+    expect(goesToDrink(dino('trex', 0, 0), evening)).toBe(false);
+    expect(goesToDrink({ ...herb, guard: 0 }, evening)).toBe(false);
+  });
+
+  it('walk to the shore near their home at dusk and stay by it', () => {
+    expect(thirsty).toBeDefined();
+    if (!thirsty?.shore) return;
+    const shore = thirsty.shore;
+    const start = ((DRINK_FROM + 0.1 - 8) / 24) * 600;
+    let h: HuntState = { ...createHunt(), wild: [spawnDino(thirsty.s, start, rng)] };
+    const far = { x: thirsty.s.x + 300, z: thirsty.s.z + 300, angle: 0, running: false };
+    for (let t = 0; t < 40; t += 0.05) {
+      h = stepHunt(world, h, far, home, NONE, GEAR, start + t, 0.05, rng).hunt;
+    }
+    const d = h.wild[0]!;
+    expect(dist(d, shore)).toBeLessThan(6);
+    expect(world.height(d.x, d.z)).toBeGreaterThan(-0.6);
   });
 });

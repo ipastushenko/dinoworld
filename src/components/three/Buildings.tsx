@@ -16,6 +16,8 @@ import {
 
 import {
   WALL_HEIGHT,
+  fallenSide,
+  hasRoof,
   type BoxSpot,
   type Building,
   type BuildingStyle,
@@ -25,6 +27,17 @@ import {
 
 import { frameState } from './frameState';
 import { mergeParts, type Part } from './mergeParts';
+import {
+  fallenPanel,
+  lowestTop,
+  overgrowth,
+  rafterParts,
+  shade,
+  wallColumns,
+  wallCovers,
+  wallTop,
+  weathered,
+} from './ruinParts';
 import { applySeeThrough } from './seeThrough';
 import { hash } from './util';
 
@@ -154,33 +167,52 @@ function wallParts(b: Building): Part[] {
     { size: [b.w - 0.2, 0.06, b.d - 0.2], position: [b.x, ground + 0.03, b.z], color: look.floor },
   ];
   b.walls.forEach((w, i) => {
-    parts.push({
-      size: [w.maxX - w.minX, WALL_HEIGHT, w.maxZ - w.minZ],
-      position: [(w.minX + w.maxX) / 2, ground + WALL_HEIGHT / 2, (w.minZ + w.maxZ) / 2],
-      color: pickOf(look.walls, b, i + 40),
-    });
+    parts.push(...wallColumns(b, w, i, weathered(b, pickOf(look.walls, b, i + 40))));
   });
   for (const side of [-1, 1]) {
-    // Windows: dark glass in a frame.
+    // Windows: dark glass in a frame, where the wall still stands high enough.
+    const wx = b.x + (side * b.w) / 2;
+    if (!wallCovers(b, wx + side * -0.15, b.z, 0.7) || wallTop(b, wx, b.z, 7000 + side) < 2.1)
+      continue;
+    const broken = b.decay !== 'wild' || seed(b.id, 30 + side) < 0.5;
     parts.push(
       {
         size: [0.34, 1.0, 1.3],
-        position: [b.x + (side * b.w) / 2, ground + 1.5, b.z],
+        position: [wx, ground + 1.5, b.z],
         color: look.lintel,
       },
       {
         size: [0.38, 0.8, 1.1],
-        position: [b.x + (side * b.w) / 2, ground + 1.5, b.z],
-        color: b.kind === 'lab' ? '#7fd8a8' : b.style === 'fieldLab' ? '#6fb8d8' : '#26303a',
+        position: [wx, ground + 1.5, b.z],
+        color:
+          b.kind === 'lab'
+            ? '#7fd8a8'
+            : broken
+              ? '#141a1f'
+              : b.style === 'fieldLab'
+                ? '#6fb8d8'
+                : '#26303a',
       },
     );
+    if (b.kind !== 'lab' && b.decay === 'wild' && side === fallenSide(b.id)) {
+      // A shutter hangs crooked by one hinge.
+      parts.push({
+        size: [0.06, 0.95, 0.6],
+        position: [wx + side * 0.25, ground + 1.3, b.z + 0.85],
+        rotation: [0.5, 0, side * 0.2],
+        color: shade(look.lintel, 0.7),
+      });
+    }
   }
-  parts.push({
-    size: [2.1, 0.25, 0.4],
-    position: [b.kind === 'center' ? b.x - b.w / 4 : b.x, ground + 2.15, doorZ],
-    color: look.lintel,
-  });
-  if (look.ivy) {
+  if (b.decay !== 'ruin') {
+    parts.push({
+      size: [2.1, 0.25, 0.4],
+      position: [b.kind === 'center' ? b.x - b.w / 4 : b.x, ground + 2.15, doorZ],
+      rotation: [0, 0, b.decay === 'half' ? fallenSide(b.id) * 0.12 : 0],
+      color: weathered(b, look.lintel),
+    });
+  }
+  if (b.kind === 'lab' && look.ivy) {
     // Ivy on the outside of the two side walls.
     b.walls.slice(0, 2).forEach((w, i) => {
       const out = (w.minX + w.maxX) / 2 < b.x ? -1 : 1;
@@ -197,6 +229,10 @@ function wallParts(b: Building): Part[] {
   }
   if (b.kind === 'house') parts.push(...styleExtras(b, look));
   if (b.kind === 'lab') parts.push(...labExtras(b));
+  parts.push(...overgrowth(b, pickOf(look.walls, b, 40)));
+  if (b.decay === 'wild' && b.kind !== 'lab' && lookOf(b).roof === 'gable') {
+    parts.push(fallenPanel(b, pickOf(look.roofColors, b, 3)));
+  }
   return parts;
 }
 
@@ -396,9 +432,10 @@ function styleExtras(b: Building, look: Look): Part[] {
     }
     case 'log': {
       // Log ends on the walls and a stack of firewood.
-      for (const w of b.walls) {
+      b.walls.forEach((w, wi) => {
         const long = w.maxX - w.minX > w.maxZ - w.minZ;
-        for (let y = 0.25; y < WALL_HEIGHT; y += 0.42) {
+        const top = lowestTop(b, w, wi);
+        for (let y = 0.25; y < top - 0.1; y += 0.42) {
           parts.push({
             size: long
               ? [w.maxX - w.minX + 0.1, 0.12, w.maxZ - w.minZ + 0.08]
@@ -407,7 +444,7 @@ function styleExtras(b: Building, look: Look): Part[] {
             color: '#4a3320',
           });
         }
-      }
+      });
       for (let i = 0; i < 4; i++) {
         parts.push({
           geometry: new CylinderGeometry(0.15, 0.15, 1.2, 6).rotateZ(Math.PI / 2),
@@ -502,13 +539,18 @@ function gableRoofParts(b: Building, pitch: number, broken: boolean): Part[] {
   const tilt = Math.atan2(pitch, halfD);
   const len = b.w + EAVE * 2;
   const panels = 4;
-  // One panel may be missing: an old broken roof.
-  const hole = broken && seed(b.id, 5) < 0.8 ? Math.floor(seed(b.id, 7) * panels * 2) : -1;
+  // Panels are missing: one in a merely old roof, three when the house went wild.
+  const holes = new Set<number>();
+  const missing =
+    b.kind === 'house' && b.decay === 'wild' ? 3 : broken && seed(b.id, 5) < 0.8 ? 1 : 0;
+  for (let k = 0; holes.size < missing && k < 20; k++) {
+    holes.add(Math.floor(seed(b.id, 7 + k) * panels * 2));
+  }
   const top = b.floor + WALL_HEIGHT;
   const parts: Part[] = [];
   for (const side of [-1, 1]) {
     for (let i = 0; i < panels; i++) {
-      if ((side === -1 ? i : panels + i) === hole) continue;
+      if (holes.has(side === -1 ? i : panels + i)) continue;
       parts.push({
         size: [len / panels - 0.04, look.roof === 'thatch' ? 0.3 : 0.12, slope],
         position: [
@@ -675,6 +717,13 @@ function archRoofParts(b: Building): Part[] {
 }
 
 function roofParts(b: Building): Part[] {
+  if (b.decay === 'half') {
+    // A cave keeps some of its rocks at the back; other roofs are down to their rafters.
+    if (lookOf(b).roof === 'rock') {
+      return rockRoofParts(b).filter((p) => (p.position[2] - b.z) * b.doorSide < 0.5);
+    }
+    return rafterParts(b);
+  }
   switch (lookOf(b).roof) {
     case 'flat':
       return flatRoofParts(b);
@@ -724,7 +773,7 @@ export function BuildingView({ b }: { b: Building }) {
   return (
     <group>
       <mesh geometry={walls} material={wallMaterial} castShadow receiveShadow />
-      <Roof b={b} />
+      {hasRoof(b) && <Roof b={b} />}
     </group>
   );
 }
@@ -868,7 +917,7 @@ export function FlaskView({
   useFrame(({ clock }) => {
     if (opened) return;
     const t = clock.elapsedTime + seed(spot.id, 3) * 10;
-    if (liquid.current) liquid.current.emissiveIntensity = 1.6 + Math.sin(t * 2) * 0.5;
+    if (liquid.current) liquid.current.emissiveIntensity = 1.0 + Math.sin(t * 2) * 0.3;
     if (sleeper.current) {
       sleeper.current.position.y = 1.2 + Math.sin(t * 0.9) * 0.03;
       sleeper.current.rotation.y = t * 0.3;
@@ -908,7 +957,7 @@ export function FlaskView({
               ref={liquid}
               color="#5dffa8"
               emissive="#2dff8a"
-              emissiveIntensity={1.6}
+              emissiveIntensity={1.0}
               transparent
               opacity={0.8}
             />
@@ -927,7 +976,7 @@ export function FlaskView({
               }}
               geometry={BUBBLE}
             >
-              <meshStandardMaterial color="#eafff4" emissive="#aaffd0" emissiveIntensity={1.5} />
+              <meshStandardMaterial color="#eafff4" emissive="#aaffd0" emissiveIntensity={0.9} />
             </mesh>
           ))}
           <mesh geometry={FLASK_BODY} material={flaskGlass} position={[0, 1.23, 0]} />
@@ -938,7 +987,7 @@ export function FlaskView({
           </mesh>
           <mesh position={[0, 2.25, 0]}>
             <octahedronGeometry args={[0.13]} />
-            <meshStandardMaterial color="#7dff9a" emissive="#3dff6a" emissiveIntensity={2.5} />
+            <meshStandardMaterial color="#7dff9a" emissive="#3dff6a" emissiveIntensity={1.2} />
           </mesh>
         </>
       )}

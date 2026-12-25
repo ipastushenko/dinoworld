@@ -12,6 +12,14 @@ import {
 } from '@/game/world3d/labs';
 import { FARM_HALF_MAX, type Landmarks, type Segment } from '@/game/world3d/landmarks';
 import {
+  MYSTERY_RADIUS,
+  mysteryPage,
+  mysteryPageId,
+  mysterySites,
+  mysterySolids,
+  type MysterySite,
+} from '@/game/world3d/mystery';
+import {
   BIOME_INFO,
   BLEND_RADIUS,
   WATER_LEVEL,
@@ -56,10 +64,41 @@ export function buildingStyle(biome: Biome, id: string): BuildingStyle {
   return (h % 1000) / 1000 < HANGAR_CHANCE ? 'hangar' : STYLE_OF_BIOME[biome];
 }
 
+/**
+ * How far an old building has fallen apart:
+ * - wild: the walls stand, the roof is half gone, ivy and moss everywhere;
+ * - half: one front corner has fallen in (a way in), only rafters are left of the roof;
+ * - ruin: low broken walls with wide gaps, no roof, a tree growing inside.
+ * Lost labs keep their own look ('wild').
+ */
+export type Decay = 'wild' | 'half' | 'ruin';
+
+const idHash = (id: string, salt: number) => {
+  let h = salt;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 1000003;
+  return (h % 1000) / 1000;
+};
+
+/** The decay of a building: from its id, so it is the same every time. */
+export function decayOf(kind: BuildingKind, id: string): Decay {
+  if (kind === 'lab') return 'wild';
+  const r = idHash(id, 101);
+  // Centres keep room for their crates: never a heap of stones.
+  if (kind === 'center') return r < 0.45 ? 'wild' : 'half';
+  return r < 0.3 ? 'wild' : r < 0.75 ? 'half' : 'ruin';
+}
+
+/** Which front corner fell in (-1: the low-x one, 1: the high-x one). */
+export const fallenSide = (id: string): -1 | 1 => (idHash(id, 211) < 0.5 ? -1 : 1);
+
+/** A ruin has no roof at all. */
+export const hasRoof = (b: Pick<Building, 'decay'>) => b.decay !== 'ruin';
+
 export interface Building {
   id: string;
   kind: BuildingKind;
   style: BuildingStyle;
+  decay: Decay;
   x: number;
   z: number;
   w: number;
@@ -136,6 +175,22 @@ export interface ChunkFeatures {
   flat: (Circle & { level: number })[];
 }
 
+/** A page of the lost expedition's diary, left in an old house or a lost lab. */
+export interface PageSpot extends Vec2 {
+  id: string;
+}
+
+/** About two of every five old houses hold a diary page; every lost lab holds one. */
+export const PAGE_CHANCE = 0.4;
+
+/** Where the diary page of a building lies, if it has one. */
+export function pageOf(b: Building): PageSpot | null {
+  if (b.kind === 'lab') return { id: `${b.id}/p`, x: b.x + b.w / 4, z: b.z };
+  if (b.kind !== 'house' || idHash(b.id, 307) >= PAGE_CHANCE) return null;
+  // On the floor in the middle of the room, left of the debris pile.
+  return { id: `${b.id}/p`, x: b.x - 1.1, z: b.z };
+}
+
 export interface ChunkData {
   key: string;
   cx: number;
@@ -144,6 +199,9 @@ export interface ChunkData {
   boxes: BoxSpot[];
   debris: DebrisSpot[];
   flasks: FlaskSpot[];
+  pages: PageSpot[];
+  /** Mystery places whose middle is in this chunk (see mystery.ts). */
+  mystery: MysterySite[];
   trees: Tree[];
   rocks: Tree[];
   bushes: Bush[];
@@ -232,13 +290,42 @@ function buildingWalls(b: Omit<Building, 'walls' | 'floor' | 'rect'>): Rect[] {
         { minX: breach.to, maxX, minZ: backZ, maxZ: backZ + WALL },
       ]
     : [{ minX, maxX, minZ: backZ, maxZ: backZ + WALL }];
-  const walls: Rect[] = [
+  // The back part of a side wall: from the back wall to `keep` of the depth.
+  const sideBack = (x0: number, keep: number): Rect =>
+    b.doorSide === 1
+      ? { minX: x0, maxX: x0 + WALL, minZ, maxZ: minZ + b.d * keep }
+      : { minX: x0, maxX: x0 + WALL, minZ: maxZ - b.d * keep, maxZ };
+  const front = (x0: number, x1: number): Rect => ({
+    minX: x0,
+    maxX: x1,
+    minZ: doorZ,
+    maxZ: doorZ + WALL,
+  });
+  const leftDoor = doorX - DOOR / 2;
+  const rightDoor = doorX + DOOR / 2;
+  let sides: Rect[] = [
     { minX, maxX: minX + WALL, minZ, maxZ },
     { minX: maxX - WALL, maxX, minZ, maxZ },
-    ...back,
-    { minX, maxX: doorX - DOOR / 2, minZ: doorZ, maxZ: doorZ + WALL },
-    { minX: doorX + DOOR / 2, maxX, minZ: doorZ, maxZ: doorZ + WALL },
   ];
+  let fronts: Rect[] = [front(minX, leftDoor), front(rightDoor, maxX)];
+  if (b.decay === 'half') {
+    // One front corner fell in: that side wall keeps its back half, the front wall next to it
+    // keeps a piece by the door.
+    const side = fallenSide(b.id);
+    sides =
+      side === -1
+        ? [sideBack(minX, 0.5), { minX: maxX - WALL, maxX, minZ, maxZ }]
+        : [{ minX, maxX: minX + WALL, minZ, maxZ }, sideBack(maxX - WALL, 0.5)];
+    fronts =
+      side === -1
+        ? [front(leftDoor - (leftDoor - minX) * 0.4, leftDoor), front(rightDoor, maxX)]
+        : [front(minX, leftDoor), front(rightDoor, rightDoor + (maxX - rightDoor) * 0.4)];
+  } else if (b.decay === 'ruin') {
+    // Only the back of the side walls and stubs at the front corners are left.
+    sides = [sideBack(minX, 0.45), sideBack(maxX - WALL, 0.45)];
+    fronts = [front(minX, minX + 0.9), front(maxX - 0.9, maxX)];
+  }
+  const walls: Rect[] = [...sides, ...back, ...fronts];
   if (b.kind === 'center') {
     walls.push(
       { minX: b.x - WALL / 2, maxX: b.x + WALL / 2, minZ, maxZ: b.z - DOOR / 2 },
@@ -267,6 +354,7 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
       id: labBuildingId(site),
       kind: 'lab' as const,
       style: 'fieldLab' as const,
+      decay: 'wild' as const,
       x: site.x,
       z: site.z,
       w: LAB_W,
@@ -310,6 +398,7 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
         id,
         kind,
         style: buildingStyle(ctx.noise.biome(p.x, p.z, ctx.noise.base(p.x, p.z)), id),
+        decay: decayOf(kind, id),
         x: p.x,
         z: p.z,
         w,
@@ -538,6 +627,14 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     boxes.push(...inside.boxes);
     debris.push(...inside.debris);
   }
+  const pages = buildings.flatMap((b) => pageOf(b) ?? []);
+  const mystery = mysterySites(ctx.seed, ctx.noise, ctx.landmarks, zones).filter(
+    (m) => chunkOf(m.x) === cx && chunkOf(m.z) === cz,
+  );
+  for (const m of mystery) {
+    taken.push({ x: m.x, z: m.z, r: MYSTERY_RADIUS });
+    if (m.page) pages.push({ id: mysteryPageId(m), ...mysteryPage(m) });
+  }
 
   const place = (
     tries: number,
@@ -631,6 +728,8 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     boxes,
     debris,
     flasks,
+    pages,
+    mystery,
     trees,
     rocks,
     bushes,
@@ -644,6 +743,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       ...decor
         .filter((d) => d.kind === 'jeep' || d.kind === 'wreck')
         .map((d) => ({ x: d.x, z: d.z, r: WRECK_RADIUS })),
+      ...mystery.flatMap(mysterySolids),
     ],
     solidRects: buildings.flatMap((b) => b.walls),
   };

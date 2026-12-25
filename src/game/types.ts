@@ -181,6 +181,8 @@ export interface GameState {
   farmMenu: FarmMenu | null;
   /** Flasks of lost labs already opened (each holds one rare dinosaur). */
   flasks: Record<string, true>;
+  /** Pages of the lost expedition's diary found: page number → the spot it lay in. */
+  diary: Record<number, string>;
   /** Dinopedia sets already completed (their rewards are given). */
   collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */

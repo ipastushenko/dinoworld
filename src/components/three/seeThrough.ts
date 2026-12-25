@@ -5,6 +5,8 @@ export const sharedUniforms = {
   uSeeCam: { value: new Vector3() },
   uSeeHero: { value: new Vector3() },
   uTime: { value: 0 },
+  /** How hard the wind blows: 1 usually, more in rain and storms. */
+  uWind: { value: 1 },
 };
 
 /** Kept for older imports: the camera and hero uniforms. */
@@ -49,6 +51,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink 
   shader.uniforms.uSeeCam = sharedUniforms.uSeeCam;
   shader.uniforms.uSeeHero = sharedUniforms.uSeeHero;
   shader.uniforms.uTime = sharedUniforms.uTime;
+  shader.uniforms.uWind = sharedUniforms.uWind;
   const sway =
     wind > 0
       ? `#include <begin_vertex>
@@ -64,7 +67,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink 
     transformed.y *= mix(0.3, 1.0, smoothstep(1.5, 6.0, camD));`
         : ''
     }
-    float bend = max(transformed.y, 0.0) * ${wind.toFixed(3)};
+    float bend = max(transformed.y, 0.0) * ${wind.toFixed(3)} * uWind;
     float t = uTime * 1.6 + base.x * 0.21 + base.z * 0.17;
     transformed.x += (sin(t) + 0.4 * sin(t * 2.7)) * bend;
     transformed.z += cos(t * 0.8) * bend * 0.6;
@@ -73,7 +76,7 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink 
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
-      '#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;\nuniform vec3 uSeeCam;',
+      '#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;\nuniform float uWind;\nuniform vec3 uSeeCam;',
     )
     .replace('#include <begin_vertex>', sway)
     .replace('#include <project_vertex>', SEE_VERTEX);

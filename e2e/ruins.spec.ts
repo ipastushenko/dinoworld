@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-import { findDecor, openGame, shot, teleport, waitForChunks, type DebugWorld } from './helpers';
+import {
+  findDecor,
+  openGame,
+  shot,
+  skipTime,
+  teleport,
+  waitForChunks,
+  type DebugWorld,
+} from './helpers';
 
 const STYLES = ['forester', 'ranger', 'stilt', 'adobe', 'log', 'cave', 'fieldLab', 'hangar'];
 
@@ -42,6 +50,87 @@ test('old expedition buildings look like their biome', async ({ page }) => {
     await waitForChunks(page);
     await page.waitForTimeout(1500);
     await shot(page, `ruin-${kind}`);
+  }
+  expect(errors).toEqual([]);
+});
+
+interface Ruin {
+  x: number;
+  z: number;
+  door: number;
+  side: number;
+  style: string;
+}
+
+/** The three ways an old house falls apart, from the side of its broken corner, day and night. */
+test('old houses go wild, half fall in, or are left as a ruin with a tree inside', async ({
+  page,
+}) => {
+  test.setTimeout(600_000);
+  const errors = await openGame(page, { quality: 'high' });
+  const found: Record<string, Ruin[]> = await page.evaluate(() => {
+    const w = window.__dino?.world as {
+      chunk: (
+        cx: number,
+        cz: number,
+      ) => {
+        buildings: {
+          kind: string;
+          decay: string;
+          style: string;
+          x: number;
+          z: number;
+          w: number;
+          doorSide: number;
+          id: string;
+        }[];
+      };
+    };
+    const out: Record<string, Ruin[]> = { wild: [], half: [], ruin: [] };
+    for (let r = 0; r < 14; r++) {
+      for (let cx = -r; cx <= r; cx++) {
+        for (let cz = -r; cz <= r; cz++) {
+          if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+          for (const h of w.chunk(cx, cz).buildings) {
+            const list = out[h.decay];
+            if (h.kind !== 'house' || !list || list.length >= 3) continue;
+            if (list.some((o) => o.style === h.style)) continue;
+            let k = 211;
+            for (let i = 0; i < h.id.length; i++) k = (k * 31 + h.id.charCodeAt(i)) % 1000003;
+            list.push({
+              x: h.x,
+              z: h.z,
+              door: h.doorSide,
+              side: (k % 1000) / 1000 < 0.5 ? -1 : 1,
+              style: h.style,
+            });
+          }
+        }
+      }
+    }
+    return out;
+  });
+  for (const decay of ['wild', 'half', 'ruin']) {
+    const list = found[decay] ?? [];
+    expect(list.length, decay).toBeGreaterThan(0);
+    for (const b of list) {
+      // In front, on the side of the broken corner, looking at it.
+      const x = b.x + b.side * 7;
+      const z = b.z + b.door * 9;
+      await teleport(page, x, z, Math.atan2(b.x - x, b.z - z), 2500);
+      await waitForChunks(page);
+      await page.waitForTimeout(1200);
+      await shot(page, `decay-${decay}-${b.style}`);
+    }
+  }
+  // A ruin at night.
+  const ruin = found.ruin?.[0];
+  if (ruin) {
+    await skipTime(page, 375);
+    const x = ruin.x + ruin.side * 7;
+    const z = ruin.z + ruin.door * 9;
+    await teleport(page, x, z, Math.atan2(ruin.x - x, ruin.z - z), 3000);
+    await shot(page, 'decay-ruin-night');
   }
   expect(errors).toEqual([]);
 });

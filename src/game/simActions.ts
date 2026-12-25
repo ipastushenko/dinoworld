@@ -37,6 +37,8 @@ export function actionFor(event: SimEvent): GameAction {
         type: 'openFlask',
         flask: { id: event.id, biome: event.biome, puzzle: event.puzzle },
       };
+    case 'page':
+      return { type: 'pickPage', id: event.id };
     case 'nightfall':
       return { type: 'nightfall' };
     case 'raidStopped':
@@ -45,6 +47,10 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'raidArrived', id: event.id };
     case 'glowAppeared':
       return note('msg.glow.appeared');
+    case 'rainbow':
+      return note('msg.weather.rainbow');
+    case 'mystery':
+      return note(`msg.place.${event.kind}`);
     case 'goldCrate':
       return { type: 'goldCrate' };
     case 'dartFired':

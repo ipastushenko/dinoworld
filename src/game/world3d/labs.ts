@@ -1,5 +1,6 @@
 /**
- * Lost labs: old research labs left in the wild, none or one for each biome of the world. Inside
+ * Lost labs: old research labs left in the wild, in about three of every four biome patches (a
+ * forest, a swamp... each patch of a hectare or more) within reach of home. Inside
  * lie debris, a crate of darts and a glowing flask with a rare dinosaur asleep in it; the
  * flask opens with a hard puzzle.
  */
@@ -17,10 +18,8 @@ const CELL = 20;
 export const MIN_PATCH_CELLS = 25;
 /** Labs stand at least this far from home. */
 export const LAB_MIN_DISTANCE = 150;
-/** Chance that a biome has a lab at all in this world. */
-export const LAB_CHANCE = 0.8;
-/** The lab of a biome is picked among its patches this near home (farther only if none is). */
-const LAB_NEAR = 800;
+/** Chance that a biome patch has a lab: about three of every four. */
+export const LAB_CHANCE = 0.75;
 export const LAB_W = 10;
 export const LAB_D = 8;
 
@@ -35,18 +34,6 @@ export interface LabSite extends Vec2 {
 export type FlaskPuzzle = 'dna' | 'wires' | 'slide' | 'pairs';
 const FLASK_PUZZLES: readonly FlaskPuzzle[] = ['dna', 'wires', 'slide', 'pairs'];
 
-const BIOMES: readonly Biome[] = [
-  'forest',
-  'pine',
-  'meadow',
-  'rocky',
-  'desert',
-  'swamp',
-  'jungle',
-  'snow',
-  'volcano',
-];
-
 const cache = new Map<number, LabSite[]>();
 
 /** Where the labs of a world stand (the same every time for a seed). */
@@ -58,6 +45,37 @@ export function labSites(
 ): LabSite[] {
   const known = cache.get(seed);
   if (known) return known;
+  const candidates = patchSpots(noise, landmarks, zones);
+  // About three of every four patches get their lab, each patch its own dice.
+  const sites: LabSite[] = [];
+  for (const spot of candidates) {
+    const salt =
+      Math.imul(Math.round(spot.x) + 4099, 0x9e3779b1) ^
+      Math.imul(Math.round(spot.z) + 7919, 0x85ebca6b);
+    const rng = createRng((seed ^ salt) >>> 0);
+    if (rng.next() >= LAB_CHANCE) continue;
+    sites.push({
+      id: `${Math.round(spot.x)},${Math.round(spot.z)}`,
+      x: spot.x,
+      z: spot.z,
+      biome: spot.biome,
+      puzzle: FLASK_PUZZLES[Math.floor(rng.next() * FLASK_PUZZLES.length)] ?? 'dna',
+    });
+  }
+  if (cache.size > 4) cache.clear();
+  cache.set(seed, sites);
+  return sites;
+}
+
+/**
+ * One spot in each biome patch of a hectare or more: the good building ground nearest the
+ * middle of the patch. (Exported for tests: about three of four of these get a lab.)
+ */
+export function patchSpots(
+  noise: TerrainNoise,
+  landmarks: Landmarks,
+  zones: readonly Circle[],
+): (Vec2 & { biome: Biome })[] {
   const n = Math.floor((LAB_RADIUS * 2) / CELL) + 1;
   const at = (i: number) => -LAB_RADIUS + i * CELL;
   const biomes: (Biome | null)[] = new Array<Biome | null>(n * n).fill(null);
@@ -119,30 +137,8 @@ export function labSites(
     const spot = ordered.find((p) => goodGround(p, noise, landmarks, zones, biome));
     if (spot) candidates.push({ ...spot, biome });
   }
-
-  // None or one lab for each biome, in one of its patches.
-  const sites: LabSite[] = [];
-  BIOMES.forEach((biome, i) => {
-    const own = candidates.filter((c) => c.biome === biome);
-    const near = own.filter((c) => Math.hypot(c.x, c.z) <= LAB_NEAR);
-    const from = near.length > 0 ? near : own;
-    const rng = createRng((seed ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0);
-    if (from.length === 0 || rng.next() >= LAB_CHANCE) return;
-    const spot = from[Math.floor(rng.next() * from.length)];
-    if (!spot) return;
-    sites.push({
-      id: `${Math.round(spot.x)},${Math.round(spot.z)}`,
-      x: spot.x,
-      z: spot.z,
-      biome,
-      puzzle: FLASK_PUZZLES[Math.floor(rng.next() * FLASK_PUZZLES.length)] ?? 'dna',
-    });
-  });
-  if (cache.size > 4) cache.clear();
-  cache.set(seed, sites);
-  return sites;
+  return candidates;
 }
-
 function goodGround(
   p: Vec2,
   noise: TerrainNoise,

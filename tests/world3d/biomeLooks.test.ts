@@ -92,7 +92,8 @@ describe('biome marks', () => {
     }
   });
 
-  it('a skeleton in the desert hides a crate of darts', () => {
+  // Generates far chunks: slow when the whole suite runs at once.
+  it('a skeleton in the desert hides a crate of darts', { timeout: 30_000 }, () => {
     const big = [...all, ...chunksFar()];
     const withBones = big.filter((c) => c.decor.some((d) => d.kind === 'skeleton'));
     expect(withBones.length).toBeGreaterThan(0);

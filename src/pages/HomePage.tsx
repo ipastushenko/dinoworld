@@ -12,6 +12,7 @@ import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
 import { PadBadge, PadNote } from '@/components/PadNote';
+import { ScreenFeel } from '@/components/ScreenFeel';
 import { Settings } from '@/components/Settings';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
 import type { CampScene } from '@/components/three/Places';
@@ -384,6 +385,7 @@ export function HomePage() {
         onBuildPress={onBuildPress}
         readPad={pad.read}
       />
+      {inForest && <ScreenFeel />}
 
       <div className="hud-top">
         <h1>DinoWorld</h1>
@@ -456,6 +458,7 @@ export function HomePage() {
             stolen={stolen}
             seek={seek}
             flasks={state.flasks}
+            diary={state.diary}
           />
         </>
       )}

@@ -14,6 +14,23 @@ import type { Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
 import { DOT } from './dot';
+import { frameState } from './frameState';
+
+/** Thicker air in fog, rain and storms. */
+function weatherFog(): number {
+  const w = frameState.weather;
+  const k =
+    w.kind === 'fog'
+      ? 2.6
+      : w.kind === 'storm'
+        ? 1.8
+        : w.kind === 'rain'
+          ? 1.5
+          : w.kind === 'cloudy'
+            ? 1.1
+            : 1;
+  return 1 + (k - 1) * w.strength;
+}
 
 /** How thick and what colour the air is in each biome (1 = the usual fog). */
 const AIR: Partial<Record<Biome, { fog: number; tint: string; mix: number }>> = {
@@ -100,7 +117,7 @@ export function BiomeWeather({
     s.fall += (target.current.fall - s.fall) * k;
     tint.lerp(want, k);
     if (scene.fog instanceof FogExp2) {
-      scene.fog.density = baseFog * s.fog;
+      scene.fog.density = baseFog * s.fog * weatherFog();
       scene.fog.color.lerp(tint, s.mix);
     }
 

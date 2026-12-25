@@ -1,3 +1,4 @@
+import { pageWaits } from '@/game/diary';
 import { NO_FARM, type FarmLink, type FarmUse } from '@/game/farm/farm';
 import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
@@ -26,6 +27,7 @@ import {
   type HuntState,
 } from '@/game/world3d/hunt';
 import type { FlaskPuzzle } from '@/game/world3d/labs';
+import type { MysteryKind } from '@/game/world3d/mystery';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
@@ -127,12 +129,17 @@ export type SimEvent =
   | { type: 'camp'; id: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
+  | { type: 'page'; id: string }
   | { type: 'tookOff' }
   | { type: 'landed' }
   | { type: 'flyNets' }
   | { type: 'landFirst' }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
+  /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
+  | { type: 'rainbow' }
+  /** The scene noticed a mystery place close by. */
+  | { type: 'mystery'; kind: MysteryKind }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }
@@ -144,6 +151,8 @@ export type Interaction =
   | { kind: 'bush'; id: string }
   /** The flask in a lost lab (opened ones are not offered). */
   | { kind: 'flask'; id: string }
+  /** A page of the expedition diary (spots that gave one are not offered). */
+  | { kind: 'page'; id: string }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
@@ -223,6 +232,7 @@ export function nearestInteraction(
   sim: SimState,
   farm: FarmLink = NO_FARM,
   labs: Readonly<Record<string, true>> = {},
+  diary: Readonly<Record<number, string>> = {},
 ): Interaction | null {
   const h = sim.hero;
   const options: { d: number; i: Interaction }[] = [];
@@ -246,6 +256,12 @@ export function nearestInteraction(
       const d = dist(h, f);
       // The flask is what a lab is about: it comes before the crate next to it.
       if (d < INTERACT_DISTANCE + 0.4) options.push({ d: d - 0.3, i: { kind: 'flask', id: f.id } });
+    }
+    for (const p of chunk.pages) {
+      const d = dist(h, p);
+      // Whatever is closer wins; a crate just as close comes first.
+      if (d < INTERACT_DISTANCE && pageWaits(diary, p.id))
+        options.push({ d: d + 0.05, i: { kind: 'page', id: p.id } });
     }
   }
   for (const d of sim.hunt.wild) {
@@ -328,7 +344,7 @@ function interact(
   events: SimEvent[],
   gear: Gear,
 ): SimState {
-  const target = nearestInteraction(world, sim, farm, gear.labs);
+  const target = nearestInteraction(world, sim, farm, gear.labs, gear.diary);
   if (!target) return sim;
   switch (target.kind) {
     case 'box': {
@@ -381,6 +397,9 @@ function interact(
       }
       return sim;
     }
+    case 'page':
+      events.push({ type: 'page', id: target.id });
+      return sim;
     case 'home':
       events.push({ type: 'enter', place: 'home', tab: target.tab });
       return sim;
@@ -662,6 +681,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.debris');
     case 'flask':
       return msg('prompt.flask');
+    case 'page':
+      return msg('prompt.page');
     case 'bush':
       return msg('prompt.bush');
     case 'home':

@@ -6,6 +6,7 @@ import type { Species } from '@/game/types';
 import { clockLabel } from '@/game/world3d/dayNight';
 import { COURAGE_MAX } from '@/game/world3d/hunt';
 import type { Heat } from '@/game/world3d/sim';
+import { WEATHER_ICON } from '@/game/world3d/weather';
 import { useText } from '@/i18n/lang';
 import { msg, type Msg } from '@/i18n/msg';
 
@@ -49,6 +50,7 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
         <GraphicsInfo />
         <div className="clock">
           {night ? '🌙' : '☀️'} {clockLabel(hud.hour)}
+          {hud.weather && WEATHER_ICON[hud.weather] ? ` ${WEATHER_ICON[hud.weather]}` : ''}
         </div>
         <div className="farm-stars" title={t('ui.hud.stars')}>
           {t('ui.hud.farm')} {'⭐'.repeat(stars)}
