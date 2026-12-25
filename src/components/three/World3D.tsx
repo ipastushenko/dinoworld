@@ -21,6 +21,13 @@ import {
 
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import {
+  autoStep,
+  getQualityChoice,
+  onQualityChoice,
+  type Quality,
+  type QualityChoice,
+} from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
 import { cameraSpot, EYE_HEIGHT } from '@/game/world3d/camera';
@@ -159,6 +166,9 @@ interface LoopProps {
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
   mount: FarmSceneData['riding'];
   outfit: FarmSceneData['outfit'];
+  /** Shadow map size and soft edges: nicer shadows on "Beautiful". */
+  shadowSize: number;
+  softShadows: boolean;
 }
 
 function GameLoop({
@@ -179,6 +189,8 @@ function GameLoop({
   onBuildPress,
   mount,
   outfit,
+  shadowSize,
+  softShadows,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
@@ -186,6 +198,14 @@ function GameLoop({
   const mountKind =
     mount?.species === 'raptor' || mount?.species === 'longneck' ? mount.species : null;
   const sunRef = useRef<DirectionalLight>(null);
+  // A new shadow size needs a new shadow map.
+  useEffect(() => {
+    const sun = sunRef.current;
+    if (!sun || sun.shadow.mapSize.x === shadowSize) return;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+  }, [shadowSize]);
   const hemiRef = useRef<HemisphereLight>(null);
   const ambientRef = useRef<AmbientLight>(null);
   const starsRef = useRef<ComponentRef<typeof Stars>>(null);
@@ -197,6 +217,7 @@ function GameLoop({
   const camSpot = useRef({ distance: 8, height: 5 });
   const snapCamera = useRef(true);
   const slotsRef = useRef(slots);
+  const wantedRef = useRef(0);
 
   useEffect(() => {
     debugApi.world = world;
@@ -216,6 +237,9 @@ function GameLoop({
       if (sim) simRef.current = { ...sim, time: sim.time + seconds };
     };
     debugApi.chunks = () => slotsRef.current.length;
+    /** Every chunk in view is there (fewer on "Fast", it sees less far). */
+    debugApi.chunksReady = () =>
+      wantedRef.current > 0 && slotsRef.current.length >= wantedRef.current;
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -279,7 +303,9 @@ function GameLoop({
     sharedUniforms.uTime.value = state.clock.elapsedTime;
 
     // Chunk streaming: unload far chunks, build a couple of new ones per frame.
-    const next = streamStep(slotsRef.current, wantedChunks(hero, viewDistance), CHUNK_BUDGET);
+    const inView = wantedChunks(hero, viewDistance);
+    wantedRef.current = inView.length;
+    const next = streamStep(slotsRef.current, inView, CHUNK_BUDGET);
     if (!sameSlots(next, slotsRef.current)) {
       slotsRef.current = next;
       onSlots(next);
@@ -436,7 +462,9 @@ function GameLoop({
         intensity={2.2}
         color="#fff4dc"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowSize, shadowSize]}
+        shadow-radius={softShadows ? 4 : 1}
+        shadow-blurSamples={softShadows ? 16 : 8}
         shadow-camera-left={-40}
         shadow-camera-right={40}
         shadow-camera-top={40}
@@ -472,16 +500,6 @@ interface World3DProps {
   readPad: () => { move: PadMove; presses: PadPresses };
 }
 
-type Quality = 'high' | 'low';
-
-const params =
-  typeof window === 'undefined'
-    ? new URLSearchParams()
-    : new URLSearchParams(window.location.search);
-/** `?lite` starts with simple graphics, `?hq` keeps the best graphics even on a slow computer. */
-const START_QUALITY: Quality = params.has('lite') ? 'low' : 'high';
-const AUTO_QUALITY = !params.has('hq') && !params.has('lite');
-
 /** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
 const field = (near: number, radius: number): GrassField => ({
   cell: 1.1,
@@ -491,37 +509,100 @@ const field = (near: number, radius: number): GrassField => ({
   step: 6,
 });
 
-const QUALITY = {
-  high: { view: 210, fog: 0.0085, grass: field(26, 70), effects: true },
-  low: { view: 150, fog: 0.012, grass: field(13, 35), effects: false },
+interface QualityLook {
+  view: number;
+  fog: number;
+  grass: GrassField;
+  /** Bloom, tone mapping and multisampling. */
+  effects: boolean;
+  shadowSize: number;
+  softShadows: boolean;
+  dpr: [number, number];
+  flakes: number;
+  shinyWater: boolean;
+}
+
+const QUALITY: Record<Quality, QualityLook> = {
+  ultra: {
+    view: 280,
+    fog: 0.0065,
+    grass: field(34, 90),
+    effects: true,
+    shadowSize: 4096,
+    softShadows: true,
+    dpr: [1, 2],
+    flakes: 800,
+    shinyWater: true,
+  },
+  high: {
+    view: 210,
+    fog: 0.0085,
+    grass: field(26, 70),
+    effects: true,
+    shadowSize: 2048,
+    softShadows: false,
+    dpr: [1, 1.5],
+    flakes: 500,
+    shinyWater: false,
+  },
+  low: {
+    view: 150,
+    fog: 0.012,
+    grass: field(13, 35),
+    effects: false,
+    shadowSize: 2048,
+    softShadows: false,
+    dpr: [1, 1.5],
+    flakes: 180,
+    shinyWater: false,
+  },
 };
 
-/** Switches to simple graphics once if the first seconds of play are not smooth. */
-function AutoQuality({ onSlow }: { onSlow: () => void }) {
-  const stats = useRef({ elapsed: 0, frames: 0, done: false });
+const WARMUP_SECONDS = 6;
+const MEASURE_SECONDS = 4;
+
+/**
+ * "Auto": after a warm-up, counts the frames for a few seconds and moves a step up or down
+ * (tests can pretend a speed with `__dino.fakeFps`).
+ */
+function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) => void }) {
+  const s = useRef({ elapsed: 0, frames: 0, done: false });
   useFrame((_, dt) => {
-    measureFrame(stats.current, dt, onSlow);
+    const m = s.current;
+    if (m.done) return;
+    m.elapsed += dt;
+    if (m.elapsed < WARMUP_SECONDS) return;
+    m.frames++;
+    const measured = m.elapsed - WARMUP_SECONDS;
+    if (measured < MEASURE_SECONDS) return;
+    m.done = true;
+    const fake = debugApi.fakeFps;
+    const fps = typeof fake === 'number' ? fake : m.frames / measured;
+    const next = autoStep(level, fps);
+    if (next) onStep(next);
   });
   return null;
 }
 
-const WARMUP_SECONDS = 6;
-const MEASURE_SECONDS = 4;
-const MIN_FPS = 24;
-
-function measureFrame(
-  s: { elapsed: number; frames: number; done: boolean },
-  dt: number,
-  onSlow: () => void,
-) {
-  if (s.done) return;
-  s.elapsed += dt;
-  if (s.elapsed < WARMUP_SECONDS) return;
-  s.frames++;
-  const measured = s.elapsed - WARMUP_SECONDS;
-  if (measured < MEASURE_SECONDS) return;
-  s.done = true;
-  if (s.frames / measured < MIN_FPS) onSlow();
+/** The quality the world uses now: a fixed choice, or "auto" measured from the frames. */
+function useQuality(): { level: Quality; auto: boolean; step: (q: Quality) => void } {
+  const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
+  const [autoLevel, setAutoLevel] = useState<Quality>('high');
+  // Once "Beautiful" was too slow, "auto" does not try it again.
+  const [tried, setTried] = useState<Quality[]>([]);
+  useEffect(
+    () =>
+      onQualityChoice(() => {
+        setChoice(getQualityChoice());
+      }),
+    [],
+  );
+  const step = useCallback((q: Quality) => {
+    setTried((t) => [...t, q]);
+    setAutoLevel(q);
+  }, []);
+  const auto = choice === 'auto' && !tried.includes('low') && tried.length < 2;
+  return { level: choice === 'auto' ? autoLevel : choice, auto, step };
 }
 
 export function World3D({
@@ -551,14 +632,17 @@ export function World3D({
     return mergeInput(readKeys(), move, presses);
   }, [readKeys, readPad]);
   const groundAt = world.height;
-  const [quality, setQuality] = useState<Quality>(START_QUALITY);
-  const q = QUALITY[quality];
+  const quality = useQuality();
+  const q = QUALITY[quality.level];
+  useEffect(() => {
+    debugApi.quality = () => quality.level;
+  }, [quality.level]);
 
   return (
     <Canvas
       className="world-canvas"
       shadows
-      dpr={[1, 1.5]}
+      dpr={q.dpr}
       camera={{
         fov: 55,
         near: 0.1,
@@ -572,7 +656,7 @@ export function World3D({
         <ChunkView key={s.key} world={world} cx={s.cx} cz={s.cz} lod={s.lod} empty={view.empty} />
       ))}
       <Places world={world} camps={camps} />
-      <Water followRef={followRef} />
+      <Water followRef={followRef} shiny={q.shinyWater} />
       <Grass
         world={world}
         followRef={followRef}
@@ -582,12 +666,7 @@ export function World3D({
       />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies followRef={followRef} groundAt={groundAt} />
-      <BiomeWeather
-        world={world}
-        followRef={followRef}
-        baseFog={q.fog}
-        flakes={q.effects ? 500 : 180}
-      />
+      <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {view.glow && <GlowEgg world={world} at={view.glow} />}
       <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       <GameLoop
@@ -608,14 +687,12 @@ export function World3D({
         onBuildPress={onBuildPress}
         mount={farm.riding}
         outfit={farm.outfit}
+        shadowSize={q.shadowSize}
+        softShadows={q.softShadows}
       />
       {q.effects && <Effects />}
-      {AUTO_QUALITY && quality === 'high' && (
-        <AutoQuality
-          onSlow={() => {
-            setQuality('low');
-          }}
-        />
+      {quality.auto && (
+        <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}
     </Canvas>
   );

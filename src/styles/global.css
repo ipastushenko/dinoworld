@@ -2047,3 +2047,26 @@ button.inventory:focus-visible {
 .goals h3.goals-left {
   font-size: 1.2rem;
 }
+
+.quality-picker {
+  align-items: flex-start;
+}
+
+.quality-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+}
+
+.quality-choices button {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #f0f4ea;
+  cursor: pointer;
+}
+
+.quality-choices button[aria-pressed='true'] {
+  border-color: #2f6b1f;
+}
