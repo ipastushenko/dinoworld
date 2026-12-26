@@ -112,6 +112,22 @@ export function createWorld(seed: number): World {
     return f;
   };
 
+  // The flattened spots of a chunk and its 8 neighbours, in the same order as before, kept
+  // under a number key: the height is asked for very often.
+  const flatsCache = new Map<number, ChunkFeatures['flat']>();
+  const flatsNear = (cx: number, cz: number): ChunkFeatures['flat'] => {
+    const key = (cx + 50_000) * 100_000 + (cz + 50_000);
+    let list = flatsCache.get(key);
+    if (!list) {
+      list = [];
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dz = -1; dz <= 1; dz++) list.push(...features(cx + dx, cz + dz).flat);
+      if (flatsCache.size > 4000) flatsCache.clear();
+      flatsCache.set(key, list);
+    }
+    return list;
+  };
+
   const height = (x: number, z: number): number => {
     let h = noise.base(x, z);
     const p = { x, z };
@@ -124,15 +140,9 @@ export function createWorld(seed: number): World {
       const d = dist(zone, p);
       if (d < zone.r + 9) h = zone.level + (h - zone.level) * smoothstep(zone.r, zone.r + 9, d);
     }
-    const cx = chunkOf(x);
-    const cz = chunkOf(z);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 1; dz++) {
-        for (const f of features(cx + dx, cz + dz).flat) {
-          const d = dist(f, p);
-          if (d < f.r + 7) h = f.level + (h - f.level) * smoothstep(f.r, f.r + 7, d);
-        }
-      }
+    for (const f of flatsNear(chunkOf(x), chunkOf(z))) {
+      const d = dist(f, p);
+      if (d < f.r + 7) h = f.level + (h - f.level) * smoothstep(f.r, f.r + 7, d);
     }
     return h;
   };

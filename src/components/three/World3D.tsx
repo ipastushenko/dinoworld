@@ -885,6 +885,7 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
       calls: a.calls,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
       heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
       chunks: getChunks(),
     });
@@ -977,6 +978,13 @@ export function World3D({
         position: [start.hero.x - 8, world.height(start.hero.x, start.hero.z) + 5, start.hero.z],
       }}
       gl={{ antialias: !q.effects, preserveDrawingBuffer: true }}
+      onCreated={({ gl }) => {
+        // Checking each new shader for errors makes the game wait until it is built: a jerk
+        // whenever a new place appears. Only the tests (a robot browser) keep the check, but
+        // not when they measure speed (?nocheck).
+        gl.debug.checkShaderErrors =
+          navigator.webdriver && !new URLSearchParams(location.search).has('nocheck');
+      }}
     >
       <fogExp2 attach="fog" args={['#cfe6f2', q.fog]} />
       {slots.map((s) => (

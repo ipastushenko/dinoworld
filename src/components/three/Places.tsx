@@ -9,6 +9,7 @@ import type { City } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { Glow } from './Glow';
 import { ResearchCamp } from './ResearchCamp';
 import { hash } from './util';
 
@@ -248,7 +249,7 @@ function Camp({
               <coneGeometry args={[0.3, 0.7, 6]} />
               <meshStandardMaterial color="#ffb02e" emissive="#ff6a00" emissiveIntensity={3} />
             </mesh>
-            <pointLight position={[0, 1, 0]} color="#ff8a2a" intensity={4} distance={9} />
+            <Glow position={[0, 0.8, 0]} color="#ff8a2a" size={4} />
           </>
         )}
       </group>

@@ -56,19 +56,32 @@ export interface BiomeMix {
 
 /** Half the width of the band where two biomes mix. */
 export const BLEND_RADIUS = 9;
-const BLEND_DIRS: [number, number][] = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [0.7, 0.7],
-  [-0.7, -0.7],
-  [0.7, -0.7],
-  [-0.7, 0.7],
+/**
+ * Where the mix looks around a point: two rings, near and far. The offsets are whole even
+ * metres, so on the ground grid (2 m) neighbouring points look at the same places, and those
+ * looks are remembered instead of worked out again for every point.
+ */
+const BLEND_LOOK_AT: [number, number][] = [
+  [4, 0],
+  [-4, 0],
+  [0, 4],
+  [0, -4],
+  [4, 4],
+  [-4, -4],
+  [4, -4],
+  [-4, 4],
+  [8, 0],
+  [-8, 0],
+  [0, 8],
+  [0, -8],
+  [6, 6],
+  [-6, -6],
+  [6, -6],
+  [-6, 6],
 ];
-
-const BLEND_RINGS = [0.5, 1];
-const BLEND_LOOKS = BLEND_DIRS.length * BLEND_RINGS.length;
+const BLEND_LOOKS = BLEND_LOOK_AT.length;
+/** How many remembered looks before the memory starts afresh. */
+const LOOK_MEMORY = 400_000;
 
 export function createTerrainNoise(seed: number): TerrainNoise {
   const rng = createRng(seed ^ 0x51ab);
@@ -117,19 +130,30 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     return 'forest';
   };
 
+  // A biome looked at from a neighbour depends on the height only through "low enough for a
+  // swamp", so a look is remembered by its place and that one flag.
+  const looks = new Map<number, Biome>();
+  const lookAt = (px: number, pz: number, h: number): Biome => {
+    if (!Number.isInteger(px) || !Number.isInteger(pz)) return biome(px, pz, h);
+    const key = ((px + 50_000) * 100_000 + (pz + 50_000)) * 2 + (h < WATER_LEVEL + 6 ? 1 : 0);
+    let b = looks.get(key);
+    if (b === undefined) {
+      if (looks.size > LOOK_MEMORY) looks.clear();
+      b = biome(px, pz, h);
+      looks.set(key, b);
+    }
+    return b;
+  };
+
   const biomeMix = (x: number, z: number, h: number): BiomeMix => {
     const here = biome(x, z, h);
     // Water edges keep their sand; only land biomes mix.
     if (here === 'lake') return { biome: here, other: here, t: 0 };
     const counts = new Map<Biome, number>();
-    // Two rings of looks (near and far), so the mix grows in small steps.
-    for (const ring of BLEND_RINGS) {
-      for (const [dx, dz] of BLEND_DIRS) {
-        const px = x + dx * BLEND_RADIUS * ring;
-        const pz = z + dz * BLEND_RADIUS * ring;
-        const b = biome(px, pz, Math.max(h, WATER_LEVEL + 1));
-        if (b !== here && b !== 'lake') counts.set(b, (counts.get(b) ?? 0) + 1);
-      }
+    const lookH = Math.max(h, WATER_LEVEL + 1);
+    for (const [dx, dz] of BLEND_LOOK_AT) {
+      const b = lookAt(x + dx, z + dz, lookH);
+      if (b !== here && b !== 'lake') counts.set(b, (counts.get(b) ?? 0) + 1);
     }
     let other: Biome = here;
     let n = 0;
