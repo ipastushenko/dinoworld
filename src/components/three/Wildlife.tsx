@@ -16,6 +16,14 @@ import type { Vec2 } from '@/game/world3d/geometry';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
+import {
+  butterflyKind,
+  FLUTTER_STEP,
+  type FlutterCache,
+  flutterCapacity,
+  type FlutterHome,
+  homesAround,
+} from './flutterCells';
 import { frameState } from './frameState';
 
 /**
@@ -143,69 +151,80 @@ function Birds({ followRef }: { followRef: RefObject<Vec2> }) {
   );
 }
 
-const FLUTTER_BIOMES: readonly Biome[] = ['meadow', 'forest', 'jungle', 'swamp'];
 const BUTTERFLY_COLORS = ['#f2a93b', '#ffffff', '#f7e35c', '#7bb6ff', '#e86fb0', '#ff7a3d'];
+const BUTTERFLY_CAP = flutterCapacity();
 
-/** Butterflies on sunny meadows, flying low and zig-zagging; they fold their wings. */
+/**
+ * Butterflies on sunny meadows, flying low and zig-zagging; they fold their wings. Each
+ * one lives in its own place in the world (an even grid out to the fog), so they do not
+ * gather in a ring around the hero.
+ */
 function Butterflies({
   world,
   followRef,
-  count,
+  chance,
 }: {
   world: World;
   followRef: RefObject<Vec2>;
-  count: number;
+  chance: number;
 }) {
   const ref = useRef<InstancedMesh>(null);
   const geometry = useMemo(() => flatWingsGeometry(), []);
-  const look = useRef({ wait: 0, show: 0, want: 0 });
-  const colored = useRef(false);
+  const kind = useMemo(() => butterflyKind(chance), [chance]);
+  const state = useRef({
+    show: 0,
+    at: { x: Infinity, z: Infinity },
+    homes: [] as FlutterHome[],
+    cache: new Map() as FlutterCache,
+    colored: 0,
+  });
   useFrame(({ clock }, dt) => {
     const mesh = ref.current;
     if (!mesh) return;
     const hero = followRef.current;
-    const l = look.current;
-    l.wait -= dt;
-    if (l.wait <= 0) {
-      l.wait = 0.6;
-      l.want = FLUTTER_BIOMES.includes(world.biome(hero.x, hero.z)) ? 1 : 0;
-    }
+    const st = state.current;
     const sunny = day() > 0.55 && frameState.weather.kind !== 'rain' && !stormy() ? 1 : 0;
-    l.show += (l.want * sunny - l.show) * Math.min(1, dt);
-    mesh.visible = l.show > 0.05;
+    st.show += (sunny - st.show) * Math.min(1, dt);
+    mesh.visible = st.show > 0.05;
     if (!mesh.visible) return;
-    if (!colored.current) {
-      colored.current = true;
+    if (Math.hypot(hero.x - st.at.x, hero.z - st.at.z) > FLUTTER_STEP) {
+      st.at = { x: hero.x, z: hero.z };
+      homesAround(world, kind, hero, st.cache, st.homes);
+      st.colored = 0;
+    }
+    const homes = st.homes;
+    const n = Math.min(homes.length, BUTTERFLY_CAP);
+    if (!st.colored) {
+      st.colored = 1;
       const c = new Color();
-      for (let i = 0; i < count; i++) {
-        mesh.setColorAt(i, c.set(BUTTERFLY_COLORS[i % BUTTERFLY_COLORS.length] ?? '#fff'));
+      for (let i = 0; i < n; i++) {
+        const h = homes[i];
+        if (!h) continue;
+        const k = Math.floor(h.shade * BUTTERFLY_COLORS.length);
+        mesh.setColorAt(i, c.set(BUTTERFLY_COLORS[k] ?? '#fff'));
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
     const t = clock.elapsedTime;
-    const RANGE = 24;
-    const shown = Math.round(count * l.show);
-    for (let i = 0; i < count; i++) {
-      const wrap = (v: number, c: number) =>
-        c + ((((v - c) % RANGE) + RANGE * 1.5) % RANGE) - RANGE / 2;
-      const x = wrap(
-        hash(i) * 1000 + Math.sin(t * 0.4 + i) * 3 + Math.sin(t * 1.7 + i * 3) * 0.6,
-        hero.x,
-      );
-      const z = wrap(hash(i + 50) * 1000 + Math.cos(t * 0.33 + i) * 3, hero.z);
-      const y =
-        world.height(x, z) + 0.5 + hash(i + 9) * 1.1 + Math.abs(Math.sin(t * 2.3 + i)) * 0.4;
+    const s = 0.12 * st.show;
+    for (let i = 0; i < n; i++) {
+      const h = homes[i];
+      if (!h) continue;
+      const p = h.shade * 100;
+      const x = h.x + Math.sin(t * 0.4 + p) * 2.5 + Math.sin(t * 1.7 + p * 3) * 0.5;
+      const z = h.z + Math.cos(t * 0.33 + p) * 2.5;
+      const y = h.y + 0.5 + ((h.shade * 7) % 1) * 1.1 + Math.abs(Math.sin(t * 2.3 + p)) * 0.4;
       dummy.position.set(x, Math.max(y, WATER_LEVEL + 0.5), z);
-      dummy.rotation.set(0, t * 0.4 + i + Math.sin(t * 2 + i) * 0.8, 0);
-      const s = i < shown ? 0.2 : 0;
-      dummy.scale.set(s * (0.25 + Math.abs(Math.sin(t * 14 + i * 2.1))), s, s);
+      dummy.rotation.set(0, t * 0.4 + p + Math.sin(t * 2 + p) * 0.8, 0);
+      dummy.scale.set(s * (0.25 + Math.abs(Math.sin(t * 14 + p * 2.1))), s, s);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
+    mesh.count = n;
     mesh.instanceMatrix.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={ref} args={[geometry, undefined, count]} frustumCulled={false}>
+    <instancedMesh ref={ref} args={[geometry, undefined, BUTTERFLY_CAP]} frustumCulled={false}>
       <meshBasicMaterial side={DoubleSide} />
     </instancedMesh>
   );
@@ -410,7 +429,7 @@ export function Wildlife({
   return (
     <>
       <Birds followRef={followRef} />
-      <Butterflies world={world} followRef={followRef} count={rich ? 36 : 16} />
+      <Butterflies world={world} followRef={followRef} chance={rich ? 0.45 : 0.2} />
       <Dragonflies world={world} followRef={followRef} />
       <JumpingFish world={world} followRef={followRef} />
       <FallingLeaves world={world} followRef={followRef} count={rich ? 50 : 20} />

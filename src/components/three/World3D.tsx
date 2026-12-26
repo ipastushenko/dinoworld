@@ -918,7 +918,6 @@ export function World3D({
     const { move, presses } = readPad();
     return mergeInput(readKeys(), move, presses);
   }, [readKeys, readPad]);
-  const groundAt = world.height;
   const quality = useQuality();
   const q = QUALITY[quality.level];
   useEffect(() => {
@@ -958,7 +957,7 @@ export function World3D({
         plot={farm.plot}
       />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
-      <Fireflies followRef={followRef} groundAt={groundAt} />
+      <Fireflies world={world} followRef={followRef} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}

@@ -207,8 +207,9 @@ test('little life: birds and far pterosaurs, butterflies, dragonflies and fish, 
   await lookUp(page, 6);
   await page.waitForTimeout(800);
   await shot(page, 'atmo-birds');
+  // Butterflies: back in the middle of the meadow, looking a little down and far.
   await lookUp(page, -0.6);
-  await page.waitForTimeout(800);
+  await teleport(page, meadow.x, meadow.z, 0.4, 2000);
   await shot(page, 'atmo-butterflies');
   await lookUp(page, 0);
 
