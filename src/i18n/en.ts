@@ -211,6 +211,9 @@ export const EN_TEXT = {
   'msg.place.camp':
     '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
   'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
+  'prompt.trail': '{@E} — study the tracks 🐾',
+  'msg.trail':
+    '🐾 These are the tracks of {species:emoji} {species}! They lead to its herd: follow 🎯🐾 on the compass.',
   'prompt.place.stones': '{@E} — look closely at the old stones 🗿',
   'prompt.place.bones': '{@E} — put the giant skeleton together 🦴',
   'prompt.place.camp': '{@E} — search the expedition’s camp 🎒',
@@ -1109,6 +1112,11 @@ export const en: Dict = {
     dinoFountain: { name: 'Dino fountain', about: 'the grandest! a stone dinosaur sprays water' },
     tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
     lab: { name: 'Lab', about: 'study DNA and make new kinds' },
+    pump: { name: 'Water pump', about: 'waters every pen near it' },
+    autoFeeder: {
+      name: 'Auto-feeder',
+      about: 'fills the feeders of pens near it from your stocks',
+    },
   },
   job: {
     fruit: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },

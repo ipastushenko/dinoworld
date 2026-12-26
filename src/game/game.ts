@@ -85,6 +85,8 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  /** E at the start of tracks in the wild: a 🎯 at the herd they lead to. */
+  | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
   | { type: 'visitPlace'; place: PlaceVisit }
   | { type: 'pickPage'; id: string }
@@ -124,6 +126,7 @@ export const newParts = () => ({
   solvedPlaces: {} as Record<string, true>,
   skeletons: {} as Partial<Record<Species, true>>,
   hint: null as Species | null,
+  track: null as GameState['track'],
 });
 
 export function newGame(seed: number): GameState {
@@ -318,7 +321,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   // A fuller Dinopedia may complete a collection.
   const next = reduced.dinopedia === state.dinopedia ? reduced : claimCollections(reduced);
   const caught = action.type === 'caught' && next !== state ? action.species : null;
-  return countTally(state, withNewKinds(state, next), caught);
+  const tallied = countTally(state, withNewKinds(state, next), caught);
+  // The tracks led to this herd: the 🎯 goes once one of that kind is caught.
+  return caught && tallied.track?.species === caught ? { ...tallied, track: null } : tallied;
 }
 
 /** Kinds that came into the Dinopedia (or out of the lab) just now wait for their big card. */
@@ -495,6 +500,13 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
+    case 'studyTrail':
+      if (!inForest) return state;
+      return {
+        ...state,
+        track: { species: action.species, x: action.at.x, z: action.at.z },
+        message: msg('msg.trail', { species: action.species }),
+      };
     case 'visitPlace':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => visitPlace(state, action.place, rng));

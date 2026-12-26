@@ -201,6 +201,8 @@ export interface GameState {
   skeletons: Partial<Record<Species, true>>;
   /** A kind the stones told about: a 🎯 sign on the compass until it is in the Dinopedia. */
   hint: Species | null;
+  /** The herd some studied tracks lead to: a 🎯 on the compass until one of that kind is caught. */
+  track: { species: Species; x: number; z: number } | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;

@@ -18,10 +18,13 @@ import {
   farmStats,
   moveTargets,
   penAlerts,
+  AUTO_FEED_CELLS,
+  PUMP_CELLS,
+  pumpNear,
   STAR_GOALS,
   type FarmStats,
 } from '@/game/farm/farm';
-import { cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
+import { cellGap, cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { openedCount } from '@/game/lostLabs';
@@ -136,6 +139,8 @@ export interface LiveGame {
 /** Coins kept aside before buying things just for fun. */
 const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
+/** Tracks this near are worth a look. */
+const TRAIL_REACH = 20;
 /** A mystery place this near the robot's way is worth a visit. */
 const PLACE_DETOUR = 100;
 /** A lost lab this near the robot's way is worth a visit. */
@@ -737,6 +742,9 @@ export class Bot {
     // A mystery place on the way whose puzzle is not solved yet.
     const place = this.placeTask();
     if (place) return place;
+    // Tracks right here: see whose they are (a child would).
+    const trail = this.trailTask();
+    if (trail) return trail;
     // Build what the next star needs, if we can pay for it.
     const build = this.played < this.buildPause ? null : this.nextBuild();
     if (build && this.canPay(build)) {
@@ -758,7 +766,10 @@ export class Bot {
         penAlerts(s, b).includes('food') &&
         (b.kind === 'penPlants' ? s.veg : s.food) > 0,
     );
-    const wait = hungrySign ? 60 : 240;
+    // With an auto-feeder the farm looks after itself: a round now and then for the garden
+    // and the ticket booth.
+    const helped = s.farm.buildings.some((b) => b.kind === 'autoFeeder');
+    const wait = hungrySign ? 60 : helped ? 480 : 240;
     if (this.played - this.lastFarm > wait && s.farm.buildings.length > 0) return this.farmRound();
     // The town: buy, claim quests, feed babies, work for coins.
     if (this.wantsTown()) {
@@ -996,6 +1007,29 @@ export class Bot {
       arrived: () => {
         if (dist(this.sim.hero, site) > 3) return false;
         this.given.set(`place:${site.id}`, this.played + 90);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** The 🐾 sign of tracks a few steps away, not studied yet: press E there. */
+  private trailTask(): Task | null {
+    const hero = this.sim.hero;
+    const trail = this.nearest(
+      this.world
+        .chunksNear(hero, TRAIL_REACH)
+        .flatMap((c) => c.trails)
+        .filter((t) => dist(t, hero) < TRAIL_REACH && !this.given.has(t.id)),
+    );
+    if (!trail) return null;
+    return this.newTask('study tracks', {
+      target: () => trail,
+      near: 1.2,
+      limit: 40,
+      arrived: () => {
+        this.given.set(trail.id, Number.POSITIVE_INFINITY);
+        if (dist(this.sim.hero, trail) > 2) return false;
         this.press({ interact: true });
         return true;
       },
@@ -1259,10 +1293,16 @@ export class Bot {
       if (count(kind) === 0 && (kind === 'penPlants' || n > 0)) return kind;
       if (n >= count(kind) * PEN_CAPACITY && n > 0 && count(kind) < 4) return kind;
     }
+    // Less farm work, more time out hunting: a pump for the water, a feeder for the food.
+    const pens = b.filter((x) => isPen(x.kind));
+    if (pens.length >= 2 && unlocked('pump') && count('pump') === 0) return 'pump';
+    if (pens.length >= 3 && unlocked('autoFeeder') && count('autoFeeder') === 0)
+      return 'autoFeeder';
     // Water and toys in every pen.
-    for (const pen of b.filter((x) => isPen(x.kind))) {
+    for (const pen of pens) {
       const inside = b.filter((x) => x !== pen && isInside(x, pen));
-      if (!inside.some((x) => x.kind === 'trough') && unlocked('trough')) return 'trough';
+      const watered = inside.some((x) => x.kind === 'trough') || pumpNear(b, pen);
+      if (!watered && unlocked('trough')) return 'trough';
       if (!inside.some((x) => x.kind === 'playground') && unlocked('playground'))
         return 'playground';
     }
@@ -1276,6 +1316,8 @@ export class Bot {
     const order: FarmKind[] = [
       'garden',
       'kassa',
+      'pump',
+      'autoFeeder',
       'incubator',
       'lab',
       'flowers',
@@ -1290,6 +1332,8 @@ export class Bot {
     ];
     const wantedOnce = new Set<FarmKind>([
       'kassa',
+      'pump',
+      'autoFeeder',
       'incubator',
       'pond',
       'tower',
@@ -1348,6 +1392,11 @@ export class Bot {
               );
               if (!pen) continue;
               score += 100;
+            }
+            // The pump and the auto-feeder look after the pens near them: as many as can be.
+            if (kind === 'pump' || kind === 'autoFeeder') {
+              const reach = kind === 'pump' ? PUMP_CELLS : AUTO_FEED_CELLS;
+              score += pens.filter((pn) => cellGap(spot, pn) <= reach).length * 50;
             }
             if (!best || score > best.score) best = { hero, rot, spot, score };
           }

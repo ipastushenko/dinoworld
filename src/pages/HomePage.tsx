@@ -549,6 +549,7 @@ export function HomePage() {
             flasks={state.flasks}
             diary={state.diary}
             places={state.solvedPlaces}
+            track={state.track}
           />
         </>
       )}

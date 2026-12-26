@@ -26,6 +26,7 @@ import {
   type Biome,
   type TerrainNoise,
 } from '@/game/world3d/noise';
+import { makeTrails, type Trail } from '@/game/world3d/trails';
 
 export const CHUNK_SIZE = 64;
 export const WALL_HEIGHT = 2.6;
@@ -210,6 +211,8 @@ export interface ChunkData {
   /** Things that make a biome look like itself (only for the eyes). */
   decor: Decor[];
   dinoSpots: DinoSpot[];
+  /** Tracks that lead to some herds of this chunk (see trails.ts). */
+  trails: Trail[];
   solidCircles: Circle[];
   solidRects: Rect[];
 }
@@ -579,7 +582,8 @@ function boxesAndDebris(
     id: `${b.id}/d${i}`,
     planks: 2 + Math.floor(rng.next() * 3),
     metal:
-      (b.kind === 'center' ? 1 + Math.floor(rng.next() * 3) : Math.floor(rng.next() * 2)) +
+      // Every ruin gives some metal now: less time in town buying it, more out hunting.
+      (b.kind === 'center' ? 2 + Math.floor(rng.next() * 3) : 1 + Math.floor(rng.next() * 2)) +
       (far ? 1 : 0),
   });
   const debris =
@@ -714,6 +718,12 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   }));
 
   const dinoSpots = placeDinos(ctx, cx, cz, taken);
+  // The first of each group leads it (the others stand around it).
+  const leaders = dinoSpots.filter(
+    (d, i) =>
+      i === 0 || dinoSpots[i - 1]?.species !== d.species || dist(d, dinoSpots[i - 1] ?? d) > 8,
+  );
+  const trails = makeTrails(ctx.seed, leaders, ctx.height, zones);
   const decor = placeDecor(ctx, cx, cz, taken, zones, segments);
   for (const d of decor) {
     if (d.kind === 'skeleton')
@@ -737,6 +747,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     flowers,
     decor,
     dinoSpots,
+    trails,
     solidCircles: [
       ...trees,
       ...rocks,

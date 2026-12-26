@@ -61,6 +61,8 @@ interface Found {
   diary: Diary;
   /** Mystery places done: drawn pale, with a tick. */
   places: Readonly<Record<string, true>>;
+  /** The herd some studied tracks lead to. */
+  track: (Vec2 & { species: Species }) | null;
 }
 
 function markers(
@@ -102,6 +104,9 @@ function markers(
       if (dist(p, sim.hero) < PAGE_SEEN && pageWaits(found.diary, p.id))
         list.push({ at: p, icon: '📖' });
     }
+  }
+  if (found.track) {
+    list.push({ at: found.track, icon: `🎯🐾${SPECIES[found.track.species].emoji}`, goal: true });
   }
   if (seek) {
     const at = nearestSpotFor(world.seed, seek, sim.hero);
@@ -307,6 +312,8 @@ interface NavigatorProps {
   diary: Diary;
   /** Mystery places done. */
   places: Readonly<Record<string, true>>;
+  /** The herd some studied tracks lead to. */
+  track: (Vec2 & { species: Species }) | null;
 }
 
 export function Navigator({
@@ -318,6 +325,7 @@ export function Navigator({
   flasks,
   diary,
   places,
+  track,
 }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
@@ -338,7 +346,7 @@ export function Navigator({
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      const found = { flasks, diary, places };
+      const found = { flasks, diary, places, track };
       if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek, found);
       if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek, found);
     };
@@ -347,7 +355,7 @@ export function Navigator({
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen, seek, flasks, diary, places]);
+  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track]);
 
   const { t } = useText();
   return (

@@ -33,6 +33,7 @@ import {
   TRUNK,
   trunkMaterial,
 } from './shapes';
+import { TrailView } from './TrailView';
 import { hash } from './util';
 
 const terrainMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
@@ -255,6 +256,9 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
           )}
           {chunk.mystery.map((m) => (
             <MysteryView key={m.id} world={world} site={m} />
+          ))}
+          {chunk.trails.map((t) => (
+            <TrailView key={t.id} world={world} trail={t} />
           ))}
           {chunk.pages.map((p) =>
             empty.has(p.id) || empty.has(NO_PAGES) ? null : (

@@ -169,6 +169,29 @@ function drafts(state: GameState, rng: Rng): Draft[] {
     amount: 1,
     reward: reward(10 + randomInt(rng, 6), { darts: 4, metal: 1 }),
   });
+  // Hunting is the heart of the game: catch quests come up more often than the others.
+  const other = pick(
+    rng,
+    EASY_CATCH.filter((s) => s !== species),
+  );
+  if (other)
+    list.push({
+      ...base,
+      kind: 'catch',
+      species: other,
+      amount: 1,
+      reward: reward(10 + randomInt(rng, 6), { darts: 4, metal: 1 }),
+    });
+  if (stars >= 1) {
+    const pair = pick(rng, EASY_CATCH) ?? 'raptor';
+    list.push({
+      ...base,
+      kind: 'catch',
+      species: pair,
+      amount: 2,
+      reward: reward(20, { darts: 6, metal: 2 }),
+    });
+  }
   list.push({
     ...base,
     kind: 'veg',

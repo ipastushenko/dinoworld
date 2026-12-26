@@ -208,6 +208,9 @@ export const sr: Dict = {
     'msg.place.camp':
       '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
     'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
+    'prompt.trail': '{@E} — prouči tragove 🐾',
+    'msg.trail':
+      '🐾 Ovo su tragovi: {species:emoji} {species}! Vode do krda — prati 🎯🐾 na kompasu.',
     'prompt.place.stones': '{@E} — pogledaj izbliza drevno kamenje 🗿',
     'prompt.place.bones': '{@E} — sastavi ogroman kostur 🦴',
     'prompt.place.camp': '{@E} — pretraži logor ekspedicije 🎒',
@@ -1086,6 +1089,11 @@ export const sr: Dict = {
     dinoFountain: { name: 'Dino fontana', about: 'najraskošnije! kameni dinosaurus prska vodu' },
     tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
     lab: { name: 'Laboratorija', about: 'proučavaj DNK i pravi nove vrste' },
+    pump: { name: 'Pumpa za vodu', about: 'poji sve torove pored nje' },
+    autoFeeder: {
+      name: 'Automatska hranilica',
+      about: 'sama puni hranilice torova pored nje iz tvojih zaliha',
+    },
   },
   job: {
     fruit: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },

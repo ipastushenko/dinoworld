@@ -132,6 +132,8 @@ export type SimEvent =
   | { type: 'crateLocked'; id: string }
   | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
   | { type: 'page'; id: string }
+  /** E at the start of a line of tracks: whose they are and where the herd is. */
+  | { type: 'trail'; species: Species; to: Vec2 }
   /** E at a mystery place (`night` for the stars over the stones). */
   | { type: 'place'; id: string; kind: MysteryKind; night: boolean }
   | { type: 'tookOff' }
@@ -157,6 +159,8 @@ export type Interaction =
   | { kind: 'flask'; id: string }
   /** A page of the expedition diary (spots that gave one are not offered). */
   | { kind: 'page'; id: string }
+  /** The 🐾 sign where a line of tracks begins. */
+  | { kind: 'trail'; id: string; species: Species }
   /** A mystery place whose puzzle (or stash) is not done yet. */
   | { kind: 'place'; id: string; place: MysteryKind }
   /** The camp gate (opens the quests) or the door of one of its tents. */
@@ -269,6 +273,13 @@ export function nearestInteraction(
       // Whatever is closer wins; a crate just as close comes first.
       if (d < INTERACT_DISTANCE && pageWaits(diary, p.id))
         options.push({ d: d + 0.05, i: { kind: 'page', id: p.id } });
+    }
+  }
+  for (const chunk of world.chunksNear(h, 64)) {
+    for (const t of chunk.trails) {
+      const d = dist(h, t);
+      if (d < INTERACT_DISTANCE)
+        options.push({ d: d + 0.2, i: { kind: 'trail', id: t.id, species: t.species } });
     }
   }
   const night = dayLight(sim.time).isNight;
@@ -422,6 +433,14 @@ function interact(
     case 'page':
       events.push({ type: 'page', id: target.id });
       return sim;
+    case 'trail': {
+      const trail = world
+        .chunksNear(sim.hero, 64)
+        .flatMap((c) => c.trails)
+        .find((t) => t.id === target.id);
+      if (trail) events.push({ type: 'trail', species: trail.species, to: trail.to });
+      return sim;
+    }
     case 'place':
       events.push({
         type: 'place',
@@ -715,6 +734,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.page');
     case 'place':
       return msg(`prompt.place.${i.place}`);
+    case 'trail':
+      return msg('prompt.trail');
     case 'bush':
       return msg('prompt.bush');
     case 'home':
