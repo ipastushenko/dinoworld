@@ -55,6 +55,7 @@ export type PadCommand =
   | { type: 'photo' }
   | { type: 'photoOff' }
   | { type: 'map' }
+  | { type: 'mapClose' }
   | { type: 'zoom'; step: number };
 
 export type PadMode = 'walk' | 'build' | 'menu';
@@ -127,6 +128,8 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
     }
     if (tap(PAD.A)) commands.push({ type: 'click' });
     if (tap(PAD.B) || tap(PAD.BACK)) commands.push({ type: 'back' });
+    // The map button closes the big map too, as it opened it.
+    if (tap(PAD.L3)) commands.push({ type: 'mapClose' });
   } else {
     const cross =
       (isDown(pad, PAD.UP) ? 1 : 0) - (isDown(pad, PAD.DOWN) && mode === 'build' ? 1 : 0);

@@ -368,6 +368,9 @@ export function HomePage() {
         case 'map':
           setBigMap(true);
           break;
+        case 'mapClose':
+          setBigMap(false);
+          break;
         case 'photoOff':
           photoPress.current.cancel();
           break;

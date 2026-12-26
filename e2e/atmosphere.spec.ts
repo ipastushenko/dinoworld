@@ -276,7 +276,12 @@ test('mystery places: giant bones, standing stones, an abandoned camp, old nests
     // Stand 11 m away, looking at it.
     const a = m.angle + 0.8;
     const from = { x: m.x + Math.sin(a) * 11, z: m.z + Math.cos(a) * 11 };
-    await teleport(page, from.x, from.z, Math.atan2(m.x - from.x, m.z - from.z), 3500);
+    await teleport(page, from.x, from.z, Math.atan2(m.x - from.x, m.z - from.z), 300);
+    // No wild predator may frighten the hero and cover the message.
+    await page.evaluate(() => {
+      (window.__dino?.clearWild as () => void)();
+    });
+    await page.waitForTimeout(3200);
     await expect(page.locator('.hud-message')).toContainText(icons[kind] ?? '?', {
       timeout: 10_000,
     });
