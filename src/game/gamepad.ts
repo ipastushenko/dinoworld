@@ -54,6 +54,7 @@ export type PadCommand =
   | { type: 'camera' }
   | { type: 'photo' }
   | { type: 'photoOff' }
+  | { type: 'map' }
   | { type: 'zoom'; step: number };
 
 export type PadMode = 'walk' | 'build' | 'menu';
@@ -147,6 +148,7 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
       if (tap(PAD.BACK)) commands.push({ type: 'bag' });
       if (tap(PAD.LB)) commands.push({ type: 'photo' });
       if (tap(PAD.B)) commands.push({ type: 'photoOff' });
+      if (tap(PAD.L3)) commands.push({ type: 'map' });
       const zoom = dead(pad.axes[3] ?? 0);
       if (zoom !== 0) commands.push({ type: 'zoom', step: zoom * PAD_ZOOM_SPEED * dt });
     } else {

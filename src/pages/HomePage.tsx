@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Backpack } from '@/components/Backpack';
+import { BigMap } from '@/components/BigMap';
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
 import { FarmMenu } from '@/components/FarmMenu';
@@ -20,6 +21,7 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/f
 import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
+import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
 import {
   openBuild,
@@ -149,6 +151,21 @@ function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => vo
 }
 
 /** R climbs on a farm dinosaur and off again (not while building). */
+function useMapKey(enabled: boolean, open: (v: boolean) => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.code !== 'KeyM') return;
+      e.preventDefault();
+      open(true);
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [enabled, open]);
+}
+
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
   useEffect(() => {
     if (!enabled) return;
@@ -169,6 +186,10 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const [bag, setBag] = useState(false);
+  const [bigMap, setBigMap] = useState(false);
+  const closeMap = useCallback(() => {
+    setBigMap(false);
+  }, []);
   const closeBag = useCallback(() => {
     setBag(false);
   }, []);
@@ -253,11 +274,14 @@ export function HomePage() {
   const kindCard = newKind !== null && state.field === null && !finale && !noShows;
   // A puzzle out in the world (a cage, a safe), a new kind's card or the trophy screen covers
   // the forest.
-  const overlay = bag || state.field !== null || finale || state.farmMenu !== null || kindCard;
+  const overlay =
+    bag || bigMap || state.field !== null || finale || state.farmMenu !== null || kindCard;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
   const camera = useCameraControls(inForest && !overlay);
+  useMapKey(inForest && !overlay && build === null, setBigMap);
+  useExplore(inForest, world, simRef, state, dispatch);
   const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
   const photoPress = useRef(photo);
   useEffect(() => {
@@ -283,6 +307,10 @@ export function HomePage() {
   useEffect(() => {
     bagOpen.current = bag;
   }, [bag]);
+  const mapOpen = useRef(false);
+  useEffect(() => {
+    mapOpen.current = bigMap;
+  }, [bigMap]);
   const kindOpen = useRef(false);
   useEffect(() => {
     kindOpen.current = kindCard;
@@ -337,12 +365,19 @@ export function HomePage() {
         case 'photo':
           photoPress.current.press();
           break;
+        case 'map':
+          setBigMap(true);
+          break;
         case 'photoOff':
           photoPress.current.cancel();
           break;
         case 'back':
           if (bagOpen.current) {
             setBag(false);
+            break;
+          }
+          if (mapOpen.current) {
+            setBigMap(false);
             break;
           }
           if (kindOpen.current) {
@@ -512,6 +547,30 @@ export function HomePage() {
           }}
         />
       )}
+      {bigMap && inForest && (
+        <BigMap
+          world={world}
+          simRef={simRef}
+          explored={state.explored}
+          mapSeen={state.mapSeen}
+          marks={state.marks}
+          freed={freed}
+          stolen={stolen}
+          seek={seek}
+          flasks={state.flasks}
+          diary={state.diary}
+          places={state.solvedPlaces}
+          track={state.track}
+          sniff={state.sniff}
+          onAddMark={(at, icon) => {
+            dispatch({ type: 'addMark', at, icon });
+          }}
+          onRemoveMark={(id) => {
+            dispatch({ type: 'removeMark', id });
+          }}
+          onClose={closeMap}
+        />
+      )}
       {message && (
         <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
           <KeyText text={message} />
@@ -588,6 +647,7 @@ export function HomePage() {
             places={state.solvedPlaces}
             track={state.track}
             sniff={state.sniff}
+            marks={state.marks}
           />
         </>
       )}

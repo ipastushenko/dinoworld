@@ -164,7 +164,7 @@ export function startEntry(state: GameState, meta: LogMeta): LogEntry {
 }
 
 /** What a plain repeating entry counts: walking steps, or seconds of farm life. */
-const PLAIN: Record<string, string> = { walk: 'steps', farmTick: 'seconds' };
+const PLAIN: Record<string, string> = { walk: 'steps', farmTick: 'seconds', explore: 'cells' };
 
 /** Walking where nothing happened, or the farm living on quietly. */
 function isPlainMove(entry: LogEntry): boolean {

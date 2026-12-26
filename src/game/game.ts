@@ -2,6 +2,15 @@ import { buddySniff, feedBuddy, toggleBuddy } from '@/game/buddy';
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
 import { claimCollections } from '@/game/collections';
 import { pickPage } from '@/game/diary';
+import {
+  addMark,
+  explore,
+  noneExplored,
+  removeMark,
+  type MapMark,
+  type MapSeen,
+  type MarkIcon,
+} from '@/game/explore';
 import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
@@ -90,6 +99,10 @@ export type GameAction =
   /** A photo was taken (its picture is stored under `id`), or deleted from the album. */
   | { type: 'photo'; id: number; shot: Shot }
   | { type: 'deletePhoto'; id: number }
+  /** The big map: the hero walked here and saw these; own marks put or taken away. */
+  | { type: 'explore'; at: Vec2; seen: (MapSeen & { id: string })[] }
+  | { type: 'addMark'; at: Vec2; icon: MarkIcon }
+  | { type: 'removeMark'; id: number }
   /** Take a farm dinosaur along (or bring it back), feed it, and what it smelled. */
   | { type: 'buddy'; id: number }
   | { type: 'feedBuddy' }
@@ -139,6 +152,9 @@ export const newParts = () => ({
   buddy: null as number | null,
   sniff: null as GameState['sniff'],
   photos: [] as Photo[],
+  explored: noneExplored(),
+  mapSeen: {} as GameState['mapSeen'],
+  marks: [] as MapMark[],
   seen: {} as Partial<Record<Species, true>>,
 });
 
@@ -517,6 +533,12 @@ function reduce(state: GameState, action: GameAction): GameState {
       return inForest ? takePhoto(state, action.id, action.shot) : state;
     case 'deletePhoto':
       return deletePhoto(state, action.id);
+    case 'explore':
+      return explore(state, action.at, action.seen);
+    case 'addMark':
+      return addMark(state, action.at, action.icon);
+    case 'removeMark':
+      return removeMark(state, action.id);
     case 'buddy':
       return inForest ? toggleBuddy(state, action.id) : state;
     case 'feedBuddy':

@@ -1,4 +1,5 @@
 import type { CollectionId } from '@/game/collections';
+import type { MapMark, MapSeen } from '@/game/explore';
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { LabState } from '@/game/lab';
@@ -210,6 +211,10 @@ export interface GameState {
   track: { species: Species; x: number; z: number } | null;
   /** The farm dinosaur that walks along with the hero (see buddy.ts). */
   buddy: number | null;
+  /** The big map: explored 40 m cells (hex bits), what was seen on the way, own marks. */
+  explored: string;
+  mapSeen: Record<string, MapSeen>;
+  marks: MapMark[];
   /** What the photos in the album show (the pictures are in the browser's storage). */
   photos: Photo[];
   /** Kinds photographed (a "seen" card in the Dinopedia before they are caught). */
