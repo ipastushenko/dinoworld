@@ -552,6 +552,15 @@ export const EN_TEXT = {
   'ui.collection.rainbow': 'Rainbow: all 6 colours of one kind',
   'ui.collection.rare': 'All rare kinds',
   'ui.collection.everyone': 'Everybody: the whole Dinopedia',
+  'ui.collection.neighbours': 'Neighbours of the dinosaurs',
+  'ui.pedia.notDino': '🐾 Not a dinosaur: {kin}. It lived at the same time as the dinosaurs.',
+  'ui.kin.ptero': 'a flying reptile, a pterosaur',
+  'ui.kin.sea': 'a sea reptile',
+  'ui.kin.croc': 'a crocodile',
+  'ui.kin.mammal': 'a furry mammal, like us',
+  'ui.kin.amphibian': 'an amphibian, a relative of frogs',
+  'ui.kin.lizard': 'a lizard',
+  'ui.kin.turtle': 'a turtle',
   'ui.collection.reward': 'Reward: {what}',
   'ui.shop.wardrobe': '👕 Wardrobe: hats and backpacks',
   'ui.shop.wardrobeAbout': 'Buy once, wear whenever you like.',
@@ -892,6 +901,42 @@ export const en: Dict = {
       ins: 'giganotosaurus',
       about: 'a giant hunter even bigger than the T-rex',
     },
+    deinosuchus: {
+      name: 'Deinosuchus',
+      acc: 'deinosuchus',
+      ins: 'deinosuchus',
+      about: 'a giant crocodile as long as a bus',
+    },
+    archelon: {
+      name: 'Archelon',
+      acc: 'archelon',
+      ins: 'archelon',
+      about: 'a sea turtle as big as a car',
+    },
+    repenomamus: {
+      name: 'Repenomamus',
+      acc: 'repenomamus',
+      ins: 'repenomamus',
+      about: 'a furry animal the size of a badger',
+    },
+    koolasuchus: {
+      name: 'Koolasuchus',
+      acc: 'koolasuchus',
+      ins: 'koolasuchus',
+      about: 'a huge amphibian of cold rivers',
+    },
+    beelzebufo: {
+      name: 'Beelzebufo',
+      acc: 'beelzebufo',
+      ins: 'beelzebufo',
+      about: 'the "devil frog", as big as a ball',
+    },
+    estesia: {
+      name: 'Estesia',
+      acc: 'estesia',
+      ins: 'estesia',
+      about: 'a venomous lizard of the Gobi desert',
+    },
     tyrannotitan: {
       name: 'Tyrannotitan',
       acc: 'tyrannotitan',
@@ -964,6 +1009,18 @@ export const en: Dict = {
       'My claws are as long as swords, but I only eat leaves! I am rare and live near volcanoes.',
     giganoto:
       'I am even bigger than the T-rex! I am very rare and walk among the volcanoes, very far from home.',
+    deinosuchus:
+      'I am not a dinosaur, I am a crocodile — but so big that even dinosaurs were afraid of me! I lie still in swamps and by lakes far from home.',
+    archelon:
+      'I am a turtle as big as a car, and I paddle with my flippers like wings. Look for me in deep lakes.',
+    repenomamus:
+      'I am furry, I have ears and I am not a dinosaur at all! I am a little animal, and I sneaked dinosaur eggs. I hide in forests and pine woods.',
+    koolasuchus:
+      'I am a giant amphibian, like a salamander as long as a canoe. I love cold water, so look for me in the snow, far from home.',
+    beelzebufo:
+      'Croak! I am a frog as big as a ball, and I could even eat a baby dinosaur. I live in jungles and swamps.',
+    estesia:
+      'I am a lizard with a venomous bite, and I run fast over hot sand. Look for me in the desert.',
     tyrannotitan:
       'I live in no forest at all. The poachers’ chief hides me in the tower of the Dark Town!',
   },

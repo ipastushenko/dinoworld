@@ -46,6 +46,12 @@ export type Species =
   | 'edmontonia'
   | 'therizino'
   | 'giganoto'
+  | 'deinosuchus'
+  | 'archelon'
+  | 'repenomamus'
+  | 'koolasuchus'
+  | 'beelzebufo'
+  | 'estesia'
   | 'tyrannotitan';
 export type Screen = 'forest' | 'city';
 /** A tent of the research camp, or the lab (opened at the lab on the farm). */

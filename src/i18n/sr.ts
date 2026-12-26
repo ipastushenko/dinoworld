@@ -542,6 +542,15 @@ export const sr: Dict = {
     'ui.collection.rainbow': 'Duga: svih 6 boja jedne vrste',
     'ui.collection.rare': 'Sve retke vrste',
     'ui.collection.everyone': 'Svi-svi: cela Dinopedija',
+    'ui.collection.neighbours': 'Komšije dinosaurusa',
+    'ui.pedia.notDino': '🐾 Nije dinosaurus: {kin}. Živeo je u isto vreme kad i dinosaurusi.',
+    'ui.kin.ptero': 'leteći gušter, pterosaurus',
+    'ui.kin.sea': 'morski gušter',
+    'ui.kin.croc': 'krokodil',
+    'ui.kin.mammal': 'krzneni sisar, kao mi',
+    'ui.kin.amphibian': 'vodozemac, rođak žaba',
+    'ui.kin.lizard': 'gušter',
+    'ui.kin.turtle': 'kornjača',
     'ui.collection.reward': 'Nagrada: {what}',
     'ui.shop.wardrobe': '👕 Garderoba: šeširi i rančevi',
     'ui.shop.wardrobeAbout': 'Kupiš jednom, nosiš kad hoćeš.',
@@ -882,6 +891,42 @@ export const sr: Dict = {
       ins: 'giganotosaurusom',
       about: 'džinovski lovac, veći čak i od T-reksa',
     },
+    deinosuchus: {
+      name: 'Deinosuhus',
+      acc: 'deinosuhusa',
+      ins: 'deinosuhusom',
+      about: 'džinovski krokodil dug kao autobus',
+    },
+    archelon: {
+      name: 'Arhelon',
+      acc: 'arhelona',
+      ins: 'arhelonom',
+      about: 'morska kornjača velika kao auto',
+    },
+    repenomamus: {
+      name: 'Repenomamus',
+      acc: 'repenomamusa',
+      ins: 'repenomamusom',
+      about: 'krznena životinjica veličine jazavca',
+    },
+    koolasuchus: {
+      name: 'Kulasuhus',
+      acc: 'kulasuhusa',
+      ins: 'kulasuhusom',
+      about: 'ogroman vodozemac hladnih reka',
+    },
+    beelzebufo: {
+      name: 'Belzebufo',
+      acc: 'belzebufa',
+      ins: 'belzebufom',
+      about: '„đavolja žaba", velika kao lopta',
+    },
+    estesia: {
+      name: 'Estezija',
+      acc: 'esteziju',
+      ins: 'estezijom',
+      about: 'otrovni gušter pustinje Gobi',
+    },
     tyrannotitan: {
       name: 'Tiranotitan',
       acc: 'tiranotitana',
@@ -943,6 +988,17 @@ export const sr: Dict = {
     therizino: 'Kandže su mi duge kao mač, ali jedem samo lišće! Redak sam i živim kod vulkana.',
     giganoto:
       'Veći sam čak i od T-reksa! Veoma sam redak i hodam među vulkanima, veoma daleko od kuće.',
+    deinosuchus:
+      'Nisam dinosaurus, nego krokodil — ali tako ogroman da su me se plašili i dinosaurusi! Mirno ležim u močvarama i kraj jezera, daleko od kuće.',
+    archelon:
+      'Ja sam kornjača velika kao auto i veslam perajima kao krilima. Traži me u dubokim jezerima.',
+    repenomamus:
+      'Krznen sam, imam uši i uopšte nisam dinosaurus! Mala sam životinja i krao sam jaja dinosaurusa. Krijem se u šumama i borovima.',
+    koolasuchus:
+      'Ja sam ogroman vodozemac, kao daždevnjak dug kao čamac. Volim hladnu vodu — traži me u snegu, daleko od kuće.',
+    beelzebufo:
+      'Kre-kre! Ja sam žaba velika kao lopta i mogla bih da pojedem čak i bebu dinosaurusa. Živim u džungli i močvarama.',
+    estesia: 'Ja sam gušter sa otrovnim ugrizom i brzo trčim po vrelom pesku. Traži me u pustinji.',
     tyrannotitan: 'Nema me ni u jednoj šumi. Vođa krivolovaca me krije u kuli Mračnog grada!',
   },
   biome: {

@@ -100,7 +100,14 @@ export function Dinopedia({
               )}
               <strong>{known ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
               {known ? (
-                <span className="about">{dict.species[s].about}</span>
+                <>
+                  <span className="about">{dict.species[s].about}</span>
+                  {info.kin !== 'dino' && (
+                    <span className="about not-dino">
+                      {t('ui.pedia.notDino', { kin: t(`ui.kin.${info.kin}`) })}
+                    </span>
+                  )}
+                </>
               ) : (
                 <>
                   <span className="riddle">«{dict.riddle[s]}»</span>

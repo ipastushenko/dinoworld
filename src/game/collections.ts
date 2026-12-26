@@ -5,7 +5,8 @@ import type { Dinopedia, GameState, Species } from '@/game/types';
 import { joinMsgs, msg } from '@/i18n/msg';
 
 /** Sets of dinosaurs to collect in the Dinopedia; each full set gives a reward once. */
-export type CollectionId = 'predators' | 'sea' | 'flyers' | 'rainbow' | 'rare' | 'everyone';
+export type CollectionId =
+  'predators' | 'sea' | 'flyers' | 'neighbours' | 'rainbow' | 'rare' | 'everyone';
 
 export interface Reward {
   coins: number;
@@ -33,6 +34,8 @@ const PREDATORS = ALL_SPECIES.filter((s) => SPECIES[s].predator);
 const SEA = ALL_SPECIES.filter((s) => SPECIES[s].water);
 const FLYERS = ALL_SPECIES.filter((s) => SPECIES[s].flies);
 const RARE = ALL_SPECIES.filter((s) => SPECIES[s].rare);
+/** Everybody who lived next to the dinosaurs without being one. */
+const NEIGHBOURS = ALL_SPECIES.filter((s) => SPECIES[s].kin !== 'dino');
 
 export const COLLECTIONS: Collection[] = [
   {
@@ -47,6 +50,12 @@ export const COLLECTIONS: Collection[] = [
     emoji: '🦖',
     reward: { coins: 100, metal: 6, egg: false },
     progress: allOf(PREDATORS),
+  },
+  {
+    id: 'neighbours',
+    emoji: '🐾',
+    reward: { coins: 120, metal: 8, egg: true },
+    progress: allOf(NEIGHBOURS),
   },
   {
     id: 'rainbow',
