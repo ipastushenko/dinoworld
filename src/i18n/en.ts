@@ -595,7 +595,7 @@ export const EN_TEXT = {
   'ui.gfx.stay': '🤖 Measured {n} frames a second → stays',
   'ui.gfx.screen': '🔺 On screen: {tri} triangles, {calls} draws',
   'ui.gfx.world': '🧱 World: {loaded} pieces of {wanted}',
-  'ui.gfx.memory': '💾 Memory: {geo} shapes, {tex} pictures',
+  'ui.gfx.memory': '💾 Memory: {geo} shapes, {tex} pictures, {prog} shaders',
   'ui.gfx.heap': '💾 Page: {mb} MB',
   'ui.gfx.hide': 'F1 — hide',
   'ui.help.graphics': 'F1 — graphics',

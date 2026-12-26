@@ -583,7 +583,7 @@ export const ru: Dict = {
     'ui.gfx.stay': '🤖 Замер: {n} кадров в секунду → остаётся',
     'ui.gfx.screen': '🔺 На экране: {tri} треугольников, {calls} рисований',
     'ui.gfx.world': '🧱 Мир: {loaded} кусков из {wanted}',
-    'ui.gfx.memory': '💾 Память: {geo} фигур, {tex} картинок',
+    'ui.gfx.memory': '💾 Память: {geo} фигур, {tex} картинок, {prog} шейдеров',
     'ui.gfx.heap': '💾 Страница: {mb} МБ',
     'ui.gfx.hide': 'F1 — спрятать',
     'ui.help.graphics': 'F1 — графика',

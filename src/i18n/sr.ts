@@ -583,7 +583,7 @@ export const sr: Dict = {
     'ui.gfx.stay': '🤖 Merenje: {n} slika u sekundi → ostaje',
     'ui.gfx.screen': '🔺 Na ekranu: {tri} trouglova, {calls} crtanja',
     'ui.gfx.world': '🧱 Svet: {loaded} delova od {wanted}',
-    'ui.gfx.memory': '💾 Memorija: {geo} oblika, {tex} slika',
+    'ui.gfx.memory': '💾 Memorija: {geo} oblika, {tex} slika, {prog} šejdera',
     'ui.gfx.heap': '💾 Stranica: {mb} MB',
     'ui.gfx.hide': 'F1 — sakrij',
     'ui.help.graphics': 'F1 — grafika',
