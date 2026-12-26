@@ -27,6 +27,7 @@ import {
   tickEggs,
 } from '@/game/nest';
 import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
+import { visitPlace, type PlaceVisit } from '@/game/places';
 import {
   createPoachers,
   fieldMove,
@@ -84,6 +85,8 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  /** E at a mystery place: its puzzle opens (or the camp's stash). */
+  | { type: 'visitPlace'; place: PlaceVisit }
   | { type: 'pickPage'; id: string }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
@@ -118,6 +121,9 @@ export const farmPlotOf = (state: Pick<GameState, 'worldSeed' | 'farm'>): FarmPl
 /** The parts of the game added after the first saves: what an old save gets when loaded. */
 export const newParts = () => ({
   newKinds: [] as NewKind[],
+  solvedPlaces: {} as Record<string, true>,
+  skeletons: {} as Partial<Record<Species, true>>,
+  hint: null as Species | null,
 });
 
 export function newGame(seed: number): GameState {
@@ -489,6 +495,9 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
+    case 'visitPlace':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => visitPlace(state, action.place, rng));
     case 'fieldMove':
       return inForest ? fieldMove(state, action.index) : state;
     case 'closeField':

@@ -195,6 +195,12 @@ export interface GameState {
   outfit: Outfit;
   /** Kinds just seen for the first time, waiting to be shown on the big "new kind!" card. */
   newKinds: NewKind[];
+  /** Mystery places whose puzzle (or stash) is done; stones have a day and a night one. */
+  solvedPlaces: Record<string, true>;
+  /** Skeletons put together at the giant bones (a 🦴 mark in the Dinopedia). */
+  skeletons: Partial<Record<Species, true>>;
+  /** A kind the stones told about: a 🎯 sign on the compass until it is in the Dinopedia. */
+  hint: Species | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;

@@ -39,6 +39,11 @@ export function actionFor(event: SimEvent): GameAction {
       };
     case 'page':
       return { type: 'pickPage', id: event.id };
+    case 'place':
+      return {
+        type: 'visitPlace',
+        place: { id: event.id, kind: event.kind, night: event.night },
+      };
     case 'nightfall':
       return { type: 'nightfall' };
     case 'raidStopped':

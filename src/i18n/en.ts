@@ -211,6 +211,43 @@ export const EN_TEXT = {
   'msg.place.camp':
     '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
   'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
+  'prompt.place.stones': '{@E} — look closely at the old stones 🗿',
+  'prompt.place.bones': '{@E} — put the giant skeleton together 🦴',
+  'prompt.place.camp': '{@E} — search the expedition’s camp 🎒',
+  'prompt.place.nest': '{@E} — look at the eggs in the old nests 🪺',
+  'msg.open.riddle':
+    '🗿 Letters are carved on the stones. It is a riddle about a dinosaur! Who is it?',
+  'msg.open.stars':
+    '✨ At night the stones point to the stars. Draw the dinosaur that hides in the sky!',
+  'msg.open.bones':
+    '🦴 The bones lie all mixed up. Turn the pieces so the skeleton is whole again!',
+  'msg.open.nest': '🪺 The eggs in the old nests are all alike… but one is not! Find it.',
+  'msg.solved.riddle':
+    '🗿 Right, it is {species:emoji} {species}! The stones show the way to its home: look for 🎯 on the compass. +{coins} 🪙',
+  'msg.solved.riddleKnown':
+    '🗿 Right, it is {species:emoji} {species}! It is in your Dinopedia already. +{coins} 🪙',
+  'msg.solved.stars':
+    '✨ The stars light up: it is {species:emoji} {species}! And something glows in the grass by the stones… a rare egg 🥚✨! It is in the nest.',
+  'msg.solved.bones':
+    '🦴 The skeleton is whole: it was {species:emoji} {species}! It is marked in the Dinopedia. Under the bones you found +{coins} 🪙 and +{metal} 🔩.',
+  'msg.solved.nest':
+    '🪺 Sharp eyes! Under the odd egg lay a real one, still warm 🥚. It is in the nest now.',
+  'msg.solved.stash':
+    '🎒 The expedition left a stash in the crates: +{metal} 🔩 and +{planks} 🪵! Sam wrote on the lid: “For whoever comes after us.”',
+  'msg.solved.done': 'You have solved everything here already.',
+  'msg.solved.night':
+    '🗿 The stones are quiet now. But at night, when the stars come out, they will show you something else…',
+  'ui.field.place.stones': '🗿 The riddle of the old stones',
+  'ui.field.place.stars': '✨ The stars over the stones',
+  'ui.field.place.bones': '🦴 The giant bones',
+  'ui.field.place.nest': '🪺 The old nests',
+  'ui.oddEgg.round': 'Round {n} of {all}',
+  'ui.oddEgg.egg': 'egg {n}',
+  'ui.stars.guess': 'Who hides in the stars? Draw and see!',
+  'ui.stars.who': 'In the stars: {species:emoji} {species}!',
+  'ui.stars.star': 'star {n}',
+  'ui.bones.piece': 'piece {n}',
+  'ui.pedia.skeleton': '🦴 You put its skeleton together at the giant bones.',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':
@@ -1134,6 +1171,19 @@ export const en: Dict = {
     volcano: {
       name: 'Volcanoes',
       goal: 'A press changes a volcano and its neighbours. Put out all the volcanoes!',
+    },
+    riddle: { name: 'Stone riddle', goal: 'Read the riddle and pick the dinosaur it is about.' },
+    stars: {
+      name: 'Star dinosaur',
+      goal: 'Press a star, then the next one along the pale line, until the whole dinosaur shines.',
+    },
+    bones: {
+      name: 'Skeleton',
+      goal: 'Press a piece to turn it. Put all the pieces straight and the skeleton is whole.',
+    },
+    oddEgg: {
+      name: 'Odd egg',
+      goal: 'All the eggs are alike but one. Find the odd egg! Three rounds.',
     },
   },
 };

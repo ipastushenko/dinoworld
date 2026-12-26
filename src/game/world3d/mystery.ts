@@ -174,3 +174,7 @@ export function mysteryPage(site: MysterySite): Vec2 {
 }
 
 export const mysteryPageId = (site: MysterySite) => `mystery:${site.id}/p`;
+
+/** The key a done place is kept under: the stones have a day (riddle) and a night (stars) one. */
+export const placeKey = (id: string, kind: MysteryKind, night: boolean) =>
+  kind === 'stones' ? `${id}/${night ? 'night' : 'day'}` : id;

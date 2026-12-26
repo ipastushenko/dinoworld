@@ -3,7 +3,7 @@ import { COLLECTIONS, type CollectionId, type Reward } from '@/game/collections'
 import { habitatText } from '@/game/guide';
 import type { Hybrid } from '@/game/lab';
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, LEGEND, SPECIES } from '@/game/species';
-import type { Dinopedia as Pedia } from '@/game/types';
+import type { Dinopedia as Pedia, Species } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 /** A picture of the kind (public/dinos), or its emoji while there is none. */
@@ -50,6 +50,7 @@ export function Dinopedia({
   claimed = [],
   worldSeed,
   labsOpened = 0,
+  skeletons = {},
 }: {
   pedia: Pedia;
   hybrids: readonly Hybrid[];
@@ -58,6 +59,8 @@ export function Dinopedia({
   worldSeed?: number;
   /** Flasks of lost labs opened so far. */
   labsOpened?: number;
+  /** Skeletons put together at the giant bones. */
+  skeletons?: Readonly<Partial<Record<Species, true>>>;
 }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
@@ -90,7 +93,9 @@ export function Dinopedia({
                     </span>
                   )}
                 </>
-              ) : (
+              ) : null}
+              {skeletons[s] && <span className="about skeleton">{t('ui.pedia.skeleton')}</span>}
+              {known ? null : (
                 <>
                   <span className="riddle">«{dict.riddle[s]}»</span>
                   <span className="about">{t(habitatText(s, worldSeed))}</span>

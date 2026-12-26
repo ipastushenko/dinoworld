@@ -36,7 +36,7 @@ import { actionFor } from '@/game/simActions';
 import { SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
 import { CHUNK_SIZE, type DinoSpot } from '@/game/world3d/chunk';
-import { hourAt } from '@/game/world3d/dayNight';
+import { dayLight, hourAt } from '@/game/world3d/dayNight';
 import type { Vec2 } from '@/game/world3d/geometry';
 import {
   catchDistance,
@@ -49,6 +49,7 @@ import {
   type WildDino,
 } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
+import { placeKey } from '@/game/world3d/mystery';
 import {
   createSim,
   eggHeat,
@@ -74,6 +75,8 @@ const THINK = {
   lock: { easy: 80, hard: 160 },
   wires: { easy: 60, hard: 120 },
   dna: { easy: 90, hard: 150 },
+  /** The mystery places' puzzles. */
+  place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30 } as Record<string, number>,
 };
 
 export interface Milestone {
@@ -119,6 +122,8 @@ export interface Report {
   labs: { opened: number; kinds: string[] };
   /** Diary pages picked up on the way. */
   pages: number;
+  /** Mystery places solved (puzzles and the camp's stash). */
+  places: number;
 }
 
 /** The real game in a browser page, for the live robot (`?bot`). */
@@ -131,6 +136,8 @@ export interface LiveGame {
 /** Coins kept aside before buying things just for fun. */
 const SPARE_COINS = 150;
 const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
+/** A mystery place this near the robot's way is worth a visit. */
+const PLACE_DETOUR = 100;
 /** A lost lab this near the robot's way is worth a visit. */
 const LAB_DETOUR = 80;
 /** A diary page this close is picked up on the way (no detour for it). */
@@ -214,6 +221,7 @@ export class Bot {
       spent: { outfit: [], grand: [], collections: [], coinsEnd: 0 },
       labs: { opened: 0, kinds: [] },
       pages: 0,
+      places: 0,
     };
   }
 
@@ -425,6 +433,7 @@ export class Bot {
       poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
       labs: s.flasks,
       diary: s.diary,
+      places: s.solvedPlaces,
     };
   }
 
@@ -471,6 +480,7 @@ export class Bot {
     };
     this.report.labs = { opened: openedCount(s), kinds: this.labKinds };
     this.report.pages = pagesFound(s.diary);
+    this.report.places = Object.keys(s.solvedPlaces).length;
     return this.report;
   }
 
@@ -724,6 +734,9 @@ export class Bot {
     // A diary page lying right here: pick it up (no detour for it).
     const page = this.pageTask();
     if (page) return page;
+    // A mystery place on the way whose puzzle is not solved yet.
+    const place = this.placeTask();
+    if (place) return place;
     // Build what the next star needs, if we can pay for it.
     const build = this.played < this.buildPause ? null : this.nextBuild();
     if (build && this.canPay(build)) {
@@ -955,6 +968,34 @@ export class Bot {
       arrived: () => {
         if (dist(this.sim.hero, flask) > 2.3) return false;
         this.given.set(flask.id, this.played + 120);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** A mystery place near the way whose puzzle (or stash) waits: walk in and press E. */
+  private placeTask(): Task | null {
+    const s = this.state;
+    const hero = this.sim.hero;
+    const night = dayLight(this.sim.time).isNight;
+    const site = this.world
+      .mysteries()
+      .filter(
+        (m) =>
+          !s.solvedPlaces[placeKey(m.id, m.kind, night)] &&
+          dist(m, hero) < PLACE_DETOUR &&
+          (this.given.get(`place:${m.id}`) ?? 0) <= this.played,
+      )
+      .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    if (!site) return null;
+    return this.newTask('mystery place', {
+      target: () => site,
+      near: 1.5,
+      limit: 180,
+      arrived: () => {
+        if (dist(this.sim.hero, site) > 3) return false;
+        this.given.set(`place:${site.id}`, this.played + 90);
         this.press({ interact: true });
         return true;
       },
@@ -1563,9 +1604,14 @@ export class Bot {
   }
 
   private solve(board: () => PuzzleBoard | null, move: (index: number) => void) {
-    const b = board();
-    if (!b) return;
-    for (const index of solution(b as never)) move(index);
+    // The odd egg goes round by round; every other puzzle is solved in one go.
+    for (let round = 0; round < 6; round++) {
+      const b = board();
+      if (!b) return;
+      for (const index of solution(b as never)) move(index);
+      const after = board();
+      if (after?.kind !== 'oddEgg' || after.round >= after.rounds) return;
+    }
   }
 
   private solveField() {
@@ -1579,16 +1625,17 @@ export class Bot {
       },
     );
     const level = field.puzzle.difficulty;
-    this.think(kind === 'wires' ? THINK.wires[level] : THINK.lock[level]);
+    this.think(THINK.place[kind] ?? (kind === 'wires' ? THINK.wires[level] : THINK.lock[level]));
     this.count(`field ${kind}`);
-    if (this.state.field) {
+    if (this.state.field && !this.state.field.puzzle.solved) {
       // Still closed: a puzzle the robot cannot solve. Never come back to that flask.
       const goal = field.goal;
       if (goal.kind === 'flask') {
         this.given.set(goal.id, Number.POSITIVE_INFINITY);
         this.count(`robot could not open a flask (${kind})`);
       }
-      this.dispatch({ type: 'closeField' });
+      if (goal.kind === 'place') this.count(`robot could not solve a place (${kind})`);
     }
+    if (this.state.field) this.dispatch({ type: 'closeField' });
   }
 }

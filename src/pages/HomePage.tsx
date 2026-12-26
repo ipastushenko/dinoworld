@@ -176,7 +176,14 @@ export function HomePage() {
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
   const goal = useMemo(() => nextGoal(state), [state]);
-  const seek = useMemo(() => seekSpecies(state), [state]);
+  // The kind the stones told about comes first, until it is in the Dinopedia.
+  const seek = useMemo(
+    () =>
+      state.hint && (state.dinopedia[state.hint] ?? []).length === 0
+        ? state.hint
+        : seekSpecies(state),
+    [state],
+  );
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   const stolen = useMemo(
@@ -541,6 +548,7 @@ export function HomePage() {
             seek={seek}
             flasks={state.flasks}
             diary={state.diary}
+            places={state.solvedPlaces}
           />
         </>
       )}

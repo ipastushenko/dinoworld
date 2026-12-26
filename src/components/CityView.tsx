@@ -109,6 +109,7 @@ export function CityView({ state, dispatch }: CityViewProps) {
           claimed={state.collections}
           worldSeed={state.worldSeed}
           labsOpened={openedCount(state)}
+          skeletons={state.skeletons}
         />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}

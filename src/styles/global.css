@@ -2298,3 +2298,194 @@ button.inventory:focus-visible {
 .finale-show p {
   margin: 0;
 }
+
+/* Puzzles at the mystery places (PlacePuzzles.tsx). */
+.riddle-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  max-width: 34rem;
+}
+
+.riddle-text {
+  font-size: 1.15rem;
+  font-style: italic;
+  line-height: 1.45;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: #e9e2d0;
+  color: #3e3424;
+}
+
+.riddle-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+.riddle-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 8.5rem;
+  gap: 0.2rem;
+  font-weight: 700;
+}
+
+.riddle-option.wrong {
+  opacity: 0.45;
+  background: #f3c9c0;
+}
+
+.riddle-option.right {
+  background: #cfe9b8;
+  opacity: 1;
+}
+
+.stars-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stars-sky {
+  position: relative;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 30%, #2a3a6b, #0d1430 75%);
+  max-width: 100%;
+}
+
+.stars-sky svg {
+  position: absolute;
+  inset: 0;
+}
+
+.star-line {
+  stroke: rgba(200, 215, 255, 0.22);
+  stroke-width: 2;
+  stroke-dasharray: 4 6;
+}
+
+.star-line.drawn {
+  stroke: #ffe58a;
+  stroke-width: 3;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px #ffd34d);
+}
+
+.star {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #fdf6d0;
+  font-size: 1.3rem;
+  line-height: 34px;
+  text-shadow: 0 0 6px #fff7b0;
+}
+
+.star:hover,
+.star:focus-visible {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.star.from {
+  color: #ffd34d;
+  background: rgba(255, 211, 77, 0.3);
+  transform: scale(1.25);
+}
+
+.star.lit {
+  color: #ffe58a;
+}
+
+.star:disabled {
+  cursor: default;
+}
+
+.bones-grid {
+  --p-cell: 92px;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  background: #6d5a42;
+}
+
+.bone-piece {
+  overflow: hidden;
+  background: #8a7457;
+  border-color: #5a4934;
+}
+
+.bone-piece span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(0.85) sepia(0.35) brightness(1.15) contrast(1.1);
+  transition: transform 0.18s ease-out;
+}
+
+.bones-grid.whole {
+  gap: 0;
+  background: #8a7457;
+}
+
+.bones-grid.whole .bone-piece {
+  border-color: transparent;
+  border-radius: 0;
+}
+
+.odd-egg-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.odd-eggs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  padding: 0.8rem;
+  border-radius: 40px;
+  background: radial-gradient(ellipse, #b99a66, #8e7248);
+}
+
+.odd-egg {
+  width: 74px;
+  height: 92px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.odd-egg span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  box-shadow:
+    inset -6px -8px 12px rgba(0, 0, 0, 0.18),
+    0 3px 6px rgba(0, 0, 0, 0.25);
+}
+
+.odd-egg.wrong {
+  opacity: 0.35;
+}
+
+.odd-egg:disabled {
+  cursor: default;
+}
+
+.field-puzzle .bones-grid,
+.field-puzzle .stars-sky,
+.field-puzzle .odd-eggs {
+  margin: 0 auto;
+}

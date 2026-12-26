@@ -628,7 +628,14 @@ function GameLoop({
       build || isAirborne(sim.hero)
         ? null
         : interactionLabel(
-            nearestInteraction(world, sim, liveLink(live), getGear().labs, getGear().diary),
+            nearestInteraction(
+              world,
+              sim,
+              liveLink(live),
+              getGear().labs,
+              getGear().diary,
+              getGear().places,
+            ),
           );
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;

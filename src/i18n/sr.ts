@@ -208,6 +208,40 @@ export const sr: Dict = {
     'msg.place.camp':
       '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
     'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
+    'prompt.place.stones': '{@E} — pogledaj izbliza drevno kamenje 🗿',
+    'prompt.place.bones': '{@E} — sastavi ogroman kostur 🦴',
+    'prompt.place.camp': '{@E} — pretraži logor ekspedicije 🎒',
+    'prompt.place.nest': '{@E} — pogledaj jaja u starim gnezdima 🪺',
+    'msg.open.riddle': '🗿 Na kamenju su uklesana slova. To je zagonetka o dinosaurusu! Ko je to?',
+    'msg.open.stars':
+      '✨ Noću kamenje pokazuje na zvezde. Nacrtaj dinosaurusa koji se krije na nebu!',
+    'msg.open.bones': '🦴 Kosti leže izmešane. Okreni delove da kostur opet bude ceo!',
+    'msg.open.nest': '🪺 Jaja u starim gnezdima su sva ista… ali jedno nije! Pronađi ga.',
+    'msg.solved.riddle':
+      '🗿 Tačno, to je {species:emoji} {species}! Kamenje pokazuje put do njegovog doma: traži 🎯 na kompasu. +{coins} 🪙',
+    'msg.solved.riddleKnown':
+      '🗿 Tačno, to je {species:emoji} {species}! Već je u tvojoj Dinopediji. +{coins} 🪙',
+    'msg.solved.stars':
+      '✨ Zvezde su zasijale: to je {species:emoji} {species}! A kod kamenja u travi nešto svetli… retko jaje 🥚✨! Već je u gnezdu.',
+    'msg.solved.bones':
+      '🦴 Kostur je sastavljen: to je {species:emoji} {species}! Označen je u Dinopediji. Ispod kostiju si našao +{coins} 🪙 i +{metal} 🔩.',
+    'msg.solved.nest':
+      '🪺 Oštro oko! Ispod drugačijeg jajeta ležalo je pravo, još toplo 🥚. Već je u gnezdu.',
+    'msg.solved.stash':
+      '🎒 Ekspedicija je ostavila skrovište u sanducima: +{metal} 🔩 i +{planks} 🪵! Na poklopcu je Sem napisao: „Onome ko dođe posle nas.“',
+    'msg.solved.done': 'Ovde si već sve rešio.',
+    'msg.solved.night': '🗿 Kamenje sada ćuti. Ali noću, kad izađu zvezde, pokazaće ti još nešto…',
+    'ui.field.place.stones': '🗿 Zagonetka drevnog kamenja',
+    'ui.field.place.stars': '✨ Zvezde nad kamenjem',
+    'ui.field.place.bones': '🦴 Ogromne kosti',
+    'ui.field.place.nest': '🪺 Stara gnezda',
+    'ui.oddEgg.round': 'Runda {n} od {all}',
+    'ui.oddEgg.egg': 'jaje {n}',
+    'ui.stars.guess': 'Ko se krije u zvezdama? Nacrtaj i videćeš!',
+    'ui.stars.who': 'U zvezdama je {species:emoji} {species}!',
+    'ui.stars.star': 'zvezda {n}',
+    'ui.bones.piece': 'deo {n}',
+    'ui.pedia.skeleton': '🦴 Sastavio si njegov kostur kod ogromnih kostiju.',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
     'msg.dartHit':
@@ -1102,6 +1136,22 @@ export const sr: Dict = {
     volcano: {
       name: 'Vulkani',
       goal: 'Pritisak menja vulkan i susede pored njega. Ugasi sve vulkane!',
+    },
+    riddle: {
+      name: 'Zagonetka kamenja',
+      goal: 'Pročitaj zagonetku i izaberi o kom dinosaurusu je reč.',
+    },
+    stars: {
+      name: 'Zvezdani dinosaurus',
+      goal: 'Pritisni zvezdu, pa sledeću duž blede linije, dok ceo dinosaurus ne zasija.',
+    },
+    bones: {
+      name: 'Kostur',
+      goal: 'Pritisni deo da ga okreneš. Postavi sve delove pravo i kostur će biti ceo.',
+    },
+    oddEgg: {
+      name: 'Drugačije jaje',
+      goal: 'Sva jaja su ista osim jednog. Pronađi drugačije! Tri runde.',
     },
   },
 };

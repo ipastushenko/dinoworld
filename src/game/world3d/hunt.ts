@@ -126,6 +126,8 @@ export interface Gear {
   labs?: Readonly<Record<string, true>>;
   /** Diary pages found (page → spot), so the spots they came from stay empty. */
   diary?: Readonly<Record<number, string>>;
+  /** Mystery places done (see places.ts). */
+  places?: Readonly<Record<string, true>>;
 }
 
 /** What the forest needs to know about the poachers. */
