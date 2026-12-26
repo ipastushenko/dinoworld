@@ -67,21 +67,60 @@ describe('biome marks', () => {
   const decor = all.flatMap((c) => c.decor);
 
   it('each mark stands in its own biome', () => {
-    const home: Record<string, Biome> = {
-      reed: 'swamp',
-      puddle: 'swamp',
-      drift: 'snow',
-      dune: 'desert',
-      skeleton: 'desert',
-      lavaRock: 'volcano',
-      vent: 'volcano',
+    const home: Record<string, Biome[]> = {
+      reed: ['swamp'],
+      puddle: ['swamp'],
+      drift: ['snow'],
+      dune: ['desert'],
+      skeleton: ['desert'],
+      lavaRock: ['volcano'],
+      vent: ['volcano'],
+      fern: ['jungle', 'swamp'],
+      bigLeaf: ['jungle'],
+      jungleFlower: ['jungle'],
+      boulders: ['rocky'],
+      scree: ['rocky'],
+      moss: ['rocky', 'pine'],
+      alpineFlower: ['rocky'],
+      dryBush: ['desert'],
+      tumbleweed: ['desert'],
+      ripple: ['desert'],
     };
     expect(decor.length).toBeGreaterThan(50);
     for (const d of decor) {
       if (d.kind === 'jeep' || d.kind === 'wreck') expect(world.biome(d.x, d.z)).not.toBe('lake');
-      else expect(world.biome(d.x, d.z)).toBe(home[d.kind]);
+      // A liana hangs on a jungle tree (a tree at the jungle's edge may stand just outside).
+      else if (d.kind !== 'liana') expect(home[d.kind]).toContain(world.biome(d.x, d.z));
     }
   });
+
+  it(
+    'the jungle, the rocks and the desert have their own plants and stones',
+    { timeout: 60_000 },
+    () => {
+      const kinds = new Set(decor.map((d) => d.kind));
+      const far = new Set(chunksFar().flatMap((c) => c.decor.map((d) => d.kind)));
+      for (const k of [
+        'liana',
+        'fern',
+        'bigLeaf',
+        'jungleFlower',
+        'boulders',
+        'scree',
+        'moss',
+        'alpineFlower',
+        'dryBush',
+        'tumbleweed',
+        'ripple',
+      ] as const)
+        expect(kinds.has(k) || far.has(k), k).toBe(true);
+      // Lianas hang on jungle trees.
+      for (const c of all)
+        for (const d of c.decor)
+          if (d.kind === 'liana')
+            expect(c.trees.some((t) => t.x === d.x && t.z === d.z)).toBe(true);
+    },
+  );
 
   it('marks stay inside their chunk', () => {
     for (const c of all) {

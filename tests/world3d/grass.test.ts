@@ -132,3 +132,27 @@ describe('even grass', () => {
     expect(inside).toEqual([]);
   });
 });
+
+describe('grass of each biome', () => {
+  it(
+    'is dark in the jungle and dry yellow in and at the edge of the desert',
+    { timeout: 30_000 },
+    () => {
+      const looks = {
+        jungle: new Set<string>(),
+        desert: new Set<string>(),
+        meadow: new Set<string>(),
+      };
+      for (let gx = -1200; gx < 1200; gx += 3)
+        for (let gz = -1200; gz < 1200; gz += 37) {
+          const t = tuftAt(world, field, gx, gz);
+          if (!t) continue;
+          const b = world.biome(t.x, t.z, t.y);
+          if (b === 'jungle' || b === 'desert' || b === 'meadow') looks[b].add(t.look);
+        }
+      expect([...looks.jungle]).toEqual(['jungle']);
+      expect([...looks.desert]).toEqual(['dry']);
+      expect(looks.meadow.has('green')).toBe(true);
+    },
+  );
+});

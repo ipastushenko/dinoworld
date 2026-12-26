@@ -12,12 +12,17 @@ import {
   fieldRows,
   forEachTuft,
   type GrassField,
+  type GrassLook,
   type Tuft,
   type TuftCache,
 } from './grassCells';
 import { GRASS, GRASS_FAR, grassFarMaterial, grassMaterial } from './shapes';
 
-const COLORS = ['#7cbf4a', '#8bcb52', '#6eaf42', '#a2d05e'].map((c) => new Color(c));
+const COLORS: Record<GrassLook, Color[]> = {
+  green: ['#7cbf4a', '#8bcb52', '#6eaf42', '#a2d05e'].map((c) => new Color(c)),
+  jungle: ['#3f8f2c', '#2f7d27', '#4c9a32', '#357f2a'].map((c) => new Color(c)),
+  dry: ['#c9b46a', '#d6c27a', '#b9a55a', '#c2a85f'].map((c) => new Color(c)),
+};
 const GREEN = new Color('#6fae45');
 /** A new layout is spread over this many frames, so running never stutters. */
 const FRAMES_PER_LAYOUT = 12;
@@ -52,7 +57,7 @@ function put(p: Part, max: number, t: Tuft) {
   dummy.scale.set(t.size, t.height, t.size);
   dummy.updateMatrix();
   dummy.matrix.toArray(p.matrices, p.count * 16);
-  (COLORS[Math.floor(t.shade * COLORS.length)] ?? GREEN).toArray(p.colors, p.count * 3);
+  (COLORS[t.look][Math.floor(t.shade * 4)] ?? GREEN).toArray(p.colors, p.count * 3);
   p.count++;
 }
 

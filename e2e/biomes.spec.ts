@@ -60,3 +60,45 @@ test('biome marks and weather', async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+/** Plants and stones: lianas and ferns in the jungle, boulders and moss on the rocks, dry
+ * bushes and tumbleweeds in the desert, and dry grass at the desert's edge. */
+test('plants of the jungle, the rocks and the desert', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = await openGame(page, { quality: 'high' });
+  // The thickest jungle around: the chunk with the most ferns, lianas and big leaves.
+  const jungle = await page.evaluate(() => {
+    const w = window.__dino?.world as DebugWorld;
+    let best: { x: number; z: number; n: number } | null = null;
+    for (let cx = -20; cx <= 20; cx++)
+      for (let cz = -20; cz <= 20; cz++) {
+        const marks = w.chunk(cx, cz).decor;
+        const n = marks.filter((m) =>
+          ['fern', 'liana', 'bigLeaf', 'jungleFlower'].includes(m.kind),
+        ).length;
+        const fern = marks.find((m) => m.kind === 'jungleFlower' || m.kind === 'fern');
+        if (fern && (!best || n > best.n)) best = { x: fern.x, z: fern.z, n };
+      }
+    return best;
+  });
+  expect(jungle).not.toBeNull();
+  if (jungle) {
+    await teleport(page, jungle.x - 6, jungle.z - 6, Math.atan2(6, 6), 2500);
+    await waitForChunks(page);
+    await page.waitForTimeout(1500);
+    await shot(page, 'plants-jungle');
+  }
+  for (const [kind, name] of [
+    ['boulders', 'rocky'],
+    ['tumbleweed', 'desert'],
+  ] as const) {
+    const d = await findDecor(page, kind);
+    expect(d, kind).not.toBeNull();
+    if (!d) continue;
+    await teleport(page, d.x - 7, d.z - 7, Math.atan2(7, 7), 2500);
+    await waitForChunks(page);
+    await page.waitForTimeout(1500);
+    await shot(page, `plants-${name}`);
+  }
+  expect(errors).toEqual([]);
+});

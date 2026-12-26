@@ -222,7 +222,29 @@ export interface ChunkData {
  * lava rocks and smoking vents on volcanoes.
  */
 export type DecorKind =
-  'reed' | 'puddle' | 'drift' | 'dune' | 'skeleton' | 'lavaRock' | 'vent' | 'jeep' | 'wreck';
+  | 'reed'
+  | 'puddle'
+  | 'drift'
+  | 'dune'
+  | 'skeleton'
+  | 'lavaRock'
+  | 'vent'
+  | 'jeep'
+  | 'wreck'
+  /** Jungle: lianas hanging from the trees, ferns, big leaves, bright flowers. */
+  | 'liana'
+  | 'fern'
+  | 'bigLeaf'
+  | 'jungleFlower'
+  /** Rocks: groups of boulders, scree, moss, little mountain flowers. */
+  | 'boulders'
+  | 'scree'
+  | 'moss'
+  | 'alpineFlower'
+  /** Desert: dry bushes, tumbleweeds rolling in the wind, ripples in the sand. */
+  | 'dryBush'
+  | 'tumbleweed'
+  | 'ripple';
 
 export interface Decor extends Vec2 {
   kind: DecorKind;
@@ -240,6 +262,23 @@ const DECOR_RULES: { kind: DecorKind; biome: Biome; tries: number; chance: numbe
   { kind: 'lavaRock', biome: 'volcano', tries: 16, chance: 0.6 },
   { kind: 'vent', biome: 'volcano', tries: 2, chance: 0.5 },
 ];
+/** Plants and stones of the jungle, the rocks and the desert (looks only, nothing solid). */
+const PLANT_RULES: { kind: DecorKind; biome: Biome; tries: number; chance: number }[] = [
+  { kind: 'fern', biome: 'jungle', tries: 34, chance: 0.75 },
+  { kind: 'bigLeaf', biome: 'jungle', tries: 18, chance: 0.65 },
+  { kind: 'jungleFlower', biome: 'jungle', tries: 16, chance: 0.6 },
+  { kind: 'fern', biome: 'swamp', tries: 8, chance: 0.5 },
+  { kind: 'boulders', biome: 'rocky', tries: 8, chance: 0.6 },
+  { kind: 'scree', biome: 'rocky', tries: 12, chance: 0.6 },
+  { kind: 'moss', biome: 'rocky', tries: 14, chance: 0.6 },
+  { kind: 'alpineFlower', biome: 'rocky', tries: 16, chance: 0.6 },
+  { kind: 'moss', biome: 'pine', tries: 6, chance: 0.5 },
+  { kind: 'dryBush', biome: 'desert', tries: 12, chance: 0.6 },
+  { kind: 'tumbleweed', biome: 'desert', tries: 3, chance: 0.5 },
+  { kind: 'ripple', biome: 'desert', tries: 12, chance: 0.6 },
+];
+/** Two of every three jungle trees carry a liana. */
+const LIANA_CHANCE = 0.65;
 /** One desert chunk in this many has an old dinosaur skeleton, with a crate inside. */
 const SKELETON_CHANCE = 0.18;
 /** Rare leftovers of old expeditions in any land biome: an overturned jeep, a broken helicopter. */
@@ -724,7 +763,10 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       i === 0 || dinoSpots[i - 1]?.species !== d.species || dist(d, dinoSpots[i - 1] ?? d) > 8,
   );
   const trails = makeTrails(ctx.seed, leaders, ctx.height, zones);
-  const decor = placeDecor(ctx, cx, cz, taken, zones, segments);
+  const decor = [
+    ...placeDecor(ctx, cx, cz, taken, zones, segments),
+    ...placePlants(ctx, cx, cz, trees, taken, zones, segments),
+  ];
   for (const d of decor) {
     if (d.kind === 'skeleton')
       boxes.push({ x: d.x, z: d.z, id: `${key}/sk`, darts: SKELETON_DARTS, gold: false });
@@ -805,6 +847,50 @@ function placeDecor(
     const h = ctx.height(p.x, p.z);
     if (ctx.noise.biome(p.x, p.z, h) === 'desert' && free(p, 3)) {
       out.push({ ...p, kind: 'skeleton', s: 1, rot: rng.next() * Math.PI * 2 });
+    }
+  }
+  return out;
+}
+
+/**
+ * Plants and stones that only change the look: they have their own random numbers (so the
+ * crates, skeletons and dinosaurs stay where they were) and nothing of them is solid.
+ */
+function placePlants(
+  ctx: WorldContext,
+  cx: number,
+  cz: number,
+  trees: readonly Tree[],
+  taken: readonly Circle[],
+  zones: readonly Circle[],
+  segments: Segment[],
+): Decor[] {
+  const rng = createRng(chunkSeed(ctx.seed, cx, cz, 0x91a7));
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+  const out: Decor[] = [];
+  for (const t of trees) {
+    const roll = rng.next();
+    const rot = rng.next() * Math.PI * 2;
+    if (t.biome === 'jungle' && t.kind === 'leafy' && roll < LIANA_CHANCE)
+      out.push({ x: t.x, z: t.z, kind: 'liana', s: t.scale, rot });
+  }
+  const free = (p: Vec2, r: number) =>
+    !zones.some((z) => dist(z, p) < z.r) &&
+    !taken.some((t) => dist(t, p) < t.r + r * 0.5) &&
+    !nearRoad(segments, p, r + 1);
+  for (const rule of PLANT_RULES) {
+    for (let i = 0; i < rule.tries; i++) {
+      const p = { x: x0 + rng.next() * CHUNK_SIZE, z: z0 + rng.next() * CHUNK_SIZE };
+      const roll = rng.next();
+      const s = 0.7 + rng.next() * 0.7;
+      const rot = rng.next() * Math.PI * 2;
+      if (roll >= rule.chance) continue;
+      const h = ctx.height(p.x, p.z);
+      if (h < WATER_LEVEL + 0.4) continue;
+      if (ctx.noise.biome(p.x, p.z, h) !== rule.biome) continue;
+      if (!free(p, s)) continue;
+      out.push({ ...p, kind: rule.kind, s, rot });
     }
   }
   return out;
