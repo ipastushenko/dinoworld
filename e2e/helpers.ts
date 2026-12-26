@@ -60,7 +60,17 @@ export interface DebugState {
  */
 export async function openGame(
   page: Page,
-  { quality = 'low' }: { quality?: 'ultra' | 'high' | 'low' | 'auto' } = {},
+  {
+    quality = 'low',
+    shows = false,
+    url = '',
+  }: {
+    quality?: 'ultra' | 'high' | 'low' | 'auto';
+    /** Keep the "new kind!" cards and the finale show (other tests skip them). */
+    shows?: boolean;
+    /** More of the address, like `&nocheck`. */
+    url?: string;
+  } = {},
 ): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
@@ -68,10 +78,15 @@ export async function openGame(
   });
   page.on('pageerror', (err) => errors.push(err.message));
   // A fixed world, so every run walks the same valley.
-  await page.goto(`/?quality=${quality}&seed=${TEST_SEED}`);
+  await page.goto(`/?quality=${quality}&seed=${TEST_SEED}${url}`);
   await page.waitForFunction(() => typeof window.__dino?.sim === 'function', null, {
     timeout: 60_000,
   });
+  if (!shows) {
+    await page.evaluate(() => {
+      (window.__dino as Record<string, unknown>).noShows = true;
+    });
+  }
   await page.locator('.world-canvas canvas').click();
   await waitForChunks(page);
   return errors;

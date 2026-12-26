@@ -36,7 +36,13 @@ export type Feature =
   | 'feathers'
   | 'tailFin'
   | 'dorsalFin'
-  | 'tailVane';
+  | 'tailVane'
+  /** A turtle's shell over the back. */
+  | 'shell'
+  /** Round ears of a little furry animal. */
+  | 'ears'
+  /** Eyes up on top of the head, like a crocodile's or a frog's. */
+  | 'eyeBumps';
 
 /**
  * A body plan from a few numbers: one builder draws every species (and, later, the lab's
@@ -432,6 +438,66 @@ export const LOOKS: Record<Species, Look> = {
     features: ['browHorns', 'tinyArms'],
   }),
   // The legend: the biggest hunter, dark as night with a golden crest and armour.
+  // Neighbours of the dinosaurs (not dinosaurs themselves).
+  deinosuchus: look({
+    stance: 'quad',
+    palette: pal('#4f5e3a', '#c8c49a', '#2f3a22'),
+    r: 0.3,
+    len: 1.6,
+    hip: 0.42,
+    head: 'long',
+    tail: 1.9,
+    features: ['armor', 'eyeBumps'],
+  }),
+  archelon: look({
+    stance: 'swimmer',
+    palette: pal('#6a8a7a', '#d8e4d0', '#4a5a3a'),
+    r: 0.5,
+    len: 0.7,
+    neck: 0.3,
+    head: 'beak',
+    tail: 0.3,
+    features: ['shell'],
+  }),
+  repenomamus: look({
+    stance: 'quad',
+    palette: pal('#7a5a3a', '#d8c0a0', '#4a3422'),
+    r: 0.26,
+    len: 0.55,
+    hip: 0.3,
+    head: 'small',
+    tail: 0.6,
+    features: ['ears'],
+  }),
+  koolasuchus: look({
+    stance: 'quad',
+    palette: pal('#5a6a6a', '#d0dcd8', '#3a4648'),
+    r: 0.34,
+    len: 1.2,
+    hip: 0.38,
+    head: 'box',
+    tail: 1.2,
+    features: ['eyeBumps'],
+  }),
+  beelzebufo: look({
+    stance: 'quad',
+    palette: pal('#7a8a3a', '#e8e4b0', '#c05a2a'),
+    r: 0.45,
+    len: 0.25,
+    hip: 0.32,
+    head: 'box',
+    tail: 0.05,
+    features: ['eyeBumps'],
+  }),
+  estesia: look({
+    stance: 'quad',
+    palette: pal('#b07a40', '#f0d8b0', '#3a2a1a'),
+    r: 0.2,
+    len: 0.9,
+    hip: 0.32,
+    head: 'slim',
+    tail: 1.3,
+  }),
   tyrannotitan: look({
     stance: 'biped',
     palette: pal('#3a2a4a', '#c8a8d8', '#f0c040'),

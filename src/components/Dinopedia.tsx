@@ -1,30 +1,12 @@
-import { useState } from 'react';
-
+import { DinoPicture } from '@/components/DinoPicture';
 import { COLLECTIONS, type CollectionId, type Reward } from '@/game/collections';
 import { habitatText } from '@/game/guide';
 import type { Hybrid } from '@/game/lab';
 import { ALL_SPECIES, COLOR_INFO, DINO_COLORS, LEGEND, SPECIES } from '@/game/species';
-import type { Dinopedia as Pedia } from '@/game/types';
+import type { Dinopedia as Pedia, Species } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 /** A picture of the kind (public/dinos), or its emoji while there is none. */
-function DinoPicture({ species, emoji }: { species: string; emoji: string }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) return <span className="big">{emoji}</span>;
-  return (
-    <img
-      className="pedia-pic"
-      src={`${import.meta.env.BASE_URL}dinos/${species}.png`}
-      alt={emoji}
-      width={96}
-      height={96}
-      onError={() => {
-        setBroken(true);
-      }}
-    />
-  );
-}
-
 const rewardText = (r: Reward) =>
   [r.coins > 0 ? `🪙${r.coins}` : '', r.metal > 0 ? `🔩${r.metal}` : '', r.egg ? '🥚' : '']
     .filter(Boolean)
@@ -68,6 +50,8 @@ export function Dinopedia({
   claimed = [],
   worldSeed,
   labsOpened = 0,
+  skeletons = {},
+  seen = {},
 }: {
   pedia: Pedia;
   hybrids: readonly Hybrid[];
@@ -76,6 +60,10 @@ export function Dinopedia({
   worldSeed?: number;
   /** Flasks of lost labs opened so far. */
   labsOpened?: number;
+  /** Skeletons put together at the giant bones. */
+  skeletons?: Readonly<Partial<Record<Species, true>>>;
+  /** Kinds photographed but not caught yet: their picture and name, marked "seen". */
+  seen?: Readonly<Partial<Record<Species, true>>>;
 }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
@@ -91,17 +79,32 @@ export function Dinopedia({
           const info = SPECIES[s];
           const colors = pedia[s] ?? [];
           const known = colors.length > 0;
+          const photo = !known && seen[s] === true;
           return (
-            <div key={s} className={`card ${known ? '' : 'unknown'}`}>
-              {known ? (
+            <div
+              key={s}
+              data-species={s}
+              className={`card ${known ? '' : 'unknown'} ${photo ? 'seen' : ''}`}
+            >
+              {known || photo ? (
                 <DinoPicture species={s} emoji={info.emoji} />
               ) : (
                 <span className="big">❓</span>
               )}
-              <strong>{known ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
+              <strong>{known || photo ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
+              {photo && <span className="about seen-line">{t('ui.pedia.seen')}</span>}
               {known ? (
-                <span className="about">{dict.species[s].about}</span>
-              ) : (
+                <>
+                  <span className="about">{dict.species[s].about}</span>
+                  {info.kin !== 'dino' && (
+                    <span className="about not-dino">
+                      {t('ui.pedia.notDino', { kin: t(`ui.kin.${info.kin}`) })}
+                    </span>
+                  )}
+                </>
+              ) : null}
+              {skeletons[s] && <span className="about skeleton">{t('ui.pedia.skeleton')}</span>}
+              {known ? null : (
                 <>
                   <span className="riddle">«{dict.riddle[s]}»</span>
                   <span className="about">{t(habitatText(s, worldSeed))}</span>

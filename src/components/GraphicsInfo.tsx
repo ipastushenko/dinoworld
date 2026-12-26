@@ -88,7 +88,7 @@ export function GraphicsInfo() {
       )}
       <div>{t('ui.gfx.screen', { tri: round(s.triangles), calls: s.calls })}</div>
       <div>{t('ui.gfx.world', { loaded: s.chunks.loaded, wanted: s.chunks.wanted })}</div>
-      <div>{t('ui.gfx.memory', { geo: s.geometries, tex: s.textures })}</div>
+      <div>{t('ui.gfx.memory', { geo: s.geometries, tex: s.textures, prog: s.programs })}</div>
       {s.heapMb !== null && <div>{t('ui.gfx.heap', { mb: Math.round(s.heapMb) })}</div>}
       <small>{t('ui.gfx.hide')}</small>
     </div>

@@ -8,9 +8,9 @@ import { en } from '@/i18n/en';
 import { ru } from '@/i18n/ru';
 import { sr } from '@/i18n/sr';
 
-describe('the 37 kinds', () => {
-  it('has 37 species, a few of them rare', () => {
-    expect(ALL_SPECIES).toHaveLength(37);
+describe('the 43 kinds', () => {
+  it('has 43 species, a few of them rare', () => {
+    expect(ALL_SPECIES).toHaveLength(43);
     expect(RARE_SPECIES.length).toBeGreaterThanOrEqual(6);
     expect(COMMON_SPECIES.length).toBeGreaterThan(RARE_SPECIES.length);
   });
@@ -51,6 +51,26 @@ describe('the 37 kinds', () => {
     for (const s of ['argentino', 'giganoto', 'quetzal', 'mosa'] as const) {
       expect(SPECIES[s].rare).toBe(true);
       expect(SPECIES[s].from).toBeGreaterThanOrEqual(350);
+    }
+  });
+
+  it('the neighbours of the dinosaurs are not dinosaurs, and neither are pterosaurs and sea reptiles', () => {
+    const neighbours = [
+      'deinosuchus',
+      'archelon',
+      'repenomamus',
+      'koolasuchus',
+      'beelzebufo',
+      'estesia',
+    ] as const;
+    for (const s of neighbours) expect(SPECIES[s].kin).not.toBe('dino');
+    for (const s of ALL_SPECIES) {
+      if (SPECIES[s].flies) expect(SPECIES[s].kin).toBe('ptero');
+      if (SPECIES[s].water && s !== 'archelon') expect(SPECIES[s].kin).toBe('sea');
+    }
+    expect(SPECIES.trex.kin).toBe('dino');
+    for (const dict of [en, ru, sr]) {
+      for (const s of neighbours) expect(dict.species[s].name.length).toBeGreaterThan(3);
     }
   });
 });

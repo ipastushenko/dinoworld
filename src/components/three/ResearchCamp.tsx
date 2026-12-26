@@ -8,6 +8,7 @@ import {
   type Group,
   type InstancedMesh,
   type Mesh,
+  type Sprite,
 } from 'three';
 
 import type { CampLayout, Tent, TentTab } from '@/game/world3d/camp';
@@ -15,7 +16,7 @@ import type { Rect } from '@/game/world3d/geometry';
 import type { City } from '@/game/world3d/landmarks';
 
 import { FarmModel } from './FarmModels';
-import { emojiTexture } from './sprites';
+import { emojiTexture, fadeNear } from './sprites';
 
 const std = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
   Object.assign(new MeshStandardMaterial({ color, flatShading: true, roughness: 0.9 }), extra);
@@ -53,11 +54,17 @@ const TENT_SIGN: Record<TentTab, string> = {
   pedia: '📖',
 };
 
+/** A flat emoji sign over a tent or the gate; it fades away when the camera comes close. */
 function Sign({ text, y, scale = 1 }: { text: string; y: number; scale?: number }) {
+  const ref = useRef<Sprite>(null);
   const map = emojiTexture(text);
+  useFrame(({ camera }) => {
+    const s = ref.current;
+    if (s) fadeNear(s, camera.position);
+  });
   if (!map) return null;
   return (
-    <sprite position={[0, y, 0]} scale={[scale, scale, 1]}>
+    <sprite ref={ref} position={[0, y, 0]} scale={[scale, scale, 1]}>
       <spriteMaterial map={map} transparent depthWrite={false} />
     </sprite>
   );

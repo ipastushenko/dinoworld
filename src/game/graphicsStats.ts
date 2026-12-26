@@ -23,6 +23,8 @@ export interface GraphicsStats {
   calls: number;
   geometries: number;
   textures: number;
+  /** Shader programs built so far (a new one costs a hitch). */
+  programs: number;
   /** Memory of the page in megabytes, when the browser tells it. */
   heapMb: number | null;
   chunks: { loaded: number; wanted: number };
@@ -44,6 +46,7 @@ export const EMPTY_STATS: GraphicsStats = {
   calls: 0,
   geometries: 0,
   textures: 0,
+  programs: 0,
   heapMb: null,
   chunks: { loaded: 0, wanted: 0 },
   history: [],

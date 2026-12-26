@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Backpack } from '@/components/Backpack';
+import { BigMap } from '@/components/BigMap';
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
 import { FarmMenu } from '@/components/FarmMenu';
@@ -11,12 +12,17 @@ import { Inventory } from '@/components/Inventory';
 import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
+import { NewKindCard } from '@/components/NewKind';
 import { PadBadge, PadNote } from '@/components/PadNote';
 import { ScreenFeel } from '@/components/ScreenFeel';
 import { Settings } from '@/components/Settings';
+import { FINALE_SECONDS } from '@/components/three/celebrateShow';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
+import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
+import { useExplore } from '@/components/useExplore';
+import { usePhotoMode } from '@/components/usePhotoMode';
 import {
   openBuild,
   pickIndex,
@@ -35,12 +41,14 @@ import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal, seekSpecies } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
+import { LEGEND } from '@/game/species';
 import type { CameraMode } from '@/game/world3d/camera';
 import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { grownPlot } from '@/game/world3d/landmarks';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
+import { debugApi } from '@/hooks/debugApi';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useDinoGame } from '@/hooks/useDinoGame';
@@ -143,6 +151,21 @@ function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => vo
 }
 
 /** R climbs on a farm dinosaur and off again (not while building). */
+function useMapKey(enabled: boolean, open: (v: boolean) => void) {
+  useEffect(() => {
+    if (!enabled) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.code !== 'KeyM') return;
+      e.preventDefault();
+      open(true);
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [enabled, open]);
+}
+
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
   useEffect(() => {
     if (!enabled) return;
@@ -163,6 +186,10 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const [bag, setBag] = useState(false);
+  const [bigMap, setBigMap] = useState(false);
+  const closeMap = useCallback(() => {
+    setBigMap(false);
+  }, []);
   const closeBag = useCallback(() => {
     setBag(false);
   }, []);
@@ -171,19 +198,95 @@ export function HomePage() {
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
   const goal = useMemo(() => nextGoal(state), [state]);
-  const seek = useMemo(() => seekSpecies(state), [state]);
+  // The kind the stones told about comes first, until it is in the Dinopedia.
+  const seek = useMemo(
+    () =>
+      state.hint && (state.dinopedia[state.hint] ?? []).length === 0
+        ? state.hint
+        : seekSpecies(state),
+    [state],
+  );
   const campStates = state.poachers.camps;
   const freed = useMemo(() => campStates.flatMap((c, i) => (c.freed ? [i] : [])), [campStates]);
   const stolen = useMemo(
     () => campStates.flatMap((c, i) => (!c.freed && c.captives.some((x) => x.stolen) ? [i] : [])),
     [campStates],
   );
-  // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
-  const overlay = bag || state.field !== null || state.poachers.finale || state.farmMenu !== null;
+  // Tests of other things skip the cards and the show (`__dino.noShows`).
+  const noShows = debugApi.noShows === true;
+  // A kind seen for the first time gets its big card (and hops in front of the hero).
+  const newKind = state.newKinds[0] ?? null;
+  const seenNewKind = useCallback(() => {
+    dispatch({ type: 'seenNewKind' });
+  }, [dispatch]);
+  useEffect(() => {
+    if (!newKind) return;
+    const h = 'hybrid' in newKind ? state.lab.hybrids.find((x) => x.id === newKind.hybrid) : null;
+    const species = 'species' in newKind ? newKind.species : h?.body;
+    if (species && inForest) {
+      frameState.newKind = {
+        species,
+        color: 'species' in newKind ? newKind.color : 'normal',
+        since: performance.now() / 1000,
+      };
+    }
+    // Only a new card starts a new hop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newKind]);
+  // The freed Dark Town: first a show over it (fireworks, the freed walk out), then the trophies.
+  const finale = state.poachers.finale;
+  const [finaleCard, setFinaleCard] = useState(false);
+  const lastDinos = state.dinos;
+  useEffect(() => {
+    if (!finale) {
+      frameState.show = null;
+      return;
+    }
+    const freed = lastDinos.slice(-4).map((d) => d.species);
+    const parade = [LEGEND, ...freed.filter((x) => x !== LEGEND)].slice(0, 4);
+    frameState.show = { since: performance.now() / 1000, parade };
+    const timer = window.setTimeout(() => {
+      setFinaleCard(true);
+    }, FINALE_SECONDS * 1000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+    // The show starts once, when the town is freed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finale]);
+  const skipShow = useCallback(() => {
+    setFinaleCard(true);
+  }, []);
+  const showing = finale && !finaleCard && !noShows;
+  useEffect(() => {
+    if (!showing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') skipShow();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showing, skipShow]);
+  useEffect(() => {
+    if (noShows && newKind) dispatch({ type: 'seenNewKind' });
+  }, [noShows, newKind, dispatch]);
+  const kindCard = newKind !== null && state.field === null && !finale && !noShows;
+  // A puzzle out in the world (a cage, a safe), a new kind's card or the trophy screen covers
+  // the forest.
+  const overlay =
+    bag || bigMap || state.field !== null || finale || state.farmMenu !== null || kindCard;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
   const camera = useCameraControls(inForest && !overlay);
+  useMapKey(inForest && !overlay && build === null, setBigMap);
+  useExplore(inForest, world, simRef, state, dispatch);
+  const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
+  const photoPress = useRef(photo);
+  useEffect(() => {
+    photoPress.current = photo;
+  }, [photo]);
   useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
@@ -204,6 +307,18 @@ export function HomePage() {
   useEffect(() => {
     bagOpen.current = bag;
   }, [bag]);
+  const mapOpen = useRef(false);
+  useEffect(() => {
+    mapOpen.current = bigMap;
+  }, [bigMap]);
+  const kindOpen = useRef(false);
+  useEffect(() => {
+    kindOpen.current = kindCard;
+  }, [kindCard]);
+  const showOpen = useRef(false);
+  useEffect(() => {
+    showOpen.current = showing;
+  }, [showing]);
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
@@ -247,9 +362,33 @@ export function HomePage() {
         case 'bag':
           setBag(true);
           break;
+        case 'photo':
+          photoPress.current.press();
+          break;
+        case 'map':
+          setBigMap(true);
+          break;
+        case 'mapClose':
+          setBigMap(false);
+          break;
+        case 'photoOff':
+          photoPress.current.cancel();
+          break;
         case 'back':
           if (bagOpen.current) {
             setBag(false);
+            break;
+          }
+          if (mapOpen.current) {
+            setBigMap(false);
+            break;
+          }
+          if (kindOpen.current) {
+            dispatch({ type: 'seenNewKind' });
+            break;
+          }
+          if (showOpen.current) {
+            setFinaleCard(true);
             break;
           }
           dispatch(
@@ -335,6 +474,7 @@ export function HomePage() {
   const { buildings } = state.farm;
   const eggs = state.eggs.length;
   const ridingId = state.riding;
+  const buddyId = state.buddy;
   const { outfit } = state;
   const farmScene = useMemo<FarmSceneData>(() => {
     const dinos = JSON.parse(dinoJson) as FarmDinoInfo[];
@@ -344,9 +484,10 @@ export function HomePage() {
       eggs,
       dinos,
       riding: dinos.find((d) => d.id === ridingId) ?? null,
+      buddy: dinos.find((d) => d.id === buddyId) ?? null,
       outfit,
     };
-  }, [plot, buildings, eggs, dinoJson, ridingId, outfit]);
+  }, [plot, buildings, eggs, dinoJson, ridingId, buddyId, outfit]);
   const campJson = JSON.stringify({
     camps: state.poachers.camps,
     won: state.poachers.won,
@@ -384,6 +525,7 @@ export function HomePage() {
         build={inForest ? build : null}
         onBuildPress={onBuildPress}
         readPad={pad.read}
+        onPhoto={photo.onPhoto}
       />
       {inForest && <ScreenFeel />}
 
@@ -398,13 +540,59 @@ export function HomePage() {
         <PadBadge />
         <Settings onNewGame={newGame} />
       </div>
-      {bag && <Backpack state={state} pad={pad.connected} onClose={closeBag} />}
+      {bag && (
+        <Backpack
+          state={state}
+          pad={pad.connected}
+          onClose={closeBag}
+          onDeletePhoto={(id) => {
+            dispatch({ type: 'deletePhoto', id });
+          }}
+        />
+      )}
+      {bigMap && inForest && (
+        <BigMap
+          world={world}
+          simRef={simRef}
+          explored={state.explored}
+          mapSeen={state.mapSeen}
+          marks={state.marks}
+          freed={freed}
+          stolen={stolen}
+          seek={seek}
+          flasks={state.flasks}
+          diary={state.diary}
+          places={state.solvedPlaces}
+          track={state.track}
+          sniff={state.sniff}
+          onAddMark={(at, icon) => {
+            dispatch({ type: 'addMark', at, icon });
+          }}
+          onRemoveMark={(id) => {
+            dispatch({ type: 'removeMark', id });
+          }}
+          onClose={closeMap}
+        />
+      )}
       {message && (
         <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
           <KeyText text={message} />
         </p>
       )}
       <PadNote />
+      {photo.on && (
+        <div className="photo-frame" aria-hidden="true">
+          <span className="photo-corner tl" />
+          <span className="photo-corner tr" />
+          <span className="photo-corner bl" />
+          <span className="photo-corner br" />
+          <span className="photo-aim" />
+          <p className="photo-hint">
+            <KeyText text={t(pad.connected ? 'ui.photo.hintPad' : 'ui.photo.hint')} />
+          </p>
+        </div>
+      )}
+      {photo.flash > 0 && <div key={photo.flash} className="photo-flash" aria-hidden="true" />}
       {inForest && !overlay && camera.view.mode === 'first' && (
         <div className="crosshair" aria-hidden="true" />
       )}
@@ -459,6 +647,10 @@ export function HomePage() {
             seek={seek}
             flasks={state.flasks}
             diary={state.diary}
+            places={state.solvedPlaces}
+            track={state.track}
+            sniff={state.sniff}
+            marks={state.marks}
           />
         </>
       )}
@@ -484,10 +676,20 @@ export function HomePage() {
           }}
         />
       )}
-      {state.poachers.finale && !state.field && (
+      {showing && !state.field && (
+        <div className="finale-show">
+          <p>{t('ui.finale.show')}</p>
+          <button type="button" onClick={skipShow}>
+            {t('ui.finale.skip')}
+          </button>
+        </div>
+      )}
+      {kindCard && <NewKindCard kind={newKind} state={state} onClose={seenNewKind} />}
+      {finale && (finaleCard || noShows) && !state.field && (
         <Finale
           state={state}
           onClose={() => {
+            setFinaleCard(false);
             dispatch({ type: 'closeFinale' });
           }}
         />

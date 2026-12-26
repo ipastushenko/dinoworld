@@ -14,7 +14,7 @@ export const LAYERS = [
   'drips',
   'howl',
   'lava',
-  'surf',
+  'lap',
   'rain',
   'breeze',
 ] as const;
@@ -58,7 +58,8 @@ export function ambienceMix(s: Scene): Mix {
     drips: s.biome === 'jungle' ? 0.35 : s.biome === 'swamp' ? 0.12 : 0,
     howl: s.biome === 'snow' ? 0.4 + windy : 0,
     lava: s.biome === 'volcano' ? 0.5 : 0,
-    surf: s.nearWater * 0.35,
+    // A lake laps quietly at the shore (no sea surf here).
+    lap: s.nearWater * 0.3,
     rain: wet * 0.55,
     breeze: 0,
   };

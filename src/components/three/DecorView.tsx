@@ -3,6 +3,7 @@ import { memo, useMemo, useRef } from 'react';
 import {
   BoxGeometry,
   CircleGeometry,
+  DoubleSide,
   Color,
   ConeGeometry,
   CylinderGeometry,
@@ -20,6 +21,23 @@ import type { World } from '@/game/world3d/world';
 
 import { Instances } from './Instances';
 import { placement } from './placement';
+import {
+  ALPINE_BLOOMS,
+  ALPINE_STEMS,
+  BIG_LEAF,
+  BOULDERS,
+  DRY_BUSH,
+  FERN,
+  FLOWER_BLOOM,
+  FLOWER_STEM,
+  LIANA,
+  MOSS,
+  RIPPLE,
+  SCREE,
+  TUMBLEWEED,
+} from './plantShapes';
+import { windPatch } from './seeThrough';
+import { hash } from './util';
 
 function merged(parts: BufferGeometry[]): BufferGeometry {
   const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)));
@@ -117,7 +135,39 @@ const M = {
 
 const WHITE = new Color('#ffffff');
 
-const SHAPES: { kind: DecorKind; geometry: BufferGeometry; material: MeshStandardMaterial }[] = [
+const leafy = (color: string, wind: number) => {
+  const m = mat(color, { side: DoubleSide });
+  m.onBeforeCompile = windPatch(wind);
+  return m;
+};
+const P = {
+  fern: leafy('#3f8a2c', 0.08),
+  bigLeaf: leafy('#2e7a2a', 0.05),
+  stem: leafy('#3e7f2e', 0.15),
+  bloom: leafy('#ffffff', 0.15),
+  liana: leafy('#4b7a2c', 0.03),
+  boulder: mat('#8f9188'),
+  scree: mat('#9a9a90'),
+  moss: mat('#5f8d38'),
+  dryBush: mat('#8a6a42'),
+  tumbleweed: mat('#a8834f'),
+  ripple: mat('#cfa968'),
+};
+const palette = (list: string[]) => list.map((c) => new Color(c));
+const JUNGLE_BLOOMS = palette(['#ff4f7b', '#ffb020', '#c44dff', '#ff6a3d', '#ff2f5a']);
+const ALPINE_COLORS = palette(['#b78cff', '#ffffff', '#6fa8ff', '#ffe066', '#ff9fd0']);
+const STONE_TONES = palette(['#ffffff', '#e8e4dc', '#d6d8d2', '#f2efe6']);
+
+interface Shape {
+  kind: DecorKind;
+  geometry: BufferGeometry;
+  material: MeshStandardMaterial;
+  /** Instance colours to pick from (the material colour is multiplied by them). */
+  colors?: Color[];
+  shadow?: boolean;
+}
+
+const SHAPES: Shape[] = [
   { kind: 'reed', geometry: REED, material: M.reed },
   { kind: 'puddle', geometry: PUDDLE, material: M.puddle },
   { kind: 'puddle', geometry: LILY, material: M.lily },
@@ -132,7 +182,69 @@ const SHAPES: { kind: DecorKind; geometry: BufferGeometry; material: MeshStandar
   { kind: 'jeep', geometry: JEEP_WHEELS, material: M.tyre },
   { kind: 'wreck', geometry: WRECK, material: M.wreck },
   { kind: 'wreck', geometry: WRECK_GLASS, material: M.glass },
+  { kind: 'liana', geometry: LIANA, material: P.liana, shadow: false },
+  { kind: 'fern', geometry: FERN, material: P.fern, shadow: false },
+  { kind: 'bigLeaf', geometry: BIG_LEAF, material: P.bigLeaf },
+  { kind: 'jungleFlower', geometry: FLOWER_STEM, material: P.stem, shadow: false },
+  {
+    kind: 'jungleFlower',
+    geometry: FLOWER_BLOOM,
+    material: P.bloom,
+    colors: JUNGLE_BLOOMS,
+    shadow: false,
+  },
+  { kind: 'boulders', geometry: BOULDERS, material: P.boulder, colors: STONE_TONES },
+  { kind: 'scree', geometry: SCREE, material: P.scree, colors: STONE_TONES, shadow: false },
+  { kind: 'moss', geometry: MOSS, material: P.moss, shadow: false },
+  { kind: 'alpineFlower', geometry: ALPINE_STEMS, material: P.stem, shadow: false },
+  {
+    kind: 'alpineFlower',
+    geometry: ALPINE_BLOOMS,
+    material: P.bloom,
+    colors: ALPINE_COLORS,
+    shadow: false,
+  },
+  { kind: 'dryBush', geometry: DRY_BUSH, material: P.dryBush, shadow: false },
+  { kind: 'ripple', geometry: RIPPLE, material: P.ripple, shadow: false },
 ];
+const FLAT: readonly DecorKind[] = ['puddle', 'dune', 'drift'];
+
+/** Tumbleweeds roll with the wind across a stretch of desert, then start again. */
+const ROLL_LENGTH = 26;
+const ROLL_SPEED = 1.8;
+const WIND_DIR = 0.7;
+
+function Tumbleweeds({ world, items }: { world: World; items: readonly Decor[] }) {
+  const ref = useRef<Group>(null);
+  useFrame(({ clock }) => {
+    const g = ref.current;
+    if (!g) return;
+    const dx = Math.sin(WIND_DIR);
+    const dz = Math.cos(WIND_DIR);
+    g.children.forEach((ball, k) => {
+      const d = items[k];
+      if (!d) return;
+      const t = (clock.elapsedTime * ROLL_SPEED + d.rot * 10) % ROLL_LENGTH;
+      const along = t - ROLL_LENGTH / 2;
+      const x = d.x + dx * along;
+      const z = d.z + dz * along;
+      const r = 0.45 * d.s;
+      const hop = Math.abs(Math.sin(t * 1.3)) * 0.35;
+      // It grows in at the start and shrinks away at the end of its stretch.
+      const fade = Math.min(1, t / 2, (ROLL_LENGTH - t) / 2);
+      ball.position.set(x, world.height(x, z) + r * fade + hop, z);
+      ball.rotation.set(t / r, WIND_DIR, 0);
+      ball.scale.setScalar(d.s * fade);
+    });
+  });
+  return (
+    <group ref={ref}>
+      {items.map((_, k) => (
+        <mesh key={k} geometry={TUMBLEWEED} material={P.tumbleweed} castShadow />
+      ))}
+    </group>
+  );
+}
 
 const PUFF = new SphereGeometry(0.6, 7, 5);
 
@@ -172,10 +284,22 @@ export const ChunkDecor = memo(function ChunkDecor({
       ...shape,
       items: chunk.decor
         .filter((d) => d.kind === shape.kind)
-        .map((d) => placement(d.x, at(d) - (d.kind === 'dune' ? 0.3 : 0), d.z, d.s, d.rot, WHITE)),
+        .map((d) =>
+          placement(
+            d.x,
+            at(d) - (d.kind === 'dune' ? 0.3 : 0),
+            d.z,
+            d.s,
+            d.rot,
+            shape.colors
+              ? (shape.colors[Math.floor(hash(d.x, d.z) * shape.colors.length)] ?? WHITE)
+              : WHITE,
+          ),
+        ),
     }));
   }, [world, chunk]);
   const vents = chunk.decor.filter((d) => d.kind === 'vent');
+  const rolling = chunk.decor.filter((d) => d.kind === 'tumbleweed');
   return (
     <>
       {groups.map((g, k) =>
@@ -185,10 +309,11 @@ export const ChunkDecor = memo(function ChunkDecor({
             items={g.items}
             geometry={g.geometry}
             material={g.material}
-            castShadow={g.kind !== 'puddle' && g.kind !== 'dune' && g.kind !== 'drift'}
+            castShadow={g.shadow ?? !FLAT.includes(g.kind)}
           />
         ) : null,
       )}
+      {rolling.length > 0 && <Tumbleweeds world={world} items={rolling} />}
       {vents.map((v, k) => (
         <Smoke key={k} x={v.x} y={world.height(v.x, v.z)} z={v.z} />
       ))}

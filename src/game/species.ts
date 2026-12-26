@@ -4,6 +4,12 @@ import type { Biome } from '@/game/world3d/noise';
 export type Diet = 'plants' | 'meat' | 'fish';
 
 /** What a dinosaur does on the farm (see farm/jobs.ts). */
+/**
+ * What kind of animal it is: most are dinosaurs, but pterosaurs, sea reptiles and the other
+ * neighbours of the dinosaurs only lived at the same time.
+ */
+export type Kin = 'dino' | 'ptero' | 'sea' | 'croc' | 'mammal' | 'amphibian' | 'lizard' | 'turtle';
+
 export type Role =
   'fruit' | 'mail' | 'eggs' | 'plow' | 'guard' | 'star' | 'music' | 'fish' | 'dig' | 'nanny';
 
@@ -35,10 +41,12 @@ export interface SpeciesInfo {
   from: number;
   /** The legendary one: lives nowhere in the wild, only the Dark Town's last cage holds it. */
   legend: boolean;
+  /** Dinosaur or one of its neighbours. */
+  kin: Kin;
 }
 
-type Spec = Omit<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies' | 'legend'> &
-  Partial<Pick<SpeciesInfo, 'water' | 'wades' | 'herd' | 'flies' | 'legend'>>;
+type Optional = 'water' | 'wades' | 'herd' | 'flies' | 'legend' | 'kin';
+type Spec = Omit<SpeciesInfo, Optional> & Partial<Pick<SpeciesInfo, Optional>>;
 
 const spec = (s: Spec): SpeciesInfo => ({
   flies: false,
@@ -46,6 +54,7 @@ const spec = (s: Spec): SpeciesInfo => ({
   wades: false,
   herd: !s.predator,
   legend: false,
+  kin: s.flies ? 'ptero' : s.water ? 'sea' : 'dino',
   ...s,
 });
 
@@ -633,6 +642,99 @@ export const SPECIES: Record<Species, SpeciesInfo> = {
     ],
     from: 450,
   }),
+  // Neighbours of the dinosaurs: they lived at the same time, but they are not dinosaurs.
+  deinosuchus: spec({
+    emoji: '🐊',
+    rare: true,
+    diet: 'meat',
+    predator: true,
+    size: 1.7,
+    dartsToSleep: 4,
+    runSpeed: 6,
+    wades: true,
+    role: 'fish',
+    kin: 'croc',
+    live: [
+      ['swamp', 2],
+      ['lake', 1],
+    ],
+    from: 260,
+  }),
+  archelon: spec({
+    emoji: '🐢',
+    rare: true,
+    diet: 'fish',
+    predator: false,
+    size: 1.5,
+    dartsToSleep: 3,
+    runSpeed: 3.5,
+    water: true,
+    role: 'nanny',
+    kin: 'turtle',
+    live: [['lake', 2]],
+    from: 200,
+  }),
+  repenomamus: spec({
+    emoji: '🦡',
+    rare: false,
+    diet: 'meat',
+    predator: false,
+    size: 0.6,
+    dartsToSleep: 1,
+    runSpeed: 7,
+    role: 'dig',
+    kin: 'mammal',
+    live: [
+      ['forest', 2],
+      ['pine', 2],
+    ],
+    from: 70,
+  }),
+  koolasuchus: spec({
+    emoji: '🦎',
+    rare: true,
+    diet: 'fish',
+    predator: false,
+    size: 1.3,
+    dartsToSleep: 3,
+    runSpeed: 3,
+    role: 'fish',
+    kin: 'amphibian',
+    live: [['snow', 2]],
+    from: 300,
+  }),
+  beelzebufo: spec({
+    emoji: '🐸',
+    rare: false,
+    diet: 'meat',
+    predator: false,
+    size: 0.7,
+    dartsToSleep: 1,
+    runSpeed: 5,
+    herd: false,
+    role: 'music',
+    kin: 'amphibian',
+    live: [
+      ['jungle', 2],
+      ['swamp', 2],
+    ],
+    from: 120,
+  }),
+  estesia: spec({
+    emoji: '🦎',
+    rare: false,
+    diet: 'meat',
+    predator: false,
+    size: 0.8,
+    dartsToSleep: 2,
+    runSpeed: 7.5,
+    herd: false,
+    role: 'guard',
+    kin: 'lizard',
+    live: [['desert', 2]],
+    from: 150,
+  }),
+
   // The legend: freed from the poachers' tower at the very end.
   tyrannotitan: spec({
     emoji: '🐲',

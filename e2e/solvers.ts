@@ -15,6 +15,42 @@ export interface Board {
   bottom?: (number | null)[];
   partner?: number[];
   symbols?: number;
+  /** The mystery places' puzzles (riddle, stars, bones, oddEgg). */
+  answer?: string;
+  options?: string[];
+  lines?: [number, number][];
+  drawn?: boolean[];
+  from?: number | null;
+  turns?: number[];
+  odd?: number;
+}
+
+/** Star lines one after the other: press the start (unless the line goes on from there). */
+function solveStars(board: Board): number[] {
+  const { lines = [], drawn = [] } = board;
+  const done = [...drawn];
+  let from = board.from ?? null;
+  const out: number[] = [];
+  const press = (i: number) => {
+    out.push(i);
+    if (from === null) {
+      from = i;
+      return;
+    }
+    if (from === i) {
+      from = null;
+      return;
+    }
+    const line = lines.findIndex(([x, y]) => (x === from && y === i) || (x === i && y === from));
+    if (line >= 0) done[line] = true;
+    from = i;
+  };
+  lines.forEach(([a, b], k) => {
+    if (done[k]) return;
+    if (from !== a) press(a);
+    press(b);
+  });
+  return out;
 }
 
 /**
@@ -165,6 +201,12 @@ export function solution(board: Board): number[] {
   if (board.kind === 'wires') return solveWires(board.tiles, board.size);
   if (board.kind === 'lock') return board.lock.code;
   if (board.kind === 'dna') return solveDna(board);
+  if (board.kind === 'riddle') return [(board.options ?? []).indexOf(board.answer ?? '')];
+  if (board.kind === 'stars') return solveStars(board);
+  if (board.kind === 'bones')
+    return (board.turns ?? []).flatMap((t, i) => Array.from({ length: (4 - t) % 4 }, () => i));
+  // The odd egg: one round at a time (the next round's eggs are only known then).
+  if (board.kind === 'oddEgg') return [board.odd ?? 0];
   const seen = new Map<string, number>();
   const out: number[] = [];
   board.cards.forEach((c, i) => {

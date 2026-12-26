@@ -1,6 +1,6 @@
 /**
  * Every sound of the game is made right here with WebAudio, from noise and simple tones:
- * no sound files to download. Loops (wind, rain, surf...) run all the time at some volume;
+ * no sound files to download. Loops (wind, rain, lava...) run all the time at some volume;
  * short sounds (a bird, a step, a roar) are played once.
  */
 import type { Layer, Surface } from './mix';
@@ -91,14 +91,6 @@ export function makeLoop(ctx: AudioContext, layer: Layer, out: AudioNode): Loop 
     case 'rain':
       chain(filter(ctx, 'highpass', 900), filter(ctx, 'lowpass', 7000));
       break;
-    case 'surf': {
-      const f = filter(ctx, 'lowpass', 520);
-      const waves = ctx.createGain();
-      waves.gain.value = 0.6;
-      stops.push(stopOf(wobble(ctx, waves.gain, 0.12, 0.45)));
-      chain(f, waves);
-      break;
-    }
     case 'lava': {
       const f = filter(ctx, 'lowpass', 160, 1.2);
       const lift = ctx.createGain();
@@ -237,6 +229,28 @@ export function layerCall(ctx: AudioContext, out: AudioNode, layer: Layer, volum
       }
       break;
     }
+    case 'lap': {
+      // Small waves of a lake lapping at the shore: a soft splash, sometimes a little "plop".
+      burst(ctx, out, t, {
+        type: 'bandpass',
+        frequency: 700 + Math.random() * 500,
+        to: 300,
+        q: 1.2,
+        length: 0.25 + Math.random() * 0.25,
+        volume: volume * 0.07,
+        attack: 0.04,
+      });
+      if (Math.random() < 0.3) {
+        tone(ctx, out, t + 0.15 + Math.random() * 0.2, {
+          from: 520 + Math.random() * 260,
+          to: 260,
+          length: 0.07,
+          volume: volume * 0.05,
+          attack: 0.003,
+        });
+      }
+      break;
+    }
     case 'drips':
       tone(ctx, out, t, {
         from: 900 + Math.random() * 700,
@@ -257,6 +271,7 @@ export const CALLS_PER_SECOND: Partial<Record<Layer, number>> = {
   crickets: 3,
   frogs: 0.8,
   drips: 1.6,
+  lap: 0.7,
 };
 
 export function step(ctx: AudioContext, out: AudioNode, surface: Surface, volume: number) {

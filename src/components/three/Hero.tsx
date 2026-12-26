@@ -155,7 +155,57 @@ function Pack({ id }: { id: PackId }) {
   }
 }
 
-/** The explorer. Its parent moves it; legs are animated by name ("legL"/"legR"). */
+const SKIN = '#f2c9a0';
+const HAIR = '#6b4423';
+
+/** A smile, a nose and pink cheeks (the eyes are drawn with the head). */
+function Face() {
+  return (
+    <group>
+      <mesh position={[0, 1.74, 0.27]}>
+        <sphereGeometry args={[0.045, 8, 6]} />
+        <meshStandardMaterial color="#e8b48a" />
+      </mesh>
+      <mesh position={[0, 1.69, 0.245]} rotation={[0.25, 0, Math.PI]}>
+        <torusGeometry args={[0.08, 0.016, 4, 12, Math.PI]} />
+        <meshStandardMaterial color="#9a3a3a" />
+      </mesh>
+      {[-0.16, 0.16].map((x) => (
+        <mesh key={x} position={[x, 1.72, 0.21]}>
+          <sphereGeometry args={[0.05, 8, 6]} />
+          <meshStandardMaterial color="#f4a0a0" />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Hair peeking out under the hat; a girl has two braids with bows. */
+function Hair({ kind }: { kind: 'boy' | 'girl' }) {
+  return (
+    <group>
+      <mesh position={[0, 1.8, -0.05]} scale={[1.04, 1, 1]}>
+        <sphereGeometry args={[0.28, 14, 10, Math.PI * 0.6, Math.PI * 1.8, 0, Math.PI * 0.62]} />
+        <meshStandardMaterial color={HAIR} />
+      </mesh>
+      {kind === 'girl' &&
+        [-1, 1].map((side) => (
+          <group key={side} position={[side * 0.22, 1.62, -0.1]} rotation={[0.2, 0, side * 0.15]}>
+            <mesh position={[0, -0.12, 0]}>
+              <cylinderGeometry args={[0.06, 0.045, 0.4, 8]} />
+              <meshStandardMaterial color={HAIR} />
+            </mesh>
+            <mesh position={[0, -0.34, 0]}>
+              <sphereGeometry args={[0.07, 8, 6]} />
+              <meshStandardMaterial color="#e0453a" />
+            </mesh>
+          </group>
+        ))}
+    </group>
+  );
+}
+
+/** The explorer. Its parent moves it; legs and an arm are animated by name ("legL", "armL"). */
 export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
   { outfit = createOutfit() },
   ref,
@@ -172,8 +222,29 @@ export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
       </mesh>
       <mesh position={[0, 1.15, 0]} castShadow>
         <boxGeometry args={[0.6, 0.75, 0.35]} />
-        <meshStandardMaterial color="#d9a441" flatShading />
+        <meshStandardMaterial color={outfit.jacket} flatShading />
       </mesh>
+      {/* Arms, swung by name ("armL"); the right one holds the dart gun. */}
+      <group name="armL" position={[-0.38, 1.45, 0]}>
+        <mesh position={[0, -0.28, 0]} castShadow>
+          <boxGeometry args={[0.16, 0.6, 0.18]} />
+          <meshStandardMaterial color={outfit.jacket} flatShading />
+        </mesh>
+        <mesh position={[0, -0.62, 0]}>
+          <sphereGeometry args={[0.085, 8, 6]} />
+          <meshStandardMaterial color={SKIN} />
+        </mesh>
+      </group>
+      <group name="armR" position={[0.38, 1.45, 0]} rotation={[-0.9, 0, 0]}>
+        <mesh position={[0, -0.28, 0]} castShadow>
+          <boxGeometry args={[0.16, 0.6, 0.18]} />
+          <meshStandardMaterial color={outfit.jacket} flatShading />
+        </mesh>
+        <mesh position={[0, -0.6, 0]}>
+          <sphereGeometry args={[0.085, 8, 6]} />
+          <meshStandardMaterial color={SKIN} />
+        </mesh>
+      </group>
       <Pack id={outfit.pack} />
       {/* Sleep-dart gun held in front */}
       <group position={[0.32, 1.12, 0.25]}>
@@ -192,8 +263,10 @@ export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
       </group>
       <mesh position={[0, 1.78, 0]} castShadow>
         <sphereGeometry args={[0.27, 16, 12]} />
-        <meshStandardMaterial color="#f2c9a0" />
+        <meshStandardMaterial color={SKIN} />
       </mesh>
+      <Face />
+      <Hair kind={outfit.kind} />
       <Hat id={outfit.hat} />
       <mesh position={[0.1, 1.8, 0.24]}>
         <sphereGeometry args={[0.04, 8, 8]} />

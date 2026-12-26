@@ -237,6 +237,56 @@ function Trough({ mat }: { mat?: Material | undefined }) {
   );
 }
 
+/** The water pump: a tank on legs, a pipe and a spout with a little pool under it. */
+function Pump({ mat }: { mat?: Material | undefined }) {
+  const legs: [number, number][] = [
+    [-0.55, -0.55],
+    [0.55, -0.55],
+    [-0.55, 0.55],
+    [0.55, 0.55],
+  ];
+  return (
+    <group>
+      {legs.map(([x, z]) => (
+        <Box key={`${x}${z}`} p={[x, 0.9, z]} s={[0.16, 1.8, 0.16]} m={mat ?? FM.darkWood} />
+      ))}
+      <mesh position={[0, 2.35, 0]} material={mat ?? FM.flagBlue} castShadow>
+        <cylinderGeometry args={[0.85, 0.85, 1.2, 14]} />
+      </mesh>
+      <mesh position={[0, 3.05, 0]} material={mat ?? FM.metal}>
+        <coneGeometry args={[0.95, 0.35, 14]} />
+      </mesh>
+      <mesh position={[0.7, 1.2, 0.7]} material={mat ?? FM.metal}>
+        <cylinderGeometry args={[0.07, 0.07, 2.2, 8]} />
+      </mesh>
+      <Box p={[0.7, 0.35, 1.0]} s={[0.12, 0.12, 0.6]} m={mat ?? FM.metal} />
+      <mesh position={[0.7, 0.06, 1.25]} material={mat ?? FM.water}>
+        <cylinderGeometry args={[0.45, 0.45, 0.06, 14]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** The auto-feeder: a wooden hopper with carrots and meat on top and a chute. */
+function AutoFeeder({ mat }: { mat?: Material | undefined }) {
+  return (
+    <group>
+      <Box p={[0, 0.9, 0]} s={[1.6, 1.8, 1.6]} m={mat ?? FM.wood} />
+      <Box p={[0, 1.85, 0]} s={[1.8, 0.12, 1.8]} m={mat ?? FM.darkWood} />
+      <Box p={[0, 0.5, 0.95]} s={[0.7, 0.12, 0.6]} r={[0.5, 0, 0]} m={mat ?? FM.metal} />
+      <mesh position={[-0.35, 2.05, 0]} material={mat ?? FM.carrot}>
+        <coneGeometry args={[0.18, 0.5, 8]} />
+      </mesh>
+      <mesh position={[0.35, 2.05, 0.1]} material={mat ?? FM.meat}>
+        <sphereGeometry args={[0.24, 10, 8]} />
+      </mesh>
+      <mesh position={[0, 2.0, -0.4]} material={mat ?? FM.leaf}>
+        <sphereGeometry args={[0.2, 8, 6]} />
+      </mesh>
+    </group>
+  );
+}
+
 function Playground({ mat }: { mat?: Material | undefined }) {
   return (
     <group>
@@ -753,5 +803,9 @@ export function FarmModel({
       return <Tower mat={mat} />;
     case 'lab':
       return <Lab mat={mat} />;
+    case 'pump':
+      return <Pump mat={mat} />;
+    case 'autoFeeder':
+      return <AutoFeeder mat={mat} />;
   }
 }

@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
+import { walkingBuddy } from '@/game/buddy';
 import { isTool, previewBuild, type BuildMode } from '@/game/farm/buildMode';
 import { isPen, PEN_CAPACITY, PEN_EMOJI, type FarmKind } from '@/game/farm/catalog';
 import { alertEmoji, happiness, moodEmoji, penAlerts } from '@/game/farm/farm';
@@ -238,6 +239,12 @@ function FarmDino({
     if (!pen || live.state.riding === dino.id) {
       g.visible = false;
       live.dinoPos.delete(dino.id);
+      return;
+    }
+    // Out walking with the hero (Buddy.tsx draws it and says where it is).
+    if (walkingBuddy(live.state)?.id === dino.id) {
+      g.visible = false;
+      walk.current = null;
       return;
     }
     g.visible = true;

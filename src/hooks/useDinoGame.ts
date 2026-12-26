@@ -109,6 +109,7 @@ export function useDinoGame() {
       poach: { guarded: guardedCamps(s), raid: s.poachers.raid, powered: s.poachers.powered },
       labs: s.flasks,
       diary: s.diary,
+      places: s.solvedPlaces,
     };
   }, []);
 

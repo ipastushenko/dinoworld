@@ -1,6 +1,16 @@
+import { buddySniff, feedBuddy, toggleBuddy } from '@/game/buddy';
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
 import { claimCollections } from '@/game/collections';
 import { pickPage } from '@/game/diary';
+import {
+  addMark,
+  explore,
+  noneExplored,
+  removeMark,
+  type MapMark,
+  type MapSeen,
+  type MarkIcon,
+} from '@/game/explore';
 import { penFor, type FarmKind } from '@/game/farm/catalog';
 import {
   build,
@@ -26,7 +36,16 @@ import {
   recordHatched,
   tickEggs,
 } from '@/game/nest';
-import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
+import {
+  createOutfit,
+  setLook,
+  wear,
+  type HeroKind,
+  type Jacket,
+  type OutfitPart,
+} from '@/game/outfit';
+import { deletePhoto, takePhoto, type Photo, type Shot } from '@/game/photos';
+import { visitPlace, type PlaceVisit } from '@/game/places';
 import {
   createPoachers,
   fieldMove,
@@ -40,7 +59,7 @@ import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
 import { MEALS_TO_GROW } from '@/game/species';
-import type { CityTab, Dino, DinoColor, FarmMenu, GameState, Species } from '@/game/types';
+import type { CityTab, Dino, DinoColor, FarmMenu, GameState, NewKind, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, grownPlot, type FarmPlot } from '@/game/world3d/landmarks';
@@ -70,6 +89,7 @@ export type GameAction =
   | { type: 'feast'; dinoId: number }
   | { type: 'buy'; item: ShopItemId }
   | { type: 'wear'; part: OutfitPart; id: string }
+  | { type: 'look'; kind?: HeroKind; jacket?: Jacket }
   | { type: 'startPuzzle'; kind: PuzzleKind; difficulty: Difficulty }
   | { type: 'puzzleMove'; index: number }
   | { type: 'labStudy'; species: Species }
@@ -84,6 +104,21 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  /** A photo was taken (its picture is stored under `id`), or deleted from the album. */
+  | { type: 'photo'; id: number; shot: Shot }
+  | { type: 'deletePhoto'; id: number }
+  /** The big map: the hero walked here and saw these; own marks put or taken away. */
+  | { type: 'explore'; at: Vec2; seen: (MapSeen & { id: string })[] }
+  | { type: 'addMark'; at: Vec2; icon: MarkIcon }
+  | { type: 'removeMark'; id: number }
+  /** Take a farm dinosaur along (or bring it back), feed it, and what it smelled. */
+  | { type: 'buddy'; id: number }
+  | { type: 'feedBuddy' }
+  | { type: 'buddySniff'; at: GameState['sniff'] }
+  /** E at the start of tracks in the wild: a 🎯 at the herd they lead to. */
+  | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
+  /** E at a mystery place: its puzzle opens (or the camp's stash). */
+  | { type: 'visitPlace'; place: PlaceVisit }
   | { type: 'pickPage'; id: string }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
@@ -91,6 +126,8 @@ export type GameAction =
   | { type: 'raidStopped'; id: number }
   | { type: 'raidArrived'; id: number }
   | { type: 'closeFinale' }
+  /** The big "new kind!" card was looked at. */
+  | { type: 'seenNewKind' }
   | { type: 'restart'; seed: number };
 
 export const START_DARTS = 20;
@@ -112,6 +149,22 @@ export function farmPlot(worldSeed: number): FarmPlot {
 /** The farm as big as it has grown. */
 export const farmPlotOf = (state: Pick<GameState, 'worldSeed' | 'farm'>): FarmPlot =>
   grownPlot(farmPlot(state.worldSeed), state.farm.grow);
+
+/** The parts of the game added after the first saves: what an old save gets when loaded. */
+export const newParts = () => ({
+  newKinds: [] as NewKind[],
+  solvedPlaces: {} as Record<string, true>,
+  skeletons: {} as Partial<Record<Species, true>>,
+  hint: null as Species | null,
+  track: null as GameState['track'],
+  buddy: null as number | null,
+  sniff: null as GameState['sniff'],
+  photos: [] as Photo[],
+  explored: noneExplored(),
+  mapSeen: {} as GameState['mapSeen'],
+  marks: [] as MapMark[],
+  seen: {} as Partial<Record<Species, true>>,
+});
 
 export function newGame(seed: number): GameState {
   const state: GameState = {
@@ -144,6 +197,7 @@ export function newGame(seed: number): GameState {
     flasks: {},
     diary: {},
     collections: [],
+    ...newParts(),
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -304,7 +358,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   // A fuller Dinopedia may complete a collection.
   const next = reduced.dinopedia === state.dinopedia ? reduced : claimCollections(reduced);
   const caught = action.type === 'caught' && next !== state ? action.species : null;
-  return countTally(state, next, caught);
+  const tallied = countTally(state, withNewKinds(state, next), caught);
+  // The tracks led to this herd: the 🎯 goes once one of that kind is caught.
+  return caught && tallied.track?.species === caught ? { ...tallied, track: null } : tallied;
+}
+
+/** Kinds that came into the Dinopedia (or out of the lab) just now wait for their big card. */
+function withNewKinds(before: GameState, after: GameState): GameState {
+  const fresh: NewKind[] = [];
+  if (after.dinopedia !== before.dinopedia) {
+    for (const [s, colors] of Object.entries(after.dinopedia) as [Species, DinoColor[]][]) {
+      if (colors.length > 0 && (before.dinopedia[s] ?? []).length === 0) {
+        fresh.push({ species: s, color: colors[0] ?? 'normal' });
+      }
+    }
+  }
+  for (const h of after.lab.hybrids) {
+    if (!before.lab.hybrids.some((b) => b.id === h.id)) fresh.push({ hybrid: h.id });
+  }
+  return fresh.length > 0 ? { ...after, newKinds: [...after.newKinds, ...fresh] } : after;
 }
 
 function reduce(state: GameState, action: GameAction): GameState {
@@ -423,6 +495,8 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'wear':
       if (!inCity) return state;
       return wear(state, action.part, action.id);
+    case 'look':
+      return setLook(state, action);
     case 'startPuzzle':
       if (!inCity) return state;
       return withRng(state, (rng) => ({
@@ -465,6 +539,32 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
+    case 'photo':
+      return inForest ? takePhoto(state, action.id, action.shot) : state;
+    case 'deletePhoto':
+      return deletePhoto(state, action.id);
+    case 'explore':
+      return explore(state, action.at, action.seen);
+    case 'addMark':
+      return addMark(state, action.at, action.icon);
+    case 'removeMark':
+      return removeMark(state, action.id);
+    case 'buddy':
+      return inForest ? toggleBuddy(state, action.id) : state;
+    case 'feedBuddy':
+      return inForest ? feedBuddy(state) : state;
+    case 'buddySniff':
+      return inForest ? buddySniff(state, action.at) : state;
+    case 'studyTrail':
+      if (!inForest) return state;
+      return {
+        ...state,
+        track: { species: action.species, x: action.at.x, z: action.at.z },
+        message: msg('msg.trail', { species: action.species }),
+      };
+    case 'visitPlace':
+      if (!inForest || state.field) return state;
+      return withRng(state, (rng) => visitPlace(state, action.place, rng));
     case 'fieldMove':
       return inForest ? fieldMove(state, action.index) : state;
     case 'closeField':
@@ -475,6 +575,8 @@ function reduce(state: GameState, action: GameAction): GameState {
       return raidStopped(state, action.id);
     case 'raidArrived':
       return raidArrived(state, action.id);
+    case 'seenNewKind':
+      return state.newKinds.length > 0 ? { ...state, newKinds: state.newKinds.slice(1) } : state;
     case 'closeFinale':
       return state.poachers.finale
         ? { ...state, poachers: { ...state.poachers, finale: false } }

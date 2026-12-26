@@ -416,6 +416,41 @@ function feature(f: Frame, kind: Feature): Part[] {
       }));
     case 'tinyArms':
       return [];
+    case 'shell':
+      return [
+        {
+          geometry: sphere(r * 1.45).scale(1.05, 0.5, 1.25),
+          position: [0, f.bodyY + r * 0.35, f.bodyZ],
+          color: p.accent,
+        },
+        {
+          geometry: new CylinderGeometry(r * 1.5, r * 1.55, 0.08, 14).scale(1, 1, 1.2),
+          position: [0, f.bodyY + r * 0.3, f.bodyZ],
+          color: p.light,
+        },
+        // Ridges along the shell.
+        ...[-0.5, 0, 0.5].map((dz): Part => ({
+          geometry: sphere(r * 0.22).scale(1, 0.5, 1.6),
+          position: [0, f.bodyY + r * 1.05, f.bodyZ + dz * r],
+          color: p.main,
+        })),
+      ];
+    case 'ears':
+      return [-1, 1].map((s): Part => ({
+        geometry: sphere(0.08).scale(1, 1.2, 0.5),
+        position: [s * 0.1, hy + 0.14, hz - 0.08],
+        color: p.accent,
+      }));
+    case 'eyeBumps': {
+      // Eyes sitting up on top of the head, so they peek out of the water.
+      const top = f.headTop - 0.02;
+      const x = look.head === 'box' ? 0.17 : 0.11;
+      return [-1, 1].flatMap((s): Part[] => [
+        { geometry: sphere(0.1), position: [s * x, top, hz - 0.02], color: p.main },
+        { geometry: sphere(0.07), position: [s * x, top + 0.04, hz + 0.04], color: '#ffffff' },
+        { geometry: sphere(0.035), position: [s * x, top + 0.06, hz + 0.1], color: '#1a1a1a' },
+      ]);
+    }
   }
 }
 

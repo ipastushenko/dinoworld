@@ -152,16 +152,16 @@ export const EN_TEXT = {
   'ui.diary': '📖 Diary of the lost expedition',
   'ui.diary.count': '{n} of {total} pages found',
   'ui.diary.none':
-    'Pages of the old diary lie in ruined houses and lost labs. Look around inside them and press {@E} by a 📖!',
+    'Pages of the old diary lie in ancient ruins and lost labs. Look around inside them and press {@E} by a 📖!',
   'ui.diary.missing': 'Not found yet',
   'ui.diary.back': '← All pages',
   'ui.diary.page': 'Page {n}',
   'diary.title.1': 'Day 1. We have arrived',
   'diary.text.1':
     'The old truck stopped at the edge of the valley, and we could not believe our eyes. We are five: Professor Lina Vale, who leads us; Tom, who draws maps; Mira, who knows every plant; Bo, who cooks; and me, Sam, who writes this diary. Down below walk real, living dinosaurs!',
-  'diary.title.2': 'Our little houses',
+  'diary.title.2': 'Our home in the ruins',
   'diary.text.2':
-    'We built little houses from planks at the edge of the forest and put a crate of darts in each one, the sleepy kind that do no harm. Lina says a scientist must never hurt an animal. A triceratops watched us all day and sneezed when Bo fried onions.',
+    'At the edge of the forest we found ancient stone ruins, older than anyone remembers, with stone dinosaur heads by their doors. We made our homes in them, put roofs of planks on top and a crate of darts in each one, the sleepy kind that do no harm. Lina says a scientist must never hurt an animal. A triceratops watched us all day and sneezed when Bo fried onions.',
   'diary.title.3': "Tom's big map",
   'diary.text.3':
     'Tom walked for ten days and came back with a big map. The valley is much larger than we thought: snowy mountains, hot deserts, swamps where frogs sing at night, and a volcano that glows red in the dark.',
@@ -182,7 +182,7 @@ export const EN_TEXT = {
     'Now there is a lab in almost every corner of the valley: in the jungle, in the snow, by the volcano. In each one a rare dinosaur sleeps safely in a flask. Some puzzles are so hard that even Lina needs two cups of tea to solve them.',
   'diary.title.9': 'The great storm',
   'diary.text.9':
-    'A great storm broke the roofs of our houses. Rain poured in, and the old walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
+    'A great storm broke the plank roofs we had put on the old ruins. Rain poured in, and the ancient walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
   'diary.title.10': "Mira's discovery",
   'diary.text.10':
     'Mira looked at the shell of a glowing egg through her magnifying glass. On the inside there are tiny letters, older than any book! Together we read them out: “The light comes back when someone takes care of the valley.”',
@@ -197,10 +197,10 @@ export const EN_TEXT = {
     'In the snow tonight the sky turned green and purple, and the lights danced like curtains in the wind. Lina was quiet for a long time. Then she said: “Tomorrow we go further. Beyond the mountains is the place where the light begins.”',
   'diary.title.14': 'Packing up',
   'diary.text.14':
-    'We are taking only what we can carry. We leave the houses, the labs, the crates of darts and the flasks with their sleeping dinosaurs. Whoever comes after us will need them more than we do.',
+    'We are taking only what we can carry. We leave the ruins we lived in, the labs, the crates of darts and the flasks with their sleeping dinosaurs. Whoever comes after us will need them more than we do.',
   'diary.title.15': 'Good-bye, valley',
   'diary.text.15':
-    "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in our old houses and labs, so that the next keeper can find them one by one.",
+    "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in the ancient ruins and our labs, so that the next keeper can find them one by one.",
   'diary.title.16': 'To the new keeper',
   'diary.text.16':
     'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
@@ -211,8 +211,113 @@ export const EN_TEXT = {
   'msg.place.camp':
     '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
   'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
+  'msg.buddy.along':
+    '🐾 {species:emoji} {species} comes along with you! It will sniff out crates, diary pages and mystery places. Feed it to help it grow (E next to it).',
+  'msg.buddy.home': '🏡 {species:emoji} {species} runs back home to its pen.',
+  'msg.buddy.fed':
+    '😋 {species:emoji} {species} munched happily! {left} more {left#meal|meals} to grow up.',
+  'msg.buddy.grew': '🎉 {species:emoji} {species} has grown up! What a big friend you have now.',
+  'msg.buddy.noVeg': 'No carrots 🥕 in the barn. Pick some in the garden or buy them in town.',
+  'msg.buddy.noFood': 'No meat 🍖 in the barn. Catch fish in the pond or buy meat in town.',
+  'msg.buddy.sniff':
+    '🐾 {species:emoji} {species} sniffs the air… and runs a few steps: there is something {what} over there! Look for 🐾 on the compass.',
+  'msg.buddy.friends': '💕 {species:emoji} {species} met its own kind and is so happy!',
+  'msg.photo.dino':
+    '📷 Click! A photo of {species:emoji} {species}. It is in the album in your backpack 🎒.',
+  'msg.photo.sleep': '📷 Click! {species:emoji} {species} sleeps so sweetly in the photo. Shh!',
+  'msg.photo.seen':
+    '📷 Click! A photo of {species:emoji} {species}! Now the Dinopedia has its picture: seen, but not caught yet.',
+  'msg.photo.view':
+    '📷 Click! A pretty view. Put a dinosaur in the middle of the frame, and closer than 35 m, to photograph it.',
+  'msg.photo.full':
+    '📷 The album is full ({n} photos). Delete some in the backpack 🎒 to make room.',
+  'msg.mark.full': '🗺️ There are {n} signs on the map already. Take one away to put a new one.',
+  'prompt.buddy': '{@E} — {species:emoji} {species}, your friend: feed it, card',
+  'ui.dino.buddy': '🐾 Take along',
+  'ui.dino.buddyOff': '🏡 Back to the farm',
+  'ui.dino.buddyNow': '🐾 Walks with you. It waits on the farm while you ride.',
+  'ui.dino.feed': '😋 Feed it {food}',
+  'ui.dino.noBuddy.water': '🌊 It lives in water or flies: it cannot walk along with you.',
+  'ui.dino.noBuddy.big':
+    '🦕 Too big to walk along with you: only babies and small dinosaurs can come.',
+  'ui.dino.noBuddy.pen': '🏠 First give it a home in a pen.',
+  'prompt.trail': '{@E} — study the tracks 🐾',
+  'msg.trail':
+    '🐾 These are the tracks of {species:emoji} {species}! They lead to its herd: follow 🎯🐾 on the compass.',
+  'prompt.place.stones': '{@E} — look closely at the old stones 🗿',
+  'prompt.place.bones': '{@E} — put the giant skeleton together 🦴',
+  'prompt.place.camp': '{@E} — search the expedition’s camp 🎒',
+  'prompt.place.nest': '{@E} — look at the eggs in the old nests 🪺',
+  'msg.open.riddle':
+    '🗿 Letters are carved on the stones. It is a riddle about a dinosaur! Who is it?',
+  'msg.open.stars':
+    '✨ At night the stones point to the stars. Draw the dinosaur that hides in the sky!',
+  'msg.open.bones':
+    '🦴 The bones lie all mixed up. Turn the pieces so the skeleton is whole again!',
+  'msg.open.nest': '🪺 The eggs in the old nests are all alike… but one is not! Find it.',
+  'msg.solved.riddle':
+    '🗿 Right, it is {species:emoji} {species}! The stones show the way to its home: look for 🎯 on the compass. +{coins} 🪙',
+  'msg.solved.riddleKnown':
+    '🗿 Right, it is {species:emoji} {species}! It is in your Dinopedia already. +{coins} 🪙',
+  'msg.solved.stars':
+    '✨ The stars light up: it is {species:emoji} {species}! And something glows in the grass by the stones… a rare egg 🥚✨! It is in the nest.',
+  'msg.solved.bones':
+    '🦴 The skeleton is whole: it was {species:emoji} {species}! It is marked in the Dinopedia. Under the bones you found +{coins} 🪙 and +{metal} 🔩.',
+  'msg.solved.nest':
+    '🪺 Sharp eyes! Under the odd egg lay a real one, still warm 🥚. It is in the nest now.',
+  'msg.solved.stash':
+    '🎒 The expedition left a stash in the crates: +{metal} 🔩 and +{planks} 🪵! Sam wrote on the lid: “For whoever comes after us.”',
+  'msg.solved.done': 'You have solved everything here already.',
+  'msg.solved.night':
+    '🗿 The stones are quiet now. But at night, when the stars come out, they will show you something else…',
+  'ui.field.place.stones': '🗿 The riddle of the old stones',
+  'ui.field.place.stars': '✨ The stars over the stones',
+  'ui.field.place.bones': '🦴 The giant bones',
+  'ui.field.place.nest': '🪺 The old nests',
+  'ui.oddEgg.round': 'Round {n} of {all}',
+  'ui.oddEgg.egg': 'egg {n}',
+  'ui.stars.guess': 'Who hides in the stars? Draw and see!',
+  'ui.stars.who': 'In the stars: {species:emoji} {species}!',
+  'ui.stars.star': 'star {n}',
+  'ui.bones.piece': 'piece {n}',
+  'ui.pedia.skeleton': '🦴 You put its skeleton together at the giant bones.',
+  'ui.pedia.seen': '📷 Seen and photographed, not caught yet.',
+  'ui.photo.hint':
+    '📷 P — take the photo · Esc — put the camera away. Put a dinosaur in the middle!',
+  'ui.photo.hintPad':
+    '📷 LB — take the photo · B — put the camera away. Put a dinosaur in the middle!',
+  'ui.album': '📷 Photo album',
+  'ui.album.none':
+    'No photos yet. Press P in the forest to look through the camera, and P again to take a photo.',
+  'ui.album.count': 'Photos: {n} of {total}',
+  'ui.album.view': '🏞️ A view',
+  'ui.album.sleep': '💤 asleep',
+  'ui.album.night': '🌙 at night',
+  'ui.album.back': '← All photos',
+  'ui.album.delete': '🗑️ Delete the photo',
+  'ui.album.deleteAsk': 'Delete this photo for good?',
+  'ui.bigMap': '🗺️ Big map',
+  'ui.bigMap.explored': 'Explored: {n}% of the land around home. Walk on, and the fog lifts!',
+  'ui.bigMap.toHero': '🔺 To me',
+  'ui.bigMap.marks': 'Your signs: {n} of {max}',
+  'ui.bigMap.markHint':
+    'Pick a sign, then click the map to put it there. It shows on the compass too. Click your sign on the map to take it away. Drag the map to look around.',
+  'ui.bigMap.legend': 'What the signs mean',
+  'ui.bigMap.you': 'You',
+  'ui.bigMap.home': 'The explorers’ camp',
+  'ui.bigMap.farm': 'Your farm',
+  'ui.bigMap.dark': 'The poachers’ Dark Town',
+  'ui.bigMap.camp': 'A poachers’ camp',
+  'ui.bigMap.ruin': 'Old ruins',
+  'ui.bigMap.lab': 'A lost lab',
+  'ui.bigMap.mystery': 'Mystery places: stones, bones, nests, the expedition’s camp',
+  'ui.bigMap.page': 'A page of the diary lies here',
+  'ui.bigMap.goal': 'Where to go: who to find',
+  'ui.bigMap.mark': 'Your own signs',
+  'ui.bigMap.done': 'Done already',
+  'ui.bigMap.close': 'Close the map (M)',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
-  'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
+  'msg.noDarts': 'No darts left! Look for boxes 📦 in the old ruins or buy some in the shop.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',
   'msg.asleep': '😴 {species:emoji} {species} fell asleep! Walk up and press {@E} while it sleeps.',
@@ -348,6 +453,9 @@ export const EN_TEXT = {
   'msg.raid.took':
     '😢 A poacher led a sad {species:emoji} {species:acc} away to his camp ⛺ — it is {dir}, {dist} m from the farm. Free it from the cage!',
   'quest.free': 'Free a poachers’ camp ⛺',
+  'quest.photoKinds': 'Photograph {n} kinds you have never photographed 📷',
+  'quest.photoNight': 'Photograph a dinosaur at night 📷🌙',
+  'quest.photoSleep': 'Photograph a sleeping {species:emoji} {species} 📷💤',
   'ui.work.wireOn': 'wire with power',
   'ui.work.wireOff': 'wire without power',
   'ui.work.lockTry': 'right place: {exact}, other place: {present}',
@@ -457,7 +565,7 @@ export const EN_TEXT = {
   'ui.bag.feasts': 'A baby who eats a big meal grows up at once. You buy it in the shop.',
   'ui.bag.darts':
     'Sleep darts: a dinosaur falls asleep and you can take it to the farm. More in the shop and in crates.',
-  'ui.bag.planks': 'For building on the farm. You find them in old houses and crates.',
+  'ui.bag.planks': 'For building on the farm. You find them in old ruins and crates.',
   'ui.bag.metal':
     'For big buildings. You find it in ruins (farther from home there is more) or buy it in the shop.',
   'ui.bag.eggs': 'Put an egg in the nest in the camp, and a baby will hatch.',
@@ -487,7 +595,7 @@ export const EN_TEXT = {
   'ui.gfx.stay': '🤖 Measured {n} frames a second → stays',
   'ui.gfx.screen': '🔺 On screen: {tri} triangles, {calls} draws',
   'ui.gfx.world': '🧱 World: {loaded} pieces of {wanted}',
-  'ui.gfx.memory': '💾 Memory: {geo} shapes, {tex} pictures',
+  'ui.gfx.memory': '💾 Memory: {geo} shapes, {tex} pictures, {prog} shaders',
   'ui.gfx.heap': '💾 Page: {mb} MB',
   'ui.gfx.hide': 'F1 — hide',
   'ui.help.graphics': 'F1 — graphics',
@@ -508,9 +616,9 @@ export const EN_TEXT = {
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
   'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
-    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera',
+    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera · P — photo · M — map',
   'ui.help.pad':
-    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther',
+    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther · LB — photo · L3 — map',
   'ui.camera.normal': '🎥 View: behind the hero (V — change, wheel — nearer or farther)',
   'ui.camera.close': '🎥 View: close up (V — change, wheel — nearer or farther)',
   'ui.camera.high': '🎥 View: from above, like a bird (V — change, wheel — nearer or farther)',
@@ -552,9 +660,28 @@ export const EN_TEXT = {
   'ui.collection.rainbow': 'Rainbow: all 6 colours of one kind',
   'ui.collection.rare': 'All rare kinds',
   'ui.collection.everyone': 'Everybody: the whole Dinopedia',
+  'ui.finale.show': '🎆 The Dark Town is free! The dinosaurs walk out of the gate…',
+  'ui.finale.skip': '⏭ Skip',
+  'ui.newKind.title': 'A new kind!',
+  'ui.newKind.pedia': 'It is in your Dinopedia now. 📖',
+  'ui.newKind.ok': 'Hooray!',
+  'ui.collection.neighbours': 'Neighbours of the dinosaurs',
+  'ui.pedia.notDino': '🐾 Not a dinosaur: {kin}. It lived at the same time as the dinosaurs.',
+  'ui.kin.ptero': 'a flying reptile, a pterosaur',
+  'ui.kin.sea': 'a sea reptile',
+  'ui.kin.croc': 'a crocodile',
+  'ui.kin.mammal': 'a furry mammal, like us',
+  'ui.kin.amphibian': 'an amphibian, a relative of frogs',
+  'ui.kin.lizard': 'a lizard',
+  'ui.kin.turtle': 'a turtle',
   'ui.collection.reward': 'Reward: {what}',
   'ui.shop.wardrobe': '👕 Wardrobe: hats and backpacks',
   'ui.shop.wardrobeAbout': 'Buy once, wear whenever you like.',
+  'ui.look': '🧒 Who is the explorer?',
+  'ui.look.about': 'Free, and you can change it any time.',
+  'ui.look.boy': '👦 A boy',
+  'ui.look.girl': '👧 A girl with braids',
+  'ui.look.jacket': 'Jacket colour:',
   'ui.shop.wear': 'Put on',
   'ui.shop.wearing': '✓ You wear it',
   'ui.outfit.hat.safari': 'Safari hat',
@@ -892,6 +1019,42 @@ export const en: Dict = {
       ins: 'giganotosaurus',
       about: 'a giant hunter even bigger than the T-rex',
     },
+    deinosuchus: {
+      name: 'Deinosuchus',
+      acc: 'deinosuchus',
+      ins: 'deinosuchus',
+      about: 'a giant crocodile as long as a bus',
+    },
+    archelon: {
+      name: 'Archelon',
+      acc: 'archelon',
+      ins: 'archelon',
+      about: 'a sea turtle as big as a car',
+    },
+    repenomamus: {
+      name: 'Repenomamus',
+      acc: 'repenomamus',
+      ins: 'repenomamus',
+      about: 'a furry animal the size of a badger',
+    },
+    koolasuchus: {
+      name: 'Koolasuchus',
+      acc: 'koolasuchus',
+      ins: 'koolasuchus',
+      about: 'a huge amphibian of cold rivers',
+    },
+    beelzebufo: {
+      name: 'Beelzebufo',
+      acc: 'beelzebufo',
+      ins: 'beelzebufo',
+      about: 'the "devil frog", as big as a ball',
+    },
+    estesia: {
+      name: 'Estesia',
+      acc: 'estesia',
+      ins: 'estesia',
+      about: 'a venomous lizard of the Gobi desert',
+    },
     tyrannotitan: {
       name: 'Tyrannotitan',
       acc: 'tyrannotitan',
@@ -964,6 +1127,18 @@ export const en: Dict = {
       'My claws are as long as swords, but I only eat leaves! I am rare and live near volcanoes.',
     giganoto:
       'I am even bigger than the T-rex! I am very rare and walk among the volcanoes, very far from home.',
+    deinosuchus:
+      'I am not a dinosaur, I am a crocodile — but so big that even dinosaurs were afraid of me! I lie still in swamps and by lakes far from home.',
+    archelon:
+      'I am a turtle as big as a car, and I paddle with my flippers like wings. Look for me in deep lakes.',
+    repenomamus:
+      'I am furry, I have ears and I am not a dinosaur at all! I am a little animal, and I sneaked dinosaur eggs. I hide in forests and pine woods.',
+    koolasuchus:
+      'I am a giant amphibian, like a salamander as long as a canoe. I love cold water, so look for me in the snow, far from home.',
+    beelzebufo:
+      'Croak! I am a frog as big as a ball, and I could even eat a baby dinosaur. I live in jungles and swamps.',
+    estesia:
+      'I am a lizard with a venomous bite, and I run fast over hot sand. Look for me in the desert.',
     tyrannotitan:
       'I live in no forest at all. The poachers’ chief hides me in the tower of the Dark Town!',
   },
@@ -1010,6 +1185,11 @@ export const en: Dict = {
     dinoFountain: { name: 'Dino fountain', about: 'the grandest! a stone dinosaur sprays water' },
     tower: { name: 'Watchtower', about: 'keeps poachers away at night' },
     lab: { name: 'Lab', about: 'study DNA and make new kinds' },
+    pump: { name: 'Water pump', about: 'waters every pen near it' },
+    autoFeeder: {
+      name: 'Auto-feeder',
+      about: 'fills the feeders of pens near it from your stocks',
+    },
   },
   job: {
     fruit: { name: 'fruit picker', about: 'picks fruit from tall trees: +🥕' },
@@ -1072,6 +1252,19 @@ export const en: Dict = {
     volcano: {
       name: 'Volcanoes',
       goal: 'A press changes a volcano and its neighbours. Put out all the volcanoes!',
+    },
+    riddle: { name: 'Stone riddle', goal: 'Read the riddle and pick the dinosaur it is about.' },
+    stars: {
+      name: 'Star dinosaur',
+      goal: 'Press a star, then the next one along the pale line, until the whole dinosaur shines.',
+    },
+    bones: {
+      name: 'Skeleton',
+      goal: 'Press a piece to turn it. Put all the pieces straight and the skeleton is whole.',
+    },
+    oddEgg: {
+      name: 'Odd egg',
+      goal: 'All the eggs are alike but one. Find the odd egg! Three rounds.',
     },
   },
 };

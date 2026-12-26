@@ -100,6 +100,9 @@ export function CityView({ state, dispatch }: CityViewProps) {
           onWear={(part, id) => {
             dispatch({ type: 'wear', part, id });
           }}
+          onLook={(look) => {
+            dispatch({ type: 'look', ...look });
+          }}
         />
       )}
       {state.cityTab === 'pedia' && (
@@ -109,6 +112,8 @@ export function CityView({ state, dispatch }: CityViewProps) {
           claimed={state.collections}
           worldSeed={state.worldSeed}
           labsOpened={openedCount(state)}
+          skeletons={state.skeletons}
+          seen={state.seen}
         />
       )}
       {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}

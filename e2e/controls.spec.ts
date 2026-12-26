@@ -21,7 +21,19 @@ import { solution } from './solvers';
  * and with the gamepad.
  */
 
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9 } as const;
+const PAD = {
+  A: 0,
+  B: 1,
+  X: 2,
+  Y: 3,
+  LB: 4,
+  RB: 5,
+  LT: 6,
+  RT: 7,
+  BACK: 8,
+  START: 9,
+  L3: 10,
+} as const;
 const UP = 12;
 const DOWN = 13;
 const LEFT = 14;
@@ -208,7 +220,21 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   });
 
   // ---------- The help lines: every key there is one this test presses ----------
-  const KEYS_TESTED = ['WASD', 'Shift', 'Space', 'Пробел', 'Razmak', 'F', 'T', 'E', 'B', 'R', 'V'];
+  const KEYS_TESTED = [
+    'WASD',
+    'Shift',
+    'Space',
+    'Пробел',
+    'Razmak',
+    'F',
+    'T',
+    'E',
+    'B',
+    'R',
+    'V',
+    'P',
+    'M',
+  ];
   const PAD_TESTED = [
     '🎮 Stick',
     '🎮 Стик',
@@ -221,6 +247,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'Y',
     'Start',
     'R3',
+    'LB',
+    'L3',
   ];
   const helpKeys = async () =>
     (await page.locator('.hud-help').innerText())
@@ -367,6 +395,25 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await expect.poll(async () => (await savedView()).zoom ?? 1).toBeLessThan(0.7);
   for (let k = 0; k < 4; k++) await page.mouse.wheel(0, 400);
   await expect.poll(async () => (await savedView()).zoom ?? 1).toBeGreaterThan(0.9);
+
+  // ---------- The photo camera (P, LB) and the big map (M, L3) ----------
+  await page.keyboard.press('KeyP');
+  await expect(page.locator('.photo-frame')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.photo-frame')).toBeHidden();
+  await press(page, PAD.LB);
+  await expect(page.locator('.photo-frame')).toBeVisible();
+  await press(page, PAD.B);
+  await expect(page.locator('.photo-frame')).toBeHidden();
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.big-map')).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.big-map')).toBeHidden();
+  await press(page, PAD.L3);
+  await expect(page.locator('.big-map')).toBeVisible();
+  await press(page, PAD.L3);
+  await expect(page.locator('.big-map')).toBeHidden();
+  await page.locator('.world-canvas canvas').click();
 
   // ---------- The forest: darts, the cloud, nets, E ----------
   /** Waits until the game state passes a check. */

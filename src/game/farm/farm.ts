@@ -64,6 +64,11 @@ export const POND_SECONDS = 50;
 export const POND_MAX = 4;
 /** With an incubator, eggs get one step closer to hatching this often. */
 export const INCUBATOR_STEP_SECONDS = 6;
+/** A water pump waters pens this many cells away (about 14 m). */
+export const PUMP_CELLS = 7;
+/** An auto-feeder looks after pens this many cells away, topping up below this stock. */
+export const AUTO_FEED_CELLS = 7;
+export const AUTO_FEED_BELOW = 3;
 /** Decorations this many cells from a pen make it prettier. */
 export const BEAUTY_CELLS = 3;
 export const BEAUTY_MAX = 2;
@@ -184,6 +189,34 @@ export interface Happiness {
 const onDuty = (dinos: readonly Dino[], role: Role) =>
   dinos.some((d) => hasRole(d, role) && d.pen !== null && isAdult(d) && d.fullness >= 0.2);
 
+/** A water pump close enough to water this pen. */
+export const pumpNear = (buildings: readonly FarmBuilding[], pen: FarmBuilding) =>
+  buildings.some((b) => b.kind === 'pump' && cellGap(b, pen) <= PUMP_CELLS);
+
+/**
+ * Auto-feeders top up the feeders of pens near them from the barn (carrots or meat), so the
+ * keeper can be out hunting. Returns the buildings and what is left in the barn.
+ */
+export function autoFeed(
+  buildings: readonly FarmBuilding[],
+  barn: { veg: number; food: number },
+): { buildings: FarmBuilding[]; veg: number; food: number } {
+  const feeders = buildings.filter((b) => b.kind === 'autoFeeder');
+  let { veg, food } = barn;
+  const next = buildings.map((b) => {
+    if (!isPen(b.kind) || b.stock >= AUTO_FEED_BELOW) return b;
+    if (!feeders.some((f) => cellGap(f, b) <= AUTO_FEED_CELLS)) return b;
+    const kind = feederFood(b.kind);
+    const have = kind === 'veg' ? veg : food;
+    const put = Math.min(have, FEEDER_MAX - b.stock);
+    if (put <= 0) return b;
+    if (kind === 'veg') veg -= put;
+    else food -= put;
+    return { ...b, stock: b.stock + put };
+  });
+  return { buildings: next, veg, food };
+}
+
 /** How happy a dinosaur in a pen is (0…100), and why. */
 export function happiness(dino: Dino, farm: FarmState, dinos: readonly Dino[]): Happiness {
   const pen = penOf(farm, dino);
@@ -200,7 +233,7 @@ export function happiness(dino: Dino, farm: FarmState, dinos: readonly Dino[]): 
     };
   }
   const inside = farm.buildings.filter((b) => b !== pen && isInside(b, pen));
-  const water = inside.some((b) => b.kind === 'trough');
+  const water = inside.some((b) => b.kind === 'trough') || pumpNear(farm.buildings, pen);
   const play = inside.some((b) => b.kind === 'playground');
   const friend = dinos.some(
     (o) => o.id !== dino.id && o.pen === pen.id && kindKey(o) === kindKey(dino),
@@ -655,7 +688,8 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
   const messages: Msg[] = [];
   const clock = state.farm.clock + seconds;
   const ploughing = state.dinos.some((d) => hasRole(d, 'plow') && wellOff(d, state, WORK_HAPPY));
-  let buildings = state.farm.buildings.map((b) => {
+  const fed = autoFeed(state.farm.buildings, state);
+  let buildings = fed.buildings.map((b) => {
     if (b.kind === 'garden')
       return grow(b, seconds * (ploughing ? PLOUGH_SPEED : 1), GARDEN_SECONDS, GARDEN_MAX);
     if (b.kind === 'pond') return grow(b, seconds, POND_SECONDS, POND_MAX);
@@ -677,7 +711,13 @@ export function tickFarm(state: GameState, seconds: number, rng: Rng): GameState
     return next;
   });
 
-  let next: GameState = { ...state, dinos, farm: { ...state.farm, buildings, clock } };
+  let next: GameState = {
+    ...state,
+    veg: fed.veg,
+    food: fed.food,
+    dinos,
+    farm: { ...state.farm, buildings, clock },
+  };
   next = doJobs(next, seconds, rng, messages);
   next = breed(next, seconds, rng, messages);
   next = visitors(next, seconds);
@@ -790,8 +830,9 @@ export function farmDinoSpots(state: GameState, where: ReadonlyMap<number, Vec2>
       id: d.id,
       use: 'dino',
       area: pointArea(p),
-      label: msg('prompt.dino', { species: d.species }),
-      bias: 0.6,
+      label: msg(d.id === state.buddy ? 'prompt.buddy' : 'prompt.dino', { species: d.species }),
+      // The buddy is always close by: anything else within reach comes first.
+      bias: d.id === state.buddy ? 2.5 : 0.6,
     });
   }
   return spots;

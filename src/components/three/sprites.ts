@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, type Sprite, Vector3 } from 'three';
 
 const cache = new Map<string, CanvasTexture | null>();
 
@@ -135,4 +135,34 @@ export const alertTexture = (text: string) =>
     },
     256,
     80,
+  );
+
+const signAt = new Vector3();
+
+/**
+ * Fades a flat sign out when the camera comes close (from `far` to `near` metres), so a big
+ * flat picture never fills the screen right in front of the camera.
+ */
+export function fadeNear(sprite: Sprite, camera: Vector3, near = 5, far = 9) {
+  sprite.getWorldPosition(signAt);
+  const d = signAt.distanceTo(camera);
+  const k = Math.max(0, Math.min(1, (d - near) / (far - near)));
+  sprite.material.opacity = k;
+  sprite.visible = k > 0.02;
+}
+
+/** A soft round glow, white in the middle (tinted by the sprite's colour). */
+export const glowTexture = () =>
+  textSprite(
+    'glow',
+    (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    },
+    64,
+    64,
   );

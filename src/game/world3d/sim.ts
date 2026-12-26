@@ -4,7 +4,7 @@ import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
 import { tentAt, type TentTab } from '@/game/world3d/camp';
-import { hourAt } from '@/game/world3d/dayNight';
+import { dayLight, hourAt } from '@/game/world3d/dayNight';
 import {
   dist,
   pushOutOfCircle,
@@ -27,7 +27,7 @@ import {
   type HuntState,
 } from '@/game/world3d/hunt';
 import type { FlaskPuzzle } from '@/game/world3d/labs';
-import type { MysteryKind } from '@/game/world3d/mystery';
+import { placeKey, type MysteryKind } from '@/game/world3d/mystery';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
 import { msg, type Msg, type TextKey } from '@/i18n/msg';
@@ -48,6 +48,8 @@ export const TURN_SPEED = 2.6;
 /** Metres of walking that count as one game step (for hatching eggs). */
 export const STEP_METERS = 2;
 export const INTERACT_DISTANCE = 2.2;
+/** How far from its middle a mystery place can be used: inside the stone ring, by the ribs. */
+export const PLACE_REACH: Record<MysteryKind, number> = { stones: 4, bones: 4, camp: 3, nest: 2.5 };
 export const PICKUP_DISTANCE = 1.1;
 export const BOX_REFILL_SECONDS = 180;
 export const DEBRIS_RESPAWN_SECONDS = 240;
@@ -130,6 +132,10 @@ export type SimEvent =
   | { type: 'crateLocked'; id: string }
   | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
   | { type: 'page'; id: string }
+  /** E at the start of a line of tracks: whose they are and where the herd is. */
+  | { type: 'trail'; species: Species; to: Vec2 }
+  /** E at a mystery place (`night` for the stars over the stones). */
+  | { type: 'place'; id: string; kind: MysteryKind; night: boolean }
   | { type: 'tookOff' }
   | { type: 'landed' }
   | { type: 'flyNets' }
@@ -138,6 +144,9 @@ export type SimEvent =
   | { type: 'glowAppeared' }
   /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
   | { type: 'rainbow' }
+  /** The buddy smelled something (or the hero got there: null), or met its own kind. */
+  | { type: 'sniff'; at: { x: number; z: number; what: 'crate' | 'page' | 'place' } | null }
+  | { type: 'buddyFriends'; species: Species }
   /** The scene noticed a mystery place close by. */
   | { type: 'mystery'; kind: MysteryKind }
   | { type: 'goldCrate' }
@@ -153,6 +162,10 @@ export type Interaction =
   | { kind: 'flask'; id: string }
   /** A page of the expedition diary (spots that gave one are not offered). */
   | { kind: 'page'; id: string }
+  /** The 🐾 sign where a line of tracks begins. */
+  | { kind: 'trail'; id: string; species: Species }
+  /** A mystery place whose puzzle (or stash) is not done yet. */
+  | { kind: 'place'; id: string; place: MysteryKind }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
@@ -233,6 +246,7 @@ export function nearestInteraction(
   farm: FarmLink = NO_FARM,
   labs: Readonly<Record<string, true>> = {},
   diary: Readonly<Record<number, string>> = {},
+  places: Readonly<Record<string, true>> = {},
 ): Interaction | null {
   const h = sim.hero;
   const options: { d: number; i: Interaction }[] = [];
@@ -262,6 +276,28 @@ export function nearestInteraction(
       // Whatever is closer wins; a crate just as close comes first.
       if (d < INTERACT_DISTANCE && pageWaits(diary, p.id))
         options.push({ d: d + 0.05, i: { kind: 'page', id: p.id } });
+    }
+  }
+  for (const chunk of world.chunksNear(h, 64)) {
+    for (const t of chunk.trails) {
+      const d = dist(h, t);
+      if (d < INTERACT_DISTANCE)
+        options.push({ d: d + 0.2, i: { kind: 'trail', id: t.id, species: t.species } });
+    }
+  }
+  const night = dayLight(sim.time).isNight;
+  for (const chunk of world.chunksNear(h, PLACE_REACH.stones + INTERACT_DISTANCE)) {
+    for (const m of chunk.mystery) {
+      // Stones done by day still say to come back at night, until the stars are done too.
+      const done = places[placeKey(m.id, m.kind, night)];
+      if (done && (m.kind !== 'stones' || night || places[placeKey(m.id, m.kind, true)])) continue;
+      const d = Math.max(0, dist(h, m) - PLACE_REACH[m.kind]);
+      // Anything else close by (the diary page lying in the place) comes first.
+      if (d < INTERACT_DISTANCE)
+        options.push({
+          d: d + INTERACT_DISTANCE + 0.1,
+          i: { kind: 'place', id: m.id, place: m.kind },
+        });
     }
   }
   for (const d of sim.hunt.wild) {
@@ -344,7 +380,7 @@ function interact(
   events: SimEvent[],
   gear: Gear,
 ): SimState {
-  const target = nearestInteraction(world, sim, farm, gear.labs, gear.diary);
+  const target = nearestInteraction(world, sim, farm, gear.labs, gear.diary, gear.places);
   if (!target) return sim;
   switch (target.kind) {
     case 'box': {
@@ -399,6 +435,22 @@ function interact(
     }
     case 'page':
       events.push({ type: 'page', id: target.id });
+      return sim;
+    case 'trail': {
+      const trail = world
+        .chunksNear(sim.hero, 64)
+        .flatMap((c) => c.trails)
+        .find((t) => t.id === target.id);
+      if (trail) events.push({ type: 'trail', species: trail.species, to: trail.to });
+      return sim;
+    }
+    case 'place':
+      events.push({
+        type: 'place',
+        id: target.id,
+        kind: target.place,
+        night: dayLight(sim.time).isNight,
+      });
       return sim;
     case 'home':
       events.push({ type: 'enter', place: 'home', tab: target.tab });
@@ -683,6 +735,10 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.flask');
     case 'page':
       return msg('prompt.page');
+    case 'place':
+      return msg(`prompt.place.${i.place}`);
+    case 'trail':
+      return msg('prompt.trail');
     case 'bush':
       return msg('prompt.bush');
     case 'home':

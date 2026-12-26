@@ -20,7 +20,11 @@ export type FarmKind =
   | 'path'
   | 'kassa'
   | 'tower'
-  | 'lab';
+  | 'lab'
+  /** Waters every pen near it (no trough to put in each). */
+  | 'pump'
+  /** Tops up the feeders of pens near it from the barn by itself. */
+  | 'autoFeeder';
 
 export interface Cost {
   coins: number;
@@ -260,6 +264,28 @@ export const FARM_ITEMS: FarmItem[] = [
     inPen: false,
     beauty: 0,
   },
+  {
+    kind: 'pump',
+    emoji: '🚰',
+    w: 2,
+    d: 2,
+    cost: cost(25, 4, 3),
+    stars: 2,
+    solid: true,
+    inPen: false,
+    beauty: 0,
+  },
+  {
+    kind: 'autoFeeder',
+    emoji: '🧺',
+    w: 2,
+    d: 2,
+    cost: cost(40, 6, 4),
+    stars: 3,
+    solid: true,
+    inPen: false,
+    beauty: 0,
+  },
 ];
 
 export const ITEM: Record<FarmKind, FarmItem> = Object.fromEntries(
@@ -315,6 +341,8 @@ const GROUP_OF: Record<FarmKind, FarmGroup> = {
   trough: 'care',
   playground: 'care',
   pond: 'care',
+  pump: 'care',
+  autoFeeder: 'special',
   tree: 'beauty',
   flowers: 'beauty',
   path: 'beauty',

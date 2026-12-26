@@ -13,7 +13,7 @@ export const GRASS_DENSITY: Record<Biome, number> = {
   lake: 0,
   desert: 0.03,
   swamp: 0.8,
-  jungle: 0.9,
+  jungle: 1,
   snow: 0,
   volcano: 0,
 };
@@ -45,7 +45,11 @@ export interface Tuft {
   height: number;
   /** A number in [0, 1) that picks the colour. */
   shade: number;
+  /** Which greens: the meadow's, the jungle's dark ones, or dry yellow at the desert's edge. */
+  look: GrassLook;
 }
+
+export type GrassLook = 'green' | 'jungle' | 'dry';
 
 /** Grid rows of the field, from the first to the last (inclusive). */
 export const fieldRows = (field: GrassField) => Math.ceil(field.radius / field.cell) + 1;
@@ -69,7 +73,12 @@ export function tuftAt(
   // Looked up a little to the side: at a border the two biomes' grass mixes in a band.
   const jx = x + (hash(gx * 0.7, gz * 1.3) - 0.5) * 2 * BLEND_RADIUS;
   const jz = z + (hash(gz * 1.9, gx * 0.3) - 0.5) * 2 * BLEND_RADIUS;
-  if (hash(gx * 3.1, gz * 7.7) > GRASS_DENSITY[world.biome(jx, jz, y)]) return null;
+  const mixed = world.biome(jx, jz, y);
+  if (hash(gx * 3.1, gz * 7.7) > GRASS_DENSITY[mixed]) return null;
+  const here = world.biome(x, z, y);
+  // Green grass does not walk into the desert: at its edge it dries to yellow.
+  const look: GrassLook =
+    here === 'desert' || mixed === 'desert' ? 'dry' : here === 'jungle' ? 'jungle' : 'green';
   if (world.roadDistance({ x, z }) < 2.3 || world.buildingAt({ x, z })) return null;
   const size = (0.45 + hash(gx, gz * 2.3) * 0.4) * scale;
   return {
@@ -80,6 +89,7 @@ export function tuftAt(
     size,
     height: size * (0.8 + hash(gz, gx * 5.1) * 0.6),
     shade: hash(gx * 9.3, gz * 1.1),
+    look,
   };
 }
 

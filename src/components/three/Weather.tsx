@@ -128,7 +128,8 @@ export function Rainbow() {
   );
   const geometry = useMemo(() => new RingGeometry(INNER, OUTER, 64, 1, 0, Math.PI), []);
   useFrame(() => {
-    const k = frameState.weather.rainbow;
+    // A rainbow after the rain, or over the freed Dark Town in the finale.
+    const k = Math.max(frameState.weather.rainbow, frameState.show ? 1 : 0);
     setStrength(material, k);
     const mesh = ref.current;
     if (!mesh) return;

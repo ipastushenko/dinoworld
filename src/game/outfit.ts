@@ -5,10 +5,16 @@ import { msg } from '@/i18n/msg';
 export type HatId = 'safari' | 'cap' | 'top' | 'hood' | 'crown';
 export type PackId = 'leather' | 'dino' | 'rocket' | 'golden';
 export type OutfitPart = 'hat' | 'pack';
+/** Who the explorer is (free to change any time): a boy, or a girl with braids. */
+export type HeroKind = 'boy' | 'girl';
+export const JACKETS = ['#d9a441', '#d8554a', '#4a8fd8', '#4fa65a', '#9a63c9', '#e07fb0'] as const;
+export type Jacket = (typeof JACKETS)[number];
 
 export interface Outfit {
   hat: HatId;
   pack: PackId;
+  kind: HeroKind;
+  jacket: Jacket;
   /** Bought things, as "hat:cap", "pack:rocket" (the first hat and pack are free). */
   owned: string[];
 }
@@ -34,7 +40,20 @@ export const PACKS: Wearable<PackId>[] = [
   { id: 'golden', emoji: '💰', price: 260 },
 ];
 
-export const createOutfit = (): Outfit => ({ hat: 'safari', pack: 'leather', owned: [] });
+export const createOutfit = (): Outfit => ({
+  hat: 'safari',
+  pack: 'leather',
+  kind: 'boy',
+  jacket: JACKETS[0],
+  owned: [],
+});
+
+/** Boy or girl and the jacket's colour: free, any time. */
+export function setLook(state: GameState, look: { kind?: HeroKind; jacket?: Jacket }): GameState {
+  const kind = look.kind ?? state.outfit.kind;
+  const jacket = look.jacket && JACKETS.includes(look.jacket) ? look.jacket : state.outfit.jacket;
+  return { ...state, outfit: { ...state.outfit, kind, jacket } };
+}
 
 const listOf = (part: OutfitPart): Wearable<string>[] => (part === 'hat' ? HATS : PACKS);
 
@@ -71,5 +90,7 @@ export function cleanOutfit(value: unknown): Outfit {
   const owned = Array.isArray(v.owned) ? v.owned.filter((x) => typeof x === 'string') : [];
   const hat = HATS.find((h) => h.id === v.hat)?.id ?? base.hat;
   const pack = PACKS.find((p) => p.id === v.pack)?.id ?? base.pack;
-  return { hat, pack, owned };
+  const kind = v.kind === 'girl' ? 'girl' : 'boy';
+  const jacket = JACKETS.find((j) => j === v.jacket) ?? base.jacket;
+  return { hat, pack, kind, jacket, owned };
 }

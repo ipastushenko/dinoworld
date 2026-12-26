@@ -39,6 +39,17 @@ export function actionFor(event: SimEvent): GameAction {
       };
     case 'page':
       return { type: 'pickPage', id: event.id };
+    case 'sniff':
+      return { type: 'buddySniff', at: event.at };
+    case 'buddyFriends':
+      return note('msg.buddy.friends', { species: event.species });
+    case 'trail':
+      return { type: 'studyTrail', species: event.species, at: event.to };
+    case 'place':
+      return {
+        type: 'visitPlace',
+        place: { id: event.id, kind: event.kind, night: event.night },
+      };
     case 'nightfall':
       return { type: 'nightfall' };
     case 'raidStopped':

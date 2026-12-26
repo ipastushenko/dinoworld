@@ -116,22 +116,6 @@ export function wallColumns(b: Building, w: Rect, index: number, color: string):
   return parts;
 }
 
-/** The lowest top along a wall (for things laid along it, like log ends). */
-export function lowestTop(b: Building, w: Rect, index: number): number {
-  if (b.kind === 'lab' || b.decay === 'wild') return WALL_HEIGHT;
-  const along = w.maxX - w.minX >= w.maxZ - w.minZ;
-  const len = along ? w.maxX - w.minX : w.maxZ - w.minZ;
-  const n = Math.max(1, Math.round(len / 0.45));
-  let low = WALL_HEIGHT;
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n;
-    const x = along ? w.minX + (w.maxX - w.minX) * t : (w.minX + w.maxX) / 2;
-    const z = along ? (w.minZ + w.maxZ) / 2 : w.minZ + (w.maxZ - w.minZ) * t;
-    low = Math.min(low, wallTop(b, x, z, index * 97 + i));
-  }
-  return low;
-}
-
 /** Does a wall still stand at this point, with `room` of wall left on both sides along it? */
 export const wallCovers = (b: Building, x: number, z: number, room: number) =>
   b.walls.some((w) => {
@@ -175,7 +159,8 @@ export function overgrowth(b: Building, wallColor: string): Part[] {
   const parts: Part[] = [];
   const s = (k: number) => seed(b.id, 1000 + k);
   const walls = b.walls;
-  const lush = b.style === 'stilt' ? 2 : 1;
+  // Vines need rain: none in the desert, on the volcano or in the snow.
+  const lush = b.style === 'stilt' ? 2 : ['adobe', 'fieldLab', 'log'].includes(b.style) ? 0 : 1;
 
   // Vines hanging down the outside of the walls.
   const vines = (b.decay === 'ruin' ? 3 : 5) * lush;
@@ -401,18 +386,4 @@ export function rafterParts(b: Building): Part[] {
     });
   }
   return parts;
-}
-
-/** A roof panel that fell into the room of a wild house and leans on the floor. */
-export function fallenPanel(b: Building, color: string): Part {
-  return {
-    size: [1.3, 0.1, 2.2],
-    position: [
-      b.x + fallenSide(b.id) * 1.8,
-      b.floor + 0.7,
-      b.z + (b.doorSide * b.d) / 2 - b.doorSide * 1.4,
-    ],
-    rotation: [0.6 * b.doorSide, 0.3, 0.1],
-    color,
-  };
 }

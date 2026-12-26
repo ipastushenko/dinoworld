@@ -1,8 +1,10 @@
 import type { CollectionId } from '@/game/collections';
+import type { MapMark, MapSeen } from '@/game/explore';
 import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { LabState } from '@/game/lab';
 import type { Outfit } from '@/game/outfit';
+import type { Photo } from '@/game/photos';
 import type { FieldPuzzle, Poachers } from '@/game/poachers';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
@@ -46,6 +48,12 @@ export type Species =
   | 'edmontonia'
   | 'therizino'
   | 'giganoto'
+  | 'deinosuchus'
+  | 'archelon'
+  | 'repenomamus'
+  | 'koolasuchus'
+  | 'beelzebufo'
+  | 'estesia'
   | 'tyrannotitan';
 export type Screen = 'forest' | 'city';
 /** A tent of the research camp, or the lab (opened at the lab on the farm). */
@@ -128,6 +136,10 @@ export interface Tally {
   freed: number;
   /** Packs of metal bought in the shop (it gets dearer). */
   metal?: number;
+  /** Photos: kinds photographed for the first time, at night, and asleep (by kind). */
+  photoKinds?: number;
+  photoNight?: number;
+  photoSleep?: Partial<Record<Species, number>>;
 }
 
 export interface Upgrades {
@@ -187,7 +199,32 @@ export interface GameState {
   collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */
   outfit: Outfit;
+  /** Kinds just seen for the first time, waiting to be shown on the big "new kind!" card. */
+  newKinds: NewKind[];
+  /** Mystery places whose puzzle (or stash) is done; stones have a day and a night one. */
+  solvedPlaces: Record<string, true>;
+  /** Skeletons put together at the giant bones (a 🦴 mark in the Dinopedia). */
+  skeletons: Partial<Record<Species, true>>;
+  /** A kind the stones told about: a 🎯 sign on the compass until it is in the Dinopedia. */
+  hint: Species | null;
+  /** The herd some studied tracks lead to: a 🎯 on the compass until one of that kind is caught. */
+  track: { species: Species; x: number; z: number } | null;
+  /** The farm dinosaur that walks along with the hero (see buddy.ts). */
+  buddy: number | null;
+  /** The big map: explored 40 m cells (hex bits), what was seen on the way, own marks. */
+  explored: string;
+  mapSeen: Record<string, MapSeen>;
+  marks: MapMark[];
+  /** What the photos in the album show (the pictures are in the browser's storage). */
+  photos: Photo[];
+  /** Kinds photographed (a "seen" card in the Dinopedia before they are caught). */
+  seen: Partial<Record<Species, true>>;
+  /** What the buddy sniffed out last: a 🐾 on the compass until the hero gets there. */
+  sniff: { x: number; z: number; what: 'crate' | 'page' | 'place' } | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;
 }
+
+/** A kind new to the Dinopedia (or a new lab kind, by its number in the lab). */
+export type NewKind = { species: Species; color: DinoColor } | { hybrid: number };

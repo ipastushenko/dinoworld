@@ -149,16 +149,16 @@ export const sr: Dict = {
     'ui.diary': '📖 Dnevnik nestale ekspedicije',
     'ui.diary.count': 'Pronađeno stranica: {n} od {total}',
     'ui.diary.none':
-      'Stranice starog dnevnika leže u srušenim kućicama i napuštenim laboratorijama. Zaviri unutra i pritisni {@E} kod 📖!',
+      'Stranice starog dnevnika leže u drevnim ruševinama i napuštenim laboratorijama. Zaviri unutra i pritisni {@E} kod 📖!',
     'ui.diary.missing': 'Još nije pronađena',
     'ui.diary.back': '← Sve stranice',
     'ui.diary.page': 'Stranica {n}',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',
-    'diary.title.2': 'Naše kućice',
+    'diary.title.2': 'Naš dom u ruševinama',
     'diary.text.2':
-      'Od dasaka smo napravili kućice na ivici šume i u svaku stavili sanduk sa strelicama — onim uspavljujućim, koje nikoga ne bole. Lina kaže da naučnik nikada ne sme da povredi životinju. Ceo dan nas je posmatrao triceratops i kijao kad je Bo pržio luk.',
+      'Na ivici šume našli smo drevne kamene ruševine, starije nego što iko pamti, sa kamenim glavama dinosaurusa kraj ulaza. Nastanili smo se u njima, pokrili ih krovovima od dasaka i u svaku stavili sanduk sa strelicama — onim uspavljujućim, koje nikoga ne bole. Lina kaže da naučnik nikada ne sme da povredi životinju. Ceo dan nas je posmatrao triceratops i kijao kad je Bo pržio luk.',
     'diary.title.3': 'Tomova velika mapa',
     'diary.text.3':
       'Tom je hodao deset dana i vratio se sa velikom mapom. Dolina je mnogo veća nego što smo mislili: snežne planine, vrele pustinje, močvare gde noću pevaju žabe i vulkan koji u mraku svetli crveno.',
@@ -179,7 +179,7 @@ export const sr: Dict = {
       'Sada laboratorija ima u skoro svakom kutku doline: u džungli, u snegu, kod vulkana. U svakoj u epruveti mirno spava redak dinosaurus. Neke zagonetke su toliko teške da su čak i Lini potrebne dve šolje čaja da ih reši.',
     'diary.title.9': 'Velika oluja',
     'diary.text.9':
-      'Velika oluja je polomila krovove naših kućica. Unutra je pljuštala kiša, a stari zidovi su počeli da se ruše. Niko nije povređen, a posle oluje nad dolinom se pojavila ogromna duga. Bo je rekao da se to dolina izvinjava.',
+      'Velika oluja je polomila krovove od dasaka koje smo stavili na stare ruševine. Unutra je pljuštala kiša, a drevni zidovi su počeli da se ruše. Niko nije povređen, a posle oluje nad dolinom se pojavila ogromna duga. Bo je rekao da se to dolina izvinjava.',
     'diary.title.10': 'Mirino otkriće',
     'diary.text.10':
       'Mira je kroz lupu pogledala ljusku svetlećeg jajeta. Sa unutrašnje strane su sićušna slova, starija od bilo koje knjige! Zajedno smo pročitali: „Svetlo se vraća kada se neko brine o dolini.”',
@@ -194,10 +194,10 @@ export const sr: Dict = {
       'Noćas je u snegu nebo postalo zeleno i ljubičasto, a svetla su igrala kao zavese na vetru. Lina je dugo ćutala. Onda je rekla: „Sutra idemo dalje. Iza planina je mesto gde svetlo počinje.”',
     'diary.title.14': 'Pakovanje',
     'diary.text.14':
-      'Nosimo samo ono što možemo da ponesemo. Ostavljamo kućice, laboratorije, sanduke sa strelicama i epruvete sa usnulim dinosaurusima. Onome ko dođe posle nas biće potrebniji nego nama.',
+      'Nosimo samo ono što možemo da ponesemo. Ostavljamo ruševine u kojima smo živeli, laboratorije, sanduke sa strelicama i epruvete sa usnulim dinosaurusima. Onome ko dođe posle nas biće potrebniji nego nama.',
     'diary.title.15': 'Zbogom, dolino',
     'diary.text.15':
-      'Polazimo u zoru. Da nas isprati došao je triceratops — baš onaj koji je kijao od Boovog luka. Mislim da je sve razumeo. Stranice ovog dnevnika ostavljam u našim starim kućicama i laboratorijama, da ih novi čuvar nađe jednu po jednu.',
+      'Polazimo u zoru. Da nas isprati došao je triceratops — baš onaj koji je kijao od Boovog luka. Mislim da je sve razumeo. Stranice ovog dnevnika ostavljam u drevnim ruševinama i našim laboratorijama, da ih novi čuvar nađe jednu po jednu.',
     'diary.title.16': 'Novom čuvaru',
     'diary.text.16':
       'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži svetleća jaja. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
@@ -208,8 +208,110 @@ export const sr: Dict = {
     'msg.place.camp':
       '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
     'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
+    'msg.buddy.along':
+      '🐾 {species:emoji} {species} ide sa tobom! Nanjušiće sanduke, stranice dnevnika i tajanstvena mesta. Hrani ga da raste (E pored njega).',
+    'msg.buddy.home': '🏡 {species:emoji} {species} je otrčao kući, u svoj tor.',
+    'msg.buddy.fed':
+      '😋 {species:emoji} {species} je rado pojeo! Još {left} {left#obrok|obroka|obroka} i porašće.',
+    'msg.buddy.grew':
+      '🎉 {species:emoji} {species} je porastao! Kakvog velikog prijatelja sada imaš.',
+    'msg.buddy.noVeg': 'U ambaru nema šargarepe 🥕. Uberi je u bašti ili kupi u gradu.',
+    'msg.buddy.noFood': 'U ambaru nema mesa 🍖. Upecaj ribu u ribnjaku ili kupi meso u gradu.',
+    'msg.buddy.sniff':
+      '🐾 {species:emoji} {species} njuši vazduh… i trči napred: tamo ima nešto {what}! Traži 🐾 na kompasu.',
+    'msg.buddy.friends': '💕 {species:emoji} {species} je sreo svoje i jako se raduje!',
+    'msg.photo.dino':
+      '📷 Škljoc! Fotografija: {species:emoji} {species}. Nalazi se u albumu u rancu 🎒.',
+    'msg.photo.sleep':
+      '📷 Škljoc! {species:emoji} {species} tako slatko spava na fotografiji. Pst!',
+    'msg.photo.seen':
+      '📷 Škljoc! Fotografija: {species:emoji} {species}! Sada Dinopedija ima njegovu sliku: viđen, ali još nije uhvaćen.',
+    'msg.photo.view':
+      '📷 Škljoc! Lep pogled. Da snimiš dinosaurusa, stavi ga u sredinu okvira, bliže od 35 m.',
+    'msg.photo.full': '📷 Album je pun ({n} fotografija). Obriši neke u rancu 🎒 da bude mesta.',
+    'msg.mark.full': '🗺️ Na mapi već ima {n} oznaka. Skloni jednu da postaviš novu.',
+    'prompt.buddy': '{@E} — {species:emoji} {species}, tvoj prijatelj: nahrani ga, kartica',
+    'ui.dino.buddy': '🐾 Povedi sa sobom',
+    'ui.dino.buddyOff': '🏡 Vrati na farmu',
+    'ui.dino.buddyNow': '🐾 Šeta sa tobom. Dok jašeš, čeka na farmi.',
+    'ui.dino.feed': '😋 Nahrani ga {food}',
+    'ui.dino.noBuddy.water': '🌊 Živi u vodi ili leti — ne može da šeta sa tobom.',
+    'ui.dino.noBuddy.big':
+      '🦕 Prevelik je da šeta sa tobom: možeš povesti samo mladunce i male dinosauruse.',
+    'ui.dino.noBuddy.pen': '🏠 Prvo ga smesti u tor.',
+    'prompt.trail': '{@E} — prouči tragove 🐾',
+    'msg.trail':
+      '🐾 Ovo su tragovi: {species:emoji} {species}! Vode do krda — prati 🎯🐾 na kompasu.',
+    'prompt.place.stones': '{@E} — pogledaj izbliza drevno kamenje 🗿',
+    'prompt.place.bones': '{@E} — sastavi ogroman kostur 🦴',
+    'prompt.place.camp': '{@E} — pretraži logor ekspedicije 🎒',
+    'prompt.place.nest': '{@E} — pogledaj jaja u starim gnezdima 🪺',
+    'msg.open.riddle': '🗿 Na kamenju su uklesana slova. To je zagonetka o dinosaurusu! Ko je to?',
+    'msg.open.stars':
+      '✨ Noću kamenje pokazuje na zvezde. Nacrtaj dinosaurusa koji se krije na nebu!',
+    'msg.open.bones': '🦴 Kosti leže izmešane. Okreni delove da kostur opet bude ceo!',
+    'msg.open.nest': '🪺 Jaja u starim gnezdima su sva ista… ali jedno nije! Pronađi ga.',
+    'msg.solved.riddle':
+      '🗿 Tačno, to je {species:emoji} {species}! Kamenje pokazuje put do njegovog doma: traži 🎯 na kompasu. +{coins} 🪙',
+    'msg.solved.riddleKnown':
+      '🗿 Tačno, to je {species:emoji} {species}! Već je u tvojoj Dinopediji. +{coins} 🪙',
+    'msg.solved.stars':
+      '✨ Zvezde su zasijale: to je {species:emoji} {species}! A kod kamenja u travi nešto svetli… retko jaje 🥚✨! Već je u gnezdu.',
+    'msg.solved.bones':
+      '🦴 Kostur je sastavljen: to je {species:emoji} {species}! Označen je u Dinopediji. Ispod kostiju si našao +{coins} 🪙 i +{metal} 🔩.',
+    'msg.solved.nest':
+      '🪺 Oštro oko! Ispod drugačijeg jajeta ležalo je pravo, još toplo 🥚. Već je u gnezdu.',
+    'msg.solved.stash':
+      '🎒 Ekspedicija je ostavila skrovište u sanducima: +{metal} 🔩 i +{planks} 🪵! Na poklopcu je Sem napisao: „Onome ko dođe posle nas.“',
+    'msg.solved.done': 'Ovde si već sve rešio.',
+    'msg.solved.night': '🗿 Kamenje sada ćuti. Ali noću, kad izađu zvezde, pokazaće ti još nešto…',
+    'ui.field.place.stones': '🗿 Zagonetka drevnog kamenja',
+    'ui.field.place.stars': '✨ Zvezde nad kamenjem',
+    'ui.field.place.bones': '🦴 Ogromne kosti',
+    'ui.field.place.nest': '🪺 Stara gnezda',
+    'ui.oddEgg.round': 'Runda {n} od {all}',
+    'ui.oddEgg.egg': 'jaje {n}',
+    'ui.stars.guess': 'Ko se krije u zvezdama? Nacrtaj i videćeš!',
+    'ui.stars.who': 'U zvezdama je {species:emoji} {species}!',
+    'ui.stars.star': 'zvezda {n}',
+    'ui.bones.piece': 'deo {n}',
+    'ui.pedia.skeleton': '🦴 Sastavio si njegov kostur kod ogromnih kostiju.',
+    'ui.pedia.seen': '📷 Viđen i fotografisan, ali još nije uhvaćen.',
+    'ui.photo.hint': '📷 P — snimi · Esc — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
+    'ui.photo.hintPad': '📷 LB — snimi · B — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
+    'ui.album': '📷 Foto-album',
+    'ui.album.none':
+      'Još nema fotografija. Pritisni P u šumi da pogledaš kroz foto-aparat, i opet P da snimiš.',
+    'ui.album.count': 'Fotografije: {n} od {total}',
+    'ui.album.view': '🏞️ Lep pogled',
+    'ui.album.sleep': '💤 spava',
+    'ui.album.night': '🌙 noću',
+    'ui.album.back': '← Sve fotografije',
+    'ui.album.delete': '🗑️ Obriši fotografiju',
+    'ui.album.deleteAsk': 'Da obrišem ovu fotografiju zauvek?',
+    'ui.bigMap': '🗺️ Velika mapa',
+    'ui.bigMap.explored': 'Istraženo: {n}% zemlje oko kuće. Idi dalje, i magla će se razići!',
+    'ui.bigMap.toHero': '🔺 Do mene',
+    'ui.bigMap.marks': 'Tvoje oznake: {n} od {max}',
+    'ui.bigMap.markHint':
+      'Izaberi oznaku i klikni na mapu da je postaviš. Vidi se i na kompasu. Klikni na svoju oznaku na mapi da je skloniš. Vuci mapu da razgledaš.',
+    'ui.bigMap.legend': 'Šta znače znakovi',
+    'ui.bigMap.you': 'Ti',
+    'ui.bigMap.home': 'Logor istraživača',
+    'ui.bigMap.farm': 'Tvoja farma',
+    'ui.bigMap.dark': 'Mračni grad krivolovaca',
+    'ui.bigMap.camp': 'Logor krivolovaca',
+    'ui.bigMap.ruin': 'Stare ruševine',
+    'ui.bigMap.lab': 'Nestala laboratorija',
+    'ui.bigMap.mystery': 'Tajanstvena mesta: kamenje, kosti, gnezda, logor ekspedicije',
+    'ui.bigMap.page': 'Ovde leži stranica dnevnika',
+    'ui.bigMap.goal': 'Kuda ići: koga naći',
+    'ui.bigMap.mark': 'Tvoje oznake',
+    'ui.bigMap.done': 'Već urađeno',
+    'ui.bigMap.close': 'Zatvori mapu (M)',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
-    'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
+    'msg.noDarts':
+      'Nema više strelica! Potraži kutije 📦 u starim ruševinama ili kupi u prodavnici.',
     'msg.dartHit':
       '🎯 Pogodak! {species:emoji} {species}: još {left} {left#strelica|strelice|strelica} — i zaspaće.',
     'msg.asleep': '😴 {species:emoji} {species} je zaspao! Priđi i pritisni {@E} dok spava.',
@@ -341,6 +443,9 @@ export const sr: Dict = {
     'msg.raid.took':
       '😢 Krivolovac je odveo tužnog {species:emoji} {species:acc} u svoj logor ⛺ — on je {dir}, {dist} m od farme. Oslobodi ga iz kaveza!',
     'quest.free': 'Oslobodi logor krivolovaca ⛺',
+    'quest.photoKinds': 'Fotografiši {n} vrste koje još nisi snimao 📷',
+    'quest.photoNight': 'Fotografiši dinosaurusa noću 📷🌙',
+    'quest.photoSleep': 'Fotografiši kako spava {species:emoji} {species} 📷💤',
     'ui.work.wireOn': 'žica sa strujom',
     'ui.work.wireOff': 'žica bez struje',
     'ui.work.lockTry': 'na svom mestu: {exact}, na drugom mestu: {present}',
@@ -448,7 +553,7 @@ export const sr: Dict = {
     'ui.bag.feasts': 'Beba koja pojede veliki obrok odmah odraste. Kupuje se u prodavnici.',
     'ui.bag.darts':
       'Strelice za spavanje: dinosaurus zaspi i možeš ga odneti na farmu. Još strelica ima u prodavnici i u sanducima.',
-    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim kućama i sanducima.',
+    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim ruševinama i sanducima.',
     'ui.bag.metal':
       'Za velike građevine. Nalazi se u ruševinama (što dalje od kuće, to više) ili se kupuje u prodavnici.',
     'ui.bag.eggs': 'Stavi jaje u gnezdo u kampu i iz njega će se izleći beba.',
@@ -478,7 +583,7 @@ export const sr: Dict = {
     'ui.gfx.stay': '🤖 Merenje: {n} slika u sekundi → ostaje',
     'ui.gfx.screen': '🔺 Na ekranu: {tri} trouglova, {calls} crtanja',
     'ui.gfx.world': '🧱 Svet: {loaded} delova od {wanted}',
-    'ui.gfx.memory': '💾 Memorija: {geo} oblika, {tex} slika',
+    'ui.gfx.memory': '💾 Memorija: {geo} oblika, {tex} slika, {prog} šejdera',
     'ui.gfx.heap': '💾 Stranica: {mb} MB',
     'ui.gfx.hide': 'F1 — sakrij',
     'ui.help.graphics': 'F1 — grafika',
@@ -499,9 +604,9 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · P — foto · M — mapa',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje · LB — foto · L3 — mapa',
     'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',
@@ -542,9 +647,28 @@ export const sr: Dict = {
     'ui.collection.rainbow': 'Duga: svih 6 boja jedne vrste',
     'ui.collection.rare': 'Sve retke vrste',
     'ui.collection.everyone': 'Svi-svi: cela Dinopedija',
+    'ui.finale.show': '🎆 Mračni grad je slobodan! Dinosaurusi izlaze kroz kapiju…',
+    'ui.finale.skip': '⏭ Preskoči',
+    'ui.newKind.title': 'Nova vrsta!',
+    'ui.newKind.pedia': 'Sada je u tvojoj Dinopediji. 📖',
+    'ui.newKind.ok': 'Ura!',
+    'ui.collection.neighbours': 'Komšije dinosaurusa',
+    'ui.pedia.notDino': '🐾 Nije dinosaurus: {kin}. Živeo je u isto vreme kad i dinosaurusi.',
+    'ui.kin.ptero': 'leteći gušter, pterosaurus',
+    'ui.kin.sea': 'morski gušter',
+    'ui.kin.croc': 'krokodil',
+    'ui.kin.mammal': 'krzneni sisar, kao mi',
+    'ui.kin.amphibian': 'vodozemac, rođak žaba',
+    'ui.kin.lizard': 'gušter',
+    'ui.kin.turtle': 'kornjača',
     'ui.collection.reward': 'Nagrada: {what}',
     'ui.shop.wardrobe': '👕 Garderoba: šeširi i rančevi',
     'ui.shop.wardrobeAbout': 'Kupiš jednom, nosiš kad hoćeš.',
+    'ui.look': '🧒 Ko je istraživač?',
+    'ui.look.about': 'Besplatno, i možeš da promeniš kad god hoćeš.',
+    'ui.look.boy': '👦 Dečak',
+    'ui.look.girl': '👧 Devojčica sa pletenicama',
+    'ui.look.jacket': 'Boja jakne:',
     'ui.shop.wear': 'Obuci',
     'ui.shop.wearing': '✓ Nosiš',
     'ui.outfit.hat.safari': 'Safari šešir',
@@ -882,6 +1006,42 @@ export const sr: Dict = {
       ins: 'giganotosaurusom',
       about: 'džinovski lovac, veći čak i od T-reksa',
     },
+    deinosuchus: {
+      name: 'Deinosuhus',
+      acc: 'deinosuhusa',
+      ins: 'deinosuhusom',
+      about: 'džinovski krokodil dug kao autobus',
+    },
+    archelon: {
+      name: 'Arhelon',
+      acc: 'arhelona',
+      ins: 'arhelonom',
+      about: 'morska kornjača velika kao auto',
+    },
+    repenomamus: {
+      name: 'Repenomamus',
+      acc: 'repenomamusa',
+      ins: 'repenomamusom',
+      about: 'krznena životinjica veličine jazavca',
+    },
+    koolasuchus: {
+      name: 'Kulasuhus',
+      acc: 'kulasuhusa',
+      ins: 'kulasuhusom',
+      about: 'ogroman vodozemac hladnih reka',
+    },
+    beelzebufo: {
+      name: 'Belzebufo',
+      acc: 'belzebufa',
+      ins: 'belzebufom',
+      about: '„đavolja žaba", velika kao lopta',
+    },
+    estesia: {
+      name: 'Estezija',
+      acc: 'esteziju',
+      ins: 'estezijom',
+      about: 'otrovni gušter pustinje Gobi',
+    },
     tyrannotitan: {
       name: 'Tiranotitan',
       acc: 'tiranotitana',
@@ -943,6 +1103,17 @@ export const sr: Dict = {
     therizino: 'Kandže su mi duge kao mač, ali jedem samo lišće! Redak sam i živim kod vulkana.',
     giganoto:
       'Veći sam čak i od T-reksa! Veoma sam redak i hodam među vulkanima, veoma daleko od kuće.',
+    deinosuchus:
+      'Nisam dinosaurus, nego krokodil — ali tako ogroman da su me se plašili i dinosaurusi! Mirno ležim u močvarama i kraj jezera, daleko od kuće.',
+    archelon:
+      'Ja sam kornjača velika kao auto i veslam perajima kao krilima. Traži me u dubokim jezerima.',
+    repenomamus:
+      'Krznen sam, imam uši i uopšte nisam dinosaurus! Mala sam životinja i krao sam jaja dinosaurusa. Krijem se u šumama i borovima.',
+    koolasuchus:
+      'Ja sam ogroman vodozemac, kao daždevnjak dug kao čamac. Volim hladnu vodu — traži me u snegu, daleko od kuće.',
+    beelzebufo:
+      'Kre-kre! Ja sam žaba velika kao lopta i mogla bih da pojedem čak i bebu dinosaurusa. Živim u džungli i močvarama.',
+    estesia: 'Ja sam gušter sa otrovnim ugrizom i brzo trčim po vrelom pesku. Traži me u pustinji.',
     tyrannotitan: 'Nema me ni u jednoj šumi. Vođa krivolovaca me krije u kuli Mračnog grada!',
   },
   biome: {
@@ -991,6 +1162,11 @@ export const sr: Dict = {
     dinoFountain: { name: 'Dino fontana', about: 'najraskošnije! kameni dinosaurus prska vodu' },
     tower: { name: 'Osmatračnica', about: 'noću tera krivolovce' },
     lab: { name: 'Laboratorija', about: 'proučavaj DNK i pravi nove vrste' },
+    pump: { name: 'Pumpa za vodu', about: 'poji sve torove pored nje' },
+    autoFeeder: {
+      name: 'Automatska hranilica',
+      about: 'sama puni hranilice torova pored nje iz tvojih zaliha',
+    },
   },
   job: {
     fruit: { name: 'berač voća', about: 'skida voće sa visokog drveća: +🥕' },
@@ -1041,6 +1217,22 @@ export const sr: Dict = {
     volcano: {
       name: 'Vulkani',
       goal: 'Pritisak menja vulkan i susede pored njega. Ugasi sve vulkane!',
+    },
+    riddle: {
+      name: 'Zagonetka kamenja',
+      goal: 'Pročitaj zagonetku i izaberi o kom dinosaurusu je reč.',
+    },
+    stars: {
+      name: 'Zvezdani dinosaurus',
+      goal: 'Pritisni zvezdu, pa sledeću duž blede linije, dok ceo dinosaurus ne zasija.',
+    },
+    bones: {
+      name: 'Kostur',
+      goal: 'Pritisni deo da ga okreneš. Postavi sve delove pravo i kostur će biti ceo.',
+    },
+    oddEgg: {
+      name: 'Drugačije jaje',
+      goal: 'Sva jaja su ista osim jednog. Pronađi drugačije! Tri runde.',
     },
   },
 };

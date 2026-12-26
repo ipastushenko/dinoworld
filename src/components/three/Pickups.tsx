@@ -6,6 +6,7 @@ import type { FoodSpot, PageSpot } from '@/game/world3d/chunk';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { World } from '@/game/world3d/world';
 
+import { Glow } from './Glow';
 import { hash } from './util';
 
 export function FoodView({ world, food }: { world: World; food: FoodSpot }) {
@@ -66,7 +67,7 @@ export function GlowEgg({ world, at }: { world: World; at: Vec2 }) {
           <meshStandardMaterial color="#fff" emissive="#ffe680" emissiveIntensity={3} />
         </mesh>
       ))}
-      <pointLight color="#ffd23a" intensity={6} distance={7} />
+      <Glow color="#ffd23a" size={3.5} />
       {/* A beam of light so the egg can be spotted over the trees. */}
       <mesh position={[0, 14, 0]}>
         <cylinderGeometry args={[0.7, 0.4, 28, 16, 1, true]} />

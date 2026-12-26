@@ -25,6 +25,7 @@ import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
+import type { Shot } from '@/game/photos';
 import {
   autoStep,
   getQualityChoice,
@@ -79,6 +80,9 @@ import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
+import { Buddy } from './Buddy';
+import { FinaleShow, NewKindShow } from './Celebrate';
+import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
@@ -92,6 +96,7 @@ import { Hero } from './Hero';
 import { LightShafts } from './LightShafts';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
+import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
 import { sharedUniforms } from './seeThrough';
@@ -186,6 +191,8 @@ const RAIN_GREY = new Color('#7a838c');
 const FOG_GREY = new Color('#d4d9dc');
 const FLASH = new Color('#eef2ff');
 const tmpColor = new Color();
+/** How long the hero crouches to pick up a caught dinosaur (seconds). */
+const CROUCH_TIME = 0.7;
 
 interface LoopProps {
   world: World;
@@ -239,6 +246,7 @@ function GameLoop({
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
+  const crouchAt = useRef(-10);
   const mountRef = useRef<Group>(null);
   const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
   // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
@@ -367,6 +375,7 @@ function GameLoop({
         events.push(...result.events);
       }
       if (events.length > 0) {
+        if (events.some((e) => e.type === 'caught')) crouchAt.current = state.clock.elapsedTime;
         onEvents(events);
         soundEngine.onEvents(events);
       }
@@ -452,6 +461,14 @@ function GameLoop({
       if (legR) legR.rotation.x = seat > 0 ? -1.3 : -swing;
       if (legL) legL.rotation.z = seat > 0 ? -0.5 : 0;
       if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
+      const armL = g.getObjectByName('armL');
+      if (armL) armL.rotation.x = seat > 0 ? -0.6 : -swing * 0.8;
+      // Crouching for a moment to pick up a caught dinosaur.
+      const since = state.clock.elapsedTime - crouchAt.current;
+      const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
+      g.scale.set(1, 1 - crouch * 0.28, 1);
+      g.rotation.order = 'YXZ';
+      g.rotation.set(crouch * 0.3, hero.angle, 0);
     }
     const m = mountRef.current;
     if (m) {
@@ -483,7 +500,8 @@ function GameLoop({
       indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
         ? { mode: 'close' as const, zoom: Math.min(1, cameraView.zoom) }
         : cameraView;
-    const first = view.mode === 'first';
+    // Photo mode looks through the hero's eyes too, so the hero is not in the picture.
+    const first = view.mode === 'first' || frameState.photo.on;
     if (g) g.visible = !first;
     if (m) m.visible = !first;
     // Up in the sky trees and walls are below: nothing comes between the camera and the hero.
@@ -517,6 +535,13 @@ function GameLoop({
         groundY + 1.4 + seat * 0.7 - sky * 3,
         hero.z + fz * (2 + sky * 8),
       );
+    // The finale show: the camera flies around the freed Dark Town.
+    const showing = showCamera(world);
+    if (showing) {
+      cam.position.set(...showing.from);
+      lookAt.set(...showing.at);
+      snapCamera.current = true;
+    }
     // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
     cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
     sharedUniforms.uSeeCam.value.copy(cam.position);
@@ -619,7 +644,14 @@ function GameLoop({
       build || isAirborne(sim.hero)
         ? null
         : interactionLabel(
-            nearestInteraction(world, sim, liveLink(live), getGear().labs, getGear().diary),
+            nearestInteraction(
+              world,
+              sim,
+              liveLink(live),
+              getGear().labs,
+              getGear().diary,
+              getGear().places,
+            ),
           );
     const heat = eggHeat(world, sim);
     const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
@@ -710,6 +742,8 @@ interface World3DProps {
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
   /** The gamepad's part of the input (walking and button presses). */
   readPad: () => { move: PadMove; presses: PadPresses };
+  /** A photo was taken (photo mode, P). */
+  onPhoto: (url: string, shot: Shot) => void;
 }
 
 /** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
@@ -851,6 +885,7 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
       calls: a.calls,
       geometries: info.memory.geometries,
       textures: info.memory.textures,
+      programs: info.programs?.length ?? 0,
       heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
       chunks: getChunks(),
     });
@@ -906,6 +941,7 @@ export function World3D({
   build,
   onBuildPress,
   readPad,
+  onPhoto,
 }: World3DProps) {
   const [start] = useState(() => initialSim ?? createSim(world));
   const [view, setView] = useState(() => dynamicView(start));
@@ -942,6 +978,13 @@ export function World3D({
         position: [start.hero.x - 8, world.height(start.hero.x, start.hero.z) + 5, start.hero.z],
       }}
       gl={{ antialias: !q.effects, preserveDrawingBuffer: true }}
+      onCreated={({ gl }) => {
+        // Checking each new shader for errors makes the game wait until it is built: a jerk
+        // whenever a new place appears. Only the tests (a robot browser) keep the check, but
+        // not when they measure speed (?nocheck).
+        gl.debug.checkShaderErrors =
+          navigator.webdriver && !new URLSearchParams(location.search).has('nocheck');
+      }}
     >
       <fogExp2 attach="fog" args={['#cfe6f2', q.fog]} />
       {slots.map((s) => (
@@ -958,6 +1001,20 @@ export function World3D({
       />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies world={world} followRef={followRef} />
+      <NewKindShow world={world} simRef={simRef} />
+      {farm.buddy && (
+        <Buddy
+          key={`${farm.buddy.id}-${farm.buddy.baby ? 'b' : 'a'}`}
+          world={world}
+          simRef={simRef}
+          farmRef={farmRef}
+          info={farm.buddy}
+          getGear={getGear}
+          onEvents={onEvents}
+        />
+      )}
+      <FinaleShow world={world} />
+      <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}

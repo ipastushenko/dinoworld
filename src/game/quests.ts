@@ -1,6 +1,7 @@
 import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { happiness } from '@/game/farm/farm';
 import { isAdult } from '@/game/nest';
+import { ALBUM_SIZE } from '@/game/photos';
 import { FOREST_CAMPS } from '@/game/poachers';
 import { pick, randomInt, type Rng } from '@/game/rng';
 import { ALL_SPECIES, RARE_SPECIES, SPECIES } from '@/game/species';
@@ -8,7 +9,20 @@ import type { GameState, Species, Tally } from '@/game/types';
 import { msg, type Msg } from '@/i18n/msg';
 
 export type QuestKind =
-  'catch' | 'veg' | 'food' | 'grow' | 'hatch' | 'build' | 'puzzle' | 'visitors' | 'happy' | 'free';
+  | 'catch'
+  | 'veg'
+  | 'food'
+  | 'grow'
+  | 'hatch'
+  | 'build'
+  | 'puzzle'
+  | 'visitors'
+  | 'happy'
+  | 'free'
+  /** Photos: of kinds never photographed, of anyone at night, of a sleeping one. */
+  | 'photoKinds'
+  | 'photoNight'
+  | 'photoSleep';
 
 export interface Reward {
   coins: number;
@@ -95,6 +109,12 @@ function counter(state: GameState, q: Pick<Quest, 'kind' | 'species' | 'building
       return housedHappy(state);
     case 'free':
       return t.freed;
+    case 'photoKinds':
+      return t.photoKinds ?? 0;
+    case 'photoNight':
+      return t.photoNight ?? 0;
+    case 'photoSleep':
+      return q.species ? (t.photoSleep?.[q.species] ?? 0) : 0;
   }
 }
 
@@ -132,6 +152,12 @@ export function questText(q: Quest): Msg {
       return msg('quest.happy', { n, score: HAPPY_QUEST_SCORE });
     case 'free':
       return msg('quest.free');
+    case 'photoKinds':
+      return msg('quest.photoKinds', { n });
+    case 'photoNight':
+      return msg('quest.photoNight');
+    case 'photoSleep':
+      return msg('quest.photoSleep', { species: q.species ?? 'longneck' });
   }
 }
 
@@ -169,6 +195,48 @@ function drafts(state: GameState, rng: Rng): Draft[] {
     amount: 1,
     reward: reward(10 + randomInt(rng, 6), { darts: 4, metal: 1 }),
   });
+  // Hunting is the heart of the game: catch quests come up more often than the others.
+  const other = pick(
+    rng,
+    EASY_CATCH.filter((s) => s !== species),
+  );
+  if (other)
+    list.push({
+      ...base,
+      kind: 'catch',
+      species: other,
+      amount: 1,
+      reward: reward(10 + randomInt(rng, 6), { darts: 4, metal: 1 }),
+    });
+  if (stars >= 1) {
+    const pair = pick(rng, EASY_CATCH) ?? 'raptor';
+    list.push({
+      ...base,
+      kind: 'catch',
+      species: pair,
+      amount: 2,
+      reward: reward(20, { darts: 6, metal: 2 }),
+    });
+  }
+  // Photo hunting: no darts needed, only a quiet step. One photo quest at a time, so catching
+  // stays the most common.
+  if (state.photos.length < ALBUM_SIZE) {
+    const unseen = ALL_SPECIES.filter((s) => !state.seen[s]).length;
+    const photo: Draft[] = [
+      { ...base, kind: 'photoNight', amount: 1, reward: reward(12, { planks: 2 }) },
+      {
+        ...base,
+        kind: 'photoSleep',
+        species: pick(rng, EASY_CATCH) ?? 'longneck',
+        amount: 1,
+        reward: reward(14, { darts: 3 }),
+      },
+    ];
+    if (unseen >= 6)
+      photo.push({ ...base, kind: 'photoKinds', amount: 3, reward: reward(15, { darts: 3 }) });
+    const one = pick(rng, photo);
+    if (one) list.push(one);
+  }
   list.push({
     ...base,
     kind: 'veg',
