@@ -55,22 +55,38 @@ function animate(
   const lie = sleeping ? 1.35 : 0;
   body.rotation.z += (lie - body.rotation.z) * Math.min(1, dt * 4);
   body.position.y = -(body.rotation.z / 1.35) * 0.35 * size;
+  // Little calm things: grazing with the head down, looking round, scratching.
+  const calm = d.mode === 'idle' ? d.act : undefined;
+  const bob = Math.sin(time * 3 + d.x);
+  const pitch = calm === 'graze' ? 0.28 + bob * 0.04 : calm === 'scratch' ? bob * 0.05 : 0;
+  const look = calm === 'look' ? Math.sin(time * 1.3 + d.z) * 0.55 : 0;
+  body.rotation.x += (pitch - body.rotation.x) * Math.min(1, dt * 5);
+  body.rotation.y += (look - body.rotation.y) * Math.min(1, dt * 4);
   phase.value += d.speed * dt * (3.2 / Math.max(0.6, size));
   const swing = d.speed > 0.05 ? Math.sin(phase.value) * Math.min(0.7, 0.25 + d.speed * 0.08) : 0;
   const flap = SPECIES[d.species].flies && !sleeping ? Math.sin(time * 7 + d.x) * 0.6 : 0;
   for (const child of body.children) {
     if (child.name.startsWith('leg')) {
       const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-      child.rotation.x = swing * odd;
+      // Scratching: one leg kicks fast, like a dog scratching behind an ear.
+      const kick =
+        calm === 'scratch' && child.name === 'leg1' ? Math.sin(time * 18) * 0.5 - 0.4 : 0;
+      child.rotation.x = swing * odd + kick;
     } else if (child.name.startsWith('wing')) {
       child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
     }
   }
   if (parts.zzz) {
     parts.zzz.visible = sleeping;
-    // Lying down, the dinosaur is about half as tall.
-    parts.zzz.position.y = (dinoTop(d.species) * 0.55 + 0.5) * size + Math.sin(time * 2) * 0.15;
-    parts.zzz.scale.set(1.3 * Math.max(1, size), 0.65 * Math.max(1, size), 1);
+    // Lying down, the dinosaur is about half as tall; the Zzz rises well above the grass,
+    // floats up and fades, then starts again.
+    const big = Math.max(1, size);
+    const rise = (time * 0.45 + d.x * 0.1) % 1;
+    const base = Math.max(1.2, dinoTop(d.species) * 0.55 * size + 0.6);
+    parts.zzz.position.y = base + rise * 1.4 * big;
+    parts.zzz.position.x = 0.3 + Math.sin(time * 2 + d.z) * 0.2;
+    parts.zzz.scale.set(1.9 * big * (0.8 + rise * 0.3), 0.95 * big * (0.8 + rise * 0.3), 1);
+    parts.zzz.material.opacity = rise < 0.15 ? rise / 0.15 : rise > 0.75 ? (1 - rise) / 0.25 : 1;
   }
   if (parts.dots) {
     const show = !sleeping && (d.sleepiness > 0 || frameState.target === d.id);

@@ -5,6 +5,8 @@ import { SAFE_RADIUS, type DinoSpot } from '@/game/world3d/chunk';
 import { dist } from '@/game/world3d/geometry';
 import {
   aimTarget,
+  motherOf,
+  MOTHER_NEAR,
   campCenter,
   CLOUD_DARTS,
   COURAGE_MAX,
@@ -396,5 +398,51 @@ describe('evening at the water', () => {
     const d = h.wild[0]!;
     expect(dist(d, shore)).toBeLessThan(6);
     expect(world.height(d.x, d.z)).toBeGreaterThan(-0.6);
+  });
+});
+
+describe('lively wild dinosaurs', () => {
+  const far = { x: spot.x + 80, z: spot.z + 80, angle: 0, running: false };
+
+  /** Steps the hunt with time that keeps going and looks at it every half second. */
+  function watch(hunt: HuntState, seconds: number, look: (h: HuntState, t: number) => void) {
+    let h = hunt;
+    for (let i = 0; i * 0.05 < seconds; i++) {
+      h = stepHunt(world, h, far, home, NONE, GEAR, i * 0.05, 0.05, rng).hunt;
+      if (i % 10 === 0) look(h, i * 0.05);
+    }
+  }
+
+  it('a baby walks back to its mother and stays near her, sometimes playing', () => {
+    const mother = dino('triceratops', spot.x, spot.z);
+    const baby = { ...dino('triceratops', spot.x + 12, spot.z, true), nextThink: 0 };
+    expect(motherOf([mother, baby], baby)?.id).toBe(mother.id);
+    let played = false;
+    let maxAway = 0;
+    watch({ ...createHunt(), wild: [mother, baby] }, 60, (h, t) => {
+      const b = h.wild.find((d) => d.baby)!;
+      const m = h.wild.find((d) => !d.baby)!;
+      if (b.act === 'play') played = true;
+      if (t > 10) maxAway = Math.max(maxAway, dist(b, m));
+    });
+    expect(maxAway).toBeLessThan(MOTHER_NEAR + 5);
+    expect(played).toBe(true);
+  });
+
+  it('a baby has no mother among other kinds, sleepers or other babies', () => {
+    const baby = dino('triceratops', spot.x, spot.z, true);
+    const other = dino('stegosaurus', spot.x + 2, spot.z);
+    const sleeper = { ...dino('triceratops', spot.x + 3, spot.z), mode: 'sleep' as const };
+    expect(motherOf([baby, other, sleeper], baby)).toBeNull();
+    expect(motherOf([baby], dino('triceratops', spot.x, spot.z))).toBeNull();
+  });
+
+  it('grown-ups graze, look round and scratch while they stand', () => {
+    const acts = new Set<string>();
+    watch({ ...createHunt(), wild: [dino('triceratops', spot.x, spot.z)] }, 120, (h) => {
+      const d = h.wild[0]!;
+      if (d.mode === 'idle' && d.act) acts.add(d.act);
+    });
+    expect([...acts].sort()).toEqual(['graze', 'look', 'scratch']);
   });
 });

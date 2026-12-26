@@ -71,6 +71,40 @@ export interface WildDino extends Vec2 {
   raid?: number;
   /** A stopped raider: it runs off for good when it wakes up. */
   leaving?: boolean;
+  /** What it does while calm: grazing, scratching, looking around or (babies) playing. */
+  act?: DinoAct | undefined;
+}
+
+/** Little things a calm dinosaur does (looks only: they do not change the hunt). */
+export type DinoAct = 'graze' | 'scratch' | 'look' | 'play';
+/** A baby stays this close to a grown-up of its kind. */
+export const MOTHER_NEAR = 5;
+/** A baby looks for its mother this far away. */
+export const MOTHER_SEEN = 30;
+const PLAY_SPEED = 2.4;
+const PLAY_TURN = 2.2;
+
+/** The nearest awake grown-up of the same kind, if a baby has one close by. */
+export function motherOf(wild: readonly WildDino[], d: WildDino): WildDino | null {
+  if (!d.baby || d.guard !== undefined || d.raid !== undefined) return null;
+  let best: WildDino | null = null;
+  let bestAt = MOTHER_SEEN;
+  for (const o of wild) {
+    if (o.baby || o.species !== d.species || o.mode === 'sleep' || o.guard !== undefined) continue;
+    const at = dist(o, d);
+    if (at < bestAt) {
+      best = o;
+      bestAt = at;
+    }
+  }
+  return best;
+}
+
+function idleAct(d: WildDino, rng: Rng): DinoAct {
+  const roll = rng.next();
+  const grazes = !SPECIES[d.species].predator && !SPECIES[d.species].flies;
+  if (grazes && roll < 0.5) return 'graze';
+  return roll < 0.75 ? 'look' : 'scratch';
 }
 
 export interface Shot extends Vec2 {
@@ -397,8 +431,23 @@ export function goesToDrink(d: WildDino, time: number): boolean {
   return hour >= DRINK_FROM && hour < DRINK_TO;
 }
 
-function think(world: World, d: WildDino, time: number, rng: Rng): WildDino {
-  if (time < d.nextThink) return d;
+function think(
+  world: World,
+  was: WildDino,
+  time: number,
+  rng: Rng,
+  mother: WildDino | null = null,
+): WildDino {
+  if (time < was.nextThink) return was;
+  const d: WildDino = { ...was, act: undefined };
+  if (mother) {
+    // A baby keeps near its mother, and sometimes plays round and round next to her.
+    if (dist(d, mother) > MOTHER_NEAR)
+      return { ...d, mode: 'wander', angle: headingTo(d, mother), nextThink: time + 1 };
+    if (rng.next() < 0.35)
+      return { ...d, mode: 'wander', act: 'play', nextThink: time + 2 + rng.next() * 2 };
+    return { ...d, mode: 'idle', act: idleAct(d, rng), nextThink: time + 1.5 + rng.next() * 2 };
+  }
   if (goesToDrink(d, time)) {
     const shore = shoreNear(world, d.home);
     if (shore) {
@@ -420,7 +469,8 @@ function think(world: World, d: WildDino, time: number, rng: Rng): WildDino {
       nextThink: time + 2 + rng.next() * 2,
     };
   }
-  if (rng.next() < 0.4) return { ...d, mode: 'idle', nextThink: time + 2 + rng.next() * 3 };
+  if (rng.next() < 0.4)
+    return { ...d, mode: 'idle', act: idleAct(d, rng), nextThink: time + 2 + rng.next() * 3 };
   return {
     ...d,
     mode: 'wander',
@@ -442,6 +492,7 @@ function stepDino(
   dt: number,
   rng: Rng,
   mounted = false,
+  mother: WildDino | null = null,
 ): { dino: WildDino; scared: boolean } {
   const info = SPECIES[d.species];
   // Every dart makes it drowsy and slow, so a hunter can catch up with it.
@@ -503,8 +554,12 @@ function stepDino(
     if (next.mode === 'flee') next = { ...next, mode: 'idle', nextThink: time };
   }
 
-  next = think(world, next, time, rng);
+  next = think(world, next, time, rng, mother);
   if (next.mode === 'idle') return { dino: { ...next, speed: 0 }, scared: false };
+  if (next.act === 'play') {
+    const turned = { ...next, angle: next.angle + PLAY_TURN * dt };
+    return { dino: moveDino(world, turned, turned.angle, PLAY_SPEED, dt), scared: false };
+  }
   return {
     dino: moveDino(world, next, next.angle, WANDER_SPEED * (d.baby ? 0.8 : 1), dt),
     scared: false,
@@ -721,7 +776,8 @@ export function stepHunt(
   let courage = h.courage;
   let courageAt = h.courageAt;
   const wild = h.wild.map((d) => {
-    const { dino, scared } = stepDino(world, d, hero, time, dt, rng, gear.mount !== null);
+    const mother = motherOf(h.wild, d);
+    const { dino, scared } = stepDino(world, d, hero, time, dt, rng, gear.mount !== null, mother);
     if (scared) {
       courage -= 1;
       events.push({ type: 'scared', species: d.species, courage: Math.max(0, courage) });
