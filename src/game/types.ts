@@ -203,6 +203,10 @@ export interface GameState {
   hint: Species | null;
   /** The herd some studied tracks lead to: a 🎯 on the compass until one of that kind is caught. */
   track: { species: Species; x: number; z: number } | null;
+  /** The farm dinosaur that walks along with the hero (see buddy.ts). */
+  buddy: number | null;
+  /** What the buddy sniffed out last: a 🐾 on the compass until the hero gets there. */
+  sniff: { x: number; z: number; what: 'crate' | 'page' | 'place' } | null;
   screen: Screen;
   message: Msg | null;
   nextId: number;

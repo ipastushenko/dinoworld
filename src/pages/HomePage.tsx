@@ -424,6 +424,7 @@ export function HomePage() {
   const { buildings } = state.farm;
   const eggs = state.eggs.length;
   const ridingId = state.riding;
+  const buddyId = state.buddy;
   const { outfit } = state;
   const farmScene = useMemo<FarmSceneData>(() => {
     const dinos = JSON.parse(dinoJson) as FarmDinoInfo[];
@@ -433,9 +434,10 @@ export function HomePage() {
       eggs,
       dinos,
       riding: dinos.find((d) => d.id === ridingId) ?? null,
+      buddy: dinos.find((d) => d.id === buddyId) ?? null,
       outfit,
     };
-  }, [plot, buildings, eggs, dinoJson, ridingId, outfit]);
+  }, [plot, buildings, eggs, dinoJson, ridingId, buddyId, outfit]);
   const campJson = JSON.stringify({
     camps: state.poachers.camps,
     won: state.poachers.won,
@@ -550,6 +552,7 @@ export function HomePage() {
             diary={state.diary}
             places={state.solvedPlaces}
             track={state.track}
+            sniff={state.sniff}
           />
         </>
       )}

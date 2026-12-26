@@ -830,8 +830,9 @@ export function farmDinoSpots(state: GameState, where: ReadonlyMap<number, Vec2>
       id: d.id,
       use: 'dino',
       area: pointArea(p),
-      label: msg('prompt.dino', { species: d.species }),
-      bias: 0.6,
+      label: msg(d.id === state.buddy ? 'prompt.buddy' : 'prompt.dino', { species: d.species }),
+      // The buddy is always close by: anything else within reach comes first.
+      bias: d.id === state.buddy ? 2.5 : 0.6,
     });
   }
   return spots;

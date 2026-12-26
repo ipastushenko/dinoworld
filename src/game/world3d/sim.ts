@@ -144,6 +144,9 @@ export type SimEvent =
   | { type: 'glowAppeared' }
   /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
   | { type: 'rainbow' }
+  /** The buddy smelled something (or the hero got there: null), or met its own kind. */
+  | { type: 'sniff'; at: { x: number; z: number; what: 'crate' | 'page' | 'place' } | null }
+  | { type: 'buddyFriends'; species: Species }
   /** The scene noticed a mystery place close by. */
   | { type: 'mystery'; kind: MysteryKind }
   | { type: 'goldCrate' }

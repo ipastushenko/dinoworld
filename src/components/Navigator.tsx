@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 
 import { canvasFont } from '@/components/three/sprites';
+import { SNIFF_ICON, type SniffWhat } from '@/game/buddy';
 import { pageWaits, type Diary } from '@/game/diary';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
@@ -63,6 +64,8 @@ interface Found {
   places: Readonly<Record<string, true>>;
   /** The herd some studied tracks lead to. */
   track: (Vec2 & { species: Species }) | null;
+  /** What the buddy sniffed out. */
+  sniff: (Vec2 & { what: SniffWhat }) | null;
 }
 
 function markers(
@@ -105,6 +108,8 @@ function markers(
         list.push({ at: p, icon: '📖' });
     }
   }
+  if (found.sniff)
+    list.push({ at: found.sniff, icon: `🐾${SNIFF_ICON[found.sniff.what]}`, goal: true });
   if (found.track) {
     list.push({ at: found.track, icon: `🎯🐾${SPECIES[found.track.species].emoji}`, goal: true });
   }
@@ -314,6 +319,8 @@ interface NavigatorProps {
   places: Readonly<Record<string, true>>;
   /** The herd some studied tracks lead to. */
   track: (Vec2 & { species: Species }) | null;
+  /** What the buddy sniffed out. */
+  sniff: (Vec2 & { what: SniffWhat }) | null;
 }
 
 export function Navigator({
@@ -326,6 +333,7 @@ export function Navigator({
   diary,
   places,
   track,
+  sniff,
 }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
@@ -346,7 +354,7 @@ export function Navigator({
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      const found = { flasks, diary, places, track };
+      const found = { flasks, diary, places, track, sniff };
       if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek, found);
       if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek, found);
     };
@@ -355,7 +363,7 @@ export function Navigator({
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track]);
+  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track, sniff]);
 
   const { t } = useText();
   return (

@@ -211,6 +211,26 @@ export const EN_TEXT = {
   'msg.place.camp':
     '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
   'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
+  'msg.buddy.along':
+    '🐾 {species:emoji} {species} comes along with you! It will sniff out crates, diary pages and mystery places. Feed it to help it grow (E next to it).',
+  'msg.buddy.home': '🏡 {species:emoji} {species} runs back home to its pen.',
+  'msg.buddy.fed':
+    '😋 {species:emoji} {species} munched happily! {left} more {left#meal|meals} to grow up.',
+  'msg.buddy.grew': '🎉 {species:emoji} {species} has grown up! What a big friend you have now.',
+  'msg.buddy.noVeg': 'No carrots 🥕 in the barn. Pick some in the garden or buy them in town.',
+  'msg.buddy.noFood': 'No meat 🍖 in the barn. Catch fish in the pond or buy meat in town.',
+  'msg.buddy.sniff':
+    '🐾 {species:emoji} {species} sniffs the air… and runs a few steps: there is something {what} over there! Look for 🐾 on the compass.',
+  'msg.buddy.friends': '💕 {species:emoji} {species} met its own kind and is so happy!',
+  'prompt.buddy': '{@E} — {species:emoji} {species}, your friend: feed it, card',
+  'ui.dino.buddy': '🐾 Take along',
+  'ui.dino.buddyOff': '🏡 Back to the farm',
+  'ui.dino.buddyNow': '🐾 Walks with you. It waits on the farm while you ride.',
+  'ui.dino.feed': '😋 Feed it {food}',
+  'ui.dino.noBuddy.water': '🌊 It lives in water or flies: it cannot walk along with you.',
+  'ui.dino.noBuddy.big':
+    '🦕 Too big to walk along with you: only babies and small dinosaurs can come.',
+  'ui.dino.noBuddy.pen': '🏠 First give it a home in a pen.',
   'prompt.trail': '{@E} — study the tracks 🐾',
   'msg.trail':
     '🐾 These are the tracks of {species:emoji} {species}! They lead to its herd: follow 🎯🐾 on the compass.',

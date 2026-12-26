@@ -1,3 +1,4 @@
+import { buddySniff, feedBuddy, toggleBuddy } from '@/game/buddy';
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
 import { claimCollections } from '@/game/collections';
 import { pickPage } from '@/game/diary';
@@ -85,6 +86,10 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  /** Take a farm dinosaur along (or bring it back), feed it, and what it smelled. */
+  | { type: 'buddy'; id: number }
+  | { type: 'feedBuddy' }
+  | { type: 'buddySniff'; at: GameState['sniff'] }
   /** E at the start of tracks in the wild: a 🎯 at the herd they lead to. */
   | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
@@ -127,6 +132,8 @@ export const newParts = () => ({
   skeletons: {} as Partial<Record<Species, true>>,
   hint: null as Species | null,
   track: null as GameState['track'],
+  buddy: null as number | null,
+  sniff: null as GameState['sniff'],
 });
 
 export function newGame(seed: number): GameState {
@@ -500,6 +507,12 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
+    case 'buddy':
+      return inForest ? toggleBuddy(state, action.id) : state;
+    case 'feedBuddy':
+      return inForest ? feedBuddy(state) : state;
+    case 'buddySniff':
+      return inForest ? buddySniff(state, action.at) : state;
     case 'studyTrail':
       if (!inForest) return state;
       return {

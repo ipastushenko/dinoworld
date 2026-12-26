@@ -79,6 +79,7 @@ import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
+import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
@@ -975,6 +976,17 @@ export function World3D({
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies world={world} followRef={followRef} />
       <NewKindShow world={world} simRef={simRef} />
+      {farm.buddy && (
+        <Buddy
+          key={`${farm.buddy.id}-${farm.buddy.baby ? 'b' : 'a'}`}
+          world={world}
+          simRef={simRef}
+          farmRef={farmRef}
+          info={farm.buddy}
+          getGear={getGear}
+          onEvents={onEvents}
+        />
+      )}
       <FinaleShow world={world} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}

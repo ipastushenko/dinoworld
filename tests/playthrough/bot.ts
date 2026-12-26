@@ -8,6 +8,7 @@
  * It plays like a sensible child: hunt what the farm lacks, build what the next star needs,
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
+import { canBuddy } from '@/game/buddy';
 import { HOME_PRICE_FACTOR, shopPrice, type ShopItemId } from '@/game/city';
 import { pageWaits, pagesFound } from '@/game/diary';
 import { openBuild, previewBuild } from '@/game/farm/buildMode';
@@ -717,6 +718,7 @@ export class Bot {
   }
 
   private plan(): Task {
+    this.buddyCare();
     const s = this.state;
     const home = this.world.landmarks.home;
     const hero = this.sim.hero;
@@ -984,6 +986,27 @@ export class Bot {
       },
     });
   }
+
+  /** A small farm dinosaur comes along (a child would love that), and gets a meal now and then. */
+  private buddyCare() {
+    const s = this.state;
+    if (s.buddy === null) {
+      const d = s.dinos.find((x) => canBuddy(x));
+      if (d) {
+        this.dispatch({ type: 'buddy', id: d.id });
+        this.count('buddy along');
+      }
+      return;
+    }
+    const d = s.dinos.find((x) => x.id === s.buddy);
+    if (!d || isAdult(d) || this.played < this.buddyFedAt + 120) return;
+    if (s.veg + s.food < 12) return;
+    this.buddyFedAt = this.played;
+    this.dispatch({ type: 'feedBuddy' });
+    this.count('buddy fed');
+  }
+
+  private buddyFedAt = 0;
 
   /** A mystery place near the way whose puzzle (or stash) waits: walk in and press E. */
   private placeTask(): Task | null {

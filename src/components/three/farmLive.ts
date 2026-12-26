@@ -35,6 +35,8 @@ export interface FarmSceneData {
   eggs: number;
   /** The dinosaur the hero rides (it is drawn under the hero, not in its pen). */
   riding: FarmDinoInfo | null;
+  /** The farm dinosaur walking along with the hero, if any (see buddy.ts). */
+  buddy: FarmDinoInfo | null;
   /** What the hero wears (drawn with the hero). */
   outfit: Outfit;
 }

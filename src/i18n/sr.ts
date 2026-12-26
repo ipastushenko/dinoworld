@@ -208,6 +208,27 @@ export const sr: Dict = {
     'msg.place.camp':
       '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
     'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
+    'msg.buddy.along':
+      '🐾 {species:emoji} {species} ide sa tobom! Nanjušiće sanduke, stranice dnevnika i tajanstvena mesta. Hrani ga da raste (E pored njega).',
+    'msg.buddy.home': '🏡 {species:emoji} {species} je otrčao kući, u svoj tor.',
+    'msg.buddy.fed':
+      '😋 {species:emoji} {species} je rado pojeo! Još {left} {left#obrok|obroka|obroka} i porašće.',
+    'msg.buddy.grew':
+      '🎉 {species:emoji} {species} je porastao! Kakvog velikog prijatelja sada imaš.',
+    'msg.buddy.noVeg': 'U ambaru nema šargarepe 🥕. Uberi je u bašti ili kupi u gradu.',
+    'msg.buddy.noFood': 'U ambaru nema mesa 🍖. Upecaj ribu u ribnjaku ili kupi meso u gradu.',
+    'msg.buddy.sniff':
+      '🐾 {species:emoji} {species} njuši vazduh… i trči napred: tamo ima nešto {what}! Traži 🐾 na kompasu.',
+    'msg.buddy.friends': '💕 {species:emoji} {species} je sreo svoje i jako se raduje!',
+    'prompt.buddy': '{@E} — {species:emoji} {species}, tvoj prijatelj: nahrani ga, kartica',
+    'ui.dino.buddy': '🐾 Povedi sa sobom',
+    'ui.dino.buddyOff': '🏡 Vrati na farmu',
+    'ui.dino.buddyNow': '🐾 Šeta sa tobom. Dok jašeš, čeka na farmi.',
+    'ui.dino.feed': '😋 Nahrani ga {food}',
+    'ui.dino.noBuddy.water': '🌊 Živi u vodi ili leti — ne može da šeta sa tobom.',
+    'ui.dino.noBuddy.big':
+      '🦕 Prevelik je da šeta sa tobom: možeš povesti samo mladunce i male dinosauruse.',
+    'ui.dino.noBuddy.pen': '🏠 Prvo ga smesti u tor.',
     'prompt.trail': '{@E} — prouči tragove 🐾',
     'msg.trail':
       '🐾 Ovo su tragovi: {species:emoji} {species}! Vode do krda — prati 🎯🐾 na kompasu.',

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 
+import { noBuddyReason } from '@/game/buddy';
 import { penFor, PEN_CAPACITY, type FarmKind } from '@/game/farm/catalog';
-import { moveTargets, penNumber } from '@/game/farm/farm';
+import { feederFood, moveTargets, penNumber } from '@/game/farm/farm';
 import { canRide, noRideReason, type GameAction } from '@/game/game';
 import { hybridOf } from '@/game/lab';
 import { SPECIES } from '@/game/species';
-import type { FarmMenu as Menu, GameState } from '@/game/types';
+import type { Dino, FarmMenu as Menu, GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
 import type { TextKey } from '@/i18n/msg';
 
@@ -18,6 +19,12 @@ interface FarmMenuProps {
   /** Close the menu and hold this building in build mode. */
   onBuild: (kind: FarmKind) => void;
 }
+
+const NO_BUDDY = {
+  water: 'ui.dino.noBuddy.water',
+  big: 'ui.dino.noBuddy.big',
+  pen: 'ui.dino.noBuddy.pen',
+} as const satisfies Record<NonNullable<ReturnType<typeof noBuddyReason>>, TextKey>;
 
 const NO_RIDE = {
   species: 'ui.dino.noRide.species',
@@ -68,6 +75,7 @@ function DinoCard({
           </button>
         </div>
       )}
+      <BuddyButtons dino={dino} state={state} dispatch={dispatch} />
       <h3>{t('ui.dino.moveTo')}</h3>
       {moveTargets(state, dino).length > 0 ? (
         <>
@@ -79,6 +87,48 @@ function DinoCard({
           {t('ui.dino.noRoom', { item: penFor(dino.species), cap: PEN_CAPACITY })}
         </p>
       )}
+    </>
+  );
+}
+
+/** Take it along (a small one), bring it back, feed it on the way. */
+function BuddyButtons({
+  dino,
+  state,
+  dispatch,
+}: { dino: Dino } & Omit<FarmMenuProps, 'menu' | 'onBuild'>) {
+  const { t } = useText();
+  const along = state.buddy === dino.id;
+  const why = noBuddyReason(dino);
+  const pen = state.farm.buildings.find((b) => b.id === dino.pen);
+  const food = pen && feederFood(pen.kind) === 'veg' ? '🥕' : '🍖';
+  if (why && !along) return <p className="about no-ride">{t(NO_BUDDY[why])}</p>;
+  return (
+    <>
+      {along && <p className="about">{t('ui.dino.buddyNow')}</p>}
+      <div className="row">
+        <button
+          type="button"
+          className="buddy"
+          onClick={() => {
+            dispatch({ type: 'buddy', id: dino.id });
+            dispatch({ type: 'farmMenu', menu: null });
+          }}
+        >
+          {t(along ? 'ui.dino.buddyOff' : 'ui.dino.buddy')}
+        </button>
+        {along && (
+          <button
+            type="button"
+            className="feed-buddy"
+            onClick={() => {
+              dispatch({ type: 'feedBuddy' });
+            }}
+          >
+            {t('ui.dino.feed', { food })}
+          </button>
+        )}
+      </div>
     </>
   );
 }
