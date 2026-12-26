@@ -3,8 +3,11 @@ import { useLayoutEffect, useRef } from 'react';
 import { Box3, Vector3, type Group, type PerspectiveCamera } from 'three';
 
 import { dinoGeometry, dinoMaterial } from '@/components/three/dinoShapes';
+import { createOutfit, JACKETS } from '@/game/outfit';
 import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
+
+import { Hero } from './Hero';
 
 /** Only for development (?zoo): every species in a row, to look at the models. */
 function Dino({
@@ -73,8 +76,30 @@ function Portrait({ species }: { species: Species }) {
   );
 }
 
+/** The explorers side by side, from the front (?zoo&heroes): boy and girl, every jacket. */
+function Heroes() {
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#9cc' }} className="heroes">
+      <Canvas camera={{ position: [0, 1.6, 7], fov: 40 }}>
+        <ambientLight intensity={1.3} />
+        <directionalLight position={[3, 6, 8]} intensity={2.2} />
+        {JACKETS.map((jacket, i) => (
+          <group
+            key={jacket}
+            position={[(i - 2.5) * 1.25, 0, 0]}
+            rotation={[0, i === 5 ? 0.8 : 0, 0]}
+          >
+            <Hero outfit={{ ...createOutfit(), kind: i % 2 ? 'girl' : 'boy', jacket }} />
+          </group>
+        ))}
+      </Canvas>
+    </div>
+  );
+}
+
 export function ZooPage() {
   const params = new URLSearchParams(location.search);
+  if (params.has('heroes')) return <Heroes />;
   const portrait = params.get('portrait');
   const kind = EVERY_SPECIES.find((s) => s === portrait);
   if (kind) return <Portrait species={kind} />;

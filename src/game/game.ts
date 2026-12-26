@@ -36,7 +36,14 @@ import {
   recordHatched,
   tickEggs,
 } from '@/game/nest';
-import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
+import {
+  createOutfit,
+  setLook,
+  wear,
+  type HeroKind,
+  type Jacket,
+  type OutfitPart,
+} from '@/game/outfit';
 import { deletePhoto, takePhoto, type Photo, type Shot } from '@/game/photos';
 import { visitPlace, type PlaceVisit } from '@/game/places';
 import {
@@ -82,6 +89,7 @@ export type GameAction =
   | { type: 'feast'; dinoId: number }
   | { type: 'buy'; item: ShopItemId }
   | { type: 'wear'; part: OutfitPart; id: string }
+  | { type: 'look'; kind?: HeroKind; jacket?: Jacket }
   | { type: 'startPuzzle'; kind: PuzzleKind; difficulty: Difficulty }
   | { type: 'puzzleMove'; index: number }
   | { type: 'labStudy'; species: Species }
@@ -487,6 +495,8 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'wear':
       if (!inCity) return state;
       return wear(state, action.part, action.id);
+    case 'look':
+      return setLook(state, action);
     case 'startPuzzle':
       if (!inCity) return state;
       return withRng(state, (rng) => ({

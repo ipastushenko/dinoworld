@@ -191,6 +191,8 @@ const RAIN_GREY = new Color('#7a838c');
 const FOG_GREY = new Color('#d4d9dc');
 const FLASH = new Color('#eef2ff');
 const tmpColor = new Color();
+/** How long the hero crouches to pick up a caught dinosaur (seconds). */
+const CROUCH_TIME = 0.7;
 
 interface LoopProps {
   world: World;
@@ -244,6 +246,7 @@ function GameLoop({
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
+  const crouchAt = useRef(-10);
   const mountRef = useRef<Group>(null);
   const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
   // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
@@ -372,6 +375,7 @@ function GameLoop({
         events.push(...result.events);
       }
       if (events.length > 0) {
+        if (events.some((e) => e.type === 'caught')) crouchAt.current = state.clock.elapsedTime;
         onEvents(events);
         soundEngine.onEvents(events);
       }
@@ -457,6 +461,14 @@ function GameLoop({
       if (legR) legR.rotation.x = seat > 0 ? -1.3 : -swing;
       if (legL) legL.rotation.z = seat > 0 ? -0.5 : 0;
       if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
+      const armL = g.getObjectByName('armL');
+      if (armL) armL.rotation.x = seat > 0 ? -0.6 : -swing * 0.8;
+      // Crouching for a moment to pick up a caught dinosaur.
+      const since = state.clock.elapsedTime - crouchAt.current;
+      const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
+      g.scale.set(1, 1 - crouch * 0.28, 1);
+      g.rotation.order = 'YXZ';
+      g.rotation.set(crouch * 0.3, hero.angle, 0);
     }
     const m = mountRef.current;
     if (m) {

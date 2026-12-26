@@ -100,6 +100,9 @@ export function CityView({ state, dispatch }: CityViewProps) {
           onWear={(part, id) => {
             dispatch({ type: 'wear', part, id });
           }}
+          onLook={(look) => {
+            dispatch({ type: 'look', ...look });
+          }}
         />
       )}
       {state.cityTab === 'pedia' && (

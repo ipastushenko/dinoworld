@@ -1,5 +1,14 @@
 import { LAND_STARS, SHOP_ITEMS, shopPrice, type ShopItemId } from '@/game/city';
-import { HATS, ownsWear, PACKS, type OutfitPart, type Wearable } from '@/game/outfit';
+import {
+  HATS,
+  JACKETS,
+  ownsWear,
+  PACKS,
+  type HeroKind,
+  type Jacket,
+  type OutfitPart,
+  type Wearable,
+} from '@/game/outfit';
 import type { GameState } from '@/game/types';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { useText } from '@/i18n/lang';
@@ -9,9 +18,10 @@ interface ShopProps {
   priceFactor: number;
   onBuy: (item: ShopItemId) => void;
   onWear: (part: OutfitPart, id: string) => void;
+  onLook: (look: { kind?: HeroKind; jacket?: Jacket }) => void;
 }
 
-export function Shop({ state, priceFactor, onBuy, onWear }: ShopProps) {
+export function Shop({ state, priceFactor, onBuy, onWear, onLook }: ShopProps) {
   const { t, dict } = useText();
   const { coins } = state;
   const wearCard = (part: OutfitPart, w: Wearable<string>) => {
@@ -78,6 +88,43 @@ export function Shop({ state, priceFactor, onBuy, onWear }: ShopProps) {
           );
         })}
       </div>
+      <section className="wardrobe hero-look">
+        <h3>{t('ui.look')}</h3>
+        <p>{t('ui.look.about')}</p>
+        <div className="look-row">
+          {(['boy', 'girl'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              className={`look-kind ${state.outfit.kind === k ? 'chosen' : ''}`}
+              data-kind={k}
+              aria-pressed={state.outfit.kind === k}
+              onClick={() => {
+                onLook({ kind: k });
+              }}
+            >
+              {t(`ui.look.${k}`)}
+            </button>
+          ))}
+        </div>
+        <div className="look-row">
+          <span>{t('ui.look.jacket')}</span>
+          {JACKETS.map((j) => (
+            <button
+              key={j}
+              type="button"
+              className={`look-jacket ${state.outfit.jacket === j ? 'chosen' : ''}`}
+              data-jacket={j}
+              aria-pressed={state.outfit.jacket === j}
+              aria-label={t('ui.look.jacket')}
+              style={{ background: j }}
+              onClick={() => {
+                onLook({ jacket: j });
+              }}
+            />
+          ))}
+        </div>
+      </section>
       <section className="wardrobe">
         <h3>{t('ui.shop.wardrobe')}</h3>
         <p>{t('ui.shop.wardrobeAbout')}</p>

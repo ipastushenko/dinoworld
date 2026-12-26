@@ -2736,3 +2736,30 @@ button.inventory:focus-visible {
   top: 1rem;
   right: 1.4rem;
 }
+
+/* Who the explorer is: boy or girl, and the jacket's colour. */
+.look-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.4rem 0;
+}
+
+.look-kind.chosen {
+  background: #ffe27a;
+  border-color: #c99a00;
+}
+
+.look-jacket {
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #888;
+}
+
+.look-jacket.chosen {
+  box-shadow: 0 0 0 4px #c99a00;
+}

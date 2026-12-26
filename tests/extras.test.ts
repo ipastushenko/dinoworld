@@ -4,7 +4,7 @@ import { COLLECTIONS, isComplete } from '@/game/collections';
 import { groupOf, ITEM, itemsIn } from '@/game/farm/catalog';
 import { BEAUTY_MAX, BEAUTY_MAX_GRAND, happiness } from '@/game/farm/farm';
 import { gameReducer } from '@/game/game';
-import { createOutfit, HATS, PACKS } from '@/game/outfit';
+import { createOutfit, HATS, JACKETS, PACKS } from '@/game/outfit';
 import { decodeSave, encodeSave } from '@/game/save';
 import { ALL_SPECIES, DINO_COLORS, SPECIES } from '@/game/species';
 import type { Dino, Dinopedia, GameState, Species } from '@/game/types';
@@ -112,8 +112,23 @@ describe('the wardrobe: hats and backpacks', () => {
     expect(decodeSave(JSON.stringify(old))?.game.outfit).toEqual({
       hat: 'safari',
       pack: 'rocket',
+      kind: 'boy',
+      jacket: JACKETS[0],
       owned: ['pack:rocket'],
     });
+  });
+
+  it('boy or girl and the jacket colour are free and can be changed anywhere', () => {
+    let s = openForest({ coins: 0 });
+    s = gameReducer(s, { type: 'look', kind: 'girl' });
+    s = gameReducer(s, { type: 'look', jacket: JACKETS[3] });
+    expect(s.outfit).toMatchObject({ kind: 'girl', jacket: JACKETS[3] });
+    expect(s.coins).toBe(0);
+    // A colour that is not in the list is ignored.
+    s = gameReducer(s, { type: 'look', jacket: '#000000' as (typeof JACKETS)[number] });
+    expect(s.outfit.jacket).toBe(JACKETS[3]);
+    const sim = createSim(createWorld(42));
+    expect(decodeSave(encodeSave(s, sim, 1))?.game.outfit).toMatchObject({ kind: 'girl' });
   });
 });
 
