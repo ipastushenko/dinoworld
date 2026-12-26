@@ -40,7 +40,7 @@ import { newPuzzle, puzzleMove, type Difficulty, type PuzzleKind } from '@/game/
 import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
 import { MEALS_TO_GROW } from '@/game/species';
-import type { CityTab, Dino, DinoColor, FarmMenu, GameState, Species } from '@/game/types';
+import type { CityTab, Dino, DinoColor, FarmMenu, GameState, NewKind, Species } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, grownPlot, type FarmPlot } from '@/game/world3d/landmarks';
@@ -91,6 +91,8 @@ export type GameAction =
   | { type: 'raidStopped'; id: number }
   | { type: 'raidArrived'; id: number }
   | { type: 'closeFinale' }
+  /** The big "new kind!" card was looked at. */
+  | { type: 'seenNewKind' }
   | { type: 'restart'; seed: number };
 
 export const START_DARTS = 20;
@@ -112,6 +114,11 @@ export function farmPlot(worldSeed: number): FarmPlot {
 /** The farm as big as it has grown. */
 export const farmPlotOf = (state: Pick<GameState, 'worldSeed' | 'farm'>): FarmPlot =>
   grownPlot(farmPlot(state.worldSeed), state.farm.grow);
+
+/** The parts of the game added after the first saves: what an old save gets when loaded. */
+export const newParts = () => ({
+  newKinds: [] as NewKind[],
+});
 
 export function newGame(seed: number): GameState {
   const state: GameState = {
@@ -144,6 +151,7 @@ export function newGame(seed: number): GameState {
     flasks: {},
     diary: {},
     collections: [],
+    ...newParts(),
     screen: 'forest',
     message: msg('msg.welcome'),
     nextId: 1,
@@ -304,7 +312,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   // A fuller Dinopedia may complete a collection.
   const next = reduced.dinopedia === state.dinopedia ? reduced : claimCollections(reduced);
   const caught = action.type === 'caught' && next !== state ? action.species : null;
-  return countTally(state, next, caught);
+  return countTally(state, withNewKinds(state, next), caught);
+}
+
+/** Kinds that came into the Dinopedia (or out of the lab) just now wait for their big card. */
+function withNewKinds(before: GameState, after: GameState): GameState {
+  const fresh: NewKind[] = [];
+  if (after.dinopedia !== before.dinopedia) {
+    for (const [s, colors] of Object.entries(after.dinopedia) as [Species, DinoColor[]][]) {
+      if (colors.length > 0 && (before.dinopedia[s] ?? []).length === 0) {
+        fresh.push({ species: s, color: colors[0] ?? 'normal' });
+      }
+    }
+  }
+  for (const h of after.lab.hybrids) {
+    if (!before.lab.hybrids.some((b) => b.id === h.id)) fresh.push({ hybrid: h.id });
+  }
+  return fresh.length > 0 ? { ...after, newKinds: [...after.newKinds, ...fresh] } : after;
 }
 
 function reduce(state: GameState, action: GameAction): GameState {
@@ -475,6 +499,8 @@ function reduce(state: GameState, action: GameAction): GameState {
       return raidStopped(state, action.id);
     case 'raidArrived':
       return raidArrived(state, action.id);
+    case 'seenNewKind':
+      return state.newKinds.length > 0 ? { ...state, newKinds: state.newKinds.slice(1) } : state;
     case 'closeFinale':
       return state.poachers.finale
         ? { ...state, poachers: { ...state.poachers, finale: false } }

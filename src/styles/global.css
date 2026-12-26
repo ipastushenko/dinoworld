@@ -2229,3 +2229,72 @@ button.inventory:focus-visible {
   accent-color: #2f6b1f;
   width: 100%;
 }
+
+/* The big "new kind!" card. */
+.overlay.new-kind {
+  z-index: 5;
+}
+
+.new-kind .panel {
+  max-width: 30rem;
+  max-height: 92vh;
+  overflow-y: auto;
+  text-align: center;
+  animation: new-kind-in 0.45s ease-out;
+}
+
+.new-kind .pedia-pic {
+  animation: new-kind-hop 1.4s ease-in-out infinite;
+}
+
+.new-kind-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #c27a00;
+}
+
+.new-kind-pics {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 2rem;
+}
+
+.not-dino {
+  color: #6a4a9a;
+}
+
+@keyframes new-kind-in {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes new-kind-hop {
+  50% {
+    transform: translateY(-8px) rotate(-3deg);
+  }
+}
+
+/* Over the finale show: a line of text and a skip button at the bottom. */
+.finale-show {
+  position: absolute;
+  bottom: 6rem;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 88%);
+  transform: translateX(-50%);
+  font-weight: 700;
+}
+
+.finale-show p {
+  margin: 0;
+}

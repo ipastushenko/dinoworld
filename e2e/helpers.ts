@@ -60,7 +60,14 @@ export interface DebugState {
  */
 export async function openGame(
   page: Page,
-  { quality = 'low' }: { quality?: 'ultra' | 'high' | 'low' | 'auto' } = {},
+  {
+    quality = 'low',
+    shows = false,
+  }: {
+    quality?: 'ultra' | 'high' | 'low' | 'auto';
+    /** Keep the "new kind!" cards and the finale show (other tests skip them). */
+    shows?: boolean;
+  } = {},
 ): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
@@ -72,6 +79,11 @@ export async function openGame(
   await page.waitForFunction(() => typeof window.__dino?.sim === 'function', null, {
     timeout: 60_000,
   });
+  if (!shows) {
+    await page.evaluate(() => {
+      (window.__dino as Record<string, unknown>).noShows = true;
+    });
+  }
   await page.locator('.world-canvas canvas').click();
   await waitForChunks(page);
   return errors;

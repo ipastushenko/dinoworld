@@ -1,5 +1,4 @@
-import { useState } from 'react';
-
+import { DinoPicture } from '@/components/DinoPicture';
 import { COLLECTIONS, type CollectionId, type Reward } from '@/game/collections';
 import { habitatText } from '@/game/guide';
 import type { Hybrid } from '@/game/lab';
@@ -8,23 +7,6 @@ import type { Dinopedia as Pedia } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 /** A picture of the kind (public/dinos), or its emoji while there is none. */
-function DinoPicture({ species, emoji }: { species: string; emoji: string }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) return <span className="big">{emoji}</span>;
-  return (
-    <img
-      className="pedia-pic"
-      src={`${import.meta.env.BASE_URL}dinos/${species}.png`}
-      alt={emoji}
-      width={96}
-      height={96}
-      onError={() => {
-        setBroken(true);
-      }}
-    />
-  );
-}
-
 const rewardText = (r: Reward) =>
   [r.coins > 0 ? `🪙${r.coins}` : '', r.metal > 0 ? `🔩${r.metal}` : '', r.egg ? '🥚' : '']
     .filter(Boolean)

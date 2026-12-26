@@ -477,7 +477,10 @@ export class Bot {
   /** One turn of play: the finale, a puzzle out in the world, the camp, or a step outside. */
   private turn() {
     const s = this.state;
-    if (s.poachers.finale) {
+    if (s.newKinds.length > 0) {
+      // A new kind's big card: a look, and on.
+      this.dispatch({ type: 'seenNewKind' });
+    } else if (s.poachers.finale) {
       this.report.finished = true;
       this.dispatch({ type: 'closeFinale' });
     } else if (s.field) {

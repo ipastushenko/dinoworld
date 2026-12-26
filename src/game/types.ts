@@ -193,7 +193,12 @@ export interface GameState {
   collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */
   outfit: Outfit;
+  /** Kinds just seen for the first time, waiting to be shown on the big "new kind!" card. */
+  newKinds: NewKind[];
   screen: Screen;
   message: Msg | null;
   nextId: number;
 }
+
+/** A kind new to the Dinopedia (or a new lab kind, by its number in the lab). */
+export type NewKind = { species: Species; color: DinoColor } | { hybrid: number };

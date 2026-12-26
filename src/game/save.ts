@@ -1,6 +1,6 @@
 import { cleanCollections } from '@/game/collections';
 import { createFarm } from '@/game/farm/farm';
-import { START_COINS, START_PLANKS } from '@/game/game';
+import { newParts, START_COINS, START_PLANKS } from '@/game/game';
 import { createLab } from '@/game/lab';
 import { cleanOutfit } from '@/game/outfit';
 import { createPoachers } from '@/game/poachers';
@@ -150,6 +150,14 @@ export function decodeSave(text: string | null): SaveData | null {
         outfit: cleanOutfit(data.game.outfit),
         collections: cleanCollections(data.game.collections),
       };
+    // Saves from before a newer part of the game get its empty start.
+    if (isObject(data.game)) {
+      const fresh = newParts();
+      data.game = {
+        ...fresh,
+        ...data.game,
+      };
+    }
     const { game, sim } = data;
     if (!isObject(game) || !isObject(sim) || !isObject(sim.hero)) return null;
     if (typeof game.worldSeed !== 'number' || typeof sim.time !== 'number') return null;

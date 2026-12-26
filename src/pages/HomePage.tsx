@@ -11,10 +11,13 @@ import { Inventory } from '@/components/Inventory';
 import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
+import { NewKindCard } from '@/components/NewKind';
 import { PadBadge, PadNote } from '@/components/PadNote';
 import { ScreenFeel } from '@/components/ScreenFeel';
 import { Settings } from '@/components/Settings';
+import { FINALE_SECONDS } from '@/components/three/celebrateShow';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/farmLive';
+import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
 import {
@@ -35,12 +38,14 @@ import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal, seekSpecies } from '@/game/guide';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
+import { LEGEND } from '@/game/species';
 import type { CameraMode } from '@/game/world3d/camera';
 import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { grownPlot } from '@/game/world3d/landmarks';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
+import { debugApi } from '@/hooks/debugApi';
 import { clickFocused, moveFocus } from '@/hooks/padFocus';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { useDinoGame } from '@/hooks/useDinoGame';
@@ -178,8 +183,69 @@ export function HomePage() {
     () => campStates.flatMap((c, i) => (!c.freed && c.captives.some((x) => x.stolen) ? [i] : [])),
     [campStates],
   );
-  // A puzzle out in the world (a cage, a safe) or the trophy screen covers the forest.
-  const overlay = bag || state.field !== null || state.poachers.finale || state.farmMenu !== null;
+  // Tests of other things skip the cards and the show (`__dino.noShows`).
+  const noShows = debugApi.noShows === true;
+  // A kind seen for the first time gets its big card (and hops in front of the hero).
+  const newKind = state.newKinds[0] ?? null;
+  const seenNewKind = useCallback(() => {
+    dispatch({ type: 'seenNewKind' });
+  }, [dispatch]);
+  useEffect(() => {
+    if (!newKind) return;
+    const h = 'hybrid' in newKind ? state.lab.hybrids.find((x) => x.id === newKind.hybrid) : null;
+    const species = 'species' in newKind ? newKind.species : h?.body;
+    if (species && inForest) {
+      frameState.newKind = {
+        species,
+        color: 'species' in newKind ? newKind.color : 'normal',
+        since: performance.now() / 1000,
+      };
+    }
+    // Only a new card starts a new hop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newKind]);
+  // The freed Dark Town: first a show over it (fireworks, the freed walk out), then the trophies.
+  const finale = state.poachers.finale;
+  const [finaleCard, setFinaleCard] = useState(false);
+  const lastDinos = state.dinos;
+  useEffect(() => {
+    if (!finale) {
+      frameState.show = null;
+      return;
+    }
+    const freed = lastDinos.slice(-4).map((d) => d.species);
+    const parade = [LEGEND, ...freed.filter((x) => x !== LEGEND)].slice(0, 4);
+    frameState.show = { since: performance.now() / 1000, parade };
+    const timer = window.setTimeout(() => {
+      setFinaleCard(true);
+    }, FINALE_SECONDS * 1000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+    // The show starts once, when the town is freed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finale]);
+  const skipShow = useCallback(() => {
+    setFinaleCard(true);
+  }, []);
+  const showing = finale && !finaleCard && !noShows;
+  useEffect(() => {
+    if (!showing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') skipShow();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [showing, skipShow]);
+  useEffect(() => {
+    if (noShows && newKind) dispatch({ type: 'seenNewKind' });
+  }, [noShows, newKind, dispatch]);
+  const kindCard = newKind !== null && state.field === null && !finale && !noShows;
+  // A puzzle out in the world (a cage, a safe), a new kind's card or the trophy screen covers
+  // the forest.
+  const overlay = bag || state.field !== null || finale || state.farmMenu !== null || kindCard;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
@@ -204,6 +270,14 @@ export function HomePage() {
   useEffect(() => {
     bagOpen.current = bag;
   }, [bag]);
+  const kindOpen = useRef(false);
+  useEffect(() => {
+    kindOpen.current = kindCard;
+  }, [kindCard]);
+  const showOpen = useRef(false);
+  useEffect(() => {
+    showOpen.current = showing;
+  }, [showing]);
   const padMode: PadMode = !inForest || overlay ? 'menu' : build ? 'build' : 'walk';
   const onPad = useCallback(
     (c: PadCommand) => {
@@ -250,6 +324,14 @@ export function HomePage() {
         case 'back':
           if (bagOpen.current) {
             setBag(false);
+            break;
+          }
+          if (kindOpen.current) {
+            dispatch({ type: 'seenNewKind' });
+            break;
+          }
+          if (showOpen.current) {
+            setFinaleCard(true);
             break;
           }
           dispatch(
@@ -484,10 +566,20 @@ export function HomePage() {
           }}
         />
       )}
-      {state.poachers.finale && !state.field && (
+      {showing && !state.field && (
+        <div className="finale-show">
+          <p>{t('ui.finale.show')}</p>
+          <button type="button" onClick={skipShow}>
+            {t('ui.finale.skip')}
+          </button>
+        </div>
+      )}
+      {kindCard && <NewKindCard kind={newKind} state={state} onClose={seenNewKind} />}
+      {finale && (finaleCard || noShows) && !state.field && (
         <Finale
           state={state}
           onClose={() => {
+            setFinaleCard(false);
             dispatch({ type: 'closeFinale' });
           }}
         />

@@ -79,6 +79,8 @@ import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
+import { FinaleShow, NewKindShow } from './Celebrate';
+import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
@@ -517,6 +519,13 @@ function GameLoop({
         groundY + 1.4 + seat * 0.7 - sky * 3,
         hero.z + fz * (2 + sky * 8),
       );
+    // The finale show: the camera flies around the freed Dark Town.
+    const showing = showCamera(world);
+    if (showing) {
+      cam.position.set(...showing.from);
+      lookAt.set(...showing.at);
+      snapCamera.current = true;
+    }
     // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
     cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
     sharedUniforms.uSeeCam.value.copy(cam.position);
@@ -958,6 +967,8 @@ export function World3D({
       />
       <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       <Fireflies world={world} followRef={followRef} />
+      <NewKindShow world={world} simRef={simRef} />
+      <FinaleShow world={world} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}
