@@ -1,14 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+import { type Drop, newDrop } from '@/components/screenDrops';
 import { frameState } from '@/components/three/frameState';
-
-interface Drop {
-  x: number;
-  y: number;
-  r: number;
-  speed: number;
-  wait: number;
-}
 
 /** Frost crystals growing in from the edges: drawn once into a picture. */
 function frostPicture(w: number, h: number): string {
@@ -57,25 +50,6 @@ function frostPicture(w: number, h: number): string {
   return c.toDataURL();
 }
 
-/** A new drop somewhere near the edges of the screen (never over the middle). */
-function newDrop(w: number, h: number): Drop {
-  const side = Math.floor(Math.random() * 4);
-  const band = 0.17;
-  const x =
-    side === 0
-      ? Math.random() * w * band
-      : side === 1
-        ? w - Math.random() * w * band
-        : Math.random() * w;
-  const y =
-    side === 2
-      ? Math.random() * h * band
-      : side === 3
-        ? h - Math.random() * h * band * 1.2
-        : Math.random() * h;
-  return { x, y, r: 5 + Math.random() * 9, speed: 0, wait: Math.random() * 3 };
-}
-
 /**
  * How the weather feels on the screen: frost creeps in from the edges in the snow (more at
  * night), and raindrops sit on the edges of the "glass" and slide down in the rain. Only at
@@ -118,18 +92,27 @@ export function ScreenFeel() {
           canvas.width = cw;
           canvas.height = ch;
         }
-        const want = Math.round(rainNow * 46);
-        while (drops.length < want) drops.push(newDrop(cw, ch));
-        if (drops.length > want && Math.random() < 0.05) drops.pop();
+        // New drops come only while it rains; when it stops, the glass dries in a few seconds.
+        const want = Math.round(rainNow * 40);
+        if (rainNow > 0.05 && drops.length < want && Math.random() < dt * 30) {
+          drops.push(newDrop(cw, ch));
+        }
         ctx.clearRect(0, 0, cw, ch);
-        drops = drops.map((d) => {
+        const drying = rainNow < 0.05;
+        drops = drops.filter((d) => {
           d.wait -= dt;
-          // A drop sits still, then slides down, faster and faster, and a new one comes.
-          if (d.wait <= 0) d.speed = Math.min(260, d.speed + dt * 160 + d.r * dt * 8);
-          d.y += d.speed * dt;
-          return d.y - d.r > ch ? newDrop(cw, ch) : d;
+          // A drop sits still, then slides down a little, faster and faster, and dries up.
+          if (d.wait <= 0 && d.slide > 0) {
+            d.speed = Math.min(160, d.speed + dt * 120 + d.r * dt * 8);
+            const step = d.speed * dt;
+            d.y += step;
+            d.slide -= step;
+          }
+          if (d.slide <= 0 || drying) d.wet -= dt * (drying ? 0.5 : 0.8);
+          return d.wet > 0 && d.y - d.r < ch;
         });
         for (const d of drops) {
+          const a = d.wet;
           const g = ctx.createRadialGradient(
             d.x - d.r * 0.3,
             d.y - d.r * 0.4,
@@ -138,19 +121,18 @@ export function ScreenFeel() {
             d.y,
             d.r,
           );
-          g.addColorStop(0, 'rgba(255,255,255,0.75)');
-          g.addColorStop(0.55, 'rgba(210,228,242,0.3)');
-          g.addColorStop(1, 'rgba(90,110,130,0.5)');
+          g.addColorStop(0, `rgba(255,255,255,${(0.55 * a).toFixed(3)})`);
+          g.addColorStop(0.6, `rgba(220,234,246,${(0.18 * a).toFixed(3)})`);
+          g.addColorStop(1, `rgba(200,218,232,${(0.25 * a).toFixed(3)})`);
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.ellipse(d.x, d.y, d.r * 0.85, d.r, 0, 0, Math.PI * 2);
           ctx.fill();
-          if (d.speed > 20) {
-            ctx.fillStyle = 'rgba(210,225,240,0.18)';
-            ctx.fillRect(d.x - d.r * 0.25, d.y - d.r * 3, d.r * 0.5, d.r * 2.4);
+          if (d.speed > 20 && d.slide > 0) {
+            ctx.fillStyle = `rgba(220,232,244,${(0.1 * a).toFixed(3)})`;
+            ctx.fillRect(d.x - d.r * 0.2, d.y - d.r * 2.6, d.r * 0.4, d.r * 2);
           }
         }
-        if (rainNow <= 0.01 && drops.every((d) => d.speed === 0)) drops = [];
       }
       frame = requestAnimationFrame(tick);
     };

@@ -1,4 +1,4 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { CanvasTexture, SRGBColorSpace, type Sprite, Vector3 } from 'three';
 
 const cache = new Map<string, CanvasTexture | null>();
 
@@ -136,3 +136,17 @@ export const alertTexture = (text: string) =>
     256,
     80,
   );
+
+const signAt = new Vector3();
+
+/**
+ * Fades a flat sign out when the camera comes close (from `far` to `near` metres), so a big
+ * flat picture never fills the screen right in front of the camera.
+ */
+export function fadeNear(sprite: Sprite, camera: Vector3, near = 5, far = 9) {
+  sprite.getWorldPosition(signAt);
+  const d = signAt.distanceTo(camera);
+  const k = Math.max(0, Math.min(1, (d - near) / (far - near)));
+  sprite.material.opacity = k;
+  sprite.visible = k > 0.02;
+}

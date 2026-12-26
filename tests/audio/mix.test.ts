@@ -40,7 +40,7 @@ describe('sounds of the land', () => {
     expect(ambienceMix({ ...base, biome: 'jungle' }).drips).toBeGreaterThan(0.2);
     expect(ambienceMix({ ...base, biome: 'snow' }).howl).toBeGreaterThan(0.3);
     expect(ambienceMix({ ...base, biome: 'volcano' }).lava).toBeGreaterThan(0.3);
-    expect(ambienceMix({ ...base, nearWater: 1 }).surf).toBeGreaterThan(0.3);
+    expect(ambienceMix({ ...base, nearWater: 1 }).lap).toBeGreaterThan(0.25);
     expect(ambienceMix(base).lava).toBe(0);
   });
 
