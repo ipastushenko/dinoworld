@@ -28,6 +28,7 @@ import {
   tickEggs,
 } from '@/game/nest';
 import { createOutfit, wear, type OutfitPart } from '@/game/outfit';
+import { deletePhoto, takePhoto, type Photo, type Shot } from '@/game/photos';
 import { visitPlace, type PlaceVisit } from '@/game/places';
 import {
   createPoachers,
@@ -86,6 +87,9 @@ export type GameAction =
   | { type: 'campVisit'; camp: number; guards: number }
   | { type: 'crateLocked'; id: string }
   | { type: 'openFlask'; flask: FlaskInfo }
+  /** A photo was taken (its picture is stored under `id`), or deleted from the album. */
+  | { type: 'photo'; id: number; shot: Shot }
+  | { type: 'deletePhoto'; id: number }
   /** Take a farm dinosaur along (or bring it back), feed it, and what it smelled. */
   | { type: 'buddy'; id: number }
   | { type: 'feedBuddy' }
@@ -134,6 +138,8 @@ export const newParts = () => ({
   track: null as GameState['track'],
   buddy: null as number | null,
   sniff: null as GameState['sniff'],
+  photos: [] as Photo[],
+  seen: {} as Partial<Record<Species, true>>,
 });
 
 export function newGame(seed: number): GameState {
@@ -507,6 +513,10 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
+    case 'photo':
+      return inForest ? takePhoto(state, action.id, action.shot) : state;
+    case 'deletePhoto':
+      return deletePhoto(state, action.id);
     case 'buddy':
       return inForest ? toggleBuddy(state, action.id) : state;
     case 'feedBuddy':

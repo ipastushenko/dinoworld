@@ -20,6 +20,7 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/f
 import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
+import { usePhotoMode } from '@/components/usePhotoMode';
 import {
   openBuild,
   pickIndex,
@@ -257,6 +258,11 @@ export function HomePage() {
   useBuildKeys(inForest && !overlay, build !== null, setBuild);
   useRideKey(inForest && build === null && !overlay, dispatch);
   const camera = useCameraControls(inForest && !overlay);
+  const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
+  const photoPress = useRef(photo);
+  useEffect(() => {
+    photoPress.current = photo;
+  }, [photo]);
   useAutoCloseField(state.field?.puzzle.solved ?? false, dispatch);
   const riding = state.dinos.find((d) => d.id === state.riding) ?? null;
 
@@ -327,6 +333,12 @@ export function HomePage() {
           break;
         case 'bag':
           setBag(true);
+          break;
+        case 'photo':
+          photoPress.current.press();
+          break;
+        case 'photoOff':
+          photoPress.current.cancel();
           break;
         case 'back':
           if (bagOpen.current) {
@@ -475,6 +487,7 @@ export function HomePage() {
         build={inForest ? build : null}
         onBuildPress={onBuildPress}
         readPad={pad.read}
+        onPhoto={photo.onPhoto}
       />
       {inForest && <ScreenFeel />}
 
@@ -489,13 +502,35 @@ export function HomePage() {
         <PadBadge />
         <Settings onNewGame={newGame} />
       </div>
-      {bag && <Backpack state={state} pad={pad.connected} onClose={closeBag} />}
+      {bag && (
+        <Backpack
+          state={state}
+          pad={pad.connected}
+          onClose={closeBag}
+          onDeletePhoto={(id) => {
+            dispatch({ type: 'deletePhoto', id });
+          }}
+        />
+      )}
       {message && (
         <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
           <KeyText text={message} />
         </p>
       )}
       <PadNote />
+      {photo.on && (
+        <div className="photo-frame" aria-hidden="true">
+          <span className="photo-corner tl" />
+          <span className="photo-corner tr" />
+          <span className="photo-corner bl" />
+          <span className="photo-corner br" />
+          <span className="photo-aim" />
+          <p className="photo-hint">
+            <KeyText text={t(pad.connected ? 'ui.photo.hintPad' : 'ui.photo.hint')} />
+          </p>
+        </div>
+      )}
+      {photo.flash > 0 && <div key={photo.flash} className="photo-flash" aria-hidden="true" />}
       {inForest && !overlay && camera.view.mode === 'first' && (
         <div className="crosshair" aria-hidden="true" />
       )}

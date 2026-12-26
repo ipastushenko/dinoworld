@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { bagItems, type InventoryProps } from '@/game/bag';
 import { DIARY_PAGES, pagesFound, pageText, pageTitle, type Diary } from '@/game/diary';
+import type { Photo } from '@/game/photos';
 import { useText } from '@/i18n/lang';
 
+import { Album } from './Album';
 import { KeyLine } from './KeyText';
 
 /** What the explorer carries, each thing with what it is for, and every button of the game. */
@@ -11,10 +13,12 @@ export function Backpack({
   state,
   pad,
   onClose,
+  onDeletePhoto,
 }: {
-  state: InventoryProps & { diary: Diary };
+  state: InventoryProps & { diary: Diary; photos: readonly Photo[] };
   pad: boolean;
   onClose: () => void;
+  onDeletePhoto: (id: number) => void;
 }) {
   const { t } = useText();
   const [reading, setReading] = useState<number | null>(null);
@@ -47,6 +51,7 @@ export function Backpack({
           ))}
         </ul>
         <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
+        <Album photos={state.photos} onDelete={onDeletePhoto} />
         <h3>{t('ui.bag.keys')}</h3>
         <p className="bag-keys">
           <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />

@@ -23,4 +23,6 @@ export const frameState = {
   newKind: null as { species: Species; color: DinoColor; since: number } | null,
   /** The show over the freed Dark Town, and who walks out of its gate. */
   show: null as { since: number; parade: Species[] } | null,
+  /** Photo mode: the camera zooms in; `snap` asks for a picture at the next frame. */
+  photo: { on: false, snap: false },
 };

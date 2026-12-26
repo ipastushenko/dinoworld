@@ -51,6 +51,7 @@ export function Dinopedia({
   worldSeed,
   labsOpened = 0,
   skeletons = {},
+  seen = {},
 }: {
   pedia: Pedia;
   hybrids: readonly Hybrid[];
@@ -61,6 +62,8 @@ export function Dinopedia({
   labsOpened?: number;
   /** Skeletons put together at the giant bones. */
   skeletons?: Readonly<Partial<Record<Species, true>>>;
+  /** Kinds photographed but not caught yet: their picture and name, marked "seen". */
+  seen?: Readonly<Partial<Record<Species, true>>>;
 }) {
   const { t, dict } = useText();
   const found = ALL_SPECIES.filter((s) => (pedia[s] ?? []).length > 0).length;
@@ -76,14 +79,20 @@ export function Dinopedia({
           const info = SPECIES[s];
           const colors = pedia[s] ?? [];
           const known = colors.length > 0;
+          const photo = !known && seen[s] === true;
           return (
-            <div key={s} className={`card ${known ? '' : 'unknown'}`}>
-              {known ? (
+            <div
+              key={s}
+              data-species={s}
+              className={`card ${known ? '' : 'unknown'} ${photo ? 'seen' : ''}`}
+            >
+              {known || photo ? (
                 <DinoPicture species={s} emoji={info.emoji} />
               ) : (
                 <span className="big">❓</span>
               )}
-              <strong>{known ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
+              <strong>{known || photo ? dict.species[s].name : t('ui.pedia.unknown')}</strong>
+              {photo && <span className="about seen-line">{t('ui.pedia.seen')}</span>}
               {known ? (
                 <>
                   <span className="about">{dict.species[s].about}</span>

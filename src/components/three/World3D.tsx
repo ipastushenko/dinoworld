@@ -25,6 +25,7 @@ import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
+import type { Shot } from '@/game/photos';
 import {
   autoStep,
   getQualityChoice,
@@ -95,6 +96,7 @@ import { Hero } from './Hero';
 import { LightShafts } from './LightShafts';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
+import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
 import { sharedUniforms } from './seeThrough';
@@ -486,7 +488,8 @@ function GameLoop({
       indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
         ? { mode: 'close' as const, zoom: Math.min(1, cameraView.zoom) }
         : cameraView;
-    const first = view.mode === 'first';
+    // Photo mode looks through the hero's eyes too, so the hero is not in the picture.
+    const first = view.mode === 'first' || frameState.photo.on;
     if (g) g.visible = !first;
     if (m) m.visible = !first;
     // Up in the sky trees and walls are below: nothing comes between the camera and the hero.
@@ -727,6 +730,8 @@ interface World3DProps {
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
   /** The gamepad's part of the input (walking and button presses). */
   readPad: () => { move: PadMove; presses: PadPresses };
+  /** A photo was taken (photo mode, P). */
+  onPhoto: (url: string, shot: Shot) => void;
 }
 
 /** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
@@ -923,6 +928,7 @@ export function World3D({
   build,
   onBuildPress,
   readPad,
+  onPhoto,
 }: World3DProps) {
   const [start] = useState(() => initialSim ?? createSim(world));
   const [view, setView] = useState(() => dynamicView(start));
@@ -988,6 +994,7 @@ export function World3D({
         />
       )}
       <FinaleShow world={world} />
+      <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}

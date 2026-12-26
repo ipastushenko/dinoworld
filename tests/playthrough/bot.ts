@@ -128,6 +128,8 @@ export interface Report {
   pages: number;
   /** Mystery places solved (puzzles and the camp's stash). */
   places: number;
+  /** Photos taken for photo quests. */
+  photos: number;
 }
 
 /** The real game in a browser page, for the live robot (`?bot`). */
@@ -228,6 +230,7 @@ export class Bot {
       labs: { opened: 0, kinds: [] },
       pages: 0,
       places: 0,
+      photos: 0,
     };
   }
 
@@ -890,6 +893,7 @@ export class Bot {
       const d = find();
       if (!d) return true;
       if (d.mode === 'sleep') {
+        this.snapPhoto(d);
         this.press({ interact: true });
         return !this.sim.hunt.wild.some((w) => w.id === id && w.mode === 'sleep');
       }
@@ -905,6 +909,25 @@ export class Bot {
       return false;
     };
     return task;
+  }
+
+  /** A photo of a sleeping dinosaur before catching it, while a photo quest waits. */
+  private snapPhoto(d: WildDino) {
+    const s = this.state;
+    const wanted = s.quests.some((q) => q.kind.startsWith('photo') && !questDone(s, q));
+    if (!wanted || s.photos.some((p) => p.id === this.played)) return;
+    this.report.photos++;
+    this.dispatch({
+      type: 'photo',
+      id: this.played,
+      shot: {
+        species: d.species,
+        color: d.color,
+        sleep: true,
+        night: dayLight(this.sim.time).isNight,
+        biome: this.world.biome(d.x, d.z),
+      },
+    });
   }
 
   // ------------------------------------------------------------------ things in the world

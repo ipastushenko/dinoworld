@@ -2489,3 +2489,162 @@ button.inventory:focus-visible {
 .field-puzzle .odd-eggs {
   margin: 0 auto;
 }
+
+/* Photo mode: a viewfinder over the forest, a white flash, and the album in the backpack. */
+.photo-frame {
+  position: absolute;
+  z-index: 3;
+  inset: 12% 18%;
+  pointer-events: none;
+}
+
+.photo-corner {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border: 0 solid rgb(255 255 255 / 90%);
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 60%));
+}
+
+.photo-corner.tl {
+  top: 0;
+  left: 0;
+  border-top-width: 4px;
+  border-left-width: 4px;
+}
+
+.photo-corner.tr {
+  top: 0;
+  right: 0;
+  border-top-width: 4px;
+  border-right-width: 4px;
+}
+
+.photo-corner.bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 4px;
+  border-left-width: 4px;
+}
+
+.photo-corner.br {
+  right: 0;
+  bottom: 0;
+  border-right-width: 4px;
+  border-bottom-width: 4px;
+}
+
+.photo-aim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40%;
+  height: 55%;
+  border: 2px dashed rgb(255 255 255 / 55%);
+  border-radius: 14px;
+  transform: translate(-50%, -50%);
+}
+
+.photo-hint {
+  position: absolute;
+  bottom: 0.8rem;
+  left: 50%;
+  padding: 0.3rem 0.8rem;
+  margin: 0;
+  font-size: 1.05rem;
+  color: #fff;
+  white-space: nowrap;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 10px;
+  transform: translateX(-50%);
+}
+
+.photo-flash {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+  background: #fff;
+  animation: photo-flash 0.45s ease-out forwards;
+}
+
+@keyframes photo-flash {
+  from {
+    opacity: 0.85;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.album {
+  padding: 0.6rem 0.8rem 0.8rem;
+  margin: 0 0 1rem;
+  background: #eef4fb;
+  border: 1px solid #c6d6ea;
+  border-radius: 12px;
+}
+
+.album h3 {
+  margin: 0 0 0.3rem;
+}
+
+.album-count {
+  margin: 0 0 0.5rem;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.album-photo {
+  width: 100%;
+  padding: 3px;
+  background: #fff;
+  border: 1px solid #c6d6ea;
+  border-radius: 8px;
+}
+
+.album-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 5px;
+}
+
+.album-empty {
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  background: #dde6f0;
+}
+
+.album-open .album-pic {
+  max-width: 640px;
+  margin: 0 auto;
+  border: 6px solid #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.album-caption {
+  margin: 0.5rem 0;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.album-buttons {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+.card.seen .seen-line {
+  color: #2a6aa8;
+}

@@ -3,6 +3,7 @@ import type { FarmKind } from '@/game/farm/catalog';
 import type { FarmBuilding } from '@/game/farm/layout';
 import type { LabState } from '@/game/lab';
 import type { Outfit } from '@/game/outfit';
+import type { Photo } from '@/game/photos';
 import type { FieldPuzzle, Poachers } from '@/game/poachers';
 import type { ActivePuzzle } from '@/game/puzzles';
 import type { Quest } from '@/game/quests';
@@ -134,6 +135,10 @@ export interface Tally {
   freed: number;
   /** Packs of metal bought in the shop (it gets dearer). */
   metal?: number;
+  /** Photos: kinds photographed for the first time, at night, and asleep (by kind). */
+  photoKinds?: number;
+  photoNight?: number;
+  photoSleep?: Partial<Record<Species, number>>;
 }
 
 export interface Upgrades {
@@ -205,6 +210,10 @@ export interface GameState {
   track: { species: Species; x: number; z: number } | null;
   /** The farm dinosaur that walks along with the hero (see buddy.ts). */
   buddy: number | null;
+  /** What the photos in the album show (the pictures are in the browser's storage). */
+  photos: Photo[];
+  /** Kinds photographed (a "seen" card in the Dinopedia before they are caught). */
+  seen: Partial<Record<Species, true>>;
   /** What the buddy sniffed out last: a 🐾 on the compass until the hero gets there. */
   sniff: { x: number; z: number; what: 'crate' | 'page' | 'place' } | null;
   screen: Screen;

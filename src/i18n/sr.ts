@@ -220,6 +220,15 @@ export const sr: Dict = {
     'msg.buddy.sniff':
       '🐾 {species:emoji} {species} njuši vazduh… i trči napred: tamo ima nešto {what}! Traži 🐾 na kompasu.',
     'msg.buddy.friends': '💕 {species:emoji} {species} je sreo svoje i jako se raduje!',
+    'msg.photo.dino':
+      '📷 Škljoc! Fotografija: {species:emoji} {species}. Nalazi se u albumu u rancu 🎒.',
+    'msg.photo.sleep':
+      '📷 Škljoc! {species:emoji} {species} tako slatko spava na fotografiji. Pst!',
+    'msg.photo.seen':
+      '📷 Škljoc! Fotografija: {species:emoji} {species}! Sada Dinopedija ima njegovu sliku: viđen, ali još nije uhvaćen.',
+    'msg.photo.view':
+      '📷 Škljoc! Lep pogled. Da snimiš dinosaurusa, stavi ga u sredinu okvira, bliže od 35 m.',
+    'msg.photo.full': '📷 Album je pun ({n} fotografija). Obriši neke u rancu 🎒 da bude mesta.',
     'prompt.buddy': '{@E} — {species:emoji} {species}, tvoj prijatelj: nahrani ga, kartica',
     'ui.dino.buddy': '🐾 Povedi sa sobom',
     'ui.dino.buddyOff': '🏡 Vrati na farmu',
@@ -266,6 +275,19 @@ export const sr: Dict = {
     'ui.stars.star': 'zvezda {n}',
     'ui.bones.piece': 'deo {n}',
     'ui.pedia.skeleton': '🦴 Sastavio si njegov kostur kod ogromnih kostiju.',
+    'ui.pedia.seen': '📷 Viđen i fotografisan, ali još nije uhvaćen.',
+    'ui.photo.hint': '📷 P — snimi · Esc — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
+    'ui.photo.hintPad': '📷 LB — snimi · B — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
+    'ui.album': '📷 Foto-album',
+    'ui.album.none':
+      'Još nema fotografija. Pritisni P u šumi da pogledaš kroz foto-aparat, i opet P da snimiš.',
+    'ui.album.count': 'Fotografije: {n} od {total}',
+    'ui.album.view': '🏞️ Lep pogled',
+    'ui.album.sleep': '💤 spava',
+    'ui.album.night': '🌙 noću',
+    'ui.album.back': '← Sve fotografije',
+    'ui.album.delete': '🗑️ Obriši fotografiju',
+    'ui.album.deleteAsk': 'Da obrišem ovu fotografiju zauvek?',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
     'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
     'msg.dartHit':
@@ -399,6 +421,9 @@ export const sr: Dict = {
     'msg.raid.took':
       '😢 Krivolovac je odveo tužnog {species:emoji} {species:acc} u svoj logor ⛺ — on je {dir}, {dist} m od farme. Oslobodi ga iz kaveza!',
     'quest.free': 'Oslobodi logor krivolovaca ⛺',
+    'quest.photoKinds': 'Fotografiši {n} vrste koje još nisi snimao 📷',
+    'quest.photoNight': 'Fotografiši dinosaurusa noću 📷🌙',
+    'quest.photoSleep': 'Fotografiši kako spava {species:emoji} {species} 📷💤',
     'ui.work.wireOn': 'žica sa strujom',
     'ui.work.wireOff': 'žica bez struje',
     'ui.work.lockTry': 'na svom mestu: {exact}, na drugom mestu: {present}',
@@ -557,9 +582,9 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · P — foto',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje · LB — foto',
     'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',

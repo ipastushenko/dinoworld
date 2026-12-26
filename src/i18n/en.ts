@@ -222,6 +222,15 @@ export const EN_TEXT = {
   'msg.buddy.sniff':
     '🐾 {species:emoji} {species} sniffs the air… and runs a few steps: there is something {what} over there! Look for 🐾 on the compass.',
   'msg.buddy.friends': '💕 {species:emoji} {species} met its own kind and is so happy!',
+  'msg.photo.dino':
+    '📷 Click! A photo of {species:emoji} {species}. It is in the album in your backpack 🎒.',
+  'msg.photo.sleep': '📷 Click! {species:emoji} {species} sleeps so sweetly in the photo. Shh!',
+  'msg.photo.seen':
+    '📷 Click! A photo of {species:emoji} {species}! Now the Dinopedia has its picture: seen, but not caught yet.',
+  'msg.photo.view':
+    '📷 Click! A pretty view. Put a dinosaur in the middle of the frame, and closer than 35 m, to photograph it.',
+  'msg.photo.full':
+    '📷 The album is full ({n} photos). Delete some in the backpack 🎒 to make room.',
   'prompt.buddy': '{@E} — {species:emoji} {species}, your friend: feed it, card',
   'ui.dino.buddy': '🐾 Take along',
   'ui.dino.buddyOff': '🏡 Back to the farm',
@@ -271,6 +280,21 @@ export const EN_TEXT = {
   'ui.stars.star': 'star {n}',
   'ui.bones.piece': 'piece {n}',
   'ui.pedia.skeleton': '🦴 You put its skeleton together at the giant bones.',
+  'ui.pedia.seen': '📷 Seen and photographed, not caught yet.',
+  'ui.photo.hint':
+    '📷 P — take the photo · Esc — put the camera away. Put a dinosaur in the middle!',
+  'ui.photo.hintPad':
+    '📷 LB — take the photo · B — put the camera away. Put a dinosaur in the middle!',
+  'ui.album': '📷 Photo album',
+  'ui.album.none':
+    'No photos yet. Press P in the forest to look through the camera, and P again to take a photo.',
+  'ui.album.count': 'Photos: {n} of {total}',
+  'ui.album.view': '🏞️ A view',
+  'ui.album.sleep': '💤 asleep',
+  'ui.album.night': '🌙 at night',
+  'ui.album.back': '← All photos',
+  'ui.album.delete': '🗑️ Delete the photo',
+  'ui.album.deleteAsk': 'Delete this photo for good?',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
   'msg.dartHit':
@@ -408,6 +432,9 @@ export const EN_TEXT = {
   'msg.raid.took':
     '😢 A poacher led a sad {species:emoji} {species:acc} away to his camp ⛺ — it is {dir}, {dist} m from the farm. Free it from the cage!',
   'quest.free': 'Free a poachers’ camp ⛺',
+  'quest.photoKinds': 'Photograph {n} kinds you have never photographed 📷',
+  'quest.photoNight': 'Photograph a dinosaur at night 📷🌙',
+  'quest.photoSleep': 'Photograph a sleeping {species:emoji} {species} 📷💤',
   'ui.work.wireOn': 'wire with power',
   'ui.work.wireOff': 'wire without power',
   'ui.work.lockTry': 'right place: {exact}, other place: {present}',
@@ -568,9 +595,9 @@ export const EN_TEXT = {
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
   'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
-    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera',
+    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera · P — photo',
   'ui.help.pad':
-    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther',
+    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera, right stick — nearer/farther · LB — photo',
   'ui.camera.normal': '🎥 View: behind the hero (V — change, wheel — nearer or farther)',
   'ui.camera.close': '🎥 View: close up (V — change, wheel — nearer or farther)',
   'ui.camera.high': '🎥 View: from above, like a bird (V — change, wheel — nearer or farther)',
