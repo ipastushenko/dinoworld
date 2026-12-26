@@ -9,36 +9,38 @@ import {
 } from 'three';
 
 import type { Vec2 } from '@/game/world3d/geometry';
+import type { World } from '@/game/world3d/world';
 
 import { DOT } from './dot';
+import {
+  fireflyKind,
+  FLUTTER_STEP,
+  type FlutterCache,
+  flutterCapacity,
+  type FlutterHome,
+  homesAround,
+} from './flutterCells';
 import { frameState } from './frameState';
 
-const COUNT = 140;
+const CAP = flutterCapacity();
+const KIND = fireflyKind(0.7);
 
-const RANGE = 36;
-
-/** Little lights that float around the hero at night. */
-export function Fireflies({
-  followRef,
-  groundAt,
-}: {
-  followRef: RefObject<Vec2>;
-  groundAt: (x: number, z: number) => number;
-}) {
+/**
+ * Little lights that float at night. Each one hovers around its own place in the world
+ * (an even grid out to the fog), so they do not gather in a ring around the hero.
+ */
+export function Fireflies({ world, followRef }: { world: World; followRef: RefObject<Vec2> }) {
   const ref = useRef<Points>(null);
   const matRef = useRef<PointsMaterial>(null);
-  const seeds = useMemo(
-    () =>
-      Array.from({ length: COUNT }, (_, i) => [
-        (Math.sin(i * 12.9898) * 43758.5453) % 1,
-        (Math.sin(i * 78.233) * 12345.678) % 1,
-        (i * 0.618) % 1,
-      ]),
-    [],
-  );
+  const state = useRef({
+    at: { x: Infinity, z: Infinity },
+    homes: [] as FlutterHome[],
+    cache: new Map() as FlutterCache,
+  });
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(COUNT * 3), 3));
+    g.setAttribute('position', new BufferAttribute(new Float32Array(CAP * 3), 3));
+    g.setDrawRange(0, 0);
     return g;
   }, []);
   useFrame(({ clock }) => {
@@ -49,16 +51,25 @@ export function Fireflies({
     if (!points) return;
     points.visible = night > 0.72;
     if (!points.visible) return;
+    const hero = followRef.current;
+    const st = state.current;
+    if (Math.hypot(hero.x - st.at.x, hero.z - st.at.z) > FLUTTER_STEP) {
+      st.at = { x: hero.x, z: hero.z };
+      homesAround(world, KIND, hero, st.cache, st.homes);
+    }
     const pos = geometry.getAttribute('position') as BufferAttribute;
     const t = clock.elapsedTime;
-    seeds.forEach(([a = 0, b = 0, c = 0], i) => {
-      // Positions wrap around the hero, so the fireflies are always nearby.
-      const wrap = (v: number, center: number) =>
-        center + ((((v - center) % RANGE) + RANGE * 1.5) % RANGE) - RANGE / 2;
-      const x = wrap(Math.abs(a) * 1000 + Math.sin(t * 0.3 + i) * 2, followRef.current.x);
-      const z = wrap(Math.abs(b) * 1000 + Math.cos(t * 0.27 + i * 1.3) * 2, followRef.current.z);
-      pos.setXYZ(i, x, groundAt(x, z) + 0.6 + c * 2 + Math.sin(t * 1.3 + i) * 0.3, z);
-    });
+    const n = Math.min(st.homes.length, CAP);
+    for (let i = 0; i < n; i++) {
+      const h = st.homes[i];
+      if (!h) continue;
+      const p = h.shade * 100;
+      const x = h.x + Math.sin(t * 0.3 + p) * 2;
+      const z = h.z + Math.cos(t * 0.27 + p * 1.3) * 2;
+      const y = h.y + 0.6 + ((h.shade * 13) % 1) * 2 + Math.sin(t * 1.3 + p) * 0.3;
+      pos.setXYZ(i, x, y, z);
+    }
+    geometry.setDrawRange(0, n);
     pos.needsUpdate = true;
   });
   return (
@@ -66,7 +77,7 @@ export function Fireflies({
       <pointsMaterial
         ref={matRef}
         color="#fff27a"
-        size={0.35}
+        size={0.25}
         map={DOT}
         alphaTest={0.01}
         transparent
