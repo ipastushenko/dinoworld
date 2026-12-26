@@ -152,16 +152,16 @@ export const EN_TEXT = {
   'ui.diary': '📖 Diary of the lost expedition',
   'ui.diary.count': '{n} of {total} pages found',
   'ui.diary.none':
-    'Pages of the old diary lie in ruined houses and lost labs. Look around inside them and press {@E} by a 📖!',
+    'Pages of the old diary lie in ancient ruins and lost labs. Look around inside them and press {@E} by a 📖!',
   'ui.diary.missing': 'Not found yet',
   'ui.diary.back': '← All pages',
   'ui.diary.page': 'Page {n}',
   'diary.title.1': 'Day 1. We have arrived',
   'diary.text.1':
     'The old truck stopped at the edge of the valley, and we could not believe our eyes. We are five: Professor Lina Vale, who leads us; Tom, who draws maps; Mira, who knows every plant; Bo, who cooks; and me, Sam, who writes this diary. Down below walk real, living dinosaurs!',
-  'diary.title.2': 'Our little houses',
+  'diary.title.2': 'Our home in the ruins',
   'diary.text.2':
-    'We built little houses from planks at the edge of the forest and put a crate of darts in each one, the sleepy kind that do no harm. Lina says a scientist must never hurt an animal. A triceratops watched us all day and sneezed when Bo fried onions.',
+    'At the edge of the forest we found ancient stone ruins, older than anyone remembers, with stone dinosaur heads by their doors. We made our homes in them, put roofs of planks on top and a crate of darts in each one, the sleepy kind that do no harm. Lina says a scientist must never hurt an animal. A triceratops watched us all day and sneezed when Bo fried onions.',
   'diary.title.3': "Tom's big map",
   'diary.text.3':
     'Tom walked for ten days and came back with a big map. The valley is much larger than we thought: snowy mountains, hot deserts, swamps where frogs sing at night, and a volcano that glows red in the dark.',
@@ -182,7 +182,7 @@ export const EN_TEXT = {
     'Now there is a lab in almost every corner of the valley: in the jungle, in the snow, by the volcano. In each one a rare dinosaur sleeps safely in a flask. Some puzzles are so hard that even Lina needs two cups of tea to solve them.',
   'diary.title.9': 'The great storm',
   'diary.text.9':
-    'A great storm broke the roofs of our houses. Rain poured in, and the old walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
+    'A great storm broke the plank roofs we had put on the old ruins. Rain poured in, and the ancient walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
   'diary.title.10': "Mira's discovery",
   'diary.text.10':
     'Mira looked at the shell of a glowing egg through her magnifying glass. On the inside there are tiny letters, older than any book! Together we read them out: “The light comes back when someone takes care of the valley.”',
@@ -197,10 +197,10 @@ export const EN_TEXT = {
     'In the snow tonight the sky turned green and purple, and the lights danced like curtains in the wind. Lina was quiet for a long time. Then she said: “Tomorrow we go further. Beyond the mountains is the place where the light begins.”',
   'diary.title.14': 'Packing up',
   'diary.text.14':
-    'We are taking only what we can carry. We leave the houses, the labs, the crates of darts and the flasks with their sleeping dinosaurs. Whoever comes after us will need them more than we do.',
+    'We are taking only what we can carry. We leave the ruins we lived in, the labs, the crates of darts and the flasks with their sleeping dinosaurs. Whoever comes after us will need them more than we do.',
   'diary.title.15': 'Good-bye, valley',
   'diary.text.15':
-    "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in our old houses and labs, so that the next keeper can find them one by one.",
+    "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in the ancient ruins and our labs, so that the next keeper can find them one by one.",
   'diary.title.16': 'To the new keeper',
   'diary.text.16':
     'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
@@ -317,7 +317,7 @@ export const EN_TEXT = {
   'ui.bigMap.done': 'Done already',
   'ui.bigMap.close': 'Close the map (M)',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
-  'msg.noDarts': 'No darts left! Look for boxes 📦 in houses or buy some in the shop.',
+  'msg.noDarts': 'No darts left! Look for boxes 📦 in the old ruins or buy some in the shop.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',
   'msg.asleep': '😴 {species:emoji} {species} fell asleep! Walk up and press {@E} while it sleeps.',
@@ -565,7 +565,7 @@ export const EN_TEXT = {
   'ui.bag.feasts': 'A baby who eats a big meal grows up at once. You buy it in the shop.',
   'ui.bag.darts':
     'Sleep darts: a dinosaur falls asleep and you can take it to the farm. More in the shop and in crates.',
-  'ui.bag.planks': 'For building on the farm. You find them in old houses and crates.',
+  'ui.bag.planks': 'For building on the farm. You find them in old ruins and crates.',
   'ui.bag.metal':
     'For big buildings. You find it in ruins (farther from home there is more) or buy it in the shop.',
   'ui.bag.eggs': 'Put an egg in the nest in the camp, and a baby will hatch.',

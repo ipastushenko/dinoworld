@@ -158,3 +158,10 @@ function chunksFar(): ChunkData[] {
   }
   return out;
 }
+
+describe('merging parts', () => {
+  it('an empty list gives an empty geometry (a roof with every beam fallen)', async () => {
+    const { mergeParts } = await import('@/components/three/mergeParts');
+    expect(mergeParts([]).getAttribute('position')).toBeUndefined();
+  });
+});

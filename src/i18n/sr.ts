@@ -149,16 +149,16 @@ export const sr: Dict = {
     'ui.diary': '📖 Dnevnik nestale ekspedicije',
     'ui.diary.count': 'Pronađeno stranica: {n} od {total}',
     'ui.diary.none':
-      'Stranice starog dnevnika leže u srušenim kućicama i napuštenim laboratorijama. Zaviri unutra i pritisni {@E} kod 📖!',
+      'Stranice starog dnevnika leže u drevnim ruševinama i napuštenim laboratorijama. Zaviri unutra i pritisni {@E} kod 📖!',
     'ui.diary.missing': 'Još nije pronađena',
     'ui.diary.back': '← Sve stranice',
     'ui.diary.page': 'Stranica {n}',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',
-    'diary.title.2': 'Naše kućice',
+    'diary.title.2': 'Naš dom u ruševinama',
     'diary.text.2':
-      'Od dasaka smo napravili kućice na ivici šume i u svaku stavili sanduk sa strelicama — onim uspavljujućim, koje nikoga ne bole. Lina kaže da naučnik nikada ne sme da povredi životinju. Ceo dan nas je posmatrao triceratops i kijao kad je Bo pržio luk.',
+      'Na ivici šume našli smo drevne kamene ruševine, starije nego što iko pamti, sa kamenim glavama dinosaurusa kraj ulaza. Nastanili smo se u njima, pokrili ih krovovima od dasaka i u svaku stavili sanduk sa strelicama — onim uspavljujućim, koje nikoga ne bole. Lina kaže da naučnik nikada ne sme da povredi životinju. Ceo dan nas je posmatrao triceratops i kijao kad je Bo pržio luk.',
     'diary.title.3': 'Tomova velika mapa',
     'diary.text.3':
       'Tom je hodao deset dana i vratio se sa velikom mapom. Dolina je mnogo veća nego što smo mislili: snežne planine, vrele pustinje, močvare gde noću pevaju žabe i vulkan koji u mraku svetli crveno.',
@@ -179,7 +179,7 @@ export const sr: Dict = {
       'Sada laboratorija ima u skoro svakom kutku doline: u džungli, u snegu, kod vulkana. U svakoj u epruveti mirno spava redak dinosaurus. Neke zagonetke su toliko teške da su čak i Lini potrebne dve šolje čaja da ih reši.',
     'diary.title.9': 'Velika oluja',
     'diary.text.9':
-      'Velika oluja je polomila krovove naših kućica. Unutra je pljuštala kiša, a stari zidovi su počeli da se ruše. Niko nije povređen, a posle oluje nad dolinom se pojavila ogromna duga. Bo je rekao da se to dolina izvinjava.',
+      'Velika oluja je polomila krovove od dasaka koje smo stavili na stare ruševine. Unutra je pljuštala kiša, a drevni zidovi su počeli da se ruše. Niko nije povređen, a posle oluje nad dolinom se pojavila ogromna duga. Bo je rekao da se to dolina izvinjava.',
     'diary.title.10': 'Mirino otkriće',
     'diary.text.10':
       'Mira je kroz lupu pogledala ljusku svetlećeg jajeta. Sa unutrašnje strane su sićušna slova, starija od bilo koje knjige! Zajedno smo pročitali: „Svetlo se vraća kada se neko brine o dolini.”',
@@ -194,10 +194,10 @@ export const sr: Dict = {
       'Noćas je u snegu nebo postalo zeleno i ljubičasto, a svetla su igrala kao zavese na vetru. Lina je dugo ćutala. Onda je rekla: „Sutra idemo dalje. Iza planina je mesto gde svetlo počinje.”',
     'diary.title.14': 'Pakovanje',
     'diary.text.14':
-      'Nosimo samo ono što možemo da ponesemo. Ostavljamo kućice, laboratorije, sanduke sa strelicama i epruvete sa usnulim dinosaurusima. Onome ko dođe posle nas biće potrebniji nego nama.',
+      'Nosimo samo ono što možemo da ponesemo. Ostavljamo ruševine u kojima smo živeli, laboratorije, sanduke sa strelicama i epruvete sa usnulim dinosaurusima. Onome ko dođe posle nas biće potrebniji nego nama.',
     'diary.title.15': 'Zbogom, dolino',
     'diary.text.15':
-      'Polazimo u zoru. Da nas isprati došao je triceratops — baš onaj koji je kijao od Boovog luka. Mislim da je sve razumeo. Stranice ovog dnevnika ostavljam u našim starim kućicama i laboratorijama, da ih novi čuvar nađe jednu po jednu.',
+      'Polazimo u zoru. Da nas isprati došao je triceratops — baš onaj koji je kijao od Boovog luka. Mislim da je sve razumeo. Stranice ovog dnevnika ostavljam u drevnim ruševinama i našim laboratorijama, da ih novi čuvar nađe jednu po jednu.',
     'diary.title.16': 'Novom čuvaru',
     'diary.text.16':
       'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži svetleća jaja. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
@@ -310,7 +310,8 @@ export const sr: Dict = {
     'ui.bigMap.done': 'Već urađeno',
     'ui.bigMap.close': 'Zatvori mapu (M)',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
-    'msg.noDarts': 'Nema više strelica! Potraži kutije 📦 u kućama ili kupi u prodavnici.',
+    'msg.noDarts':
+      'Nema više strelica! Potraži kutije 📦 u starim ruševinama ili kupi u prodavnici.',
     'msg.dartHit':
       '🎯 Pogodak! {species:emoji} {species}: još {left} {left#strelica|strelice|strelica} — i zaspaće.',
     'msg.asleep': '😴 {species:emoji} {species} je zaspao! Priđi i pritisni {@E} dok spava.',
@@ -552,7 +553,7 @@ export const sr: Dict = {
     'ui.bag.feasts': 'Beba koja pojede veliki obrok odmah odraste. Kupuje se u prodavnici.',
     'ui.bag.darts':
       'Strelice za spavanje: dinosaurus zaspi i možeš ga odneti na farmu. Još strelica ima u prodavnici i u sanducima.',
-    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim kućama i sanducima.',
+    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim ruševinama i sanducima.',
     'ui.bag.metal':
       'Za velike građevine. Nalazi se u ruševinama (što dalje od kuće, to više) ili se kupuje u prodavnici.',
     'ui.bag.eggs': 'Stavi jaje u gnezdo u kampu i iz njega će se izleći beba.',

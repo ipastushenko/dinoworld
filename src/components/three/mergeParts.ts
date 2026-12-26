@@ -1,12 +1,12 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   BufferAttribute,
   Color,
   Euler,
   Matrix4,
   Quaternion,
   Vector3,
-  type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -28,6 +28,8 @@ const color = new Color();
 
 /** Merges many coloured parts into one geometry, so they are drawn in a single call. */
 export function mergeParts(parts: readonly Part[]): BufferGeometry {
+  // Nothing left (a roof whose every beam fell in): an empty geometry.
+  if (parts.length === 0) return new BufferGeometry();
   const geometries = parts.map((p) => {
     const base = p.geometry ? p.geometry.clone() : new BoxGeometry(...(p.size ?? [1, 1, 1]));
     const g = base.index ? base.toNonIndexed() : base;
