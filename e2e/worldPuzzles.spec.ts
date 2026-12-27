@@ -82,7 +82,7 @@ async function solveOnScreen(page: Page, name: string) {
 }
 
 test(
-  'mystery places: the stones’ riddle and stars, the bones, the odd egg and the camp’s stash',
+  'mystery places: the stones’ riddle and stars, the odd egg and the camp’s stash; the bones only to look at',
   { tag: '@critical' },
   async ({ page }) => {
     test.setTimeout(300_000);
@@ -113,9 +113,15 @@ test(
       await skipTime(page, (10 * 600) / 24);
     }
     if (near.bones) {
-      await visit(page, near.bones, 'bones');
-      await solveOnScreen(page, 'bones');
-      expect(Object.keys((await game(page)).skeletons)).toHaveLength(1);
+      // The giant bones are only to look at now (digs open there): E opens nothing.
+      const b = near.bones;
+      const from = { x: b.x + Math.sin(b.angle) * 13, z: b.z + Math.cos(b.angle) * 13 };
+      await teleport(page, from.x, from.z, facing(from, b), 2500);
+      await shot(page, 'places-bones-1-look');
+      await page.locator('.world-canvas canvas').click();
+      await page.keyboard.press('KeyE');
+      await page.waitForTimeout(400);
+      expect((await game(page)).field).toBeNull();
     }
     if (near.nest) {
       const eggs = (await game(page)).eggs.length;
