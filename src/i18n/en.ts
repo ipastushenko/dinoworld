@@ -247,6 +247,88 @@ export const EN_TEXT = {
   'diary.title.16': 'To the new keeper',
   'diary.text.16':
     'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
+  'map.title.1': 'How I draw maps',
+  'map.text.1':
+    'North is always at the top, water is blue, mountains are brown. My compass is old but honest. If you get lost, climb higher and look for the smoke of our camp.',
+  'map.title.2': 'The forest',
+  'map.text.2':
+    'The forest is shady and cool, with soft moss underfoot. Plant-eaters graze here: they are shy, so come quietly, with the wind in your face.',
+  'map.title.3': 'The meadow',
+  'map.text.3':
+    'On the meadow you can see far, far away. Herds walk here together: little ones in the middle, grown-ups around them. That way nobody is scared.',
+  'map.title.4': 'The jungle',
+  'map.text.4':
+    'The jungle is hot and damp, and the leaves drip all the time. At night mushrooms glow here. Mira says it is not magic but tiny living lights.',
+  'map.title.5': 'The desert',
+  'map.text.5':
+    "By day the sand is as hot as Bo's frying pan, and at night it is cold. Bones keep well in the desert: the wind blows the sand away and they show up by themselves.",
+  'map.title.6': 'The swamp',
+  'map.text.6':
+    'Your feet sink in the swamp, but frogs as big as pillows live here. The horsetails are taller than my head. Step on the tussocks!',
+  'map.title.7': 'The pine wood',
+  'map.text.7':
+    'The pine wood smells of resin. Firs and pines are very old trees: their cones saw the first dinosaurs. It is the quietest place in winter.',
+  'map.title.8': 'Rocks and mountains',
+  'map.text.8':
+    'In the mountains the wind comes in gusts and stones roll down. From the top you see half the valley: I drew most of my maps from up here.',
+  'map.title.9': 'The snow',
+  'map.text.9':
+    'It is cold in the snow, and the frost draws patterns at the edges of my glasses. At night there is sometimes an aurora over the snow: green ribbons across the sky.',
+  'map.title.10': 'The volcano',
+  'map.text.10':
+    'The ground here is warm, and lava glows in the cracks. You must not go up to the lava, but from far away it is beautiful. Volcanoes make new land.',
+  'map.title.11': 'Lakes',
+  'map.text.11':
+    'The water in the lakes is clean and cold. At dawn mist lies over it. If you sit quietly for a long time, even the biggest giants come down to drink.',
+  'map.title.12': 'Rivers',
+  'map.text.12':
+    'Rivers run from the mountains to the lakes. We built bridges over the wide ones; the narrow ones you can wade. Floating leaves show you which way the water runs.',
+  'map.title.13': 'Tracks',
+  'map.text.13':
+    'Tracks tell you who went by: three toes are a hunter on two legs, round holes a huge longneck. Follow the tracks and you will find the herd.',
+  'map.title.14': 'Herds',
+  'map.text.14':
+    'Plant-eaters like company. If you see one, there are more nearby. They talk to each other with hoots, like big trumpets.',
+  'map.title.15': 'Hunters',
+  'map.text.15':
+    "Meat-eaters are curious and fast. Don't run from them in a straight line: a sleepy dart is better. Lina taught us: we never hurt anyone, we only put them to sleep for a while.",
+  'map.title.16': 'The sky',
+  'map.text.16':
+    'Pterosaurs fly over the valley. They are not dinosaurs but their neighbours: flying reptiles with leathery wings. From up there they see everything, just like me on the mountain.',
+  'map.title.17': 'Deep water',
+  'map.text.17':
+    'Sea reptiles live in the big lakes. They breathe air, like whales, and come up for a breath. Watch for rings on the water!',
+  'map.title.18': 'Night',
+  'map.text.18':
+    'The valley does not sleep at night: crickets chirp and fireflies fly. And the old stones on the meadows show constellations, if you come to them at night.',
+  'map.title.19': 'Weather',
+  'map.text.19':
+    'It does not rain often here, but after the rain there is a rainbow. I always mark on my map where it stood, just for luck.',
+  'map.title.20': 'Stone heads',
+  'map.text.20':
+    'Stone dinosaur heads stand at the doors of the old ruins. We never found out who carved them. Maybe you will?',
+  'map.title.21': 'Amber and fossils',
+  'map.text.21':
+    'Amber is old resin that turned hard. Sometimes a midge or a little leaf is stuck inside. And fossils are traces of life that turned to stone.',
+  'map.title.22': "Poachers' camps",
+  'map.text.22':
+    'I marked the camps with cages on my map. Poachers are afraid of brave people and run away. Free the prisoners and put a tick by the camp.',
+  'map.title.23': 'The Dark Town',
+  'map.text.23':
+    'At the edge of the valley stands the Dark Town. I only drew it from far away. The biggest giant of all is kept there; go there once you have gathered all you need.',
+  'map.title.24': 'The empty edge of the map',
+  'map.text.24':
+    'I never finished this map: beyond the mountains there are places I have not been to yet. Take a pencil and finish it yourself. A good map-maker is never bored! — Tom',
+  'prompt.map': "{@E} — read Tom's map 🗺️",
+  'msg.map.found':
+    "🗺️ You found Tom's map {n} of {total}: “{title}”. Read the note on it in your backpack.",
+  'msg.map.again': '🗺️ You have read this map already: “{title}”. It is in your backpack.',
+  'msg.map.done':
+    "🗺️ You have all {total} of Tom's maps! Now you know the valley like a real map-maker.",
+  'ui.maps': "🗺️ Tom's maps",
+  'ui.maps.intro':
+    "Tom is the expedition's map-maker. His maps hang on the walls of the old stations and labs. Walk up to a map and press E.",
+  'ui.maps.count': 'Found {have} of {total}',
   'msg.place.bones':
     '🦴 Giant bones in the grass! The dinosaur that lived here was bigger than a house. Who could it have been?',
   'msg.place.stones':

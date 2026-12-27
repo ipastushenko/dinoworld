@@ -170,7 +170,7 @@ test.describe('the look of the world (pictures)', () => {
 
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates']) {
+    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
       await page.waitForTimeout(1500);

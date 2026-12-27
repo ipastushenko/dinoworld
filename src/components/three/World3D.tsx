@@ -29,6 +29,7 @@ import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { autoStart, getGpuState, gpuNotWorking, onGpuState, startGpuCheck } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
+import { mapOf } from '@/game/maps';
 import type { Shot } from '@/game/photos';
 import {
   autoStep,
@@ -319,6 +320,7 @@ function GameLoop({
 
   useEffect(() => {
     debugApi.world = world;
+    debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
     debugApi.teleport = (x: number, z: number, angle?: number) => {

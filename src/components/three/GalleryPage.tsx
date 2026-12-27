@@ -1,6 +1,9 @@
 import { Canvas } from '@react-three/fiber';
 import { useEffect } from 'react';
 
+import { createWorld } from '@/game/world3d/world';
+
+import { RoomPreview } from './Buildings';
 import { CrateModel } from './Crates';
 import type { CrateKind } from './crateShapes';
 import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
@@ -37,7 +40,48 @@ const LAYOUT: Record<FloraClass, { gap: number; cam: [number, number, number] }>
 export function GalleryPage() {
   const asked = new URLSearchParams(location.search).get('gallery');
   if (asked === 'crates') return <CrateGallery />;
+  if (asked === 'rooms') return <RoomGallery />;
   return <FloraGallery asked={asked} />;
+}
+
+/** ?gallery=rooms: a station and a lost lab of a real world, from above without roofs. */
+function RoomGallery() {
+  const world = createWorld(7919);
+  const found: Partial<
+    Record<'center' | 'lab', ReturnType<typeof world.chunk>['buildings'][number]>
+  > = {};
+  for (let r = 0; r < 14 && !(found.center && found.lab); r++) {
+    for (let cx = -r; cx <= r; cx++) {
+      for (let cz = -r; cz <= r; cz++) {
+        if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+        for (const b of world.chunk(cx, cz).buildings) {
+          if (b.kind !== 'house' && !found[b.kind]) found[b.kind] = b;
+        }
+      }
+    }
+  }
+  const list = [found.center, found.lab].filter((b) => b !== undefined);
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
+      <Canvas camera={{ position: [0, 24, 5], fov: 48 }} gl={{ preserveDrawingBuffer: true }}>
+        <ambientLight intensity={1.2} />
+        <hemisphereLight args={['#dfefff', '#6a7a4a', 0.8]} />
+        <directionalLight position={[6, 12, 8]} intensity={2.2} />
+        {list.map((b, i) => (
+          // Each building moved to its place in the row, its floor at 0, the door towards us.
+          <group
+            key={b.id}
+            position={[(i - 0.5) * 14, 0, 0]}
+            rotation={[0, b.doorSide === 1 ? 0 : Math.PI, 0]}
+          >
+            <group position={[-b.x, -b.floor, -b.z]}>
+              <RoomPreview b={b} />
+            </group>
+          </group>
+        ))}
+      </Canvas>
+    </div>
+  );
 }
 
 const CRATE_KINDS: CrateKind[] = ['crate', 'case', 'casket', 'bundle', 'chest'];

@@ -2851,7 +2851,16 @@ button.inventory:focus-visible {
   margin: 0;
 }
 
-.nature-notes dt {
+.map-list {
+  margin: 0;
+}
+
+.map-count {
+  margin: 0.2rem 0;
+}
+
+.nature-notes dt,
+.map-list dt {
   margin-top: 0.6rem;
   font-weight: 700;
 }
@@ -2860,7 +2869,8 @@ button.inventory:focus-visible {
   margin: 0.4rem 0 0.2rem;
 }
 
-.nature-notes dd {
+.nature-notes dd,
+.map-list dd {
   margin: 0.1rem 0 0;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;

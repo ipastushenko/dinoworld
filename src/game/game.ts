@@ -26,6 +26,7 @@ import {
 import type { Rot } from '@/game/farm/layout';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
 import { openFlask, type FlaskInfo } from '@/game/lostLabs';
+import { readMap } from '@/game/maps';
 import {
   addEgg,
   feastDino,
@@ -120,6 +121,7 @@ export type GameAction =
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
   | { type: 'visitPlace'; place: PlaceVisit }
   | { type: 'pickPage'; id: string }
+  | { type: 'readMap'; id: string }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
   | { type: 'nightfall' }
@@ -196,6 +198,7 @@ export function newGame(seed: number): GameState {
     outfit: createOutfit(),
     flasks: {},
     diary: {},
+    maps: {},
     collections: [],
     ...newParts(),
     screen: 'forest',
@@ -536,6 +539,8 @@ function reduce(state: GameState, action: GameAction): GameState {
       return withRng(state, (rng) => lockedCrate(state, action.id, rng));
     case 'pickPage':
       return inForest ? pickPage(state, action.id) : state;
+    case 'readMap':
+      return inForest ? readMap(state, action.id) : state;
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
