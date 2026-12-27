@@ -160,10 +160,11 @@ describe('flying over a lake', () => {
   it('flown to the shore, it lands as usual', () => {
     const low = run(over, {}, 8).sim;
     // Fly low to the shore: forward climbs, so look for dry land ahead and jump there.
-    let shore = { x: lake.x, z: lake.z };
-    for (let d = 0; d < 400 && overWater(world, shore); d += 2)
-      shore = { x: lake.x, z: lake.z + d };
-    const dry = { x: shore.x, z: shore.z + 6 };
+    // The first stretch of dry land at least 12 m wide (not a strip between a lake and a river).
+    const at = (d: number) => ({ x: lake.x, z: lake.z + d });
+    let d = 0;
+    while (d < 800 && [0, 6, 12].some((k) => overWater(world, at(d + k)))) d += 2;
+    const dry = at(d + 6);
     expect(overWater(world, dry)).toBe(false);
     const there: SimState = { ...low, hero: { ...low.hero, ...dry } };
     const down = run(there, { interact: true }, 0.05);

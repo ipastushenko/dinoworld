@@ -139,11 +139,11 @@ export const findBuilding = (page: Page, kind: string) =>
     return null;
   }, kind);
 
-/** A point of a biome (or under water for 'lake') within a few hundred metres of home. */
+/** A point of a biome (or under water for 'lake') within 3 km of home (the biomes are big). */
 export const findBiome = (page: Page, biome: string) =>
   page.evaluate((want) => {
     const w = window.__dino?.world as DebugWorld;
-    for (let r = 60; r < 1500; r += 20) {
+    for (let r = 60; r < 3000; r += 20) {
       for (let a = 0; a < 6.28; a += 0.2) {
         const p = { x: Math.sin(a) * r, z: Math.cos(a) * r };
         const h = w.height(p.x, p.z);
@@ -162,7 +162,7 @@ export const findBiome = (page: Page, biome: string) =>
 export const findDecor = (page: Page, kind: string) =>
   page.evaluate((want) => {
     const w = window.__dino?.world as DebugWorld;
-    for (let r = 0; r < 30; r++) {
+    for (let r = 0; r < 45; r++) {
       for (let cx = -r; cx <= r; cx++) {
         for (let cz = -r; cz <= r; cz++) {
           if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;

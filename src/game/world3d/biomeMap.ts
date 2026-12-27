@@ -5,8 +5,8 @@ import type { Vec2 } from '@/game/world3d/geometry';
 import { createTerrainNoise, WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 
 /** How far around home the map is sampled, and how dense. */
-const MAP_RADIUS = 1100;
-const STEP = 20;
+const MAP_RADIUS = 2200;
+const STEP = 40;
 
 /** A sampled spot: where it is and how far from home. */
 interface Spot extends Vec2 {

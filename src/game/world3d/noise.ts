@@ -31,8 +31,14 @@ export const BIOME_INFO: Record<Biome, { emoji: string }> = {
   volcano: { emoji: '🌋' },
 };
 
-/** How much bigger biomes are than at first (2 = twice as wide). */
-export const BIOME_SCALE = 2;
+/** How much bigger the warm, cold, wet and dry lands are than at first (4 = four times as wide). */
+export const BIOME_SCALE = 4;
+/** How much wider the mountains (rocks, snow, volcanoes) are than at first. */
+export const MOUNTAIN_SCALE = 2;
+/** How much wider the lakes are than at first. */
+export const LAKE_SCALE = 3;
+const ROCK_FREQ = 0.0028 / MOUNTAIN_SCALE;
+const LAKE_FREQ = 0.0055 / LAKE_SCALE;
 /** New biomes start this far from home and are everywhere past `EXOTIC_FULL`. */
 export const EXOTIC_FROM = 170 * BIOME_SCALE;
 export const EXOTIC_FULL = 320 * BIOME_SCALE;
@@ -44,7 +50,7 @@ export interface TerrainNoise {
   biome: (x: number, z: number, h: number) => Biome;
   /**
    * For the eyes only: the biome here, the neighbouring one, and how far (0 to 0.5) the
-   * neighbour already shows. Borders become a band of about 18 m instead of a line.
+   * neighbour already shows. Borders become a band of about 36 m instead of a line.
    */
   biomeMix: (x: number, z: number, h: number) => BiomeMix;
   /** A river near the point: how far its middle is and its half width, or null. */
@@ -74,21 +80,13 @@ export interface BiomeMix {
 }
 
 /** Half the width of the band where two biomes mix. */
-export const BLEND_RADIUS = 9;
+export const BLEND_RADIUS = 18;
 /**
  * Where the mix looks around a point: two rings, near and far. The offsets are whole even
  * metres, so on the ground grid (2 m) neighbouring points look at the same places, and those
  * looks are remembered instead of worked out again for every point.
  */
 const BLEND_LOOK_AT: [number, number][] = [
-  [4, 0],
-  [-4, 0],
-  [0, 4],
-  [0, -4],
-  [4, 4],
-  [-4, -4],
-  [4, -4],
-  [-4, 4],
   [8, 0],
   [-8, 0],
   [0, 8],
@@ -97,6 +95,14 @@ const BLEND_LOOK_AT: [number, number][] = [
   [-6, -6],
   [6, -6],
   [-6, 6],
+  [16, 0],
+  [-16, 0],
+  [0, 16],
+  [0, -16],
+  [12, 12],
+  [-12, -12],
+  [12, -12],
+  [-12, 12],
 ];
 const BLEND_LOOKS = BLEND_LOOK_AT.length;
 /** How many remembered looks before the memory starts afresh. */
@@ -149,6 +155,19 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     return { d, half: 4.5 + riverWidth(x * 0.003, z * 0.003) * 1.5, k };
   };
 
+  /**
+   * Mountains sink to foothills near home, the farm, the Dark Town and the camps: the big
+   * mountains (v12) must not wall a town in with cliffs. 1 far away, 0.15 at the place itself.
+   */
+  const foothills = (x: number, z: number) => {
+    let k = 1;
+    for (const c of dry) {
+      const far = Math.hypot(x - c.x, z - c.z);
+      if (far < c.r + 140) k *= 0.15 + 0.85 * smooth(c.r, c.r + 140, far);
+    }
+    return k;
+  };
+
   /** The ground cut down by a river: a bed under the water and gentle banks. */
   const carve = (h: number, r: RiverHere | null) => {
     if (!r) return h;
@@ -165,12 +184,19 @@ export function createTerrainNoise(seed: number): TerrainNoise {
       hills(x * 0.006, z * 0.006) * 8 +
       bumps(x * 0.022, z * 0.022) * 2.6 +
       detail(x * 0.09, z * 0.09) * 0.4;
-    const r = rocks(x * 0.0028, z * 0.0028);
-    if (r > 0.3) h += (r - 0.3) ** 1.3 * 60 * (0.75 + 0.25 * bumps(x * 0.05, z * 0.05));
-    const l = lakes(x * 0.0055, z * 0.0055);
+    const r = rocks(x * ROCK_FREQ, z * ROCK_FREQ);
+    if (r > 0.3)
+      h += (r - 0.3) ** 1.3 * 60 * (0.75 + 0.25 * bumps(x * 0.05, z * 0.05)) * foothills(x, z);
+    const l = lakes(x * LAKE_FREQ, z * LAKE_FREQ);
     if (l > 0.45) h -= (l - 0.45) * 55;
     return carve(h, river(x, z, r));
   };
+
+  /**
+   * Low, wet land for swamps: a slow wave over the land (the hills' noise, far stretched), not
+   * the ground's own height, whose every bump would cut a swamp into spots.
+   */
+  const lowland = (x: number, z: number) => hills(x * 0.0012, z * 0.0012);
 
   const biome = (x: number, z: number, h: number): Biome => {
     if (h < WATER_LEVEL + 0.7) return 'lake';
@@ -181,13 +207,14 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     const exotic = Math.min(1, Math.max(0, (far - EXOTIC_FROM) / (EXOTIC_FULL - EXOTIC_FROM)));
     // A biome needs a stronger "push" (hotter, wetter...) the less exotic the place is.
     const shift = (1 - exotic) * 2;
-    if (rocks(x * 0.0028, z * 0.0028) > 0.33) {
+    if (rocks(x * ROCK_FREQ, z * ROCK_FREQ) > 0.33) {
       if (t > 0.32 + shift) return 'volcano';
       if (t < -0.3 - shift) return 'snow';
       return 'rocky';
     }
     if (t < -0.55 - shift) return 'snow';
-    if (m > 0.22 + shift && t > -0.15 && h < WATER_LEVEL + 6) return 'swamp';
+    // Swamps fill whole wet lowlands (a slow wave), not spots between the bumps of the ground.
+    if (m > 0.22 + shift && t > -0.15 && lowland(x, z) < 0.3) return 'swamp';
     if (t > 0.2 + shift && m < 0) return 'desert';
     if (t > 0.18 + shift && m > 0.05) return 'jungle';
     if (t < -0.22) return 'pine';
@@ -235,7 +262,7 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     base,
     biome,
     biomeMix,
-    river: (x, z) => river(x, z, rocks(x * 0.0028, z * 0.0028)),
+    river: (x, z) => river(x, z, rocks(x * ROCK_FREQ, z * ROCK_FREQ)),
   };
 }
 

@@ -21,15 +21,23 @@ export const OLD_SAVE_KEYS = [
   'dinoworld:save:v4',
 ];
 
+/**
+ * The shape of the land the save was made in. 2: the biomes grew twice as big (v12), so the
+ * same world seed makes different land; the hero of an older save starts again at the camp.
+ */
+export const LAND_VERSION = 2;
+
 export interface SaveData {
   version: number;
   savedAt: number;
   game: GameState;
   sim: SimState;
+  /** The land's shape (see LAND_VERSION); missing in saves from before v12. */
+  land?: number;
 }
 
 export function encodeSave(game: GameState, sim: SimState, now: number): string {
-  const data: SaveData = { version: SAVE_VERSION, savedAt: now, game, sim };
+  const data: SaveData = { version: SAVE_VERSION, savedAt: now, game, sim, land: LAND_VERSION };
   return JSON.stringify(data);
 }
 

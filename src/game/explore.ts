@@ -2,15 +2,16 @@
  * The big map: where the explorer has been (fog lifts there), what was found on the way (old
  * ruins, diary pages lying around), and the explorer's own marks.
  *
- * Explored ground is a grid of 40 m cells over the land around home (2.5 km across), kept as
- * a hex string of bits so the save stays small.
+ * Explored ground is a grid of 40 m cells over the land around home (5 km across since the
+ * biomes grew in v12), kept as a hex string of bits so the save stays small. A string of the
+ * old smaller grid is a world that has since changed: it counts as nothing explored yet.
  */
 import type { GameState } from '@/game/types';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { msg } from '@/i18n/msg';
 
 export const EXPLORE_CELL = 40;
-export const EXPLORE_GRID = 64;
+export const EXPLORE_GRID = 128;
 /** Half the explored square, in metres (the grid is centred on home, 0,0). */
 export const EXPLORE_HALF = (EXPLORE_CELL * EXPLORE_GRID) / 2;
 /** The fog lifts this far around the hero. */
@@ -41,6 +42,7 @@ const cellIndex = (x: number, z: number): number | null => {
 };
 
 function bit(explored: string, n: number): boolean {
+  if (explored.length !== HEX) return false;
   const digit = parseInt(explored.charAt(n >> 2) || '0', 16);
   return ((digit >> (n & 3)) & 1) === 1;
 }
@@ -76,6 +78,7 @@ export function reveal(explored: string, x: number, z: number, r = REVEAL): stri
 }
 
 export function exploredShare(explored: string): number {
+  if (explored.length !== HEX) return 0;
   let n = 0;
   for (const ch of explored) {
     let d = parseInt(ch, 16);

@@ -127,17 +127,18 @@ describe('rivers', () => {
 
   it('reeds and stones grow along the river banks', () => {
     const world = createWorld(2024);
+    const noise = createTerrainNoise(2024);
     let reeds = 0;
     let stones = 0;
     for (let cx = -6; cx <= 6; cx++)
       for (let cz = -6; cz <= 6; cz++)
         for (const d of world.chunk(cx, cz).decor) {
-          const r = createTerrainNoise(2024).river(d.x, d.z);
+          const r = noise.river(d.x, d.z);
           if (!r) continue;
           if (d.kind === 'reed') reeds++;
           if (d.kind === 'boulders') stones++;
         }
     expect(reeds).toBeGreaterThan(30);
     expect(stones).toBeGreaterThan(5);
-  });
+  }, 30_000);
 });

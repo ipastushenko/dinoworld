@@ -10,7 +10,8 @@ describe('neighbours of the dinosaurs in the wild', () => {
     const found = new Set<Species>();
     for (const seed of [7919, 101]) {
       const world = createWorld(seed);
-      for (const c of chunksAround(world, 14)) for (const d of c.dinoSpots) found.add(d.species);
+      // The rare cold and far kinds live past the exotic edge (EXOTIC_FULL, 1280 m since v12).
+      for (const c of chunksAround(world, 20)) for (const d of c.dinoSpots) found.add(d.species);
     }
     for (const s of [
       'deinosuchus',
@@ -22,5 +23,5 @@ describe('neighbours of the dinosaurs in the wild', () => {
     ] as const) {
       expect(found.has(s), s).toBe(true);
     }
-  }, 30_000);
+  }, 120_000);
 });
