@@ -256,6 +256,16 @@ const SWITCHES: { name: string; gfx: object }[] = [
   { name: 'dpr 1', gfx: { dpr: 1 } },
 ];
 
+/** `bench=parts`: what each part of the world costs (the new flora, grass, trees, shadows). */
+const PARTS: { name: string; gfx: object }[] = [
+  { name: 'hide flora', gfx: { hide: ['flora'] } },
+  { name: 'hide grass', gfx: { hide: ['grass'] } },
+  { name: 'hide trees and rocks', gfx: { hide: ['trees'] } },
+  { name: 'hide near', gfx: { hide: ['near'] } },
+  { name: 'no shadows', gfx: { shadows: false } },
+  { name: 'view 150 m', gfx: { view: 150 } },
+];
+
 interface Profile {
   frames: { name: string; resourceId?: number; line?: number }[];
   resources: string[];
@@ -386,8 +396,9 @@ export async function runBench(mode: string, name: string) {
   api.noShows = true;
   await chunksReady();
   hideLayers();
-  const quick = mode === 'quick' || mode === 'diag';
-  const diag = mode === 'diag';
+  const parts = mode === 'parts';
+  const quick = mode === 'quick' || mode === 'diag' || parts;
+  const diag = mode === 'diag' || parts;
   const w = api.world as World;
   prepare();
   await sleep(2000);
@@ -402,9 +413,9 @@ export async function runBench(mode: string, name: string) {
     say(s.name);
     await s.go();
     rows.push({ scene: s.name, change: 'as it is', ...(await record(recMs)) });
-    if (quick || s.name === 'farm at night') continue;
+    if ((quick && !parts) || s.name === 'farm at night') continue;
     if (!['start', 'Dark Town', 'flight circling'].includes(s.name)) continue;
-    for (const sw of SWITCHES) {
+    for (const sw of parts ? PARTS : SWITCHES) {
       say(`${s.name}: ${sw.name}`);
       call('setGfx', sw.gfx);
       await sleep(1500);

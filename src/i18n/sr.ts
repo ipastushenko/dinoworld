@@ -154,6 +154,48 @@ export const sr: Dict = {
     'ui.diary.missing': 'Još nije pronađena',
     'ui.diary.back': '← Sve stranice',
     'ui.diary.page': 'Stranica {n}',
+    'ui.nature': '🌿 Mirine beleške o biljkama',
+    'ui.nature.intro':
+      'Mira zna svaku biljku. Evo šta je zapisala o čudnim stvarima koje rastu i leže u dolini.',
+    'nature.ginkgo.title': 'Ginko',
+    'nature.ginkgo.text':
+      'Drvo sa listovima kao male lepeze. Ginko je rastao kada su hodali prvi dinosaurusi, i raste i danas. U jesen njegovi listovi postanu jarko zlatni.',
+    'nature.magnolia.title': 'Magnolija',
+    'nature.magnolia.text':
+      'Jedno od prvih drveća sa cvetovima! Pre cveća ceo svet je bio zelen. Bube su dolazile na magnolije mnogo pre nego što su se pojavile pčele.',
+    'nature.araucaria.title': 'Araukarija',
+    'nature.araucaria.text':
+      'Njene grane rastu u krugovima, kao kišobrani složeni jedan iznad drugog na visokom stablu. Dugovrati dinosaurusi su dosezali do njenih bodljikavih listova.',
+    'nature.sequoia.title': 'Sekvoja',
+    'nature.sequoia.text':
+      'Džin sa debelom crvenom korom. Sekvoje su među najvišim drvećem na Zemlji, a neke koje rastu danas starije su od 3000 godina.',
+    'nature.treeFern.title': 'Drvolika paprat',
+    'nature.treeFern.text':
+      'Paprat visoka kao drvo! Njeni listovi su dugi i perasti, kao velika pera. Drvolike paprati su starije od dinosaurusa.',
+    'nature.cycad.title': 'Cikas',
+    'nature.cycad.text':
+      'Liči na palmu kojoj je stablo ananas, ali uopšte nije palma. Dinosaurusi biljojedi su mnogo voleli da grickaju cikase.',
+    'nature.horsetail.title': 'Rastavić',
+    'nature.horsetail.text':
+      'Visoke zelene stabljike sa tamnim prstenovima, rastu pored vode. Davno su njihovi rođaci rasli visoki kao kuća.',
+    'nature.lepidodendron.title': 'Lepidodendron',
+    'nature.lepidodendron.text':
+      'Džinovska drevna biljka. Njeno stablo je prekriveno ljuspicama u obliku rombova, kao koža zmije. Rasla je u močvarama još pre dinosaurusa.',
+    'nature.prototaxites.title': 'Prototaksites',
+    'nature.prototaxites.text':
+      'Ovi sivi stubovi nisu drveće, već ogromne gljive iz vremena kada drveća uopšte nije bilo. Neke su bile više od žirafe.',
+    'nature.ammonite.title': 'Amonit',
+    'nature.ammonite.text':
+      'Spiralna školjka koja se pretvorila u kamen. Amoniti su bili morske životinje sa pipcima. Ako nađeš amonit, ovde je nekada bilo more!',
+    'nature.amber.title': 'Ćilibar',
+    'nature.amber.text':
+      'Zlatni kamen od stare smole drveća. Ponekad se unutra zaglavi sićušni insekt ili listić i ostane tamo milionima godina.',
+    'nature.fossils.title': 'Fosili',
+    'nature.fossils.text':
+      'Kosti, školjke i otisci listova koji su se polako pretvorili u kamen. Zahvaljujući fosilima znamo koje su životinje i biljke živele davno.',
+    'nature.standingStones.title': 'Uspravno kamenje',
+    'nature.standingStones.text':
+      'Staro mahovinasto kamenje postavljeno uspravno, ponekad u krugu. Ko ga je ovde postavio? Mira je zapisala: „Zagonetka za neki drugi dan.“',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',

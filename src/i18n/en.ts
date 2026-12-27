@@ -157,6 +157,48 @@ export const EN_TEXT = {
   'ui.diary.missing': 'Not found yet',
   'ui.diary.back': '← All pages',
   'ui.diary.page': 'Page {n}',
+  'ui.nature': "🌿 Mira's plant notes",
+  'ui.nature.intro':
+    'Mira knows every plant. Here is what she wrote about the strange things that grow and lie in the valley.',
+  'nature.ginkgo.title': 'Ginkgo',
+  'nature.ginkgo.text':
+    'A tree with leaves like little fans. Ginkgos grew when the first dinosaurs walked, and they still grow today. In autumn their leaves turn bright gold.',
+  'nature.magnolia.title': 'Magnolia',
+  'nature.magnolia.text':
+    'One of the very first trees with flowers! Before flowers the whole world was green. Beetles visited magnolias long before there were any bees.',
+  'nature.araucaria.title': 'Araucaria',
+  'nature.araucaria.text':
+    'Its branches grow in rings, like umbrellas stacked on a tall trunk. Long-necked dinosaurs could reach up and nibble its prickly leaves.',
+  'nature.sequoia.title': 'Sequoia',
+  'nature.sequoia.text':
+    'A giant with thick red bark. Sequoias are some of the tallest trees on Earth, and some that grow today are more than 3000 years old.',
+  'nature.treeFern.title': 'Tree fern',
+  'nature.treeFern.text':
+    'A fern as tall as a tree! Its long leaves are called fronds. Tree ferns are older than the dinosaurs.',
+  'nature.cycad.title': 'Cycad',
+  'nature.cycad.text':
+    'It looks like a palm with a pineapple for a trunk, but it is not a palm at all. Plant-eating dinosaurs loved to munch on cycads.',
+  'nature.horsetail.title': 'Horsetail',
+  'nature.horsetail.text':
+    'Tall green stems with dark rings that grow near water. Long ago their relatives grew as tall as houses.',
+  'nature.lepidodendron.title': 'Lepidodendron',
+  'nature.lepidodendron.text':
+    'A giant club moss with a trunk covered in diamond-shaped scales, like the skin of a snake. It grew in swamps even before the dinosaurs.',
+  'nature.prototaxites.title': 'Prototaxites',
+  'nature.prototaxites.text':
+    'These grey pillars are not trees: they are giant fungi from a time when there were no trees at all. Some were taller than a giraffe.',
+  'nature.ammonite.title': 'Ammonite',
+  'nature.ammonite.text':
+    'A spiral shell turned to stone. Ammonites were sea animals with tentacles. If you find one, there was once a sea right here!',
+  'nature.amber.title': 'Amber',
+  'nature.amber.text':
+    'A golden stone made of old tree resin. Sometimes a tiny insect or a leaf is caught inside and stays there for millions of years.',
+  'nature.fossils.title': 'Fossils',
+  'nature.fossils.text':
+    'Bones, shells and leaf prints that slowly turned into stone. Thanks to fossils we know what animals and plants lived long ago.',
+  'nature.standingStones.title': 'Standing stones',
+  'nature.standingStones.text':
+    'Old mossy stones set upright, sometimes in a ring. Who put them here? Mira wrote: "A riddle for another day."',
   'diary.title.1': 'Day 1. We have arrived',
   'diary.text.1':
     'The old truck stopped at the edge of the valley, and we could not believe our eyes. We are five: Professor Lina Vale, who leads us; Tom, who draws maps; Mira, who knows every plant; Bo, who cooks; and me, Sam, who writes this diary. Down below walk real, living dinosaurs!',

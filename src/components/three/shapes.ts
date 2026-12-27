@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-import { applySeeThrough, windPatch } from './seeThrough';
+import { applySeeThrough, fadePatch, windPatch } from './seeThrough';
 
 /** Colors each vertex by height: darker at the bottom, so shapes get soft shading. */
 function shadeByHeight(
@@ -183,6 +183,7 @@ export const GRASS_FAR = (() => {
 
 /** Far grass: no wind (too far to see it) and a cheaper light model. */
 export const grassFarMaterial = new MeshLambertMaterial({ vertexColors: true, side: 2 });
+grassFarMaterial.onBeforeCompile = fadePatch('grass');
 
 export const trunkMaterial = new MeshStandardMaterial({ roughness: 1 });
 trunkMaterial.onBeforeCompile = applySeeThrough;
@@ -194,10 +195,10 @@ export const rockMaterial = new MeshStandardMaterial({ flatShading: true, roughn
 export const bushMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 bushMaterial.onBeforeCompile = windPatch(0.05);
 export const flowerMaterial = new MeshStandardMaterial({ roughness: 0.6 });
-flowerMaterial.onBeforeCompile = windPatch(0.25);
+flowerMaterial.onBeforeCompile = windPatch(0.25, false, 'small');
 export const grassMaterial = new MeshStandardMaterial({
   vertexColors: true,
   roughness: 1,
   side: 2,
 });
-grassMaterial.onBeforeCompile = windPatch(0.22, true);
+grassMaterial.onBeforeCompile = windPatch(0.22, true, 'grass');

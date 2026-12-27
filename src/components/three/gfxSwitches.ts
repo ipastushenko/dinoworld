@@ -14,6 +14,7 @@ export type GfxGroup =
   | 'near'
   | 'water'
   | 'grass'
+  | 'flora'
   | 'dinos'
   | 'wildlife'
   | 'places'

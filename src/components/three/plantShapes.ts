@@ -93,10 +93,11 @@ export const LIANA = merged(
 
 /** A group of round boulders. */
 export const BOULDERS = merged([
-  new DodecahedronGeometry(0.75, 0).scale(1, 0.7, 0.9).translate(0, 0.4, 0),
-  new DodecahedronGeometry(0.5, 0).scale(1, 0.75, 1).translate(0.9, 0.28, 0.35),
-  new DodecahedronGeometry(0.38, 0).scale(1, 0.8, 1).translate(-0.7, 0.22, 0.5),
-  new DodecahedronGeometry(0.28, 0).translate(0.3, 0.16, -0.8),
+  // Flat, turned this way and that, half in the ground: broken stone, not round lumps.
+  new DodecahedronGeometry(0.75, 0).rotateY(0.7).scale(1.2, 0.5, 0.9).translate(0, 0.18, 0),
+  new DodecahedronGeometry(0.5, 0).rotateZ(0.4).scale(1, 0.55, 1.2).translate(0.95, 0.1, 0.35),
+  new DodecahedronGeometry(0.38, 0).rotateX(0.5).scale(1.1, 0.5, 0.8).translate(-0.75, 0.07, 0.5),
+  new DodecahedronGeometry(0.28, 0).rotateY(1.2).scale(1, 0.6, 1).translate(0.3, 0.06, -0.85),
 ]);
 
 /** Scree: small stones spilled on the ground. */

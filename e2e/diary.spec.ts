@@ -82,6 +82,9 @@ test(
       await expect(page.locator('.backpack .diary-count')).toContainText(count);
       await expect(page.locator('.backpack .diary-page')).toHaveCount(2);
       await expect(page.locator('.backpack .diary-missing')).toHaveCount(14);
+      // Mira's plant notes: all of them, each with a name and a text.
+      await expect(page.locator('.backpack .nature-notes dt')).toHaveCount(13);
+      await expect(page.locator('.backpack .nature-notes dd').first()).not.toBeEmpty();
       await shot(page, `diary-${lang}-list`);
       await page.locator('.backpack .diary-page[data-page="1"]').click();
       const text = await page.locator('.backpack .diary-text').innerText();

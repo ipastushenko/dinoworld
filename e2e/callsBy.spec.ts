@@ -1,0 +1,29 @@
+import { test } from '@playwright/test';
+
+import { openGame, teleport, waitForChunks } from './helpers';
+
+declare const process: { env: Record<string, string | undefined> };
+
+/** On demand (CALLS=1): the draw calls of one frame by group and pass, at the start and the Dark Town. */
+test('draw calls by group', async ({ page }) => {
+  test.skip(!process.env.CALLS, 'only on demand: CALLS=1');
+  test.setTimeout(180_000);
+  await openGame(page, { quality: (process.env.CALLS_QUALITY ?? 'ultra') as 'ultra' });
+  await page.waitForTimeout(3000);
+  const lm = (await page.evaluate(
+    () => (window.__dino?.world as { landmarks: unknown }).landmarks,
+  )) as { home: { x: number; z: number }; dark: { x: number; z: number } };
+  for (const [name, p] of [
+    ['start', { x: lm.home.x, z: lm.home.z - 4 }],
+    ['dark', { x: lm.dark.x, z: lm.dark.z - 30 }],
+  ] as const) {
+    await teleport(page, p.x, p.z, 0, 500);
+    await waitForChunks(page);
+    await page.waitForTimeout(3000);
+    const by = await page.evaluate(() =>
+      (window.__dino?.callsBy as () => Promise<Record<string, number>>)(),
+    );
+    const total = Object.values(by).reduce((a, b) => a + b, 0);
+    console.log(name, total, JSON.stringify(Object.entries(by).sort((a, b) => b[1] - a[1])));
+  }
+});

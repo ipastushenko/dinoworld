@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -70,7 +71,14 @@ import {
   type SimInput,
   type SimState,
 } from '@/game/world3d/sim';
-import { sameSlots, streamStep, wantedChunks, type ChunkSlot } from '@/game/world3d/streaming';
+import {
+  hiddenAt,
+  sameSlots,
+  streamReady,
+  streamStep,
+  wantedChunks,
+  type ChunkSlot,
+} from '@/game/world3d/streaming';
 import {
   localWeather,
   SPELL,
@@ -90,6 +98,7 @@ import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
+import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
@@ -108,6 +117,7 @@ import { MOUNT_SEAT } from './mountSeat';
 import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
+import { Scatter, type ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
 import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
@@ -220,6 +230,8 @@ interface LoopProps {
   viewDistance: number;
   /** How far the world is seen from the sky. */
   flyView: number;
+  /** Small things (flowers, decor, pickups) come this far out: where the fog hides them. */
+  detail: number;
   getGear: () => Gear;
   farmRef: RefObject<FarmLive | null>;
   onBuildPress: (hero: Vec2 & { angle: number }) => void;
@@ -230,6 +242,23 @@ interface LoopProps {
   softShadows: boolean;
   /** Raindrops around the hero in the rain. */
   rainDrops: number;
+}
+
+/** A chunk that came into sight, or got its small things, at this distance from the hero. */
+interface Appear {
+  kind: 'chunk' | 'detail';
+  d: number;
+}
+
+/** Notes what the new slots show that the old ones did not (for the "no pop-in" test). */
+function noteAppear(log: Appear[], before: readonly ChunkSlot[], after: readonly ChunkSlot[]) {
+  if (log.length > 2000) log.splice(0, 1000);
+  const had = new Map(before.map((s) => [s.key, s]));
+  for (const s of after) {
+    const h = had.get(s.key);
+    if (s.shown && !h?.shown) log.push({ kind: 'chunk', d: s.d });
+    if (s.lod === 0 && h?.lod !== 0) log.push({ kind: 'detail', d: s.d });
+  }
 }
 
 function GameLoop({
@@ -246,6 +275,7 @@ function GameLoop({
   start,
   viewDistance,
   flyView,
+  detail,
   getGear,
   farmRef,
   onBuildPress,
@@ -282,7 +312,8 @@ function GameLoop({
   const camSpot = useRef({ distance: 8, height: 5 });
   const snapCamera = useRef(true);
   const slotsRef = useRef(slots);
-  const wantedRef = useRef(0);
+  const wantedRef = useRef<ChunkSlot[]>([]);
+  const appearRef = useRef<Appear[]>([]);
 
   useEffect(() => {
     debugApi.world = world;
@@ -294,7 +325,13 @@ function GameLoop({
       const spot = settle(world, { x, z }, farmRef.current?.link.rects);
       simRef.current = { ...sim, hero: { ...sim.hero, ...spot, angle: angle ?? sim.hero.angle } };
       snapCamera.current = true;
+      // A jump: what comes next is built at once around the new place (not seen coming).
+      appearRef.current.length = 0;
     };
+    /** What came into sight (a chunk) or got its small things, and how far from the hero. */
+    debugApi.appeared = () => appearRef.current;
+    /** How far chunks are seen (on foot and flying) and small things come. */
+    debugApi.reach = () => ({ view: viewDistance, fly: flyView, detail });
     debugApi.hold = (input: Partial<SimInput> | null) => {
       forcedInput.current = input;
     };
@@ -302,10 +339,10 @@ function GameLoop({
       const sim = simRef.current;
       if (sim) simRef.current = { ...sim, time: sim.time + seconds };
     };
-    debugApi.chunks = () => slotsRef.current.length;
+    debugApi.chunks = () => slotsRef.current.filter((s) => s.shown).length;
     /** Every chunk in view is there (fewer on "Fast", it sees less far). */
     debugApi.chunksReady = () =>
-      wantedRef.current > 0 && slotsRef.current.length >= wantedRef.current;
+      wantedRef.current.length > 0 && streamReady(slotsRef.current, wantedRef.current);
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -324,7 +361,7 @@ function GameLoop({
         for (const d of c.dinoSpots) caught[d.id] = sim.time + 100_000;
       simRef.current = { ...sim, hunt: { ...sim.hunt, wild: [], caught } };
     };
-  }, [world, simRef, rng, farmRef]);
+  }, [world, simRef, rng, farmRef, viewDistance, flyView, detail]);
 
   // Sound: starts on the first press or click (browsers want that), then listens 10 times a
   // second to where the hero is.
@@ -441,14 +478,18 @@ function GameLoop({
 
     // Chunk streaming: unload far chunks, build a couple of new ones per frame.
     // From the sky the world is seen farther (not on "Fast": it would only slow down).
-    const inView = wantedChunks(hero, isAirborne(hero) ? flyView : viewDistance);
-    wantedRef.current = inView.length;
-    const next = streamStep(slotsRef.current, inView, CHUNK_BUDGET);
+    // Chunks are built a ring ahead (hidden) and kept hidden for a while behind: nothing is
+    // built where it can be seen. Small things come only where the fog hides them.
+    const reach = isAirborne(hero) ? flyView : viewDistance;
+    const inView = wantedChunks(hero, reach, detail);
+    wantedRef.current = inView;
+    const next = streamStep(slotsRef.current, inView, CHUNK_BUDGET, hero, reach);
     if (!sameSlots(next, slotsRef.current)) {
+      noteAppear(appearRef.current, slotsRef.current, next);
       slotsRef.current = next;
       onSlots(next);
     }
-    noteChunks(next.length, inView.length);
+    noteChunks(next.filter((s) => s.shown).length, inView.filter((s) => s.shown).length);
 
     const land = world.height(hero.x, hero.z);
     const alt = heroAlt(hero);
@@ -801,6 +842,16 @@ interface QualityLook {
   view: number;
   fog: number;
   grass: GrassField;
+  /**
+   * Between these distances from the camera each tuft melts away at its own point (the grass
+   * field is laid out around the hero, a few metres off the camera: it ends a bit past this).
+   */
+  grassFade: [number, number];
+  /** Small things around the hero (mushrooms, pebbles, leaves): how far, how many, fade. */
+  small: ScatterField;
+  smallFade: [number, number];
+  /** The share of bigger scattered things (logs, old stones, bones) kept. */
+  medium: number;
   /** Bloom, tone mapping and multisampling. */
   effects: boolean;
   shadowSize: number;
@@ -817,7 +868,12 @@ const QUALITY: Record<Quality, QualityLook> = {
   ultra: {
     view: 280,
     fog: 0.0065,
-    grass: field(34, 90),
+    // Out to the fog, where it hides 85%: no edge of the grass to see.
+    grass: field(34, 210),
+    grassFade: [130, 190],
+    small: { radius: 58, density: 0.6, step: 4 },
+    smallFade: [32, 56],
+    medium: 1,
     effects: true,
     shadowSize: 4096,
     softShadows: true,
@@ -830,7 +886,11 @@ const QUALITY: Record<Quality, QualityLook> = {
   high: {
     view: 210,
     fog: 0.0085,
-    grass: field(26, 70),
+    grass: field(26, 75),
+    grassFade: [38, 58],
+    small: { radius: 46, density: 0.4, step: 4 },
+    smallFade: [24, 44],
+    medium: 0.7,
     effects: true,
     shadowSize: 2048,
     softShadows: false,
@@ -843,7 +903,11 @@ const QUALITY: Record<Quality, QualityLook> = {
   low: {
     view: 150,
     fog: 0.012,
-    grass: field(13, 35),
+    grass: field(13, 38),
+    grassFade: [18, 24],
+    small: { radius: 26, density: 0.25, step: 3 },
+    smallFade: [12, 24],
+    medium: 0.5,
     effects: false,
     shadowSize: 2048,
     softShadows: false,
@@ -1067,6 +1131,20 @@ export function World3D({
   const q = withGfx(QUALITY[quality.level], gfx);
   // Set before the chunks mount (their shaders are built ahead for the same output).
   setDrawsIntoPicture(q.effects);
+  // Small things come where the fog hides them, and melt away a little before that.
+  const detail = Math.min(q.view, hiddenAt(q.fog));
+  const [fadeFrom, fadeTo] = q.grassFade;
+  const [smallFrom, smallTo] = q.smallFade;
+  useEffect(() => {
+    sharedUniforms.uFadeGrass.value.set(fadeFrom, fadeTo);
+    sharedUniforms.uFadeSmall.value.set(smallFrom, smallTo);
+    sharedUniforms.uFadeMedium.value.set(detail - 70, detail - 25);
+  }, [fadeFrom, fadeTo, smallFrom, smallTo, detail]);
+  // Bigger scattered things reach the fog; laid out again every 16 m.
+  const mediumField = useMemo(
+    () => ({ radius: detail - 15, density: q.medium, step: 16 }),
+    [detail, q.medium],
+  );
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
@@ -1076,6 +1154,9 @@ export function World3D({
     debugApi.sky = () => frameState.sky;
     debugApi.footprints = () => frameState.prints;
     debugApi.flock = () => frameState.flock;
+  }, [quality.level]);
+  useLayoutEffect(() => {
+    setDrawLevel(quality.level);
   }, [quality.level]);
 
   return (
@@ -1104,7 +1185,16 @@ export function World3D({
     >
       <fogExp2 attach="fog" args={['#cfe6f2', q.fog]} />
       {slots.map((s) => (
-        <ChunkView key={s.key} world={world} cx={s.cx} cz={s.cz} lod={s.lod} empty={view.empty} />
+        <ChunkView
+          key={s.key}
+          world={world}
+          cx={s.cx}
+          cz={s.cz}
+          lod={s.lod}
+          shown={s.shown}
+          close={s.close}
+          empty={view.empty}
+        />
       ))}
       <group name="gfx-places">
         <Places world={world} camps={camps} />
@@ -1120,6 +1210,16 @@ export function World3D({
           field={q.grass}
           farm={farm.buildings}
           plot={farm.plot}
+        />
+      </group>
+      <group name="gfx-flora">
+        <Scatter world={world} followRef={followRef} cls="small" field={q.small} />
+        <Scatter
+          world={world}
+          followRef={followRef}
+          cls="medium"
+          field={mediumField}
+          shadows={quality.level === 'ultra'}
         />
       </group>
       <group name="gfx-farm">
@@ -1165,6 +1265,7 @@ export function World3D({
         start={start}
         viewDistance={q.view}
         flyView={quality.level === 'low' ? q.view : Math.round(q.view * (gfx.flyFactor ?? 1.35))}
+        detail={detail}
         getGear={getGear}
         farmRef={farmRef}
         onBuildPress={onBuildPress}

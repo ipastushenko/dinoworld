@@ -114,9 +114,10 @@ describe('even grass', () => {
   });
 
   it('near tufts are within `near`, far ones beyond; the buffers are big enough', () => {
-    const all = tufts(meadowSpot());
+    const m = meadowSpot();
+    const all = tufts(m);
     for (const { t, far } of all) {
-      const d = Math.hypot(t.x - meadowSpot().x, t.z - meadowSpot().z);
+      const d = Math.hypot(t.x - m.x, t.z - m.z);
       expect(far).toBe(d > field.near);
     }
     expect(all.filter((x) => !x.far).length).toBeLessThanOrEqual(fieldCapacity(field, 'near'));
