@@ -81,7 +81,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['eslint.config.js', 'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts'],
+    files: [
+      'eslint.config.js',
+      'vite.config.ts',
+      'vitest.config.ts',
+      'playwright.config.ts',
+      'scripts/benchSink.ts',
+    ],
     languageOptions: { globals: globals.node },
     rules: {
       'import-x/no-default-export': 'off',
@@ -91,7 +97,13 @@ export default tseslint.config(
   },
   {
     // Node-side config files: type-checked by tsconfig.node.json, linted without type info
-    files: ['eslint.config.js', 'vite.config.ts', 'vitest.config.ts', 'playwright.config.ts'],
+    files: [
+      'eslint.config.js',
+      'vite.config.ts',
+      'vitest.config.ts',
+      'playwright.config.ts',
+      'scripts/benchSink.ts',
+    ],
     ...tseslint.configs.disableTypeChecked,
   },
   {

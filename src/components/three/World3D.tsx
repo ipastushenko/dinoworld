@@ -708,7 +708,9 @@ function GameLoop({
       <group name="gfx-rain">
         <Rain drops={rainDrops} />
       </group>
-      <GfxProbe sun={() => sunRef.current} />
+      {(import.meta.env.DEV || import.meta.env.VITE_DEBUG_API) && (
+        <GfxProbe sun={() => sunRef.current} />
+      )}
       <hemisphereLight ref={hemiRef} args={['#dff3ff', '#5d7a3a', 0.9]} />
       <ambientLight ref={ambientRef} intensity={0.25} />
       <directionalLight

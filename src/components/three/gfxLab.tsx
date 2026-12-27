@@ -44,7 +44,10 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
     const renderer = get().gl as WebGLRenderer & { __gfxWrapped?: boolean };
     if (renderer.__gfxWrapped) return;
     const context = renderer.getContext() as WebGL2RenderingContext;
-    const ext = context.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
+    // `?notimer`: no graphics card timers (they may cost time themselves on some systems).
+    const ext = new URLSearchParams(location.search).has('notimer')
+      ? null
+      : (context.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null);
     const pending: WebGLQuery[] = [];
     const original = renderer.render.bind(renderer);
     renderer.__gfxWrapped = true;
