@@ -76,7 +76,11 @@ interface Row {
   longTasks: { count: number; totalMs: number; maxMs: number };
 }
 interface Run extends Omit<Row, 'scene' | 'change'> {
-  profile?: { fn: string; pct: number }[] | null;
+  profile?: {
+    self: { fn: string; pct: number }[];
+    spikeMs: number;
+    spikes: { fn: string; pct: number }[];
+  } | null;
 }
 interface BenchResult {
   name: string;
@@ -101,7 +105,16 @@ function table(d: BenchResult) {
     '| what | fps | mean ms | p50 | p95 | p99 | max | >33/>50/>100 | cpu ms | gpu ms | renders | calls | tris | programs | long tasks n/max |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|';
   const prof = (name: string, r: Run) =>
     r.profile
-      ? [`### Profile: ${name}`, '', ...r.profile.map((p) => `- ${p.pct}% ${p.fn}`), '']
+      ? [
+          `### Profile: ${name}`,
+          '',
+          ...r.profile.self.map((p) => `- ${p.pct}% ${p.fn}`),
+          '',
+          `### In the long tasks of ${name} (${r.profile.spikeMs} ms sampled, with callees)`,
+          '',
+          ...r.profile.spikes.map((p) => `- ${p.pct}% ${p.fn}`),
+          '',
+        ]
       : [];
   return [
     `# Bench ${d.name} (${d.when})`,

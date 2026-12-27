@@ -7,6 +7,7 @@ import { CityView } from '@/components/CityView';
 import { FarmMenu } from '@/components/FarmMenu';
 import { FieldPuzzle } from '@/components/FieldPuzzle';
 import { Finale } from '@/components/Finale';
+import { GpuNote } from '@/components/GpuNote';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
 import { KeyText } from '@/components/KeyText';
@@ -588,6 +589,7 @@ export function HomePage() {
         </p>
       )}
       <PadNote />
+      {inForest && <GpuNote />}
       {photo.on && (
         <div className="photo-frame" aria-hidden="true">
           <span className="photo-corner tl" />

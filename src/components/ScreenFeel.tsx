@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { type Drop, newDrop } from '@/components/screenDrops';
 import { frameState } from '@/components/three/frameState';
+import { getGpuState, gpuNotWorking } from '@/game/gpuCheck';
 import { getStats } from '@/game/graphicsStats';
 
 /** Frost crystals growing in from the edges: drawn once into a picture. */
@@ -60,9 +61,9 @@ const MAX_DROPS_FAST = 15;
  * night), and raindrops sit on the edges of the "glass" and slide down in the rain. Only at
  * the edges and under the game's panels, so no text is covered.
  *
- * Each drop is a small element moved only by `transform`: the browser just slides a ready
- * picture, nothing is drawn again each frame (a full-screen canvas redrawn every frame cost
- * much when the browser puts the page together without the graphics card).
+ * Each drop is a small element moved only by `transform` to whole pixels (a full-screen canvas
+ * redrawn every frame cost much). Drops get no layers of their own: many small layers cost the
+ * browser more than repainting a few small spots.
  */
 export function ScreenFeel() {
   const frost = useRef<HTMLDivElement>(null);
@@ -117,7 +118,13 @@ export function ScreenFeel() {
         const cw = glass.clientWidth;
         const ch = glass.clientHeight;
         // New drops come only while it rains; when it stops, the glass dries in a few seconds.
-        const most = getStats().level === 'low' ? MAX_DROPS_FAST : MAX_DROPS;
+        // Without the graphics card the browser puts every moving thing over the 3D picture
+        // together on the processor: no drops then (the rain in the world stays).
+        const most = gpuNotWorking(getGpuState())
+          ? 0
+          : getStats().level === 'low'
+            ? MAX_DROPS_FAST
+            : MAX_DROPS;
         const want = Math.min(most, Math.round(rainNow * most));
         if (rainNow > 0.05 && drops.length < want && Math.random() < dt * 30) {
           const d = newDrop(cw, ch);
@@ -152,7 +159,7 @@ export function ScreenFeel() {
             live.delete(d);
             return false;
           }
-          el.style.transform = `translate(${(d.x - d.r * 0.85).toFixed(1)}px, ${(d.y - d.r).toFixed(1)}px)`;
+          el.style.transform = `translate(${Math.round(d.x - d.r * 0.85)}px, ${Math.round(d.y - d.r)}px)`;
           el.style.opacity = d.wet.toFixed(2);
           el.classList.toggle('sliding', d.speed > 20 && d.slide > 0);
           return true;

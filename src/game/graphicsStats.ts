@@ -30,6 +30,8 @@ export interface GraphicsStats {
   chunks: { loaded: number; wanted: number };
   /** Frames per second over the last half minute, oldest first. */
   history: number[];
+  /** How many pixels the world is drawn in. */
+  draw: { w: number; h: number };
 }
 
 /** How many readings the little chart keeps: two a second for 30 seconds. */
@@ -50,6 +52,7 @@ export const EMPTY_STATS: GraphicsStats = {
   heapMb: null,
   chunks: { loaded: 0, wanted: 0 },
   history: [],
+  draw: { w: 0, h: 0 },
 };
 
 let stats: GraphicsStats = EMPTY_STATS;

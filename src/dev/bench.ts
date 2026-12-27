@@ -236,24 +236,52 @@ type ProfilerCtor = new (o: { sampleInterval: number; maxBufferSize: number }) =
   stop: () => Promise<Profile>;
 };
 
-/** Self time per function from the JS Self-Profiling API (top 25). */
-function topSelf(p: Profile) {
+const frameKey = (p: Profile, frameId: number) => {
+  const f = p.frames[frameId];
+  if (!f) return '?';
+  const file = f.resourceId === undefined ? '' : (p.resources[f.resourceId] ?? '');
+  return `${f.name || '(anonymous)'} ${file.split('/').pop()?.split('?')[0] ?? ''}:${f.line ?? 0}`;
+};
+
+const top = (m: Map<string, number>, n: number, of: number) =>
+  [...m.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([fn, c]) => ({ fn, pct: Math.round((c / (of || 1)) * 1000) / 10 }));
+
+/**
+ * From the JS Self-Profiling API: self time per function (top 25), and inside the long
+ * tasks (the hitches) the time per function with everything it calls (top 40), so the cause of
+ * a hitch shows by its own name.
+ */
+function summarize(p: Profile, from: number) {
   const self = new Map<string, number>();
+  const spikes = new Map<string, number>();
+  const windows = longTasks.filter((t) => t.start >= from);
   let n = 0;
+  let inSpikes = 0;
   for (const s of p.samples) {
     n++;
     const st = s.stackId === undefined ? undefined : p.stacks[s.stackId];
-    const f = st ? p.frames[st.frameId] : undefined;
-    const file = f?.resourceId === undefined ? '' : (p.resources[f.resourceId] ?? '');
-    const key = f
-      ? `${f.name || '(anonymous)'} ${file.split('/').pop()?.split('?')[0] ?? ''}:${f.line ?? 0}`
-      : '(idle / not JS)';
+    const key = st ? frameKey(p, st.frameId) : '(idle / not JS)';
     self.set(key, (self.get(key) ?? 0) + 1);
+    if (!st || !windows.some((w) => s.timestamp >= w.start && s.timestamp <= w.start + w.ms)) {
+      continue;
+    }
+    inSpikes++;
+    const seen = new Set<string>();
+    for (let id: number | undefined = s.stackId; id !== undefined; id = p.stacks[id]?.parentId) {
+      const k = frameKey(p, p.stacks[id]?.frameId ?? -1);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      spikes.set(k, (spikes.get(k) ?? 0) + 1);
+    }
   }
-  return [...self.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 25)
-    .map(([fn, c]) => ({ fn, pct: Math.round((c / (n || 1)) * 1000) / 10 }));
+  return {
+    self: top(self, 25, n),
+    spikeMs: inSpikes,
+    spikes: top(spikes, 40, inSpikes),
+  };
 }
 
 async function profiled<T>(run: () => Promise<T>) {
@@ -265,8 +293,9 @@ async function profiled<T>(run: () => Promise<T>) {
   } catch {
     prof = null;
   }
+  const from = performance.now();
   const result = await run();
-  const profile = prof ? topSelf(await prof.stop()) : null;
+  const profile = prof ? summarize(await prof.stop(), from) : null;
   return { result, profile };
 }
 

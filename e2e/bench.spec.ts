@@ -72,7 +72,9 @@ test('speed bench inside the game', async ({ page }) => {
   await slowDown(page);
   const tag = process.env.BENCH_TAG ? `-${process.env.BENCH_TAG}` : '';
   const name = `${MACHINE}-${QUALITY}${tag}`;
-  await page.goto(`/?quality=${QUALITY}&seed=7919&nocheck&bench=${mode}&name=${name}`);
+  // More of the address (BENCH_URL), like `&nofeel` (no weather on the glass).
+  const more = process.env.BENCH_URL ?? '';
+  await page.goto(`/?quality=${QUALITY}&seed=7919&nocheck&bench=${mode}&name=${name}${more}`);
   await page.locator('.world-canvas canvas').click();
   await page.waitForFunction(() => window.__dino?.benchResult !== undefined, null, {
     timeout: 1_780_000,

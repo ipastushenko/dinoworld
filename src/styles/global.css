@@ -79,7 +79,6 @@ main.game {
     rgb(220 234 246 / 18%) 60%,
     rgb(200 218 232 / 25%) 100%
   );
-  will-change: transform, opacity;
 }
 
 /* While it slides it leaves a faint wet trail above it. */
@@ -2786,4 +2785,47 @@ button.inventory:focus-visible {
 
 .look-jacket.chosen {
   box-shadow: 0 0 0 4px #c99a00;
+}
+
+/* The graphics card is not drawing the game: a note with what to do. */
+.gpu-note {
+  position: fixed;
+  z-index: 7;
+  bottom: 100px;
+  left: 50%;
+  max-width: min(34rem, 90vw);
+  padding: 0.7rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(40, 52, 70, 0.94);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transform: translateX(-50%);
+}
+
+.gpu-note p {
+  margin: 0 0 0.5rem;
+}
+
+.gpu-note-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.gpu-note button {
+  padding: 0.35rem 0.9rem;
+  font: inherit;
+  color: #233;
+  cursor: pointer;
+  background: #fff;
+  border: none;
+  border-radius: 10px;
+}
+
+.gpu-note .gpu-note-fast {
+  color: #fff;
+  background: #2f9d4f;
 }

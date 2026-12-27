@@ -24,6 +24,7 @@ import { listen } from '@/game/audio/listen';
 import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import { autoStart, getGpuState, gpuNotWorking, onGpuState, startGpuCheck } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import type { Shot } from '@/game/photos';
 import {
@@ -94,6 +95,7 @@ import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
+import { GpuWatch } from './GpuWatch';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
@@ -915,6 +917,7 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
       programs: info.programs?.length ?? 0,
       heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
       chunks: getChunks(),
+      draw: { w: get().gl.domElement.width, h: get().gl.domElement.height },
     });
     a.time = 0;
     a.frames = 0;
@@ -931,13 +934,26 @@ function useQuality(): {
   step: (q: Quality) => void;
 } {
   const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
-  const [autoLevel, setAutoLevel] = useState<Quality>('high');
+  // Without a graphics card "auto" starts (and stays) on "Fast".
+  const [autoLevel, setAutoLevel] = useState<Quality>(() => autoStart(startGpuCheck()));
   // Once "Beautiful" was too slow, "auto" does not try it again.
-  const [tried, setTried] = useState<Quality[]>([]);
+  const [tried, setTried] = useState<Quality[]>(() =>
+    gpuNotWorking(getGpuState()) ? ['low'] : [],
+  );
   useEffect(
     () =>
       onQualityChoice(() => {
         setChoice(getQualityChoice());
+      }),
+    [],
+  );
+  // The frames show the browser lost its graphics card: "auto" goes to "Fast" at once.
+  useEffect(
+    () =>
+      onGpuState(() => {
+        if (!gpuNotWorking(getGpuState())) return;
+        setAutoLevel('low');
+        setTried((t) => (t.includes('low') ? t : [...t, 'low']));
       }),
     [],
   );
@@ -987,6 +1003,7 @@ export function World3D({
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
+    debugApi.gpu = getGpuState;
     debugApi.sound = () => soundEngine.info();
     debugApi.weather = () => frameState.weather;
     debugApi.sky = () => frameState.sky;
@@ -1092,6 +1109,7 @@ export function World3D({
       />
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
+      <GpuWatch />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}
