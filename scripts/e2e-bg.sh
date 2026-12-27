@@ -3,6 +3,7 @@
 #
 #   scripts/e2e-bg.sh [ref] [playwright args...]
 #   scripts/e2e-bg.sh HEAD --grep-invert @critical     (what `npm run e2e:extra:bg` runs)
+#   E2E_ENV="CALLS=1" scripts/e2e-bg.sh <ref> callsBy   (settings for on-demand specs)
 #
 # The copy is a git worktree in ../dinoworld-e2e with its own dev server on port 5175
 # (compose project "dinoworld-e2e"), so editing src/ here does not reload the pages
@@ -68,7 +69,10 @@ curl -sf -o /dev/null "http://localhost:$WEB_PORT/" || {
   exit 1
 }
 START=$(date +%s)
-compose run --rm e2e npx playwright test "${ARGS[@]}" >>"$LOG" 2>&1
+# Extra settings for the tests: E2E_ENV="CALLS=1 CALLS_QUALITY=high".
+ENVS=()
+for kv in ${E2E_ENV:-}; do ENVS+=(-e "$kv"); done
+compose run --rm "${ENVS[@]}" e2e npx playwright test "${ARGS[@]}" >>"$LOG" 2>&1
 CODE=$?
 MIN=$(( ($(date +%s) - START) / 60 ))
 

@@ -1,6 +1,6 @@
 import { test } from '@playwright/test';
 
-import { openGame, teleport, waitForChunks } from './helpers';
+import { openGame, skipTime, teleport, waitForChunks } from './helpers';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -12,11 +12,17 @@ test('draw calls by group', async ({ page }) => {
   await page.waitForTimeout(3000);
   const lm = (await page.evaluate(
     () => (window.__dino?.world as { landmarks: unknown }).landmarks,
-  )) as { home: { x: number; z: number }; dark: { x: number; z: number } };
+  )) as {
+    home: { x: number; z: number };
+    dark: { x: number; z: number };
+    farm: { x: number; z: number };
+  };
   for (const [name, p] of [
     ['start', { x: lm.home.x, z: lm.home.z - 4 }],
     ['dark', { x: lm.dark.x, z: lm.dark.z - 30 }],
+    ['farm at night', { x: lm.farm.x, z: lm.farm.z - 10 }],
   ] as const) {
+    if (name === 'farm at night') await skipTime(page, 13 * 25);
     await teleport(page, p.x, p.z, 0, 500);
     await waitForChunks(page);
     await page.waitForTimeout(3000);
