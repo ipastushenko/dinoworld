@@ -134,3 +134,45 @@ test('old houses go wild, half fall in, or are left as a ruin with a tree inside
   }
   expect(errors).toEqual([]);
 });
+
+/** Item 14: ruins of the same biome differ. Three of each style, a little farther back. */
+test('varied ruins: three of every style, each put together in its own way', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = await openGame(page, { quality: 'high' });
+  const found: Record<string, { x: number; z: number; door: number }[]> = await page.evaluate(
+    (styles) => {
+      const w = window.__dino?.world as DebugWorld;
+      const out: Record<string, { x: number; z: number; door: number }[]> = {};
+      for (const s of styles) out[s] = [];
+      for (let r = 0; r < 40; r++) {
+        for (let cx = -r; cx <= r; cx++) {
+          for (let cz = -r; cz <= r; cz++) {
+            if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+            for (const h of w.chunk(cx, cz).buildings) {
+              const list = out[h.style];
+              if (h.kind !== 'house' || !list || list.length >= 3) continue;
+              list.push({ x: h.x, z: h.z, door: h.doorSide });
+            }
+          }
+        }
+        if (styles.every((s) => (out[s]?.length ?? 0) >= 3)) break;
+      }
+      return out;
+    },
+    STYLES,
+  );
+  for (const style of STYLES) {
+    const list = found[style] ?? [];
+    expect(list.length, style).toBeGreaterThan(0);
+    for (const [i, b] of list.entries()) {
+      // In front, off to one side, far enough to see what stands around it.
+      const x = b.x + (i % 2 === 0 ? 8 : -8);
+      const z = b.z + b.door * 13;
+      await teleport(page, x, z, Math.atan2(b.x - x, b.z - z), 1500);
+      await waitForChunks(page);
+      await page.waitForTimeout(1200);
+      await shot(page, `ruin-varied-${style}-${i + 1}`);
+    }
+  }
+  expect(errors).toEqual([]);
+});

@@ -103,6 +103,8 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.fly.down');
     case 'flyNets':
       return note('msg.fly.nets');
+    case 'flyWater':
+      return note('msg.fly.water');
     case 'landFirst':
       return note('msg.fly.landFirst');
   }

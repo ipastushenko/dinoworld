@@ -55,6 +55,9 @@ async function visit(page: Page, site: Site, name: string) {
   await page.waitForTimeout(400);
   if (site.kind !== 'camp' && (await page.locator('.field-puzzle').count()) === 0)
     await page.keyboard.press('KeyE');
+  // The key is handled on the game's next frame: wait for the puzzle to be there.
+  if (site.kind !== 'camp')
+    await expect.poll(async () => (await game(page)).field !== null, { timeout: 5000 }).toBe(true);
 }
 
 /** Presses the answer on the screen, round by round, then closes the puzzle. */

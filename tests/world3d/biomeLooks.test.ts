@@ -7,13 +7,21 @@ import { createWorld } from '@/game/world3d/world';
 const world = createWorld(7919);
 const noise = createTerrainNoise(7919);
 
-/** Walks along a line and returns the first place where the biome changes. */
+/**
+ * Walks along a line and returns the first place where one land biome meets another, with
+ * at least 50 m of the first one before it (no lake or river in between), and not a swamp's
+ * edge (that one follows the height).
+ */
 function findBorder(): { x: number; z: number; from: Biome; to: Biome } {
   const z = 400;
   let prev = noise.biome(-2000, z, world.height(-2000, z));
+  let since = -2000;
   for (let x = -2000; x < 2000; x += 1) {
     const b = noise.biome(x, z, world.height(x, z));
-    if (b !== prev && b !== 'lake' && prev !== 'lake') return { x, z, from: prev, to: b };
+    // A swamp ends where the land rises, not with the climate: the mix does not look at that.
+    const climate = ![b, prev].some((v) => v === 'lake' || v === 'swamp');
+    if (b !== prev && climate && x - since >= 50) return { x, z, from: prev, to: b };
+    if (b !== prev) since = x;
     prev = b;
   }
   throw new Error('no border');
@@ -88,6 +96,9 @@ describe('biome marks', () => {
     };
     expect(decor.length).toBeGreaterThan(50);
     for (const d of decor) {
+      // Reeds and stones also line the rivers, whatever the biome around.
+      const river = noise.river(d.x, d.z);
+      if ((d.kind === 'reed' || d.kind === 'boulders') && river) continue;
       if (d.kind === 'jeep' || d.kind === 'wreck') expect(world.biome(d.x, d.z)).not.toBe('lake');
       // A liana hangs on a jungle tree (a tree at the jungle's edge may stand just outside).
       else if (d.kind !== 'liana') expect(home[d.kind]).toContain(world.biome(d.x, d.z));

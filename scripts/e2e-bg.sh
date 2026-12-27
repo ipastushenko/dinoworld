@@ -55,6 +55,16 @@ gpu_files
 
 export WEB_PORT=5175
 compose up -d --build web >>"$LOG" 2>&1 || { echo "dev server did not start" >>"$LOG"; exit 1; }
+# A fresh copy installs its packages first (scripts/deps.sh): wait for the dev server.
+for _ in $(seq 1 120); do
+  curl -sf -o /dev/null "http://localhost:$WEB_PORT/" && break
+  sleep 5
+done
+curl -sf -o /dev/null "http://localhost:$WEB_PORT/" || {
+  echo "dev server did not answer" >>"$LOG"
+  compose logs web >>"$LOG" 2>&1
+  exit 1
+}
 START=$(date +%s)
 compose run --rm e2e npx playwright test "${ARGS[@]}" >>"$LOG" 2>&1
 CODE=$?

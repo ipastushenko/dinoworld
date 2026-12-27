@@ -54,6 +54,7 @@ import {
   createSim,
   FLY_ALT,
   heroAlt,
+  surfaceAt,
   isAirborne,
   eggHeat,
   interactionLabel,
@@ -80,6 +81,7 @@ import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
+import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
@@ -90,6 +92,8 @@ import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
 import { Footprints } from './Footprints';
 import { frameState } from './frameState';
+import { GfxProbe } from './gfxLab';
+import { useGfx, type GfxOverride } from './gfxSwitches';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
@@ -440,8 +444,9 @@ function GameLoop({
 
     const land = world.height(hero.x, hero.z);
     const alt = heroAlt(hero);
-    // Absolute height of the flyer, eased so that the ground below can change quickly.
-    const wantY = land + alt;
+    // Absolute height of the flyer (over the ground or a lake's water), eased so that the
+    // ground below can change quickly.
+    const wantY = surfaceAt(world, hero) + alt;
     flyY.current = alt === 0 ? land : flyY.current + (wantY - flyY.current) * Math.min(1, dt * 5);
     const groundY = alt === 0 ? land : flyY.current;
     const flying = alt > 0.2;
@@ -695,10 +700,15 @@ function GameLoop({
           parts={mount.hybrid?.parts}
         />
       )}
-      <SkyDome world={world} followRef={followRef} />
-      <Rain drops={rainDrops} />
-      <Rainbow />
-      <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
+      <group name="gfx-sky">
+        <SkyDome world={world} followRef={followRef} />
+        <Rainbow />
+        <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
+      </group>
+      <group name="gfx-rain">
+        <Rain drops={rainDrops} />
+      </group>
+      <GfxProbe sun={() => sunRef.current} />
       <hemisphereLight ref={hemiRef} args={['#dff3ff', '#5d7a3a', 0.9]} />
       <ambientLight ref={ambientRef} intensity={0.25} />
       <directionalLight
@@ -812,6 +822,21 @@ const QUALITY: Record<Quality, QualityLook> = {
     shafts: false,
   },
 };
+
+/** The quality look with the measuring bench's switches on top (tests only). */
+function withGfx(base: QualityLook, gfx: GfxOverride): QualityLook {
+  return {
+    ...base,
+    ...(gfx.dpr !== undefined ? { dpr: [gfx.dpr, gfx.dpr] as [number, number] } : {}),
+    ...(gfx.effects !== undefined ? { effects: gfx.effects } : {}),
+    ...(gfx.shadowSize !== undefined ? { shadowSize: gfx.shadowSize } : {}),
+    ...(gfx.softShadows !== undefined ? { softShadows: gfx.softShadows } : {}),
+    ...(gfx.view !== undefined ? { view: gfx.view } : {}),
+    ...(gfx.fog !== undefined ? { fog: gfx.fog } : {}),
+    ...(gfx.shafts !== undefined ? { shafts: gfx.shafts } : {}),
+    ...(gfx.rain !== undefined ? { rain: gfx.rain } : {}),
+  };
+}
 
 /** A mystery place is noticed (a message about it) this close. */
 const MYSTERY_NOTICE = 14;
@@ -955,7 +980,8 @@ export function World3D({
     return mergeInput(readKeys(), move, presses);
   }, [readKeys, readPad]);
   const quality = useQuality();
-  const q = QUALITY[quality.level];
+  const gfx = useGfx();
+  const q = withGfx(QUALITY[quality.level], gfx);
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
@@ -977,7 +1003,11 @@ export function World3D({
         far: 600,
         position: [start.hero.x - 8, world.height(start.hero.x, start.hero.z) + 5, start.hero.z],
       }}
-      gl={{ antialias: !q.effects, preserveDrawingBuffer: true }}
+      gl={{
+        antialias: !q.effects,
+        // Kept for photos and test pictures; `?pdb=0` turns it off to measure what it costs.
+        preserveDrawingBuffer: new URLSearchParams(location.search).get('pdb') !== '0',
+      }}
       onCreated={({ gl }) => {
         // Checking each new shader for errors makes the game wait until it is built: a jerk
         // whenever a new place appears. Only the tests (a robot browser) keep the check, but
@@ -990,16 +1020,25 @@ export function World3D({
       {slots.map((s) => (
         <ChunkView key={s.key} world={world} cx={s.cx} cz={s.cz} lod={s.lod} empty={view.empty} />
       ))}
-      <Places world={world} camps={camps} />
-      <Water followRef={followRef} shiny={q.shinyWater} />
-      <Grass
-        world={world}
-        followRef={followRef}
-        field={q.grass}
-        farm={farm.buildings}
-        plot={farm.plot}
-      />
-      <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
+      <group name="gfx-places">
+        <Places world={world} camps={camps} />
+        <Bridges bridges={world.bridges()} />
+      </group>
+      <group name="gfx-water">
+        <Water followRef={followRef} shiny={q.shinyWater} />
+      </group>
+      <group name="gfx-grass">
+        <Grass
+          world={world}
+          followRef={followRef}
+          field={q.grass}
+          farm={farm.buildings}
+          plot={farm.plot}
+        />
+      </group>
+      <group name="gfx-farm">
+        <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
+      </group>
       <Fireflies world={world} followRef={followRef} />
       <NewKindShow world={world} simRef={simRef} />
       {farm.buddy && (
@@ -1018,8 +1057,12 @@ export function World3D({
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       {view.glow && <GlowEgg world={world} at={view.glow} />}
-      <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
-      <Wildlife world={world} followRef={followRef} rich={q.effects} />
+      <group name="gfx-dinos">
+        <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
+      </group>
+      <group name="gfx-wildlife">
+        <Wildlife world={world} followRef={followRef} rich={q.effects} />
+      </group>
       <Footprints world={world} simRef={simRef} />
       <BreathMist world={world} simRef={simRef} />
       <GameLoop
@@ -1035,7 +1078,7 @@ export function World3D({
         followRef={followRef}
         start={start}
         viewDistance={q.view}
-        flyView={quality.level === 'low' ? q.view : Math.round(q.view * 1.35)}
+        flyView={quality.level === 'low' ? q.view : Math.round(q.view * (gfx.flyFactor ?? 1.35))}
         getGear={getGear}
         farmRef={farmRef}
         onBuildPress={onBuildPress}
@@ -1045,7 +1088,7 @@ export function World3D({
         softShadows={q.softShadows}
         rainDrops={q.rain}
       />
-      {q.effects && <Effects />}
+      {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />

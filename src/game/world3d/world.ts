@@ -1,3 +1,4 @@
+import { findBridges, type Bridge } from '@/game/world3d/bridges';
 import { campLayout, type CampLayout } from '@/game/world3d/camp';
 import {
   chunkKey,
@@ -56,6 +57,8 @@ export interface World {
   labs: () => LabSite[];
   /** The mystery places of this world (bones, stones, camps, nests). */
   mysteries: () => MysterySite[];
+  /** Bridges where the roads cross rivers (worked out once, on first use). */
+  bridges: () => Bridge[];
 }
 
 const CHUNK_CACHE = 160;
@@ -133,7 +136,9 @@ export function createWorld(seed: number): World {
     const p = { x, z };
     const road = roadDistance(p);
     if (road < 7) {
-      const k = smoothstep(7, 2.5, road);
+      // Over a river the road is held up only under the bridge's deck: water on both sides.
+      const river = h < WATER_LEVEL + 0.8 ? noise.river(x, z) : null;
+      const k = river && river.k > 0.3 ? smoothstep(3.4, 2.3, road) : smoothstep(7, 2.5, road);
       h += (Math.max(WATER_LEVEL + 0.8, Math.min(h, 12)) - h) * k;
     }
     for (const zone of zones) {
@@ -214,6 +219,8 @@ export function createWorld(seed: number): World {
     z > farmLawn.minZ - 6 &&
     z < farmLawn.maxZ + 6;
 
+  let bridges: Bridge[] | null = null;
+
   return {
     seed,
     landmarks,
@@ -229,6 +236,7 @@ export function createWorld(seed: number): World {
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
     mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
+    bridges: () => (bridges ??= findBridges(noise, landmarks)),
     roadDistance,
     camp,
   };

@@ -116,3 +116,52 @@ test(
     expect(errors).toEqual([]);
   },
 );
+
+test('over a lake the flyer does not fall into the water: it keeps low and says to fly to the shore', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = await openGame(page);
+  const plot = ((await landmarks(page)) as unknown as { farm: Vec2 & { rect: { maxZ: number } } })
+    .farm;
+  await give(page, {
+    coins: 999,
+    planks: 999,
+    metal: 999,
+    farm: { ...(await game(page)).farm, stars: 2 },
+  });
+  await dispatch(page, { type: 'build', kind: 'penMeat', i: 2, j: 2, rot: 0 });
+  await expect.poll(async () => (await game(page)).farm.buildings.length).toBeGreaterThan(0);
+  await dispatch(page, { type: 'caught', species: 'quetzal', color: 'normal', baby: false });
+  await expect.poll(async () => (await game(page)).dinos[0]?.pen ?? null).not.toBeNull();
+  await teleport(page, plot.x, plot.rect.maxZ + 14, 0, 1200);
+  await waitForChunks(page);
+  await page.keyboard.press('KeyR');
+  await expect(page.locator('.riding')).toBeVisible();
+  await hold(page, { forward: 1 });
+  await page.waitForTimeout(4000);
+
+  // The deepest lake around: fly over it and let go.
+  const lake = await page.evaluate(() => {
+    const w = window.__dino?.world as { height: (x: number, z: number) => number };
+    const h = (window.__dino?.sim as () => { hero: { x: number; z: number } })().hero;
+    let best = { x: 0, z: 0, h: Infinity };
+    for (let x = h.x - 500; x <= h.x + 500; x += 8)
+      for (let z = h.z - 500; z <= h.z + 500; z += 8) {
+        const y = w.height(x, z);
+        if (y < best.h) best = { x, z, h: y };
+      }
+    return best;
+  });
+  await teleport(page, lake.x, lake.z, 0, 300);
+  await waitForChunks(page);
+  await hold(page, null);
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.hud-message')).toContainText('🏝️');
+  await page.waitForTimeout(4000);
+  const low = await hero(page);
+  expect(low.alt ?? 0).toBeGreaterThan(1.5);
+  expect(low.alt ?? 0).toBeLessThan(5);
+  await shot(page, 'fly-08-over-the-lake');
+  expect(errors).toEqual([]);
+});

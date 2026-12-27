@@ -766,6 +766,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   const decor = [
     ...placeDecor(ctx, cx, cz, taken, zones, segments),
     ...placePlants(ctx, cx, cz, trees, taken, zones, segments),
+    ...placeRiverside(ctx, cx, cz, taken, zones, segments),
   ];
   for (const d of decor) {
     if (d.kind === 'skeleton')
@@ -895,6 +896,50 @@ function placePlants(
   }
   return out;
 }
+
+/** Reeds at the water's edge and stones on the banks of rivers (looks only). */
+function placeRiverside(
+  ctx: WorldContext,
+  cx: number,
+  cz: number,
+  taken: readonly Circle[],
+  zones: readonly Circle[],
+  segments: Segment[],
+): Decor[] {
+  const rng = createRng(chunkSeed(ctx.seed, cx, cz, 0x5e7a));
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+  const out: Decor[] = [];
+  // A chunk with no river anywhere near: nothing to do (the corners and the middle tell).
+  const probes = [
+    [0, 0],
+    [CHUNK_SIZE, 0],
+    [0, CHUNK_SIZE],
+    [CHUNK_SIZE, CHUNK_SIZE],
+    [CHUNK_SIZE / 2, CHUNK_SIZE / 2],
+  ] as const;
+  if (!probes.some(([dx, dz]) => ctx.noise.river(x0 + dx, z0 + dz))) return out;
+  const free = (p: Vec2, r: number) =>
+    !zones.some((z) => dist(z, p) < z.r) &&
+    !taken.some((t) => dist(t, p) < t.r + r * 0.5) &&
+    !nearRoad(segments, p, r + 2);
+  for (let i = 0; i < RIVERSIDE_TRIES; i++) {
+    const p = { x: x0 + rng.next() * CHUNK_SIZE, z: z0 + rng.next() * CHUNK_SIZE };
+    const s = 0.6 + rng.next() * 0.7;
+    const rot = rng.next() * Math.PI * 2;
+    const stone = rng.next() < 0.22;
+    const r = ctx.noise.river(p.x, p.z);
+    if (!r || r.k < 0.6) continue;
+    const h = ctx.height(p.x, p.z);
+    const fits = stone
+      ? h > WATER_LEVEL + 0.2 && h < WATER_LEVEL + 2.2
+      : h > WATER_LEVEL - 0.5 && h < WATER_LEVEL + 0.9;
+    if (!fits || !free(p, s)) continue;
+    out.push(stone ? { ...p, kind: 'boulders', s: s * 0.55, rot } : { ...p, kind: 'reed', s, rot });
+  }
+  return out;
+}
+const RIVERSIDE_TRIES = 70;
 
 /** No predators this close to home, so the first walk is calm. */
 export const SAFE_RADIUS = 130;

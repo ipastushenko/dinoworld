@@ -5,13 +5,17 @@ import { createRng } from '@/game/rng';
 import { MEALS_TO_GROW } from '@/game/species';
 import type { Dino, GameState } from '@/game/types';
 import { NO_GEAR, type Gear } from '@/game/world3d/hunt';
+import { WATER_LEVEL } from '@/game/world3d/noise';
 import {
   createSim,
   FLY_ALT,
   FLY_HIGH,
   heroAlt,
   inNets,
+  isAirborne,
   NO_INPUT,
+  OVER_WATER,
+  overWater,
   stepSim,
   type SimEvent,
   type SimInput,
@@ -99,6 +103,73 @@ describe('flying on a pterosaur', () => {
     const walk = run(start, { forward: 1 }, 3, NO_GEAR);
     expect(heroAlt(walk.sim.hero)).toBe(0);
     expect(walk.sim.hero.alt).toBeUndefined();
+  });
+});
+
+/** The deepest spot of a lake near the start, and a straight line out to its shore. */
+function deepLake() {
+  const home = world.landmarks.home;
+  let best = { x: 0, z: 0, h: Infinity };
+  for (let x = home.x - 600; x <= home.x + 600; x += 8) {
+    for (let z = home.z - 600; z <= home.z + 600; z += 8) {
+      const h = world.height(x, z);
+      if (h < best.h) best = { x, z, h };
+    }
+  }
+  return best;
+}
+
+describe('flying over a lake', () => {
+  const lake = deepLake();
+  const over: SimState = {
+    ...start,
+    hero: { ...start.hero, x: lake.x, z: lake.z, angle: 0, alt: FLY_ALT, idle: 0 },
+  };
+
+  it('there is a deep lake to test on', () => {
+    expect(lake.h).toBeLessThan(WATER_LEVEL - 2);
+    expect(overWater(world, lake)).toBe(true);
+  });
+
+  it('the height is over the water, not over the lake bottom', () => {
+    const r = run(over, { forward: 1, turn: 0.4 }, 0.5);
+    expect(heroAlt(r.sim.hero)).toBeCloseTo(FLY_ALT, 0);
+  });
+
+  it('letting go of forward or pressing E over water keeps the flyer low in the air', () => {
+    const hint = (events: SimEvent[]) => events.filter((e) => e.type === 'flyWater').length;
+    const letGo = run(over, {}, 8);
+    expect(heroAlt(letGo.sim.hero)).toBeCloseTo(OVER_WATER, 1);
+    expect(isAirborne(letGo.sim.hero)).toBe(true);
+    expect(letGo.events.some((e) => e.type === 'landed')).toBe(false);
+    expect(hint(letGo.events)).toBe(1);
+    const e = run(over, { interact: true }, 0.05);
+    expect(hint(e.events)).toBe(1);
+    const after = run(e.sim, {}, 6);
+    expect(isAirborne(after.sim.hero)).toBe(true);
+    expect(hint(after.events)).toBe(0);
+    // Turning about, Shift and turning again: never down in the water.
+    let s = after.sim;
+    for (const keys of [{ turn: 1 }, { run: true }, { turn: -1, forward: 0.01 }, {}]) {
+      const r = run(s, keys, 2);
+      s = r.sim;
+      if (overWater(world, s.hero)) expect(isAirborne(s.hero)).toBe(true);
+    }
+  });
+
+  it('flown to the shore, it lands as usual', () => {
+    const low = run(over, {}, 8).sim;
+    // Fly low to the shore: forward climbs, so look for dry land ahead and jump there.
+    let shore = { x: lake.x, z: lake.z };
+    for (let d = 0; d < 400 && overWater(world, shore); d += 2)
+      shore = { x: lake.x, z: lake.z + d };
+    const dry = { x: shore.x, z: shore.z + 6 };
+    expect(overWater(world, dry)).toBe(false);
+    const there: SimState = { ...low, hero: { ...low.hero, ...dry } };
+    const down = run(there, { interact: true }, 0.05);
+    const landed = run(down.sim, {}, 3);
+    expect(heroAlt(landed.sim.hero)).toBe(0);
+    expect(landed.events.some((e) => e.type === 'landed')).toBe(true);
   });
 });
 

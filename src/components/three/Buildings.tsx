@@ -22,6 +22,7 @@ import {
 
 import {
   ancientExtras,
+  domeTop,
   doorway,
   flagstones,
   niche,
@@ -29,9 +30,12 @@ import {
   STONES,
   stoneWall,
   templeTop,
+  tintStone,
+  openTop,
 } from './ancientParts';
 import { frameState } from './frameState';
 import { mergeParts, type Part } from './mergeParts';
+import { designRuin } from './ruinDesign';
 import {
   overgrowth,
   rafterParts,
@@ -94,11 +98,12 @@ const lookOf = (b: Building): Look => (b.kind === 'lab' ? LAB_LOOK : CENTER_LOOK
 
 /** An ancient stone ruin (every old house): blocks, niches, a doorway, columns, carvings. */
 function ancientWallParts(b: Building): Part[] {
-  const stone = STONES[b.style];
+  const design = designRuin(b.id, b.style, b.decay);
+  const stone = tintStone(STONES[b.style], design);
   const g = b.floor;
   const parts: Part[] = [...flagstones(b, stone)];
   b.walls.forEach((w, i) => {
-    parts.push(...stoneWall(b, w, i, stone));
+    parts.push(...stoneWall(b, w, i, stone, design.masonry));
   });
   for (const side of [-1, 1]) {
     const wx = b.x + (side * b.w) / 2;
@@ -106,22 +111,31 @@ function ancientWallParts(b: Building): Part[] {
       continue;
     parts.push(...niche(wx, g + 1.25, b.z + (b.doorSide * b.d) / 6, false, stone));
   }
-  parts.push(...doorway(b, stone), ...ancientExtras(b, stone));
+  parts.push(...doorway(b, stone, design), ...ancientExtras(b, stone, design));
   parts.push(...overgrowth(b, stone.blocks[0] ?? '#8f8f84'));
   return parts;
 }
 
 /** What is left of an ancient roof: stone beams and slabs, or the jungle temple's steps. */
 function ancientRoofParts(b: Building): Part[] {
-  const stone = STONES[b.style];
+  const design = designRuin(b.id, b.style, b.decay);
+  const stone = tintStone(STONES[b.style], design);
   if (b.style === 'cave') {
     const rocks = rockRoofParts(b);
     return b.decay === 'half'
       ? rocks.filter((p) => (p.position[2] - b.z) * b.doorSide < 0.5)
       : rocks;
   }
-  if (b.style === 'stilt' && b.decay === 'wild') return templeTop(b, stone);
-  return stoneBeams(b, stone);
+  switch (design.top) {
+    case 'temple':
+      return templeTop(b, stone);
+    case 'dome':
+      return domeTop(b, stone);
+    case 'open':
+      return openTop(b, stone);
+    case 'beams':
+      return stoneBeams(b, stone);
+  }
 }
 
 function wallParts(b: Building): Part[] {

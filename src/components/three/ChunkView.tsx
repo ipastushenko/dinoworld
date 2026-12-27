@@ -207,13 +207,19 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
   const chunk = useMemo(() => world.chunk(cx, cz), [world, cx, cz]);
   return (
     <group>
-      <ChunkGround world={world} chunk={chunk} />
-      <ChunkPlants world={world} chunk={chunk} lod={lod} />
-      {chunk.buildings.map((b) => (
-        <BuildingView key={b.id} b={b} />
-      ))}
+      <group name="gfx-ground">
+        <ChunkGround world={world} chunk={chunk} />
+      </group>
+      <group name="gfx-trees">
+        <ChunkPlants world={world} chunk={chunk} lod={lod} />
+      </group>
+      <group name="gfx-buildings">
+        {chunk.buildings.map((b) => (
+          <BuildingView key={b.id} b={b} />
+        ))}
+      </group>
       {lod === 0 && (
-        <>
+        <group name="gfx-near">
           <ChunkFlowers world={world} chunk={chunk} />
           <ChunkDecor world={world} chunk={chunk} />
           {(chunk.buildings.length > 0 || chunk.decor.length > 0) &&
@@ -272,7 +278,7 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
               />
             ),
           )}
-        </>
+        </group>
       )}
     </group>
   );
