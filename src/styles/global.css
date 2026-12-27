@@ -2876,3 +2876,100 @@ button.inventory:focus-visible {
   font-size: 1.05rem;
   line-height: 1.55;
 }
+
+/* The journal: one window, its tabs on top; the page below scrolls. */
+.journal {
+  max-width: 760px;
+  width: min(760px, calc(100vw - 2rem));
+}
+
+.journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.journal-head h2 {
+  margin: 0;
+}
+
+.journal-tabs {
+  flex-wrap: wrap;
+}
+
+.journal-tabs button[aria-pressed='true'] {
+  background: #ffe9a8;
+  border-color: #b98a2e;
+  color: #3a2a10;
+  font-weight: 700;
+}
+
+.journal-keys {
+  margin: 0.4rem 0 0.6rem;
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+
+.journal-page {
+  max-height: calc(100vh - 14rem);
+  overflow-y: auto;
+}
+
+/* The top right: the farm's stars and the clock side by side. */
+.hud-status {
+  display: flex;
+  gap: 0.4rem;
+  align-self: flex-end;
+  align-items: center;
+}
+
+.hud-status .clock,
+.hud-status .farm-stars {
+  align-self: auto;
+}
+
+/* The egg detector in one row: its words, then the thermometer. */
+.hud-right .heat {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+}
+
+.hud-right .heat .heat-bar {
+  flex: 0 0 4rem;
+  margin: 0;
+}
+
+.inv-journal {
+  padding-left: 0.5rem;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* The legend of the big map: each line switches its signs on and off. */
+.legend-toggle {
+  padding: 0.1rem 0.4rem;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.legend-toggle[aria-pressed='false'] {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.legend-toggle:hover,
+.legend-toggle:focus-visible {
+  border-color: #b98a2e;
+}
+
+.legend-toggle[aria-pressed='true'] {
+  color: inherit;
+  background: #eef6e4;
+  border-color: #b7d6a2;
+}

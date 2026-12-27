@@ -284,7 +284,7 @@ test(
     await page.evaluate(() => {
       (window.__dino?.dispatch as (a: unknown) => void)({ type: 'enterCity' });
     });
-    await page.getByRole('button', { name: /Dinopedia/ }).click();
+    await page.locator('.tents button', { hasText: 'Dinopedia' }).click();
     await expect(page.locator('.pedia')).toContainText('Triceratops');
     await shot(page, 'hunt-15-dinopedia');
 

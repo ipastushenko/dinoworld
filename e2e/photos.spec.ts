@@ -73,8 +73,9 @@ test('photo hunting: a sleeping dinosaur in the album and in the Dinopedia', asy
   expect(g.message?.key).toBe('msg.photo.seen');
   await expect(page.locator('.photo-frame')).toBeHidden();
 
-  // The album in the backpack: the small picture, then the big one.
+  // The album in the journal: the small picture, then the big one.
   await page.locator('button.inventory').click();
+  await page.locator('.journal-tabs [data-tab="photos"]').click();
   await expect(page.locator('.backpack .album-count')).toContainText('1 of 36');
   const thumb = page.locator('.backpack .album-photo[data-species="triceratops"] img');
   await expect(thumb).toBeVisible();
@@ -103,12 +104,13 @@ test('photo hunting: a sleeping dinosaur in the album and in the Dinopedia', asy
   });
   expect(colours).toBeGreaterThan(20);
   await page.keyboard.press('Escape');
+  await expect(page.locator('.journal')).toHaveCount(0);
 
   // The Dinopedia: its picture and name, marked "seen", before it is caught.
   await page.evaluate(() => {
     (window.__dino?.dispatch as (a: unknown) => void)({ type: 'enterCity' });
   });
-  await page.getByRole('button', { name: /Dinopedia/ }).click();
+  await page.locator('.tents button', { hasText: 'Dinopedia' }).click();
   const card = page.locator('.pedia .card[data-species="triceratops"]');
   await expect(card).toHaveClass(/seen/);
   await expect(card.locator('.seen-line')).toBeVisible();

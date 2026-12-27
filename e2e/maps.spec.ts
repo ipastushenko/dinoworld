@@ -41,6 +41,7 @@ test("Tom's maps: read one on a station wall, find it in the backpack in three l
   for (const label of ['English', 'Русский', 'Srpski']) {
     await setLanguage(page, label);
     await page.locator('button.inventory').click();
+    await page.locator('.journal-tabs [data-tab="books"]').click();
     await page.locator('.backpack .map-notes summary').click();
     await expect(page.locator('.backpack .map-list dt')).toHaveCount(1);
     texts.push(await page.locator('.backpack .map-list dd').innerText());

@@ -66,11 +66,20 @@ test('the big map: fog, signs and own marks', async ({ page }) => {
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.4, { steps: 6 });
   await page.mouse.up();
   expect((await game(page)).marks).toHaveLength(1);
+  // The legend switches signs off: own marks hidden, and the choice is kept.
+  const marksToggle = map.locator('.legend-toggle[data-group="mark"]');
+  await expect(marksToggle).toHaveAttribute('aria-pressed', 'true');
+  await marksToggle.click();
+  await expect(marksToggle).toHaveAttribute('aria-pressed', 'false');
+  await shot(page, 'bigMap-2b-marks-hidden');
 
   await page.keyboard.press('KeyM');
   await expect(map).toBeHidden();
   await page.keyboard.press('KeyM');
   await expect(map.locator('h2')).toContainText('Big map');
+  await expect(marksToggle).toHaveAttribute('aria-pressed', 'false');
+  await marksToggle.click();
+  await expect(marksToggle).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(map).toBeHidden();
   await shot(page, 'bigMap-3-compass');

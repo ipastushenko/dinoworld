@@ -79,6 +79,7 @@ test(
     ] as const) {
       await setLanguage(page, label);
       await page.locator('button.inventory').click();
+      await page.locator('.journal-tabs [data-tab="books"]').click();
       await expect(page.locator('.backpack .diary-count')).toContainText(count);
       await expect(page.locator('.backpack .diary-page')).toHaveCount(2);
       await expect(page.locator('.backpack .diary-missing')).toHaveCount(14);

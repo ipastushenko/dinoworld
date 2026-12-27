@@ -192,6 +192,8 @@ describe('gamepad', () => {
         [PAD.B]: ['back'],
         [PAD.BACK]: ['back'],
         [PAD.L3]: ['mapClose'],
+        [PAD.LB]: ['tab'],
+        [PAD.RB]: ['tab'],
         [PAD.UP]: ['focus-up'],
         [PAD.DOWN]: ['focus-down'],
         [PAD.LEFT]: ['focus-left'],

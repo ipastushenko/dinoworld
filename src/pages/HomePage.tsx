@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Backpack } from '@/components/Backpack';
 import { BigMap } from '@/components/BigMap';
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
@@ -10,6 +9,7 @@ import { Finale } from '@/components/Finale';
 import { GpuNote } from '@/components/GpuNote';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
+import { Journal } from '@/components/Journal';
 import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
 import { Navigator } from '@/components/Navigator';
@@ -40,6 +40,7 @@ import { farmLink } from '@/game/farm/farm';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal, seekSpecies } from '@/game/guide';
+import { stepTab, type JournalTab } from '@/game/journal';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import { LEGEND } from '@/game/species';
@@ -153,11 +154,11 @@ function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => vo
 }
 
 /** R climbs on a farm dinosaur and off again (not while building). */
-function useMapKey(enabled: boolean, open: (v: boolean) => void) {
+function useMapKey(enabled: boolean, open: (v: boolean) => void, code = 'KeyM') {
   useEffect(() => {
     if (!enabled) return;
     const down = (e: KeyboardEvent) => {
-      if (e.repeat || e.code !== 'KeyM') return;
+      if (e.repeat || e.code !== code) return;
       e.preventDefault();
       open(true);
     };
@@ -165,7 +166,7 @@ function useMapKey(enabled: boolean, open: (v: boolean) => void) {
     return () => {
       window.removeEventListener('keydown', down);
     };
-  }, [enabled, open]);
+  }, [enabled, open, code]);
 }
 
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
@@ -188,6 +189,7 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const [bag, setBag] = useState(false);
+  const [journalTab, setJournalTab] = useState<JournalTab>('bag');
   const [bigMap, setBigMap] = useState(false);
   const closeMap = useCallback(() => {
     setBigMap(false);
@@ -283,6 +285,8 @@ export function HomePage() {
   useRideKey(inForest && build === null && !overlay, dispatch);
   const camera = useCameraControls(inForest && !overlay);
   useMapKey(inForest && !overlay && build === null, setBigMap);
+  // J opens the journal (the backpack, the books, the Dinopedia...), on the farm too.
+  useMapKey(!overlay && build === null, setBag, 'KeyJ');
   useExplore(inForest, world, simRef, state, dispatch);
   const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
   const photoPress = useRef(photo);
@@ -366,6 +370,9 @@ export function HomePage() {
           break;
         case 'bag':
           setBag(true);
+          break;
+        case 'tab':
+          if (bagOpen.current) setJournalTab((tab) => stepTab(tab, c.step));
           break;
         case 'photo':
           photoPress.current.press();
@@ -554,9 +561,11 @@ export function HomePage() {
         <Settings onNewGame={newGame} />
       </div>
       {bag && (
-        <Backpack
+        <Journal
           state={state}
           pad={pad.connected}
+          tab={journalTab}
+          onTab={setJournalTab}
           onClose={closeBag}
           onDeletePhoto={(id) => {
             dispatch({ type: 'deletePhoto', id });
