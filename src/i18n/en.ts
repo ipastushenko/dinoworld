@@ -1206,6 +1206,342 @@ export const en: Dict = {
       ins: 'tyrannotitan',
       about: 'a legendary giant with a golden crest; the poachers’ chief kept it hidden',
     },
+    amargasaurus: {
+      name: 'Amargasaurus',
+      acc: 'amargasaurus',
+      ins: 'amargasaurus',
+      about: 'a long-neck with two rows of tall spines along its neck',
+    },
+    kentrosaurus: {
+      name: 'Kentrosaurus',
+      acc: 'kentrosaurus',
+      ins: 'kentrosaurus',
+      about: 'a smaller cousin of the stegosaurus, with spikes on its shoulders',
+    },
+    nigersaurus: {
+      name: 'Nigersaurus',
+      acc: 'nigersaurus',
+      ins: 'nigersaurus',
+      about: 'a long-neck with a wide mouth like a vacuum cleaner and hundreds of teeth',
+    },
+    utahraptor: {
+      name: 'Utahraptor',
+      acc: 'utahraptor',
+      ins: 'utahraptor',
+      about: 'the biggest of the raptors, with a huge claw on each foot',
+    },
+    ceratosaurus: {
+      name: 'Ceratosaurus',
+      acc: 'ceratosaurus',
+      ins: 'ceratosaurus',
+      about: 'a hunter with a horn on its nose and little bony plates down its back',
+    },
+    megalosaurus: {
+      name: 'Megalosaurus',
+      acc: 'megalosaurus',
+      ins: 'megalosaurus',
+      about: 'the very first dinosaur ever given a name, two hundred years ago',
+    },
+    corythosaurus: {
+      name: 'Corythosaurus',
+      acc: 'corythosaurus',
+      ins: 'corythosaurus',
+      about: 'a duck-billed dinosaur with a round crest like a helmet',
+    },
+    lambeosaurus: {
+      name: 'Lambeosaurus',
+      acc: 'lambeosaurus',
+      ins: 'lambeosaurus',
+      about: 'a duck-billed dinosaur with a crest shaped like an axe',
+    },
+    chasmosaurus: {
+      name: 'Chasmosaurus',
+      acc: 'chasmosaurus',
+      ins: 'chasmosaurus',
+      about: 'a horned dinosaur with a huge frill with two windows in it',
+    },
+    psittacosaurus: {
+      name: 'Psittacosaurus',
+      acc: 'psittacosaurus',
+      ins: 'psittacosaurus',
+      about: 'the "parrot lizard": a small dinosaur with a beak like a parrot',
+    },
+    hypsilophodon: {
+      name: 'Hypsilophodon',
+      acc: 'hypsilophodon',
+      ins: 'hypsilophodon',
+      about: 'a small, quick plant-eater that runs like a gazelle',
+    },
+    yutyrannus: {
+      name: 'Yutyrannus',
+      acc: 'yutyrannus',
+      ins: 'yutyrannus',
+      about: 'a big feathered tyrant that kept warm in snowy winters',
+    },
+    suchomimus: {
+      name: 'Suchomimus',
+      acc: 'suchomimus',
+      ins: 'suchomimus',
+      about: 'the "crocodile mimic": a fish-eater with a long snout like a crocodile',
+    },
+    ouranosaurus: {
+      name: 'Ouranosaurus',
+      acc: 'ouranosaurus',
+      ins: 'ouranosaurus',
+      about: 'a plant-eater with a sail on its back, like the spinosaurus',
+    },
+    sauropelta: {
+      name: 'Sauropelta',
+      acc: 'sauropelta',
+      ins: 'sauropelta',
+      about: 'an armoured dinosaur with long spikes on its neck and shoulders',
+    },
+    euoplocephalus: {
+      name: 'Euoplocephalus',
+      acc: 'euoplocephalus',
+      ins: 'euoplocephalus',
+      about: 'an armoured dinosaur that even had armour on its eyelids',
+    },
+    brachiosaurus: {
+      name: 'Brachiosaurus',
+      acc: 'brachiosaurus',
+      ins: 'brachiosaurus',
+      about: 'a giant with front legs longer than its back legs, like a giraffe',
+    },
+    apatosaurus: {
+      name: 'Apatosaurus',
+      acc: 'apatosaurus',
+      ins: 'apatosaurus',
+      about: 'a heavy long-neck with a whip-like tail',
+    },
+    camarasaurus: {
+      name: 'Camarasaurus',
+      acc: 'camarasaurus',
+      ins: 'camarasaurus',
+      about: 'a long-neck with a short, boxy head and spoon-shaped teeth',
+    },
+    saltasaurus: {
+      name: 'Saltasaurus',
+      acc: 'saltasaurus',
+      ins: 'saltasaurus',
+      about: 'a long-neck with bony armour on its back',
+    },
+    coelophysis: {
+      name: 'Coelophysis',
+      acc: 'coelophysis',
+      ins: 'coelophysis',
+      about: 'one of the first dinosaurs: thin, light and quick, it lived in packs',
+    },
+    herrerasaurus: {
+      name: 'Herrerasaurus',
+      acc: 'herrerasaurus',
+      ins: 'herrerasaurus',
+      about: 'one of the oldest hunters among the dinosaurs',
+    },
+    eoraptor: {
+      name: 'Eoraptor',
+      acc: 'eoraptor',
+      ins: 'eoraptor',
+      about: 'the "dawn hunter": one of the first dinosaurs, as small as a fox',
+    },
+    dakotaraptor: {
+      name: 'Dakotaraptor',
+      acc: 'dakotaraptor',
+      ins: 'dakotaraptor',
+      about: 'a big feathered raptor that lived next to the T. rex',
+    },
+    albertosaurus: {
+      name: 'Albertosaurus',
+      acc: 'albertosaurus',
+      ins: 'albertosaurus',
+      about: 'a slimmer cousin of the T. rex that may have hunted in groups',
+    },
+    daspletosaurus: {
+      name: 'Daspletosaurus',
+      acc: 'daspletosaurus',
+      ins: 'daspletosaurus',
+      about: 'the "frightful lizard", a close relative of the T. rex',
+    },
+    tarbosaurus: {
+      name: 'Tarbosaurus',
+      acc: 'tarbosaurus',
+      ins: 'tarbosaurus',
+      about: 'the T. rex of Asia, with even tinier arms',
+    },
+    majungasaurus: {
+      name: 'Majungasaurus',
+      acc: 'majungasaurus',
+      ins: 'majungasaurus',
+      about: 'a hunter of the island of Madagascar with a little horn on its head',
+    },
+    concavenator: {
+      name: 'Concavenator',
+      acc: 'concavenator',
+      ins: 'concavenator',
+      about: 'a hunter with a strange hump on its back',
+    },
+    shunosaurus: {
+      name: 'Shunosaurus',
+      acc: 'shunosaurus',
+      ins: 'shunosaurus',
+      about: 'a long-neck with a spiky club at the end of its tail',
+    },
+    mamenchisaurus: {
+      name: 'Mamenchisaurus',
+      acc: 'mamenchisaurus',
+      ins: 'mamenchisaurus',
+      about: 'the dinosaur with one of the longest necks of all, half as long as its body',
+    },
+    centrosaurus: {
+      name: 'Centrosaurus',
+      acc: 'centrosaurus',
+      ins: 'centrosaurus',
+      about: 'a horned dinosaur with one big horn on its nose that lived in huge herds',
+    },
+    pentaceratops: {
+      name: 'Pentaceratops',
+      acc: 'pentaceratops',
+      ins: 'pentaceratops',
+      about: 'the "five-horned face", with one of the biggest heads of any land animal',
+    },
+    einiosaurus: {
+      name: 'Einiosaurus',
+      acc: 'einiosaurus',
+      ins: 'einiosaurus',
+      about: 'a horned dinosaur whose nose horn bends down like a bottle opener',
+    },
+    minmi: {
+      name: 'Minmi',
+      acc: 'minmi',
+      ins: 'minmi',
+      about: 'a small armoured dinosaur from Australia with one of the shortest names',
+    },
+    gastonia: {
+      name: 'Gastonia',
+      acc: 'gastonia',
+      ins: 'gastonia',
+      about: 'a spiky armoured dinosaur, like a giant hedgehog',
+    },
+    tenontosaurus: {
+      name: 'Tenontosaurus',
+      acc: 'tenontosaurus',
+      ins: 'tenontosaurus',
+      about: 'a plant-eater with a very long, stiff tail',
+    },
+    muttaburrasaurus: {
+      name: 'Muttaburrasaurus',
+      acc: 'muttaburrasaurus',
+      ins: 'muttaburrasaurus',
+      about: 'a plant-eater from Australia with a big bump on its nose',
+    },
+    pteranodon: {
+      name: 'Pteranodon',
+      acc: 'pteranodon',
+      ins: 'pteranodon',
+      about: 'a big flier with no teeth and a long crest pointing back',
+    },
+    tapejara: {
+      name: 'Tapejara',
+      acc: 'tapejara',
+      ins: 'tapejara',
+      about: 'a small flier with a huge colourful crest like a sail',
+    },
+    dsungaripterus: {
+      name: 'Dsungaripterus',
+      acc: 'dsungaripterus',
+      ins: 'dsungaripterus',
+      about: 'a flier with a beak curved up like tweezers, for picking shellfish',
+    },
+    tupandactylus: {
+      name: 'Tupandactylus',
+      acc: 'tupandactylus',
+      ins: 'tupandactylus',
+      about: 'a flier whose crest was taller than its whole body',
+    },
+    nyctosaurus: {
+      name: 'Nyctosaurus',
+      acc: 'nyctosaurus',
+      ins: 'nyctosaurus',
+      about: 'a flier with a crest shaped like antlers and no fingers on its wings',
+    },
+    anhanguera: {
+      name: 'Anhanguera',
+      acc: 'anhanguera',
+      ins: 'anhanguera',
+      about: 'a fishing flier with sharp teeth sticking out of its long beak',
+    },
+    elasmosaurus: {
+      name: 'Elasmosaurus',
+      acc: 'elasmosaurus',
+      ins: 'elasmosaurus',
+      about: 'a sea reptile with a neck longer than its body and tail together',
+    },
+    liopleurodon: {
+      name: 'Liopleurodon',
+      acc: 'liopleurodon',
+      ins: 'liopleurodon',
+      about: 'a huge sea hunter with a big head and strong flippers',
+    },
+    tylosaurus: {
+      name: 'Tylosaurus',
+      acc: 'tylosaurus',
+      ins: 'tylosaurus',
+      about: 'a giant sea lizard that rammed its prey with its hard snout',
+    },
+    kronosaurus: {
+      name: 'Kronosaurus',
+      acc: 'kronosaurus',
+      ins: 'kronosaurus',
+      about: 'a sea giant whose head was as long as a grown-up is tall',
+    },
+    dakosaurus: {
+      name: 'Dakosaurus',
+      acc: 'dakosaurus',
+      ins: 'dakosaurus',
+      about: 'a sea crocodile with flippers and a tail fin like a fish',
+    },
+    sarcosuchus: {
+      name: 'Sarcosuchus',
+      acc: 'sarcosuchus',
+      ins: 'sarcosuchus',
+      about: 'the "super croc", as long as a bus',
+    },
+    simosuchus: {
+      name: 'Simosuchus',
+      acc: 'simosuchus',
+      ins: 'simosuchus',
+      about: 'a little crocodile with a short pug nose that ate plants',
+    },
+    didelphodon: {
+      name: 'Didelphodon',
+      acc: 'didelphodon',
+      ins: 'didelphodon',
+      about: 'a little furry animal, a cousin of the opossum, with a very strong bite',
+    },
+    castorocauda: {
+      name: 'Castorocauda',
+      acc: 'castorocauda',
+      ins: 'castorocauda',
+      about: 'a furry swimmer with a flat tail like a beaver',
+    },
+    protostega: {
+      name: 'Protostega',
+      acc: 'protostega',
+      ins: 'protostega',
+      about: 'a big sea turtle with a soft, light shell',
+    },
+    metoposaurus: {
+      name: 'Metoposaurus',
+      acc: 'metoposaurus',
+      ins: 'metoposaurus',
+      about: 'a flat amphibian like a giant salamander, with eyes on top of its head',
+    },
+    palaeosaniwa: {
+      name: 'Palaeosaniwa',
+      acc: 'palaeosaniwa',
+      ins: 'palaeosaniwa',
+      about: 'a big monitor lizard that lived among the dinosaurs',
+    },
   },
   riddle: {
     trex: 'I am the king of the far pine woods and rocks. My teeth are as long as bananas, but my arms are too short to clap!',
@@ -1286,6 +1622,118 @@ export const en: Dict = {
       'I am a lizard with a venomous bite, and I run fast over hot sand. Look for me in the desert.',
     tyrannotitan:
       'I live in no forest at all. The poachers’ chief hides me in the tower of the Dark Town!',
+    amargasaurus:
+      'Two rows of tall spines run along my neck, like a comb. I walk on hot sand and meadows, a long way from home.',
+    kentrosaurus:
+      'I have plates on my back like the stegosaurus, but sharp spikes on my shoulders and tail. Look for me in the woods and jungles.',
+    nigersaurus:
+      'My mouth is wide and flat like a vacuum cleaner, with hundreds of little teeth. I munch soft plants by lakes and at the edge of the desert.',
+    utahraptor:
+      'I am the biggest raptor of all, as long as a car, with a sickle claw on each foot. I hunt among the pines and rocks far from home.',
+    ceratosaurus:
+      'I have a horn on my nose and two little horns over my eyes. I hunt in the woods and swamps a long way from home.',
+    megalosaurus:
+      'I was the very first dinosaur that people gave a name to, two hundred years ago! I hunt in the woods and meadows far from home.',
+    corythosaurus:
+      'My crest is round like a helmet, and air sings inside it when I call. I walk in swamps and woods a little way from home.',
+    lambeosaurus:
+      'My crest looks like a little axe on my head. I eat leaves in the woods and by the lakes.',
+    chasmosaurus:
+      'My frill is huge, with two windows in the bone, and it blushes red when I want to scare you. I graze on meadows and in the desert.',
+    psittacosaurus:
+      'My beak is like a parrot’s and I have bristles on my tail. I am small and live in the woods right next to home.',
+    hypsilophodon:
+      'I am small and run as fast as a gazelle. You will see me dashing over the meadows right next to home.',
+    yutyrannus:
+      'I am a big tyrant covered with fluffy feathers, so the snow does not bother me. Look for me in snowy mountains and pine woods, far from home.',
+    suchomimus:
+      'My snout is long like a crocodile’s, and I catch fish with it. I wade in jungle rivers and swamps far from home.',
+    ouranosaurus:
+      'I have a sail on my back like the spinosaurus, but I only eat plants. Look for me in the desert, a long way from home.',
+    sauropelta:
+      'I wear armour like a knight, with long spikes on my neck and shoulders. I live among the pines and rocks.',
+    euoplocephalus:
+      'I have armour everywhere, even on my eyelids, and a club on my tail. I am rare: look for me in the rocks and desert far from home.',
+    brachiosaurus:
+      'My front legs are longer than my back legs, so I stand like a giraffe and reach the tops of trees. I am rare and live far from home.',
+    apatosaurus:
+      'I am heavy and my tail is long and thin like a whip. I graze on meadows and by lakes a little way from home.',
+    camarasaurus:
+      'My head is short and boxy, and my teeth are shaped like spoons. I eat pine needles and grass a little way from home.',
+    saltasaurus:
+      'I am a long-neck, but I wear bony bumps on my back like armour. Look for me in the desert and on meadows.',
+    coelophysis:
+      'I am one of the very first dinosaurs: thin, light and quick, and I run with my pack. Look for me in the desert near home.',
+    herrerasaurus:
+      'I am one of the oldest dinosaur hunters, from a time when dinosaurs were still new. I prowl the jungles and woods.',
+    eoraptor:
+      'My name means "dawn hunter": I lived when dinosaurs were just beginning. I am as small as a fox and hide among rocks near home.',
+    dakotaraptor:
+      'I am a big raptor with feathers on my arms, and I lived next to the T. rex. My pack hunts in woods and meadows.',
+    albertosaurus:
+      'I am a slimmer cousin of the T. rex, and I may hunt together with my family. Look for me in the pine woods, far from home.',
+    daspletosaurus:
+      'My name means "frightful lizard", and I am a close relative of the T. rex. I hunt among rocks and meadows far from home.',
+    tarbosaurus:
+      'I am the T. rex of Asia, and my arms are even tinier than his! I am rare and hunt in the desert far from home.',
+    majungasaurus:
+      'I come from the island of Madagascar and I have a little horn on top of my head. I roam the black lands by the volcanoes.',
+    concavenator:
+      'I have a strange pointed hump on my back, near my hips. I hunt in the jungles and woods far from home.',
+    shunosaurus:
+      'I am a long-neck, but at the end of my tail there is a spiky club. Look for me in the jungles and woods.',
+    mamenchisaurus:
+      'My neck is one of the longest of all: half of me is neck! I am rare and live in the jungles far from home.',
+    centrosaurus:
+      'I have one big horn on my nose, and we walk in huge herds. Find us on meadows a little way from home.',
+    pentaceratops:
+      'My name means "five-horned face", and my head is one of the biggest ever. I am rare and graze in the desert far from home.',
+    einiosaurus:
+      'My nose horn bends forward and down, like a bottle opener. I wander in pine woods, snowy hills and meadows.',
+    minmi:
+      'I am small and covered with armour, and my name is one of the shortest of all dinosaur names. I hide among rocks near home.',
+    gastonia:
+      'I am covered with spikes like a giant hedgehog. I stomp over the black ground by the volcanoes, far from home.',
+    tenontosaurus:
+      'My tail is very long and stiff, longer than the rest of me. I eat leaves in the woods near home.',
+    muttaburrasaurus:
+      'I have a big round bump on my nose, maybe to make my voice louder. I live in the cold south lands and on meadows.',
+    pteranodon:
+      'I have no teeth at all, and a long crest points back from my head. I glide over lakes and rocks to catch fish.',
+    tapejara:
+      'My crest is huge and colourful, like a sail on my head, and I eat fruit. I fly over the jungles and rocks.',
+    dsungaripterus:
+      'My beak curves up like tweezers, and I pick shellfish out of the mud with it. I nest high on the rocks.',
+    tupandactylus:
+      'My crest is taller than my whole body, like a giant fan! I am rare and fly over the jungles far from home.',
+    nyctosaurus:
+      'My crest branches like antlers, and I have no fingers on my wings at all. I fly over lakes and the smoky volcano lands.',
+    anhanguera:
+      'My long beak is full of sharp teeth that stick out, so no slippery fish can escape. I fish over the lakes.',
+    elasmosaurus:
+      'My neck is longer than my body and tail together, with more bones than a giraffe’s. I swim in the deep lakes.',
+    liopleurodon:
+      'My head is big and my jaws are strong, and I paddle with four flippers. I am rare: I lurk in deep lakes far from home.',
+    tylosaurus:
+      'I am a giant sea lizard, and my snout is hard as a hammer. I swim in the lakes far from home.',
+    kronosaurus:
+      'My head alone is as long as a grown-up is tall! I am very rare and hide in the deepest lakes far, far from home.',
+    dakosaurus:
+      'I am a crocodile who moved to the sea: I have flippers and a tail fin like a fish. I swim in the lakes.',
+    sarcosuchus:
+      'People call me the "super croc": I am as long as a bus! I am rare and lie still in swamps far from home.',
+    simosuchus:
+      'I am a crocodile, but I have a short pug nose and I eat plants! I potter about in jungles and swamps.',
+    didelphodon:
+      'I am small and furry, a cousin of the opossum, but my bite is very strong. I sniff around woods, swamps and lakes near home.',
+    castorocauda:
+      'I am furry and I have a flat tail like a beaver, so I swim very well. Look for me by the lakes near home.',
+    protostega:
+      'I am a big sea turtle, and my shell is light, so I swim fast. I paddle in the lakes a long way from home.',
+    metoposaurus:
+      'I am flat like a giant salamander, and my eyes look up from the top of my head. I lie in swamps and by lakes.',
+    palaeosaniwa:
+      'I am a big monitor lizard with a forked tongue, and I lived among the dinosaurs. I bask on sand, rocks and meadows.',
   },
   biome: {
     meadow: 'meadows',

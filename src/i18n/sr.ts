@@ -1193,6 +1193,342 @@ export const sr: Dict = {
       ins: 'tiranotitanom',
       about: 'legendarni div sa zlatnom krestom; krio ga je vođa krivolovaca',
     },
+    amargasaurus: {
+      name: 'Amargasaurus',
+      acc: 'amargasaurusa',
+      ins: 'amargasaurusom',
+      about: 'dugovrati gušter sa dva reda visokih bodlji na vratu',
+    },
+    kentrosaurus: {
+      name: 'Kentrosaurus',
+      acc: 'kentrosaurusa',
+      ins: 'kentrosaurusom',
+      about: 'manji rođak stegosaurusa, sa bodljama na ramenima',
+    },
+    nigersaurus: {
+      name: 'Nigersaurus',
+      acc: 'nigersaurusa',
+      ins: 'nigersaurusom',
+      about: 'dugovrati gušter širokih usta kao usisivač, sa stotinama zuba',
+    },
+    utahraptor: {
+      name: 'Jutaraptor',
+      acc: 'jutaraptora',
+      ins: 'jutaraptorom',
+      about: 'najveći od svih raptora, sa ogromnom kandžom na svakoj nozi',
+    },
+    ceratosaurus: {
+      name: 'Ceratosaurus',
+      acc: 'ceratosaurusa',
+      ins: 'ceratosaurusom',
+      about: 'lovac sa rogom na nosu i koštanim pločicama na leđima',
+    },
+    megalosaurus: {
+      name: 'Megalosaurus',
+      acc: 'megalosaurusa',
+      ins: 'megalosaurusom',
+      about: 'prvi dinosaurus kome su ljudi dali ime, pre dvesta godina',
+    },
+    corythosaurus: {
+      name: 'Koritosaurus',
+      acc: 'koritosaurusa',
+      ins: 'koritosaurusom',
+      about: 'dinosaurus pačjeg kljuna sa okruglom krestom kao šlem',
+    },
+    lambeosaurus: {
+      name: 'Lambeosaurus',
+      acc: 'lambeosaurusa',
+      ins: 'lambeosaurusom',
+      about: 'dinosaurus pačjeg kljuna sa krestom u obliku sekire',
+    },
+    chasmosaurus: {
+      name: 'Hazmosaurus',
+      acc: 'hazmosaurusa',
+      ins: 'hazmosaurusom',
+      about: 'rogati dinosaurus sa ogromnom kragnom u kojoj su dva „prozora“',
+    },
+    psittacosaurus: {
+      name: 'Psitakosaurus',
+      acc: 'psitakosaurusa',
+      ins: 'psitakosaurusom',
+      about: '„gušter papagaj“: mali dinosaurus sa kljunom kao papagaj',
+    },
+    hypsilophodon: {
+      name: 'Hipsilofodon',
+      acc: 'hipsilofodona',
+      ins: 'hipsilofodonom',
+      about: 'mali brzi biljojed koji trči kao gazela',
+    },
+    yutyrannus: {
+      name: 'Jutiranus',
+      acc: 'jutiranusa',
+      ins: 'jutiranusom',
+      about: 'veliki pernati tiranin koji se perjem grejao u snežnim zimama',
+    },
+    suchomimus: {
+      name: 'Suhomimus',
+      acc: 'suhomimusa',
+      ins: 'suhomimusom',
+      about: '„nalik krokodilu“: ribolovac sa dugom njuškom kao u krokodila',
+    },
+    ouranosaurus: {
+      name: 'Uranosaurus',
+      acc: 'uranosaurusa',
+      ins: 'uranosaurusom',
+      about: 'biljojed sa jedrom na leđima, kao spinosaurus',
+    },
+    sauropelta: {
+      name: 'Sauropelta',
+      acc: 'sauropeltu',
+      ins: 'sauropeltom',
+      about: 'oklopljeni dinosaurus sa dugim bodljama na vratu i ramenima',
+    },
+    euoplocephalus: {
+      name: 'Euoplocefalus',
+      acc: 'euoplocefalusa',
+      ins: 'euoplocefalusom',
+      about: 'oklopljeni dinosaurus koji je imao oklop čak i na kapcima',
+    },
+    brachiosaurus: {
+      name: 'Brahiosaurus',
+      acc: 'brahiosaurusa',
+      ins: 'brahiosaurusom',
+      about: 'džin sa prednjim nogama dužim od zadnjih, kao žirafa',
+    },
+    apatosaurus: {
+      name: 'Apatosaurus',
+      acc: 'apatosaurusa',
+      ins: 'apatosaurusom',
+      about: 'težak dugovrati gušter sa repom kao bič',
+    },
+    camarasaurus: {
+      name: 'Kamarasaurus',
+      acc: 'kamarasaurusa',
+      ins: 'kamarasaurusom',
+      about: 'dugovrati gušter kratke četvrtaste glave i zuba kao kašike',
+    },
+    saltasaurus: {
+      name: 'Saltasaurus',
+      acc: 'saltasaurusa',
+      ins: 'saltasaurusom',
+      about: 'dugovrati gušter sa koštanim oklopom na leđima',
+    },
+    coelophysis: {
+      name: 'Celofizis',
+      acc: 'celofizisa',
+      ins: 'celofizisom',
+      about: 'jedan od prvih dinosaurusa: tanak, lak i brz, živeo je u čoporu',
+    },
+    herrerasaurus: {
+      name: 'Hererasaurus',
+      acc: 'hererasaurusa',
+      ins: 'hererasaurusom',
+      about: 'jedan od najstarijih lovaca među dinosaurusima',
+    },
+    eoraptor: {
+      name: 'Eoraptor',
+      acc: 'eoraptora',
+      ins: 'eoraptorom',
+      about: '„lovac zore“: jedan od prvih dinosaurusa, velik kao lisica',
+    },
+    dakotaraptor: {
+      name: 'Dakotaraptor',
+      acc: 'dakotaraptora',
+      ins: 'dakotaraptorom',
+      about: 'veliki pernati raptor, sused tiranosaurusa',
+    },
+    albertosaurus: {
+      name: 'Albertosaurus',
+      acc: 'albertosaurusa',
+      ins: 'albertosaurusom',
+      about: 'vitkiji rođak tiranosaurusa, možda je lovio u grupama',
+    },
+    daspletosaurus: {
+      name: 'Daspletosaurus',
+      acc: 'daspletosaurusa',
+      ins: 'daspletosaurusom',
+      about: '„strašni gušter“, bliski rođak tiranosaurusa',
+    },
+    tarbosaurus: {
+      name: 'Tarbosaurus',
+      acc: 'tarbosaurusa',
+      ins: 'tarbosaurusom',
+      about: 'azijski tiranosaurus sa još kraćim rukama',
+    },
+    majungasaurus: {
+      name: 'Madžungasaurus',
+      acc: 'madžungasaurusa',
+      ins: 'madžungasaurusom',
+      about: 'lovac sa ostrva Madagaskar sa malim rogom na glavi',
+    },
+    concavenator: {
+      name: 'Konkavenator',
+      acc: 'konkavenatora',
+      ins: 'konkavenatorom',
+      about: 'lovac sa čudnom grbom na leđima',
+    },
+    shunosaurus: {
+      name: 'Šunosaurus',
+      acc: 'šunosaurusa',
+      ins: 'šunosaurusom',
+      about: 'dugovrati gušter sa bodljikavim buzdovanom na kraju repa',
+    },
+    mamenchisaurus: {
+      name: 'Mamenčisaurus',
+      acc: 'mamenčisaurusa',
+      ins: 'mamenčisaurusom',
+      about: 'dinosaurus sa jednim od najdužih vratova: dug je kao pola njega',
+    },
+    centrosaurus: {
+      name: 'Centrosaurus',
+      acc: 'centrosaurusa',
+      ins: 'centrosaurusom',
+      about: 'rogati dinosaurus sa jednim velikim rogom na nosu, živeo je u ogromnim krdima',
+    },
+    pentaceratops: {
+      name: 'Pentaceratops',
+      acc: 'pentaceratopsa',
+      ins: 'pentaceratopsom',
+      about: '„petoroga glava“, sa jednom od najvećih glava među kopnenim životinjama',
+    },
+    einiosaurus: {
+      name: 'Einiosaurus',
+      acc: 'einiosaurusa',
+      ins: 'einiosaurusom',
+      about: 'rogati dinosaurus čiji je rog na nosu savijen nadole kao otvarač',
+    },
+    minmi: {
+      name: 'Minmi',
+      acc: 'minmija',
+      ins: 'minmijem',
+      about: 'mali oklopljeni dinosaurus iz Australije sa jednim od najkraćih imena',
+    },
+    gastonia: {
+      name: 'Gastonija',
+      acc: 'gastoniju',
+      ins: 'gastonijom',
+      about: 'bodljikav oklopljeni dinosaurus, kao ogroman jež',
+    },
+    tenontosaurus: {
+      name: 'Tenontosaurus',
+      acc: 'tenontosaurusa',
+      ins: 'tenontosaurusom',
+      about: 'biljojed sa veoma dugim, krutim repom',
+    },
+    muttaburrasaurus: {
+      name: 'Mutaburasaurus',
+      acc: 'mutaburasaurusa',
+      ins: 'mutaburasaurusom',
+      about: 'biljojed iz Australije sa velikom kvrgom na nosu',
+    },
+    pteranodon: {
+      name: 'Pteranodon',
+      acc: 'pteranodona',
+      ins: 'pteranodonom',
+      about: 'veliki letač bez zuba, sa dugom krestom unazad',
+    },
+    tapejara: {
+      name: 'Tapejara',
+      acc: 'tapejaru',
+      ins: 'tapejarom',
+      about: 'mali letač sa ogromnom šarenom krestom kao jedro',
+    },
+    dsungaripterus: {
+      name: 'Džungaripterus',
+      acc: 'džungaripterusa',
+      ins: 'džungaripterusom',
+      about: 'letač sa kljunom savijenim nagore kao pinceta, za školjke',
+    },
+    tupandactylus: {
+      name: 'Tupandaktilus',
+      acc: 'tupandaktilusa',
+      ins: 'tupandaktilusom',
+      about: 'letač čija je kresta bila viša od celog tela',
+    },
+    nyctosaurus: {
+      name: 'Niktosaurus',
+      acc: 'niktosaurusa',
+      ins: 'niktosaurusom',
+      about: 'letač sa krestom kao jelenski rogovi i bez prstiju na krilima',
+    },
+    anhanguera: {
+      name: 'Anhanguera',
+      acc: 'anhangueru',
+      ins: 'anhanguerom',
+      about: 'letač ribolovac sa oštrim zubima koji štrče iz dugog kljuna',
+    },
+    elasmosaurus: {
+      name: 'Elasmosaurus',
+      acc: 'elasmosaurusa',
+      ins: 'elasmosaurusom',
+      about: 'morski gušter sa vratom dužim od tela i repa zajedno',
+    },
+    liopleurodon: {
+      name: 'Liopleurodon',
+      acc: 'liopleurodona',
+      ins: 'liopleurodonom',
+      about: 'ogroman morski lovac velike glave i snažnih peraja',
+    },
+    tylosaurus: {
+      name: 'Tilosaurus',
+      acc: 'tilosaurusa',
+      ins: 'tilosaurusom',
+      about: 'džinovski morski gušter koji je udarao plen tvrdom njuškom',
+    },
+    kronosaurus: {
+      name: 'Kronosaurus',
+      acc: 'kronosaurusa',
+      ins: 'kronosaurusom',
+      about: 'morski džin kome je sama glava duga kao odrastao čovek',
+    },
+    dakosaurus: {
+      name: 'Dakosaurus',
+      acc: 'dakosaurusa',
+      ins: 'dakosaurusom',
+      about: 'morski krokodil sa perajima i repnim perajem kao u ribe',
+    },
+    sarcosuchus: {
+      name: 'Sarkosuhus',
+      acc: 'sarkosuhusa',
+      ins: 'sarkosuhusom',
+      about: '„superkrokodil“ dugačak kao autobus',
+    },
+    simosuchus: {
+      name: 'Simosuhus',
+      acc: 'simosuhusa',
+      ins: 'simosuhusom',
+      about: 'mali krokodil prćastog nosa koji je jeo biljke',
+    },
+    didelphodon: {
+      name: 'Didelfodon',
+      acc: 'didelfodona',
+      ins: 'didelfodonom',
+      about: 'mala krznena životinja, rođak oposuma, sa veoma jakim ugrizom',
+    },
+    castorocauda: {
+      name: 'Kastorokauda',
+      acc: 'kastorokaudu',
+      ins: 'kastorokaudom',
+      about: 'krzneni plivač sa pljosnatim repom kao dabar',
+    },
+    protostega: {
+      name: 'Protostega',
+      acc: 'protostegu',
+      ins: 'protostegom',
+      about: 'velika morska kornjača sa lakim, mekim oklopom',
+    },
+    metoposaurus: {
+      name: 'Metoposaurus',
+      acc: 'metoposaurusa',
+      ins: 'metoposaurusom',
+      about: 'pljosnati vodozemac kao džinovski daždevnjak, sa očima na temenu',
+    },
+    palaeosaniwa: {
+      name: 'Paleosaniva',
+      acc: 'paleosanivu',
+      ins: 'paleosanivom',
+      about: 'veliki varan koji je živeo među dinosaurusima',
+    },
   },
   riddle: {
     trex: 'Ja sam kralj dalekih borova i stena. Zubi su mi kao banane, a ruke tako kratke da ne mogu da tapšem!',
@@ -1260,6 +1596,117 @@ export const sr: Dict = {
       'Kre-kre! Ja sam žaba velika kao lopta i mogla bih da pojedem čak i bebu dinosaurusa. Živim u džungli i močvarama.',
     estesia: 'Ja sam gušter sa otrovnim ugrizom i brzo trčim po vrelom pesku. Traži me u pustinji.',
     tyrannotitan: 'Nema me ni u jednoj šumi. Vođa krivolovaca me krije u kuli Mračnog grada!',
+    amargasaurus:
+      'Niz moj vrat idu dva reda visokih bodlji, kao češalj. Hodam po vrelom pesku i livadama, daleko od kuće.',
+    kentrosaurus:
+      'Imam ploče na leđima kao stegosaurus, a na ramenima i repu oštre bodlje. Traži me u šumama i džunglama.',
+    nigersaurus:
+      'Usta su mi široka i ravna kao usisivač, a u njima stotine malih zuba. Žvaćem meke biljke kraj jezera i na ivici pustinje.',
+    utahraptor:
+      'Ja sam najveći raptor, dugačak kao auto, sa kandžom kao srp na svakoj nozi. Lovim među borovima i stenama daleko od kuće.',
+    ceratosaurus:
+      'Imam rog na nosu i dva mala roga iznad očiju. Lovim u šumama i močvarama daleko od kuće.',
+    megalosaurus:
+      'Ja sam prvi dinosaurus kome su ljudi dali ime, pre dvesta godina! Lovim u šumama i na livadama daleko od kuće.',
+    corythosaurus:
+      'Moja kresta je okrugla kao šlem, a kad zovem, u njoj peva vazduh. Šetam po močvarama i šumama nedaleko od kuće.',
+    lambeosaurus: 'Moja kresta liči na malu sekiru na glavi. Jedem lišće u šumama i kraj jezera.',
+    chasmosaurus:
+      'Moja kragna je ogromna, u njenoj kosti su dva „prozora“, a pocrveni kad hoću da te uplašim. Pasem na livadama i u pustinji.',
+    psittacosaurus:
+      'Kljun mi je kao u papagaja, a na repu imam čekinje. Mali sam i živim u šumama odmah kraj kuće.',
+    hypsilophodon:
+      'Mali sam i trčim brzo kao gazela. Videćeš kako jurim preko livada odmah kraj kuće.',
+    yutyrannus:
+      'Ja sam veliki tiranin u pahuljastom perju, pa mi sneg ne smeta. Traži me u snežnim planinama i borovima daleko od kuće.',
+    suchomimus:
+      'Njuška mi je duga kao u krokodila i njome hvatam ribu. Gazim po rekama džungle i močvarama daleko od kuće.',
+    ouranosaurus:
+      'Na leđima imam jedro kao spinosaurus, ali jedem samo biljke. Traži me u pustinji daleko od kuće.',
+    sauropelta:
+      'Nosim oklop kao vitez, a na vratu i ramenima imam duge bodlje. Živim među borovima i stenama.',
+    euoplocephalus:
+      'Oklop imam svuda, čak i na kapcima, a na repu buzdovan. Redak sam: traži me u stenama i pustinji daleko od kuće.',
+    brachiosaurus:
+      'Prednje noge su mi duže od zadnjih, pa stojim kao žirafa i dosežem vrhove drveća. Redak sam i živim daleko od kuće.',
+    apatosaurus:
+      'Težak sam, a rep mi je dug i tanak kao bič. Pasem na livadama i kraj jezera nedaleko od kuće.',
+    camarasaurus:
+      'Glava mi je kratka i četvrtasta, a zubi liče na kašike. Jedem borove iglice i travu nedaleko od kuće.',
+    saltasaurus:
+      'Dugovrat sam, ali na leđima imam koštane kvrge kao oklop. Traži me u pustinji i na livadama.',
+    coelophysis:
+      'Ja sam jedan od prvih dinosaurusa: tanak, lak i brz, i trčim sa svojim čoporom. Traži me u pustinji nedaleko od kuće.',
+    herrerasaurus:
+      'Ja sam jedan od najstarijih lovaca među dinosaurusima, iz vremena kad su se dinosaurusi tek pojavili. Lunjam po džunglama i šumama.',
+    eoraptor:
+      'Moje ime znači „lovac zore“: živeo sam kad su dinosaurusi tek počinjali. Mali sam kao lisica i krijem se među kamenjem nedaleko od kuće.',
+    dakotaraptor:
+      'Ja sam veliki raptor sa perjem na rukama i živeo sam pored tiranosaurusa. Moj čopor lovi u šumama i na livadama.',
+    albertosaurus:
+      'Ja sam vitkiji rođak tiranosaurusa i možda lovim zajedno sa porodicom. Traži me u borovima daleko od kuće.',
+    daspletosaurus:
+      'Moje ime znači „strašni gušter“ i ja sam bliski rođak tiranosaurusa. Lovim među stenama i na livadama daleko od kuće.',
+    tarbosaurus:
+      'Ja sam azijski tiranosaurus, a ruke su mi još kraće od njegovih! Redak sam i lovim u pustinji daleko od kuće.',
+    majungasaurus:
+      'Ja sam sa ostrva Madagaskar i na temenu imam mali rog. Lunjam po crnim zemljama kraj vulkana.',
+    concavenator:
+      'Na leđima, kod kukova, imam čudnu šiljatu grbu. Lovim u džunglama i šumama daleko od kuće.',
+    shunosaurus:
+      'Dugovrat sam, a na kraju repa imam bodljikav buzdovan. Traži me u džunglama i šumama.',
+    mamenchisaurus:
+      'Vrat mi je jedan od najdužih na svetu: pola mene je vrat! Redak sam i živim u džunglama daleko od kuće.',
+    centrosaurus:
+      'Na nosu imam jedan veliki rog i hodamo u ogromnim krdima. Nađi nas na livadama nedaleko od kuće.',
+    pentaceratops:
+      'Moje ime znači „petoroga glava“, a glava mi je jedna od najvećih ikada. Redak sam i pasem u pustinji daleko od kuće.',
+    einiosaurus:
+      'Rog na nosu mi je savijen napred i nadole, kao otvarač za flaše. Lutam po borovima, snežnim planinama i livadama.',
+    minmi:
+      'Mali sam i sav u oklopu, a ime mi je jedno od najkraćih među dinosaurusima. Krijem se među kamenjem nedaleko od kuće.',
+    gastonia:
+      'Sav sam u bodljama, kao ogroman jež. Gazim po crnoj zemlji kraj vulkana daleko od kuće.',
+    tenontosaurus:
+      'Rep mi je veoma dug i krut, duži od svega ostalog. Jedem lišće u šumama nedaleko od kuće.',
+    muttaburrasaurus:
+      'Na nosu imam veliku okruglu kvrgu, možda da bi mi glas bio glasniji. Živim u hladnim južnim krajevima i na livadama.',
+    pteranodon:
+      'Uopšte nemam zube, a sa glave mi unazad štrči duga kresta. Lebdim iznad jezera i stena i hvatam ribu.',
+    tapejara:
+      'Kresta mi je ogromna i šarena, kao jedro na glavi, a jedem voće. Letim iznad džungli i stena.',
+    dsungaripterus:
+      'Kljun mi je savijen nagore kao pinceta i njime vadim školjke iz mulja. Gnezdim se visoko na stenama.',
+    tupandactylus:
+      'Kresta mi je viša od celog tela, kao ogromna lepeza! Redak sam i letim iznad džungli daleko od kuće.',
+    nyctosaurus:
+      'Kresta mi se grana kao jelenski rogovi, a prste na krilima uopšte nemam. Letim iznad jezera i zadimljenih zemalja vulkana.',
+    anhanguera:
+      'Moj dugi kljun je pun oštrih zuba koji štrče, pa mi nijedna klizava riba ne pobegne. Pecam iznad jezera.',
+    elasmosaurus:
+      'Vrat mi je duži od tela i repa zajedno, i u njemu ima više kostiju nego kod žirafe. Plivam u dubokim jezerima.',
+    liopleurodon:
+      'Glava mi je velika, vilice snažne, a veslam sa četiri peraja. Redak sam: vrebam u dubokim jezerima daleko od kuće.',
+    tylosaurus:
+      'Ja sam džinovski morski gušter, a njuška mi je tvrda kao čekić. Plivam u jezerima daleko od kuće.',
+    kronosaurus:
+      'Samo moja glava duga je kao odrastao čovek! Veoma sam redak i krijem se u najdubljim jezerima daleko, daleko od kuće.',
+    dakosaurus:
+      'Ja sam krokodil koji se preselio u more: imam peraja i repno peraje kao riba. Plivam u jezerima.',
+    sarcosuchus:
+      'Zovu me „superkrokodil“: dugačak sam kao autobus! Redak sam i mirno ležim u močvarama daleko od kuće.',
+    simosuchus:
+      'Ja sam krokodil, ali imam kratak prćast nos i jedem biljke! Čeprkam po džunglama i močvarama.',
+    didelphodon:
+      'Mali sam i krznen, rođak oposuma, ali ujedam veoma jako. Njuškam po šumama, močvarama i kraj jezera nedaleko od kuće.',
+    castorocauda:
+      'Krznena sam i imam pljosnat rep kao dabar, pa odlično plivam. Traži me kraj jezera nedaleko od kuće.',
+    protostega:
+      'Ja sam velika morska kornjača, oklop mi je lak, pa brzo plivam. Veslam po jezerima daleko od kuće.',
+    metoposaurus:
+      'Pljosnat sam kao džinovski daždevnjak, a oči mi gledaju nagore sa temena. Ležim u močvarama i kraj jezera.',
+    palaeosaniwa:
+      'Ja sam veliki varan sa račvastim jezikom i živeo sam među dinosaurusima. Sunčam se na pesku, stenama i livadama.',
   },
   biome: {
     meadow: 'na livadama',

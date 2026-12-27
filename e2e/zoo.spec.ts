@@ -4,12 +4,17 @@ import { shot } from './helpers';
 
 /** Looks at every species model (the dev-only ?zoo page). */
 test('zoo: every species model', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   for (const [zoo, color] of [
     [0, 'normal'],
     [1, 'normal'],
     [2, 'normal'],
     [3, 'normal'],
+    [4, 'normal'],
+    [5, 'normal'],
+    [6, 'normal'],
+    [7, 'normal'],
+    [8, 'normal'],
     [0, 'spotted'],
     [1, 'black'],
     [2, 'striped'],
@@ -22,7 +27,7 @@ test('zoo: every species model', async ({ page }) => {
 
 /** Rare colours up close: eyes, coins of the golden ones, frost of the white ones. */
 test('zoo: golden and white up close', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   for (const species of ['trex', 'stegosaurus', 'ptero', 'plesio', 'triceratops']) {
     for (const color of ['normal', 'gold', 'white']) {
       await page.goto(`/?zoo&portrait=${species}&color=${color}`);
@@ -47,7 +52,17 @@ test('zoo: detailed and simple models', async ({ page }) => {
       await shot(page, `lod-${zoo}-${lod}`);
     }
   }
-  for (const species of ['trex', 'raptor', 'triceratops', 'stegosaurus', 'longneck', 'ptero']) {
+  for (const species of [
+    'trex',
+    'raptor',
+    'triceratops',
+    'stegosaurus',
+    'longneck',
+    'ptero',
+    'deinosuchus',
+    'sarcosuchus',
+    'beelzebufo',
+  ]) {
     await page.goto(`/?zoo&portrait=${species}`);
     await page.waitForTimeout(1500);
     await shot(page, `detail-${species}`);

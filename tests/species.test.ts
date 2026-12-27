@@ -8,9 +8,9 @@ import { en } from '@/i18n/en';
 import { ru } from '@/i18n/ru';
 import { sr } from '@/i18n/sr';
 
-describe('the 43 kinds', () => {
-  it('has 43 species, a few of them rare', () => {
-    expect(ALL_SPECIES).toHaveLength(43);
+describe('the 99 kinds', () => {
+  it('has 99 species, a few of them rare', () => {
+    expect(ALL_SPECIES).toHaveLength(99);
     expect(RARE_SPECIES.length).toBeGreaterThanOrEqual(6);
     expect(COMMON_SPECIES.length).toBeGreaterThan(RARE_SPECIES.length);
   });
@@ -66,7 +66,7 @@ describe('the 43 kinds', () => {
     for (const s of neighbours) expect(SPECIES[s].kin).not.toBe('dino');
     for (const s of ALL_SPECIES) {
       if (SPECIES[s].flies) expect(SPECIES[s].kin).toBe('ptero');
-      if (SPECIES[s].water && s !== 'archelon') expect(SPECIES[s].kin).toBe('sea');
+      if (SPECIES[s].water && SPECIES[s].kin !== 'turtle') expect(SPECIES[s].kin).toBe('sea');
     }
     expect(SPECIES.trex.kin).toBe('dino');
     for (const dict of [en, ru, sr]) {

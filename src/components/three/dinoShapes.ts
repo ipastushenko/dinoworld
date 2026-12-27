@@ -101,7 +101,11 @@ const sphere = (r: number) => (fine ? new SphereGeometry(r, 18, 12) : new Sphere
 const cone = (r: number, h: number, seg = 8) => new ConeGeometry(r, h, fine ? seg + 4 : seg);
 const HALF_PI = Math.PI / 2;
 
+/** Eyes up on bumps (crocodiles, frogs): then the head has no eyes of its own. */
+let bumpEyes = false;
+
 function eyes(iris: string | undefined, eyeX: number, y: number, z: number): Part[] {
+  if (bumpEyes) return [];
   // The rounder head of the detailed model is a little fuller: the eyes sit a little out.
   const x = fine ? eyeX * 1.1 + 0.01 : eyeX;
   return [-1, 1].flatMap((side): Part[] => [
@@ -604,11 +608,17 @@ function feature(f: Frame, kind: Feature): Part[] {
       // Eyes sitting up on top of the head, so they peek out of the water.
       const top = f.headTop - 0.02;
       const x = look.head === 'box' ? 0.17 : 0.11;
-      return [-1, 1].flatMap((s): Part[] => [
-        { geometry: sphere(0.1), position: [s * x, top, hz - 0.02], color: p.main },
-        { geometry: sphere(0.07), position: [s * x, top + 0.04, hz + 0.04], color: '#ffffff' },
-        { geometry: sphere(0.035), position: [s * x, top + 0.06, hz + 0.1], color: '#1a1a1a' },
-      ]);
+      const bumps = [-1, 1].map((s): Part => ({
+        geometry: sphere(0.1),
+        position: [s * x, top, hz - 0.02],
+        color: p.main,
+      }));
+      bumpEyes = false;
+      try {
+        return [...bumps, ...eyes(f.iris, x, top + 0.05, hz + 0.02)];
+      } finally {
+        bumpEyes = true;
+      }
     }
   }
 }
@@ -1032,6 +1042,7 @@ export function buildDino(
 ): DinoGeometry {
   fine = opts.detail === true;
   predatorNow = opts.predator === true;
+  bumpEyes = look.features.includes('eyeBumps');
   try {
     const g = buildBy(look, p, color);
     paintSkin(g.body, p, opts.skin ?? 'plain');
@@ -1040,6 +1051,7 @@ export function buildDino(
   } finally {
     fine = false;
     predatorNow = false;
+    bumpEyes = false;
   }
 }
 
@@ -1082,6 +1094,44 @@ const SKINS: Partial<Record<Species, Skin>> = {
   mosa: 'saddle',
   koolasuchus: 'spots',
   beelzebufo: 'spots',
+  amargasaurus: 'stripes',
+  kentrosaurus: 'spots',
+  utahraptor: 'stripes',
+  ceratosaurus: 'saddle',
+  megalosaurus: 'stripes',
+  corythosaurus: 'stripes',
+  lambeosaurus: 'spots',
+  chasmosaurus: 'spots',
+  hypsilophodon: 'stripes',
+  yutyrannus: 'stripes',
+  suchomimus: 'spots',
+  ouranosaurus: 'stripes',
+  sauropelta: 'spots',
+  euoplocephalus: 'spots',
+  brachiosaurus: 'saddle',
+  apatosaurus: 'saddle',
+  camarasaurus: 'spots',
+  saltasaurus: 'spots',
+  coelophysis: 'stripes',
+  herrerasaurus: 'stripes',
+  dakotaraptor: 'stripes',
+  albertosaurus: 'saddle',
+  daspletosaurus: 'stripes',
+  tarbosaurus: 'saddle',
+  majungasaurus: 'spots',
+  concavenator: 'stripes',
+  shunosaurus: 'spots',
+  mamenchisaurus: 'stripes',
+  centrosaurus: 'spots',
+  pentaceratops: 'saddle',
+  einiosaurus: 'stripes',
+  minmi: 'spots',
+  gastonia: 'spots',
+  tenontosaurus: 'stripes',
+  sarcosuchus: 'spots',
+  simosuchus: 'spots',
+  metoposaurus: 'spots',
+  palaeosaniwa: 'spots',
 };
 
 export const skinOf = (species: Species): Skin => SKINS[species] ?? 'plain';
