@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { gameReducer, newGame, type GameAction } from '@/game/game';
 import { puzzleMove, type ActivePuzzle } from '@/game/puzzles';
-import { newBones, pressBones } from '@/game/puzzles/bones';
 import { newOddEgg, pressOddEgg } from '@/game/puzzles/oddEgg';
 import { newRiddle, pressRiddle } from '@/game/puzzles/riddle';
 import { CONSTELLATIONS, newStars, STAR_SPECIES } from '@/game/puzzles/stars';
@@ -63,15 +62,6 @@ describe('the puzzles of the mystery places', () => {
     }
   });
 
-  it('bones: four presses turn a piece round; straight pieces make the skeleton', () => {
-    const p = newBones('trex', 3, createRng(5));
-    expect(p.turns.filter((t) => t !== 0).length).toBeGreaterThanOrEqual(5);
-    let q = p;
-    for (let k = 0; k < 4; k++) q = pressBones(q, 0)!;
-    expect(q.turns).toEqual(p.turns);
-    expect(solve(active(p)).solved).toBe(true);
-  });
-
   it('odd egg: three rounds, more eggs each time; a wrong egg is crossed out', () => {
     const p = newOddEgg(42);
     expect(p.eggs).toHaveLength(4);
@@ -115,13 +105,26 @@ describe('the mystery places in the game', () => {
     expect(s.message?.key).toBe('msg.solved.done');
   });
 
-  it('the bones: a skeleton for the Dinopedia, coins and metal', () => {
-    let s = run(newGame(7919), visit('5,5', 'bones'));
-    const metal = s.metal;
-    s = solveField(s);
-    expect(s.metal).toBe(metal + 2);
-    expect(Object.keys(s.skeletons)).toHaveLength(1);
-    expect(s.message?.key).toBe('msg.solved.bones');
+  it('the giant bones are only to look at: nothing opens there', () => {
+    const start = newGame(7919);
+    const s = run(start, visit('5,5', 'bones'));
+    expect(s.field).toBeNull();
+    expect(s).toEqual(start);
+  });
+
+  it('a save with the old bones puzzle open comes back with it closed', () => {
+    const sim = createSim(createWorld(7919));
+    const old = JSON.parse(encodeSave(newGame(7919), sim, 0)) as { game: Record<string, unknown> };
+    old.game.field = {
+      goal: { kind: 'place', id: 'p:5,5' },
+      puzzle: {
+        difficulty: 'easy',
+        board: { kind: 'bones', species: 'trex', size: 3, turns: [] },
+        moves: 0,
+        solved: false,
+      },
+    };
+    expect(decodeSave(JSON.stringify(old))?.game.field).toBeNull();
   });
 
   it('the nests: an egg for the odd one out', () => {
@@ -146,7 +149,7 @@ describe('the mystery places in the game', () => {
 
   it('survives saving; an old save gets no places, no skeletons and no hint', () => {
     const sim = createSim(createWorld(7919));
-    const s = solveField(run(newGame(7919), visit('5,5', 'bones')));
+    const s = solveField(run(newGame(7919), visit('9,9', 'nest')));
     const loaded = decodeSave(encodeSave(s, sim, 0));
     expect(loaded?.game.solvedPlaces).toEqual(s.solvedPlaces);
     expect(loaded?.game.skeletons).toEqual(s.skeletons);

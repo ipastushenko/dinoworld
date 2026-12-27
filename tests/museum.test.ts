@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { skeletonOf, skeletonSize } from '@/components/three/skeletonShapes';
 import { createArch, type Arch } from '@/game/arch';
 import { shopPrice } from '@/game/city';
-import { boneId, BONE_PARTS } from '@/game/finds';
+import { boneId, BONE_PARTS, OTHER_FINDS } from '@/game/finds';
 import { gameReducer, newGame } from '@/game/game';
 import {
   DINO_HALL,
@@ -26,6 +26,7 @@ import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
 import { createSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
+import { DICTS } from '@/i18n';
 
 const rich = (): GameState => ({ ...newGame(5), coins: 999, planks: 999, metal: 999 });
 
@@ -211,5 +212,19 @@ describe('the skeletons', () => {
         expect(size.len, p.species).toBeLessThan(p.len);
         expect(size.wide, p.species).toBeLessThan(p.wide);
       }
+  });
+});
+
+describe('the finds’ texts', () => {
+  it('every find has a story and every kind a skeleton fact, in every language', () => {
+    for (const lang of Object.keys(DICTS) as (keyof typeof DICTS)[]) {
+      const text = DICTS[lang].text as Record<string, string | undefined>;
+      for (const id of OTHER_FINDS) {
+        const story = text[`find.${id.replace(':', '.')}.story`];
+        expect(story?.length, `${lang} ${id}`).toBeGreaterThan(40);
+      }
+      for (const s of EVERY_SPECIES)
+        expect(text[`skeleton.fact.${s}`]?.length, `${lang} ${s}`).toBeGreaterThan(30);
+    }
   });
 });

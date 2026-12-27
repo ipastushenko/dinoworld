@@ -8,7 +8,6 @@ import type { TextKey } from '@/i18n/msg';
 const PLACE_TITLE: Partial<Record<PuzzleKind, TextKey>> = {
   riddle: 'ui.field.place.stones',
   stars: 'ui.field.place.stars',
-  bones: 'ui.field.place.bones',
   oddEgg: 'ui.field.place.nest',
 };
 

@@ -36,7 +36,6 @@ const sites = (page: Page) =>
 const CELLS: Record<string, string> = {
   riddle: '.riddle-option',
   stars: '.stars-sky .star',
-  bones: '.bones-grid button',
   oddEgg: '.odd-eggs button',
 };
 

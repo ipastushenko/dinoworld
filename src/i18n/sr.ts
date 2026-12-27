@@ -377,7 +377,6 @@ export const sr: Dict = {
     'msg.open.riddle': '🗿 Na kamenju su uklesana slova. To je zagonetka o dinosaurusu! Ko je to?',
     'msg.open.stars':
       '✨ Noću kamenje pokazuje na zvezde. Nacrtaj dinosaurusa koji se krije na nebu!',
-    'msg.open.bones': '🦴 Kosti leže izmešane. Okreni delove da kostur opet bude ceo!',
     'msg.open.nest': '🪺 Jaja u starim gnezdima su sva ista… ali jedno nije! Pronađi ga.',
     'msg.solved.riddle':
       '🗿 Tačno, to je {species:emoji} {species}! Kamenje pokazuje put do njegovog doma: traži 🎯 na kompasu. +{coins} 🪙',
@@ -385,8 +384,6 @@ export const sr: Dict = {
       '🗿 Tačno, to je {species:emoji} {species}! Već je u tvojoj Dinopediji. +{coins} 🪙',
     'msg.solved.stars':
       '✨ Zvezde su zasijale: to je {species:emoji} {species}! A kod kamenja u travi nešto svetli… retko jaje 🥚✨! Već je u gnezdu.',
-    'msg.solved.bones':
-      '🦴 Kostur je sastavljen: to je {species:emoji} {species}! Označen je u Dinopediji. Ispod kostiju si našao +{coins} 🪙 i +{metal} 🔩.',
     'msg.solved.nest':
       '🪺 Oštro oko! Ispod drugačijeg jajeta ležalo je pravo, još toplo 🥚. Već je u gnezdu.',
     'msg.solved.stash':
@@ -395,8 +392,254 @@ export const sr: Dict = {
     'msg.solved.night': '🗿 Kamenje sada ćuti. Ali noću, kad izađu zvezde, pokazaće ti još nešto…',
     'ui.field.place.stones': '🗿 Zagonetka drevnog kamenja',
     'ui.field.place.stars': '✨ Zvezde nad kamenjem',
-    'ui.field.place.bones': '🦴 Ogromne kosti',
     'prompt.dig': '{@E} — kopaj ovde ⛏️',
+    'ui.journal.tab.finds': '🦴 Nalazi',
+    'ui.finds.intro':
+      'Sve što si iskopao, sa pričom o svakom nalazu. Razbijenih nalaza ovde nema: odnela ih je lopata.',
+    'ui.finds.none':
+      'Još ništa. Svako mesto iskopavanja ⛏️ krije nešto: kosti, fosile, ćilibar ili izgubljenu stvar ekspedicije.',
+    'ui.finds.skeletons': '🦴 Kosturi',
+    'ui.finds.fossils': '🐚 Fosili',
+    'ui.finds.amber': '🟠 Ćilibar',
+    'ui.finds.items': '🧭 Izgubljene stvari ekspedicije',
+    'ui.finds.count': '{n} od {all}',
+    'ui.finds.bones': 'Pronađeno kostiju: {n} od 5 · na kosturu u muzeju: {m}',
+    'ui.finds.unknown': 'Životinja koju još nisi sreo',
+    'ui.finds.notYet': '❔ Još skriveno u zemlji: {n}',
+    'skeleton.fact.trex':
+      'Samo njegova lobanja duga je koliko je visok odrastao čovek, a zubi su mu bili dugi kao banane.',
+    'skeleton.fact.longneck':
+      'Pršljenovi njegovog vrata iznutra su šuplji, puni vazdušnih komorica kao sunđer: laki, ali čvrsti.',
+    'skeleton.fact.raptor':
+      'Pogledaj drugi prst na nozi: na njemu je velika povijena kandža koju je dok trči držao podignutu od zemlje.',
+    'skeleton.fact.triceratops':
+      'Njegova lobanja sa okovratnikom jedna je od najvećih lobanja svih kopnenih životinja, duža od kauča.',
+    'skeleton.fact.ptero':
+      'Celo njegovo krilo drži se na jednom veoma dugom prstu: četvrtom prstu ruke.',
+    'skeleton.fact.ankylo': 'Buzdovan na repu čine srasle kosti, a kraj repa bio je krut kao štap.',
+    'skeleton.fact.spino':
+      'Visoki trnovi na njegovim leđima su kosti duge kao odrastao čovek: na njima je stajalo veliko jedro.',
+    'skeleton.fact.iguanodon':
+      'Njegov palac završava se oštrim šiljkom. Prvi naučnici su mislili da je to rog na nosu!',
+    'skeleton.fact.gallimimus':
+      'Ima lake kosti i duge noge, kao noj: jedan od najbržih trkača svog vremena.',
+    'skeleton.fact.maiasaura':
+      'Pronađena su cela gnezda sa njegovim jajima i mladuncima zajedno: ime mu znači „gušter dobra majka“.',
+    'skeleton.fact.stegosaurus':
+      'Njegove ploče nisu bile spojene sa kičmom: stajale su u debeloj koži.',
+    'skeleton.fact.allosaurus':
+      'Lobanja mu je bila laka, sa velikim otvorima između kostiju, a čeljusti je mogao da otvori veoma široko.',
+    'skeleton.fact.microraptor':
+      'Imao je duga pera i na rukama i na nogama: četiri krila za jedrenje između drveća.',
+    'skeleton.fact.pachy': 'Vrh njegove lobanje je kupola od pune kosti debela kao velika knjiga.',
+    'skeleton.fact.deinonychus':
+      'Ime mu znači „strašna kandža“: kandža na nozi bila je duga kao dečja šaka.',
+    'skeleton.fact.troodon':
+      'Za svoju veličinu imao je jedan od najvećih mozgova među dinosaurusima i velike oči za gledanje u sumrak.',
+    'skeleton.fact.quetzal':
+      'Kada stoji na zemlji, visok je kao žirafa, a krila su mu široka kao mali avion.',
+    'skeleton.fact.rhampho': 'Imao je dug rep sa malim rombom na kraju, kao zmaj od papira.',
+    'skeleton.fact.styraco':
+      'Iz ivice njegovog okovratnika raste šest dugih šiljaka, a na nosu jedan veliki rog.',
+    'skeleton.fact.plesio':
+      'Njegova četiri peraja sastoje se od mnogo malih koščica prstiju, kao ruka u veslu.',
+    'skeleton.fact.mosa': 'Imao je drugi red zuba na nepcu da drži klizav plen.',
+    'skeleton.fact.ichthyo':
+      'Oči su mu bile velike kao tanjiri, držane prstenom od koščica, da bi video u tamnoj dubini.',
+    'skeleton.fact.protocera':
+      'Njegova lobanja ima kljun kao papagaj i mali okovratnik, ali pravih rogova nema.',
+    'skeleton.fact.oviraptor':
+      'Jedan kostur pronađen je kako sedi na gnezdu sa raširenim rukama nad jajima, da ih greje.',
+    'skeleton.fact.carno':
+      'Iznad očiju mu štrče dva debela roga, a ruke su mu još sitnije od T-reksovih.',
+    'skeleton.fact.argentino':
+      'Jedan njegov pršljen viši je od odraslog čoveka. Možda je to najteža životinja koja je ikad hodala.',
+    'skeleton.fact.paraso':
+      'Njegova duga kresta je šuplja koštana cev, a vazduh iz nosa prolazio je kroz nju kao kroz trubu.',
+    'skeleton.fact.baryonyx':
+      'Čeljusti su mu duge i uske kao kod krokodila, a u stomaku su mu našli riblje krljušti.',
+    'skeleton.fact.edmonto':
+      'Imao je stotine malih zuba gusto složenih kao rende za mlevenje tvrdih biljaka.',
+    'skeleton.fact.diplodocus': 'Njegov rep ima oko 80 kostiju i na kraju je tanak kao bič.',
+    'skeleton.fact.compy': 'Ceo njegov kostur stao bi na veliki tanjir: bio je veličine kokoške.',
+    'skeleton.fact.dilopho':
+      'Na glavi mu jedna pored druge stoje dve tanke koštane kreste, kao dve polovine lepeze.',
+    'skeleton.fact.cryolopho':
+      'Kresta mu ide poprečno preko glave, ne uzduž, kao češalj, a živeo je na Antarktiku.',
+    'skeleton.fact.leaellyna':
+      'Imao je veoma velike oči za duge polarne noći, kada sunce nedeljama nije izlazilo.',
+    'skeleton.fact.edmontonia':
+      'Iz ramena mu napred štrče veliki koštani šiljci, a leđa su mu prekrivena koštanim pločama.',
+    'skeleton.fact.therizino':
+      'Kandže na rukama bile su mu duge kao bejzbol palica, ali je bio miroljubivi biljojed.',
+    'skeleton.fact.giganoto':
+      'Lobanja mu je duža čak i od T-reksove, ali uža, sa zubima kao sečiva noža.',
+    'skeleton.fact.deinosuchus':
+      'Krokodil kome je sama lobanja bila duga koliko je visok odrastao čovek.',
+    'skeleton.fact.archelon':
+      'Najveća morska kornjača ikada: oklop joj je bio dug kao auto, od proširenih rebara.',
+    'skeleton.fact.repenomamus':
+      'Krznena životinja velika kao jazavac. Jedan je pronađen sa malim dinosaurusom u stomaku!',
+    'skeleton.fact.koolasuchus':
+      'Ogroman vodozemac sa pljosnatom širokom lobanjom, kao džinovski daždevnjak na dnu.',
+    'skeleton.fact.beelzebufo':
+      'Žaba velika kao lopta za plažu, sa širokom koštanom glavom i ogromnim ustima.',
+    'skeleton.fact.estesia':
+      'Gušter sa žlebovima na zubima: možda je kroz njih tekao otrov, kao kod nekih današnjih guštera.',
+    'skeleton.fact.tyrannotitan':
+      'Džinovski mesojed iz Južne Amerike sa ogromnim ramenima i kratkim jakim rukama.',
+    'skeleton.fact.amargasaurus':
+      'Iz pršljenova vrata mu rastu dva reda dugih bodlji, kao ograda duž vrata.',
+    'skeleton.fact.kentrosaurus': 'Ploče na prednjem delu leđa prema repu prelaze u oštre šiljke.',
+    'skeleton.fact.nigersaurus':
+      'Usta su mu široka i ravna kao usisivač, sa stotinama sićušnih zuba.',
+    'skeleton.fact.utahraptor': 'Najveći raptor: kandža na nozi bila mu je duga kao lenjir.',
+    'skeleton.fact.ceratosaurus':
+      'Na nosu mu je kratak rog, a niz leđa mu je išao red malih koštanih pločica.',
+    'skeleton.fact.megalosaurus':
+      'Prvi dinosaurus koji je ikad dobio ime, pre skoro 200 godina, po komadu njegove vilice.',
+    'skeleton.fact.corythosaurus':
+      'Kresta mu ima oblik okruglog šlema, šuplja iznutra za glasno dozivanje.',
+    'skeleton.fact.lambeosaurus':
+      'Kresta mu liči na sekirču: jedan deo gleda napred, a drugi nazad.',
+    'skeleton.fact.chasmosaurus':
+      'Okovratnik mu je ogroman, ali ima dva velika otvora, pa je bio lak.',
+    'skeleton.fact.psittacosaurus':
+      'Imao je kljun kao papagaj, a gutao je kamenčiće da melje hranu u stomaku.',
+    'skeleton.fact.hypsilophodon':
+      'Mali brzi trkač sa krutim repom koji mu je pomagao da naglo skreće.',
+    'skeleton.fact.yutyrannus':
+      'Veliki rođak T-reksa koji je bio pokriven dugim pahuljastim perjem.',
+    'skeleton.fact.suchomimus':
+      'U čeljustima je imao oko stotinu povijenih zuba za hvatanje ribe, a na palcu veliku kandžu.',
+    'skeleton.fact.ouranosaurus':
+      'Visoki nastavci na leđima držali su grbu ili jedro, možda zalihu hrane za sušu.',
+    'skeleton.fact.sauropelta': 'Dugi šiljci štitili su mu vrat i ramena, kao ogrlica od trnja.',
+    'skeleton.fact.euoplocephalus': 'Čak su i kapci imali male koštane štitove!',
+    'skeleton.fact.brachiosaurus':
+      'Prednje noge su mu duže od zadnjih, pa mu se leđa spuštaju kao kod žirafe.',
+    'skeleton.fact.apatosaurus':
+      'Pršljenovi vrata su mu široki i teški, a vrat mu je bio veoma snažan.',
+    'skeleton.fact.camarasaurus':
+      'Lobanja mu je kratka i četvrtasta, sa velikim otvorima za nos i zubima kao kašičice.',
+    'skeleton.fact.saltasaurus':
+      'Dugovrat sa oklopom: u koži je imao hiljade malih koštanih kvržica.',
+    'skeleton.fact.coelophysis':
+      'Kosti su mu šuplje kao kod ptice; stotine njegovih kostura pronađeno je na jednom mestu.',
+    'skeleton.fact.herrerasaurus':
+      'Jedan od prvih dinosaurusa: njegov kostur je stariji od skoro svih ostalih.',
+    'skeleton.fact.eoraptor': 'Rani mali dinosaurus sa dve vrste zuba: za meso i za biljke.',
+    'skeleton.fact.dakotaraptor':
+      'Kvržice na kostima ruku pokazuju gde su rasla velika pera krila.',
+    'skeleton.fact.albertosaurus': 'Lakši od T-reksa i sa dužim nogama, pa je mogao brže da trči.',
+    'skeleton.fact.daspletosaurus':
+      'Na licu je imao hrapave kvrge, a u čeljustima mnogo velikih zuba: bliski rođak T-reksa.',
+    'skeleton.fact.tarbosaurus': 'T-reks Azije: ruke su mu bile najsitnije u celoj porodici.',
+    'skeleton.fact.majungasaurus':
+      'Na temenu ima jednu malu kvrgu kao rog, a lobanja mu je kratka i debela.',
+    'skeleton.fact.concavenator':
+      'Dve visoke kosti na leđima, odmah ispred kukova, pravile su čudnu malu grbu.',
+    'skeleton.fact.shunosaurus': 'Dugovrat sa malim koštanim buzdovanom na kraju repa.',
+    'skeleton.fact.mamenchisaurus':
+      'Vrat mu je bio dug kao pola celog tela: jedan od najdužih vratova ikada.',
+    'skeleton.fact.centrosaurus':
+      'Jedan veliki rog na nosu i dve kuke savijene napred sa vrha okovratnika.',
+    'skeleton.fact.pentaceratops':
+      'Okovratnik mu je toliko dug da mu je lobanja jedna od najdužih kod kopnenih životinja.',
+    'skeleton.fact.einiosaurus': 'Rog na nosu mu se savija dole i napred, kao otvarač za flaše.',
+    'skeleton.fact.minmi':
+      'Mali oklopni dinosaurus iz Australije sa koštanim pločicama čak i na stomaku.',
+    'skeleton.fact.gastonia': 'Šiljci mu štrče iz bokova sve do repa, kao kod kaktusa koji hoda.',
+    'skeleton.fact.tenontosaurus': 'Njegov veoma dug rep držale su krutim koštane šipke duž kičme.',
+    'skeleton.fact.muttaburrasaurus':
+      'Na njušci je imao veliku šuplju kvrgu, možda za glasno trubljenje.',
+    'skeleton.fact.pteranodon':
+      'Uopšte nije imao zube, a sa glave mu je nazad štrčala duga koštana kresta.',
+    'skeleton.fact.tapejara': 'Kresta mu je bila viša od glave, kao veliko jedro na nosu.',
+    'skeleton.fact.dsungaripterus':
+      'Čeljusti su mu na vrhu povijene nagore kao pinceta, za vađenje školjki sa stena.',
+    'skeleton.fact.tupandactylus':
+      'Kresta mu je bila ogromno tanko jedro od kože na koštanom štapiću.',
+    'skeleton.fact.nyctosaurus': 'Kresta mu liči na ogroman jelenji rog i duža je od celog tela.',
+    'skeleton.fact.anhanguera':
+      'Okrugle kreste na vrhovima čeljusti pomagale su mu da seče vodu dok lovi ribu.',
+    'skeleton.fact.elasmosaurus':
+      'Vrat mu ima oko 70 pršljenova: više nego vrat bilo koje druge životinje.',
+    'skeleton.fact.liopleurodon':
+      'Kratak vrat i ogromna glava sa dugim jakim čeljustima: lovac mora.',
+    'skeleton.fact.tylosaurus': 'Njuška mu se završava tvrdim koštanim vrhom, dobrim za udaranje.',
+    'skeleton.fact.kronosaurus':
+      'Lobanja mu je bila duga otprilike koliko je visok odrastao čovek, a zubi kao banane.',
+    'skeleton.fact.dakosaurus':
+      'Morski krokodil sa perajima i repnim perajem i velikim zubima kao T-reks.',
+    'skeleton.fact.sarcosuchus':
+      'Bio je dug kao autobus, a njuška mu se završava velikom okruglom kvrgom.',
+    'skeleton.fact.simosuchus':
+      'Mali krokodil sa kratkim prćastim nosem i zubima kao listići za biljke.',
+    'skeleton.fact.didelphodon':
+      'Mala životinja sa veoma jakim ugrizom, mogla je da krcka puževe kućice.',
+    'skeleton.fact.castorocauda': 'Krznena životinja koja pliva, sa pljosnatim repom kao dabar.',
+    'skeleton.fact.protostega':
+      'Oklop mu nije bio pun: između rebara su bili veliki otvori, da bi lakše plivao.',
+    'skeleton.fact.metoposaurus':
+      'Oči su mu daleko napred na pljosnatoj glavi, širokoj kao automobilska guma.',
+    'skeleton.fact.palaeosaniwa': 'Džinovski gušter, rođak današnjih varana, sa dugim jakim repom.',
+    'find.fossil.ammonite.story':
+      'Amonit je živeo u moru u uvijenoj ljušturi, kao puž sa pipcima. Dok je rastao, gradio je nove sobice u ljušturi i živeo u poslednjoj. Neki amoniti bili su veliki kao točak automobila!',
+    'find.fossil.fern.story':
+      'Paprati su rasle svuda mnogo pre nego što su se pojavili cvetovi, a mnogi biljojedi voleli su da ih žvaću. List je pao u meko blato, blato se pretvorilo u kamen, a list je u njemu ostavio svoj crtež.',
+    'find.fossil.footprint.story':
+      'Dinosaurus je prošao po mokrom pesku kraj jezera. Pesak se osušio, novi slojevi su ga prekrili, a otisak je ostao milionima godina. Po otisku naučnici znaju koliko je brzo išao njegov vlasnik.',
+    'find.fossil.egg.story':
+      'Iz ovog jajeta niko se nije izlegao: pretvorilo se u kamen. Neka jaja dinosaurusa su okrugla kao lopte, druga duguljasta kao vekne hleba. U nekim kamenim jajima naučnici su našli čak i sićušne kosti mladunaca.',
+    'find.fossil.tooth.story':
+      'Veliki šiljat zub sa sitnim zupcima na ivici, kao nož za hleb. Mesojedi su gubili zube celog života, a na mestu svakog uvek je izrastao novi. Zato se njihovi zubi tako često nalaze.',
+    'find.fossil.shell.story':
+      'Morska školjka visoko na suvom? Da: davno je ovu dolinu prekrivalo toplo plitko more. More je otišlo, a njegove školjke su ostale u kamenu.',
+    'find.fossil.coprolite.story':
+      'Da, ovo je kamena kaka! Zove se koprolit. Vrlo je korisna: u njoj naučnici nalaze komadiće kostiju i biljaka i saznaju šta je dinosaurus jeo za večeru. I ne brini, odavno više ne miriše.',
+    'find.fossil.feather.story':
+      'Pero utisnuto u kamen. Mnogi mali dinosaurusi imali su perje, a ptice su potomci dinosaurusa. Znači, vrabac na krovu je vrlo mali rođak T-reksa!',
+    'find.fossil.fish.story':
+      'Cela riba u kamenu, sa svakim perajem i svakom tankom koščicom. Spustila se na mirno dno jezera, a fini mulj ju je prekrio tako nežno da se ništa nije polomilo.',
+    'find.fossil.dragonfly.story':
+      'Mnogo pre dinosaurusa živeli su vilini konjici sa krilima širim od galebovih. Ovaj je manji, ali se na krilima još vidi tanka mreža žilica.',
+    'find.fossil.seaUrchin.story':
+      'Morski jež je izgubio bodlje, ali je ostao njegov okrugli oklop sa pet redova tačkica. Ljudi su nekada nalazili takvo kamenje i zvali ga „hlepčići vila“.',
+    'find.fossil.pinecone.story':
+      'Šišarka sa drveta koje je raslo kada su ovuda hodali dinosaurusi. Visoka drveća sa šišarkama bila su hrana dugovratih divova, koji su dosezali do samih vrhova.',
+    'find.amber.mosquito.story':
+      'Ćilibar je stara smola drveća koja je postala tvrda i providna kao staklo boje meda. Komarac je seo na lepljivu kap i ostao u njoj milionima godina.',
+    'find.amber.feather.story':
+      'Sićušno pero u ćilibaru, još kao da je meko i sa svojom bojom. Naučnici su jednom u ovakvom komadu ćilibara našli ceo pernati rep malog dinosaurusa.',
+    'find.amber.ant.story':
+      'Mrav koji je trčao uz stablo drveta pre sto miliona godina. Mravi su već tada bili vredni kao danas i izgledaju skoro isto.',
+    'find.amber.spider.story':
+      'Mali pauk uhvaćen u smolu, sa svih osam nogu. Pauci su pleli mreže među papratima dok su ispod hodali dinosaurusi.',
+    'find.amber.flower.story':
+      'Jedan od prvih cvetova na Zemlji! Cveće se pojavilo u vreme dinosaurusa, i polako je zeleni svet postao šaren.',
+    'find.amber.beetle.story':
+      'Buba sa sjajnim leđima. Buba na Zemlji ima više nego skoro bilo kojih drugih životinja, a gmižu ovuda još od vremena pre dinosaurusa.',
+    'find.item.compass.story':
+      'Mesingani kompas profesorke Line Vejl, sa slovima L. V. na poklopcu. Sem je zapisao u dnevniku da ga je Lina izgubila već prvog dana, trčeći za malim raptorom da vidi gde mu je gnezdo.',
+    'find.item.spectacles.story':
+      'Okrugle naočare sa jednim napuklim staklom. Mirine su: sagnula se da pogleda čudan cvet, a radoznali dugovrat joj je pomirisao šešir. Mira je poskočila, a naočare su odletele u travu.',
+    'find.item.watch.story':
+      'Džepni sat Boa. Bo je uvek govorio: „Večera je u sedam, bilo dinosaurusa ili ne!“ Sat je stao u sedam i pet. Da li je tog dana bilo večere? Dnevnik o tome ćuti.',
+    'find.item.notebook.story':
+      'Mala beležnica puna brojeva: koliko je visok svaki dinosaurus, koliko daleko hoda, koliko jaja ima u gnezdu. Na poslednjoj strani Lina je napisala: „Moramo sve da izbrojimo, inače nam niko neće verovati.“',
+    'find.item.lantern.story':
+      'Logorska lampa koja je svake noći visila kraj šatora. Sem je pisao da je samo njeno svetlo čuvalo Boove palačinke od radoznalih malih dinosaurusa.',
+    'find.item.mapTube.story':
+      'Kožna tuba za Tomove mape. Unutra je smotana skica: dolina sa velikim upitnikom daleko na severu i reči „Ovde živi nešto veliko. Vratiti se sa više strelica.“',
+    'find.item.whistle.story':
+      'Mesingana pištaljka na kanapu. Njom su se članovi ekspedicije dozivali u visokim papratima: jedan zvižduk — „dođi ovamo“, dva — „gle, novi dinosaurus!“, tri — „bežimo!“.',
+    'find.item.photo.story':
+      'Stara fotografija petoro nasmejanih ljudi kraj prašnjavog kamiona: Lina, Tom, Mira, Bo i Sem, na dan dolaska. Iza njih, sasvim mala, iz drveća viri dugačak vrat.',
+    'find.item.key.story':
+      'Težak stari ključ sa glavom dinosaurusa na dršci. Lina ga je napravila za veliki ormar u laboratoriji, gde su se čuvale najdragocenije bočice. Brava nikad nije pronađena.',
+    'find.item.letter.story':
+      'Zapečaćeno pismo koje Sem nikad nije poslao kući: „Draga mama, dobro sam. Mnogo jedem. Danas mi je dinosaurus pojeo šešir. Molim te, ne govori baki, brinuće. Voli te Sem.“',
     'prompt.museum.stand': '{@E} — slagati ovaj kostur 🦴',
     'museum.board.title': '🦴 Kostur: {name}',
     'museum.board.unknown': 'nepoznata životinja',
@@ -527,8 +770,7 @@ export const sr: Dict = {
     'ui.stars.guess': 'Ko se krije u zvezdama? Nacrtaj i videćeš!',
     'ui.stars.who': 'U zvezdama je {species:emoji} {species}!',
     'ui.stars.star': 'zvezda {n}',
-    'ui.bones.piece': 'deo {n}',
-    'ui.pedia.skeleton': '🦴 Sastavio si njegov kostur kod ogromnih kostiju.',
+    'ui.pedia.skeleton': '🦴 Njegov ceo kostur stoji u muzeju: sam si ga sastavio.',
     'ui.pedia.seen': '📷 Viđen i fotografisan, ali još nije uhvaćen.',
     'ui.photo.hint': '📷 P — snimi · Esc — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
     'ui.photo.hintPad': '📷 LB — snimi · B — skloni foto-aparat. Stavi dinosaurusa u sredinu!',
@@ -1960,10 +2202,6 @@ export const sr: Dict = {
     stars: {
       name: 'Zvezdani dinosaurus',
       goal: 'Pritisni zvezdu, pa sledeću duž blede linije, dok ceo dinosaurus ne zasija.',
-    },
-    bones: {
-      name: 'Kostur',
-      goal: 'Pritisni deo da ga okreneš. Postavi sve delove pravo i kostur će biti ceo.',
     },
     dig: {
       name: 'Iskopavanje',

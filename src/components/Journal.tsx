@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 
 import { JOURNAL_TABS, stepTab, type JournalTab } from '@/game/journal';
 import { openedCount } from '@/game/lostLabs';
+import { wholeSkeletons } from '@/game/museum';
 import type { GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 import { Album } from './Album';
 import { Dinopedia } from './Dinopedia';
+import { FindsBook } from './FindsBook';
 import { BagList, DiaryBook, GameKeys, MapNotes, NatureNotes } from './journalParts';
 import { KeyLine } from './KeyText';
 import { Trophies } from './Trophies';
@@ -98,10 +100,11 @@ export function Journal({
               claimed={state.collections}
               worldSeed={state.worldSeed}
               labsOpened={openedCount(state)}
-              skeletons={state.skeletons}
+              skeletons={wholeSkeletons(state.arch.museum)}
               seen={state.seen}
             />
           )}
+          {tab === 'finds' && <FindsBook state={state} />}
           {tab === 'photos' && <Album photos={state.photos} onDelete={onDeletePhoto} />}
           {tab === 'trophies' && <Trophies state={state} />}
         </div>

@@ -217,6 +217,10 @@ export const skeletonDone = (m: Museum, species: Species) =>
 export const doneSkeletons = (m: Museum): Species[] =>
   EVERY_SPECIES.filter((s) => skeletonDone(m, s));
 
+/** The whole skeletons as a set (for the Dinopedia's 🦴 line). */
+export const wholeSkeletons = (m: Museum): Partial<Record<Species, true>> =>
+  Object.fromEntries(doneSkeletons(m).map((s) => [s, true as const]));
+
 /** Every skeleton of the hall stands whole, or every showcase is full. */
 export function hallComplete(a: Arch, hall: HallId): boolean {
   if (hall === 'entrance') return false;

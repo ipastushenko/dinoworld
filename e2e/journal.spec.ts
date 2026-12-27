@@ -16,6 +16,7 @@ test('the journal opens with J and its tabs turn with Q and E', async ({ page })
   for (const [tab, what] of [
     ['books', '.diary-pages'],
     ['pedia', '.collections'],
+    ['finds', '.finds-book'],
     ['photos', '.album-count'],
     ['trophies', '.trophies'],
   ] as const) {

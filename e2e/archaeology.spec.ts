@@ -194,7 +194,12 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
       arch: {
         ...s.arch,
         tools: true,
-        found: { 'bone:trex:skull': true, 'bone:trex:ribs': true, 'bone:raptor:skull': true },
+        found: {
+          'bone:trex:skull': true,
+          'bone:trex:ribs': true,
+          'bone:raptor:skull': true,
+          'fossil:ammonite': true,
+        },
         museum: { ...s.arch.museum, open: ['entrance', 'predators'] },
       },
     });
@@ -250,5 +255,14 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
   await shot(page, 'museum-skeleton-placed');
   await page.keyboard.press('Escape');
   await expect(board).toHaveCount(0);
+
+  // The journal's Finds tab: the skeletons begun and the ammonite with its story.
+  await page.keyboard.press('KeyJ');
+  await page.locator('.journal-tabs [data-tab="finds"]').click();
+  const book = page.locator('.finds-book');
+  await expect(book).toBeVisible();
+  await expect(book.locator('.finds-skeletons li')).toHaveCount(2);
+  await expect(book.locator('[data-find="fossil:ammonite"] p')).not.toBeEmpty();
+  await shot(page, 'journal-finds');
   expect(errors).toEqual([]);
 });

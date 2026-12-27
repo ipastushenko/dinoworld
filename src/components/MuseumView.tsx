@@ -15,6 +15,7 @@ import type { GameState, Species } from '@/game/types';
 import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import { useText } from '@/i18n/lang';
+import type { TextKey } from '@/i18n/msg';
 
 import { KeyText } from './KeyText';
 import { SkeletonBoard } from './SkeletonBoard';
@@ -178,6 +179,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
     return {
       name: known ? dict.species[s].name : t('museum.plaque.unknown'),
       about: known ? dict.species[s].about : null,
+      fact: known ? t(`skeleton.fact.${s}` as TextKey) : null,
       bones: t('museum.plaque.bones', { n: bones }),
     };
   })();
@@ -206,6 +208,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
           <div className="museum-plaque">
             <strong>{plaque.name}</strong>
             {plaque.about && <em>{plaque.about}</em>}
+            {plaque.fact && <small>🦴 {plaque.fact}</small>}
             <span>{plaque.bones}</span>
           </div>
         )}

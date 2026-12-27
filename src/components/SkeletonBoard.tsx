@@ -142,6 +142,7 @@ export function SkeletonBoard({ species, state, dispatch, onClose }: Props) {
         })}
       </h2>
       <p className="skeleton-count">{t('museum.board.count', { n: count })}</p>
+      {known && <p className="skeleton-fact">🦴 {t(`skeleton.fact.${species}` as TextKey)}</p>}
       <svg className="skeleton-outline" viewBox={view} role="img">
         {BONE_PARTS.map((p) => (
           <g

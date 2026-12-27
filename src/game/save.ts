@@ -170,6 +170,15 @@ export function decodeSave(text: string | null): SaveData | null {
     // Saves from before the museum get its closed halls and the new tool flags.
     if (isObject(data.game) && isObject(data.game.arch) && !isObject(data.game.arch.museum))
       data.game = { ...data.game, arch: { ...createArch(), ...data.game.arch } };
+    // The giant bones' tile puzzle is gone (the digs took its place): an open one just closes.
+    if (
+      isObject(data.game) &&
+      isObject(data.game.field) &&
+      isObject(data.game.field.puzzle) &&
+      isObject(data.game.field.puzzle.board) &&
+      data.game.field.puzzle.board.kind === 'bones'
+    )
+      data.game = { ...data.game, field: null };
     // Saves from before a newer part of the game get its empty start.
     if (isObject(data.game)) {
       const fresh = newParts();
