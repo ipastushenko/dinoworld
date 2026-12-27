@@ -1,30 +1,257 @@
-<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Frame rate test: ways to put WebGL on the screen (dev only)</title>
-<style>html,body{margin:0;height:100%;background:#123;color:#fff;font:28px sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:20px;top:20px;z-index:9;background:#000a;padding:6px}</style></head>
-<body><div id="t">…</div>
-<script>
-const t=document.getElementById('t');const say=s=>t.textContent=s;
-const dpr=devicePixelRatio,W=Math.round(innerWidth*dpr),H=Math.round(innerHeight*dpr);
-function measure(ms,frame){return new Promise(r=>{const g=[];let last=0;const s=performance.now();const tick=now=>{if(last)g.push(now-last);last=now;frame();if(now-s<ms)requestAnimationFrame(tick);else{g.sort((a,b)=>a-b);r({fps:+(g.length/((now-s)/1000)).toFixed(1),p50:+g[g.length>>1].toFixed(2)});}};requestAnimationFrame(tick);});}
-async function run(name,setup,out){say(name+'…');try{const {frame,done}=await setup();await measure(800,frame);out[name]=await measure(4000,frame);done&&done();}catch(e){out[name]={error:String(e)}}}
-const glClear=(gl,k)=>{gl.clearColor(k/60,.2,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);};
-(async()=>{
- const out={name:'raf-test3',when:new Date().toISOString(),userAgent:navigator.userAgent,screen:{css:innerWidth+'x'+innerHeight,dpr,full:!!document.fullscreenElement||innerHeight===screen.height},cases:{}};
- const C=out.cases;let k=0;
- await run('webgl visible',async()=>{const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const gl=c.getContext('webgl2',{alpha:false,antialias:false});return{frame:()=>glClear(gl,k=(k+1)%60),done:()=>c.remove()}},C);
- await run('webgl not shown',async()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const gl=c.getContext('webgl2',{alpha:false,antialias:false});return{frame:()=>{glClear(gl,k=(k+1)%60);gl.flush();}}},C);
- await run('webgl -> 2d copy',async()=>{const src=document.createElement('canvas');src.width=W;src.height=H;const gl=src.getContext('webgl2',{alpha:false,antialias:false});const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const x=c.getContext('2d',{alpha:false});return{frame:()=>{glClear(gl,k=(k+1)%60);x.drawImage(src,0,0);},done:()=>c.remove()}},C);
- await run('webgl -> bitmaprenderer',async()=>{const off=new OffscreenCanvas(W,H);const gl=off.getContext('webgl2',{alpha:false,antialias:false});const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const br=c.getContext('bitmaprenderer');return{frame:()=>{glClear(gl,k=(k+1)%60);br.transferFromImageBitmap(off.transferToImageBitmap());},done:()=>c.remove()}},C);
- // Worker with transferControlToOffscreen: the worker counts its own frames.
- say('webgl in worker…');
- try{const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const off=c.transferControlToOffscreen();
-  const src=`onmessage=e=>{const c=e.data.c;const gl=c.getContext('webgl2',{alpha:false,antialias:false});let k=0,g=[],last=0,s=performance.now();const tick=now=>{if(last)g.push(now-last);last=now;k=(k+1)%60;gl.clearColor(k/60,.2,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);if(now-s<4800)requestAnimationFrame(tick);else{g=g.slice(Math.floor(g.length/6));g.sort((a,b)=>a-b);postMessage({fps:+(g.length/((now-s)/1000*5/6)).toFixed(1),p50:+g[g.length>>1].toFixed(2)})}};requestAnimationFrame(tick)}`;
-  const w=new Worker(URL.createObjectURL(new Blob([src])));w.postMessage({c:off},[off]);
-  C['webgl in worker']=await new Promise(r=>{w.onmessage=e=>r(e.data);setTimeout(()=>r({error:'timeout'}),9000)});w.terminate();c.remove();}catch(e){C['webgl in worker']={error:String(e)}}
- await run('webgpu visible',async()=>{if(!navigator.gpu)throw new Error('no webgpu');const a=await navigator.gpu.requestAdapter();const d=await a.requestDevice();const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const ctx=c.getContext('webgpu');ctx.configure({device:d,format:navigator.gpu.getPreferredCanvasFormat(),alphaMode:'opaque'});out.webgpuAdapter=a.info?(a.info.vendor+' '+a.info.architecture+' '+a.info.description):'';return{frame:()=>{k=(k+1)%60;const e=d.createCommandEncoder();const p=e.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),clearValue:{r:k/60,g:.2,b:.3,a:1},loadOp:'clear',storeOp:'store'}]});p.end();d.queue.submit([e.finish()]);},done:()=>c.remove()}},C);
- await run('2d only',async()=>{const c=document.createElement('canvas');c.width=W;c.height=H;document.body.appendChild(c);const x=c.getContext('2d');return{frame:()=>{k=(k+1)%60;x.fillStyle=`rgb(${k*4},50,80)`;x.fillRect(0,0,W,H);},done:()=>c.remove()}},C);
-window.__raf=out;
- const res=await fetch('../__bench',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(out)}).catch(()=>null);
- say('готово '+(res?'✔':'')+': '+Object.entries(C).map(([k,v])=>k+' '+(v.fps??'×')).join(' · '));
-})();
-</script></body></html>
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Frame rate test: ways to put WebGL on the screen (dev only)</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #123;
+        color: #fff;
+        font: 28px sans-serif;
+        overflow: hidden;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #t {
+        position: fixed;
+        left: 20px;
+        top: 20px;
+        z-index: 9;
+        background: #000a;
+        padding: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="t">…</div>
+    <script>
+      const t = document.getElementById('t');
+      const say = (s) => (t.textContent = s);
+      const dpr = devicePixelRatio,
+        W = Math.round(innerWidth * dpr),
+        H = Math.round(innerHeight * dpr);
+      function measure(ms, frame) {
+        return new Promise((r) => {
+          const g = [];
+          let last = 0;
+          const s = performance.now();
+          const tick = (now) => {
+            if (last) g.push(now - last);
+            last = now;
+            frame();
+            if (now - s < ms) requestAnimationFrame(tick);
+            else {
+              g.sort((a, b) => a - b);
+              r({
+                fps: +(g.length / ((now - s) / 1000)).toFixed(1),
+                p50: +g[g.length >> 1].toFixed(2),
+              });
+            }
+          };
+          requestAnimationFrame(tick);
+        });
+      }
+      async function run(name, setup, out) {
+        say(name + '…');
+        try {
+          const { frame, done } = await setup();
+          await measure(800, frame);
+          out[name] = await measure(4000, frame);
+          done && done();
+        } catch (e) {
+          out[name] = { error: String(e) };
+        }
+      }
+      const glClear = (gl, k) => {
+        gl.clearColor(k / 60, 0.2, 0.3, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      };
+      (async () => {
+        const out = {
+          name: 'raf-test3',
+          when: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          screen: {
+            css: innerWidth + 'x' + innerHeight,
+            dpr,
+            full: !!document.fullscreenElement || innerHeight === screen.height,
+          },
+          cases: {},
+        };
+        const C = out.cases;
+        let k = 0;
+        await run(
+          'webgl visible',
+          async () => {
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            document.body.appendChild(c);
+            const gl = c.getContext('webgl2', { alpha: false, antialias: false });
+            return { frame: () => glClear(gl, (k = (k + 1) % 60)), done: () => c.remove() };
+          },
+          C,
+        );
+        await run(
+          'webgl not shown',
+          async () => {
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            const gl = c.getContext('webgl2', { alpha: false, antialias: false });
+            return {
+              frame: () => {
+                glClear(gl, (k = (k + 1) % 60));
+                gl.flush();
+              },
+            };
+          },
+          C,
+        );
+        await run(
+          'webgl -> 2d copy',
+          async () => {
+            const src = document.createElement('canvas');
+            src.width = W;
+            src.height = H;
+            const gl = src.getContext('webgl2', { alpha: false, antialias: false });
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            document.body.appendChild(c);
+            const x = c.getContext('2d', { alpha: false });
+            return {
+              frame: () => {
+                glClear(gl, (k = (k + 1) % 60));
+                x.drawImage(src, 0, 0);
+              },
+              done: () => c.remove(),
+            };
+          },
+          C,
+        );
+        await run(
+          'webgl -> bitmaprenderer',
+          async () => {
+            const off = new OffscreenCanvas(W, H);
+            const gl = off.getContext('webgl2', { alpha: false, antialias: false });
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            document.body.appendChild(c);
+            const br = c.getContext('bitmaprenderer');
+            return {
+              frame: () => {
+                glClear(gl, (k = (k + 1) % 60));
+                br.transferFromImageBitmap(off.transferToImageBitmap());
+              },
+              done: () => c.remove(),
+            };
+          },
+          C,
+        );
+        // Worker with transferControlToOffscreen: the worker counts its own frames.
+        say('webgl in worker…');
+        try {
+          const c = document.createElement('canvas');
+          c.width = W;
+          c.height = H;
+          document.body.appendChild(c);
+          const off = c.transferControlToOffscreen();
+          const src = `onmessage=e=>{const c=e.data.c;const gl=c.getContext('webgl2',{alpha:false,antialias:false});let k=0,g=[],last=0,s=performance.now();const tick=now=>{if(last)g.push(now-last);last=now;k=(k+1)%60;gl.clearColor(k/60,.2,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);if(now-s<4800)requestAnimationFrame(tick);else{g=g.slice(Math.floor(g.length/6));g.sort((a,b)=>a-b);postMessage({fps:+(g.length/((now-s)/1000*5/6)).toFixed(1),p50:+g[g.length>>1].toFixed(2)})}};requestAnimationFrame(tick)}`;
+          const w = new Worker(URL.createObjectURL(new Blob([src])));
+          w.postMessage({ c: off }, [off]);
+          C['webgl in worker'] = await new Promise((r) => {
+            w.onmessage = (e) => r(e.data);
+            setTimeout(() => r({ error: 'timeout' }), 9000);
+          });
+          w.terminate();
+          c.remove();
+        } catch (e) {
+          C['webgl in worker'] = { error: String(e) };
+        }
+        await run(
+          'webgpu visible',
+          async () => {
+            if (!navigator.gpu) throw new Error('no webgpu');
+            const a = await navigator.gpu.requestAdapter();
+            const d = await a.requestDevice();
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            document.body.appendChild(c);
+            const ctx = c.getContext('webgpu');
+            ctx.configure({
+              device: d,
+              format: navigator.gpu.getPreferredCanvasFormat(),
+              alphaMode: 'opaque',
+            });
+            out.webgpuAdapter = a.info
+              ? a.info.vendor + ' ' + a.info.architecture + ' ' + a.info.description
+              : '';
+            return {
+              frame: () => {
+                k = (k + 1) % 60;
+                const e = d.createCommandEncoder();
+                const p = e.beginRenderPass({
+                  colorAttachments: [
+                    {
+                      view: ctx.getCurrentTexture().createView(),
+                      clearValue: { r: k / 60, g: 0.2, b: 0.3, a: 1 },
+                      loadOp: 'clear',
+                      storeOp: 'store',
+                    },
+                  ],
+                });
+                p.end();
+                d.queue.submit([e.finish()]);
+              },
+              done: () => c.remove(),
+            };
+          },
+          C,
+        );
+        await run(
+          '2d only',
+          async () => {
+            const c = document.createElement('canvas');
+            c.width = W;
+            c.height = H;
+            document.body.appendChild(c);
+            const x = c.getContext('2d');
+            return {
+              frame: () => {
+                k = (k + 1) % 60;
+                x.fillStyle = `rgb(${k * 4},50,80)`;
+                x.fillRect(0, 0, W, H);
+              },
+              done: () => c.remove(),
+            };
+          },
+          C,
+        );
+        window.__raf = out;
+        const res = await fetch('../__bench', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(out),
+        }).catch(() => null);
+        say(
+          'готово ' +
+            (res ? '✔' : '') +
+            ': ' +
+            Object.entries(C)
+              .map(([k, v]) => k + ' ' + (v.fps ?? '×'))
+              .join(' · '),
+        );
+      })();
+    </script>
+  </body>
+</html>

@@ -1,38 +1,136 @@
-<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Frame rate test: which canvases reach the screen at full speed (dev only)</title>
-<style>html,body{margin:0;height:100%;background:#123;color:#fff;font:28px sans-serif;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:20px;top:20px;z-index:9;background:#000a;padding:6px}</style></head>
-<body><div id="t">…</div>
-<script>
-const t=document.getElementById('t');const say=s=>t.textContent=s;
-function measure(ms,frame){return new Promise(r=>{const g=[];let last=0;const s=performance.now();const tick=now=>{if(last)g.push(now-last);last=now;frame();if(now-s<ms)requestAnimationFrame(tick);else{g.sort((a,b)=>a-b);r({fps:+(g.length/((now-s)/1000)).toFixed(1),p50:+g[g.length>>1].toFixed(2)});}};requestAnimationFrame(tick);});}
-const dpr=devicePixelRatio,W=innerWidth,H=innerHeight;
-const cases=[
- ['full alpha',{scale:1,attrs:{antialias:false}}],
- ['full opaque',{scale:1,attrs:{antialias:false,alpha:false}}],
- ['full desync',{scale:1,attrs:{antialias:false,alpha:false,desynchronized:true}}],
- ['half size',{scale:0.5,attrs:{antialias:false,alpha:false}}],
- ['quarter size',{scale:0.25,attrs:{antialias:false,alpha:false}}],
- ['css px (dpr1)',{scale:1/dpr,attrs:{antialias:false,alpha:false}}],
- ['full msaa',{scale:1,attrs:{antialias:true,alpha:false}}],
- ['full pdb',{scale:1,attrs:{antialias:false,alpha:false,preserveDrawingBuffer:true}}],
- ['2d only',{scale:1,two:true}],
-];
-(async()=>{
- const out={name:'raf-test2',when:new Date().toISOString(),userAgent:navigator.userAgent,screen:{css:W+'x'+H,dpr},cases:{}};
- let i=0;
- for(const [name,o] of cases){
-  i++;say(i+'/'+cases.length+' '+name+'…');
-  const c=document.createElement('canvas');document.body.appendChild(c);
-  c.width=Math.round(W*dpr*o.scale);c.height=Math.round(H*dpr*o.scale);
-  let k=0,frame;
-  if(o.two){const x=c.getContext('2d');frame=()=>{k=(k+1)%60;x.fillStyle=`rgb(${k*4},50,80)`;x.fillRect(0,0,c.width,c.height);};}
-  else{const gl=c.getContext('webgl2',o.attrs);out.gpu??=(()=>{const e=gl.getExtension('WEBGL_debug_renderer_info');return gl.getParameter(e?e.UNMASKED_RENDERER_WEBGL:gl.RENDERER)})();frame=()=>{k=(k+1)%60;gl.clearColor(k/60,.2,.3,1);gl.clear(gl.COLOR_BUFFER_BIT);};}
-  await measure(1000,frame);
-  out.cases[name]={size:c.width+'x'+c.height,...await measure(4000,frame)};
-  c.remove();
- }
-window.__raf=out;
- const res=await fetch('../__bench',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(out)}).catch(()=>null);
- say('готово '+(res?'✔':'')+': '+Object.entries(out.cases).map(([k,v])=>k+' '+v.fps).join(' · '));
-})();
-</script></body></html>
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Frame rate test: which canvases reach the screen at full speed (dev only)</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #123;
+        color: #fff;
+        font: 28px sans-serif;
+        overflow: hidden;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      #t {
+        position: fixed;
+        left: 20px;
+        top: 20px;
+        z-index: 9;
+        background: #000a;
+        padding: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="t">…</div>
+    <script>
+      const t = document.getElementById('t');
+      const say = (s) => (t.textContent = s);
+      function measure(ms, frame) {
+        return new Promise((r) => {
+          const g = [];
+          let last = 0;
+          const s = performance.now();
+          const tick = (now) => {
+            if (last) g.push(now - last);
+            last = now;
+            frame();
+            if (now - s < ms) requestAnimationFrame(tick);
+            else {
+              g.sort((a, b) => a - b);
+              r({
+                fps: +(g.length / ((now - s) / 1000)).toFixed(1),
+                p50: +g[g.length >> 1].toFixed(2),
+              });
+            }
+          };
+          requestAnimationFrame(tick);
+        });
+      }
+      const dpr = devicePixelRatio,
+        W = innerWidth,
+        H = innerHeight;
+      const cases = [
+        ['full alpha', { scale: 1, attrs: { antialias: false } }],
+        ['full opaque', { scale: 1, attrs: { antialias: false, alpha: false } }],
+        [
+          'full desync',
+          { scale: 1, attrs: { antialias: false, alpha: false, desynchronized: true } },
+        ],
+        ['half size', { scale: 0.5, attrs: { antialias: false, alpha: false } }],
+        ['quarter size', { scale: 0.25, attrs: { antialias: false, alpha: false } }],
+        ['css px (dpr1)', { scale: 1 / dpr, attrs: { antialias: false, alpha: false } }],
+        ['full msaa', { scale: 1, attrs: { antialias: true, alpha: false } }],
+        [
+          'full pdb',
+          { scale: 1, attrs: { antialias: false, alpha: false, preserveDrawingBuffer: true } },
+        ],
+        ['2d only', { scale: 1, two: true }],
+      ];
+      (async () => {
+        const out = {
+          name: 'raf-test2',
+          when: new Date().toISOString(),
+          userAgent: navigator.userAgent,
+          screen: { css: W + 'x' + H, dpr },
+          cases: {},
+        };
+        let i = 0;
+        for (const [name, o] of cases) {
+          i++;
+          say(i + '/' + cases.length + ' ' + name + '…');
+          const c = document.createElement('canvas');
+          document.body.appendChild(c);
+          c.width = Math.round(W * dpr * o.scale);
+          c.height = Math.round(H * dpr * o.scale);
+          let k = 0,
+            frame;
+          if (o.two) {
+            const x = c.getContext('2d');
+            frame = () => {
+              k = (k + 1) % 60;
+              x.fillStyle = `rgb(${k * 4},50,80)`;
+              x.fillRect(0, 0, c.width, c.height);
+            };
+          } else {
+            const gl = c.getContext('webgl2', o.attrs);
+            out.gpu ??= (() => {
+              const e = gl.getExtension('WEBGL_debug_renderer_info');
+              return gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+            })();
+            frame = () => {
+              k = (k + 1) % 60;
+              gl.clearColor(k / 60, 0.2, 0.3, 1);
+              gl.clear(gl.COLOR_BUFFER_BIT);
+            };
+          }
+          await measure(1000, frame);
+          out.cases[name] = { size: c.width + 'x' + c.height, ...(await measure(4000, frame)) };
+          c.remove();
+        }
+        window.__raf = out;
+        const res = await fetch('../__bench', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(out),
+        }).catch(() => null);
+        say(
+          'готово ' +
+            (res ? '✔' : '') +
+            ': ' +
+            Object.entries(out.cases)
+              .map(([k, v]) => k + ' ' + v.fps)
+              .join(' · '),
+        );
+      })();
+    </script>
+  </body>
+</html>
