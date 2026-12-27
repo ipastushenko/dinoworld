@@ -81,6 +81,7 @@ import type { Msg } from '@/i18n/msg';
 
 import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
+import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
@@ -1021,6 +1022,7 @@ export function World3D({
       ))}
       <group name="gfx-places">
         <Places world={world} camps={camps} />
+        <Bridges bridges={world.bridges()} />
       </group>
       <group name="gfx-water">
         <Water followRef={followRef} shiny={q.shinyWater} />

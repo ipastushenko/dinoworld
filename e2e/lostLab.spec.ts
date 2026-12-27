@@ -67,7 +67,9 @@ test(
     const all = await labs(page);
     console.log(all.map((l) => `${l.lab.biome}:${l.lab.puzzle}`).join(' '));
     expect(all.length).toBeGreaterThanOrEqual(3);
-    const first = all[0];
+    // The nearest lab whose puzzle is solved by clicks alone (the DNA one needs "Check"
+    // presses; it has its own test in lab.spec).
+    const first = all.find((l) => l.lab.puzzle !== 'dna' && l.flask && l.door);
     if (!first?.flask || !first.door) throw new Error('no lab');
     const { lab, flask, door } = first;
 

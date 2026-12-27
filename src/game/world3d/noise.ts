@@ -1,6 +1,7 @@
 import { createNoise2D } from 'simplex-noise';
 
 import { createRng } from '@/game/rng';
+import { createLandmarks, FARM_HALF_MAX } from '@/game/world3d/landmarks';
 
 export const WATER_LEVEL = 0;
 
@@ -46,7 +47,25 @@ export interface TerrainNoise {
    * neighbour already shows. Borders become a band of about 18 m instead of a line.
    */
   biomeMix: (x: number, z: number, h: number) => BiomeMix;
+  /** A river near the point: how far its middle is and its half width, or null. */
+  river: (x: number, z: number) => RiverHere | null;
 }
+
+export interface RiverHere {
+  /** Metres from the middle of the river. */
+  d: number;
+  /** Half the width of the bed (3 to 6 m; the water is a little wider). */
+  half: number;
+  /** 1 = a full river, less where it fades out (mountains, near home and camps). */
+  k: number;
+}
+
+/** How long the river bends are: one wave of the river noise is about 800 m. */
+const RIVER_FREQ = 0.00125;
+/** Farther than this from a river's middle (in noise units) the ground is not touched. */
+const RIVER_REACH = 0.16;
+/** How steep the river banks are (metres up per metre out). */
+const RIVER_BANK = 0.32;
 
 export interface BiomeMix {
   biome: Biome;
@@ -93,6 +112,52 @@ export function createTerrainNoise(seed: number): TerrainNoise {
   const moisture = createNoise2D(next);
   const rocks = createNoise2D(next);
   const lakes = createNoise2D(next);
+  // Rivers (made after the old noises, so the rest of an old world stays where it was).
+  const riverNoise = createNoise2D(next);
+  const riverBendX = createNoise2D(next);
+  const riverBendZ = createNoise2D(next);
+  const riverWidth = createNoise2D(next);
+  // No rivers through home, the farm, the Dark Town and the poachers' camps: they fade out.
+  const lm = createLandmarks(seed);
+  const dry = [
+    { x: lm.home.x, z: lm.home.z, r: lm.home.half * 1.6 + 30 },
+    { x: lm.farm.x, z: lm.farm.z, r: FARM_HALF_MAX * 1.45 + 20 },
+    { x: lm.dark.x, z: lm.dark.z, r: lm.dark.half * 1.6 + 20 },
+    ...lm.camps.map((c) => ({ x: c.x, z: c.z, r: 25 })),
+  ];
+
+  /**
+   * A river is where a slow, bent noise crosses zero: a long winding line with no ends,
+   * except where it fades out. Its distance in metres is the noise over its slope.
+   */
+  const river = (x: number, z: number, rock: number): RiverHere | null => {
+    const fade = 1 - smooth(0.3, 0.45, rock);
+    if (fade <= 0) return null;
+    const bx = x + riverBendX(x * 0.004, z * 0.004) * 45;
+    const bz = z + riverBendZ(x * 0.004, z * 0.004) * 45;
+    const n = riverNoise(bx * RIVER_FREQ, bz * RIVER_FREQ);
+    if (Math.abs(n) > RIVER_REACH) return null;
+    const gx = riverNoise((bx + 1) * RIVER_FREQ, bz * RIVER_FREQ) - n;
+    const gz = riverNoise(bx * RIVER_FREQ, (bz + 1) * RIVER_FREQ) - n;
+    const d = Math.abs(n) / Math.max(Math.hypot(gx, gz), 1e-6);
+    let k = fade;
+    for (const c of dry) {
+      const far = Math.hypot(x - c.x, z - c.z);
+      if (far < c.r + 60) k *= smooth(c.r, c.r + 60, far);
+    }
+    if (k <= 0) return null;
+    return { d, half: 4.5 + riverWidth(x * 0.003, z * 0.003) * 1.5, k };
+  };
+
+  /** The ground cut down by a river: a bed under the water and gentle banks. */
+  const carve = (h: number, r: RiverHere | null) => {
+    if (!r) return h;
+    const bed =
+      r.d < r.half
+        ? WATER_LEVEL - 0.5 - 1.7 * (1 - (r.d / r.half) ** 2)
+        : WATER_LEVEL - 0.5 + (r.d - r.half) * RIVER_BANK;
+    return bed < h ? h + (bed - h) * r.k : h;
+  };
 
   const base = (x: number, z: number) => {
     let h =
@@ -104,7 +169,7 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     if (r > 0.3) h += (r - 0.3) ** 1.3 * 60 * (0.75 + 0.25 * bumps(x * 0.05, z * 0.05));
     const l = lakes(x * 0.0055, z * 0.0055);
     if (l > 0.45) h -= (l - 0.45) * 55;
-    return h;
+    return carve(h, river(x, z, r));
   };
 
   const biome = (x: number, z: number, h: number): Biome => {
@@ -166,5 +231,15 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     return { biome: here, other, t: Math.min(0.5, (n / BLEND_LOOKS) * 0.8) };
   };
 
-  return { base, biome, biomeMix };
+  return {
+    base,
+    biome,
+    biomeMix,
+    river: (x, z) => river(x, z, rocks(x * 0.0028, z * 0.0028)),
+  };
+}
+
+function smooth(a: number, b: number, v: number) {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
