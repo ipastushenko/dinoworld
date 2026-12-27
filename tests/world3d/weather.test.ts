@@ -39,6 +39,19 @@ describe('weather', () => {
     expect(weatherAt(7919, SPELL * 7).strength).toBeLessThan(0.05);
   });
 
+  it('rain is rare and never comes back soon', () => {
+    for (const seed of [1, 42, 7919]) {
+      const kinds = Array.from({ length: 10000 }, (_, i) => weatherAt(seed, (i + 0.5) * SPELL).kind);
+      const wet = kinds.map((k) => k === 'rain' || k === 'storm');
+      const share = wet.filter(Boolean).length / kinds.length;
+      expect(share).toBeGreaterThan(0.05);
+      expect(share).toBeLessThan(0.1);
+      wet.forEach((w, i) => {
+        if (w) for (let j = i + 1; j <= i + 3 && j < wet.length; j++) expect(wet[j]).toBe(false);
+      });
+    }
+  });
+
   it('a rainbow only comes after rain, while the sun is up', () => {
     const seen = times.filter((t) => weatherAt(1, t).rainbow > 0.5);
     expect(seen.length).toBeGreaterThan(0);

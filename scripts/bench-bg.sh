@@ -34,7 +34,7 @@ LOG="notes/bench/$(date +%Y-%m-%d_%H-%M)-$TAG.log"
 (
   echo "# bench $TAG on $(git rev-parse --short HEAD) (+ uncommitted changes), ${SETS[*]}"
   start=$(date +%s)
-  docker compose exec -T web sh -c 'VITE_DEBUG_API=1 npx vite build --outDir /tmp/prod-bg >/dev/null' ||
+  docker compose exec -T web sh -c 'VITE_DEBUG_API=1 npx vite build --emptyOutDir --outDir /tmp/prod-bg >/dev/null 2>&1' ||
     { echo "build failed"; exit 1; }
   # Its own preview on its own port, started fresh so it serves this build.
   docker compose exec -T web sh -c "pkill -f 'por[t] 4177' || true"
