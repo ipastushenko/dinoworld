@@ -16,8 +16,6 @@ import { LOOKS, mixLook, type Feature, type Look, type Palette } from './dinoLoo
 import { mergeParts, type Part } from './mergeParts';
 
 const COLOR_PALETTES: Partial<Record<DinoColor, Palette>> = {
-  gold: { main: '#e8b923', light: '#fff0a0', accent: '#c98a10' },
-  white: { main: '#eef2f6', light: '#ffffff', accent: '#a8c8e8' },
   black: { main: '#26262c', light: '#4a4a55', accent: '#9a40c0' },
   rainbow: { main: '#ff6a5a', light: '#fff3a8', accent: '#5a8aff' },
   crystal: { main: '#a8ecff', light: '#ffffff', accent: '#d4b8ff' },
@@ -26,9 +24,50 @@ const COLOR_PALETTES: Partial<Record<DinoColor, Palette>> = {
 
 const RAINBOW = ['#ff4a4a', '#ffa03a', '#ffe14a', '#4ad65a', '#4aa8ff', '#9a5aff'];
 
+/** Hue and saturation of a rare colour; how a species' lightness maps into it. */
+interface Tint {
+  h: number;
+  s: number;
+  /** Lightness = base + species lightness × scale. */
+  base: number;
+  scale: number;
+}
+const DERIVED: Partial<Record<DinoColor, { main: Tint; light: Tint; accent: Tint }>> = {
+  // Gold: bright gold body, pale gold belly, dark bronze crests, plates and spots.
+  gold: {
+    main: { h: 0.12, s: 0.78, base: 0.26, scale: 0.55 },
+    light: { h: 0.13, s: 0.85, base: 0.45, scale: 0.4 },
+    accent: { h: 0.075, s: 0.72, base: 0.14, scale: 0.45 },
+  },
+  // White: snow body with a cold touch, pure white belly, ice-blue crests and spots.
+  white: {
+    main: { h: 0.58, s: 0.16, base: 0.8, scale: 0.16 },
+    light: { h: 0.58, s: 0.08, base: 0.92, scale: 0.06 },
+    accent: { h: 0.56, s: 0.6, base: 0.42, scale: 0.35 },
+  },
+};
+
+const hsl = { h: 0, s: 0, l: 0 };
+const tinted = new Color();
+function tint(color: string, t: Tint): string {
+  new Color(color).getHSL(hsl);
+  // A little of the species' own hue stays, so two golden kinds are not quite the same gold.
+  const h = t.h + Math.sin(hsl.h * Math.PI * 2) * 0.012;
+  tinted.setHSL(h, t.s, Math.min(0.97, t.base + hsl.l * t.scale));
+  return `#${tinted.getHexString()}`;
+}
+
 export function paletteFor(look: Look, color: DinoColor): Palette {
+  const d = DERIVED[color];
+  if (d) {
+    const p = look.palette;
+    return { main: tint(p.main, d.main), light: tint(p.light, d.light), accent: tint(p.accent, d.accent) };
+  }
   return COLOR_PALETTES[color] ?? look.palette;
 }
+
+/** Eye colour (iris) of a rare colour; others keep plain black eyes. */
+const IRIS: Partial<Record<DinoColor, string>> = { gold: '#e07a10', white: '#5ab4ff' };
 
 /** The look of a species, or of a lab kind (body + parts). */
 export const lookOf = (species: Species, parts?: Species): Look =>
@@ -50,14 +89,23 @@ const sphere = (r: number) => new SphereGeometry(r, 12, 9);
 const cone = (r: number, h: number, seg = 8) => new ConeGeometry(r, h, seg);
 const HALF_PI = Math.PI / 2;
 
-function eyes(x: number, y: number, z: number): Part[] {
-  return [-1, 1].flatMap((side) => [
-    { geometry: sphere(0.07), position: [side * x, y, z], color: '#ffffff' } satisfies Part,
+function eyes(iris: string | undefined, x: number, y: number, z: number): Part[] {
+  return [-1, 1].flatMap((side): Part[] => [
+    { geometry: sphere(0.07), position: [side * x, y, z], color: '#ffffff' },
+    ...(iris
+      ? [
+          {
+            geometry: sphere(0.048),
+            position: [side * (x + 0.024), y + 0.008, z + 0.032],
+            color: iris,
+          } satisfies Part,
+        ]
+      : []),
     {
-      geometry: sphere(0.04),
-      position: [side * (x + 0.03), y + 0.01, z + 0.04],
+      geometry: sphere(iris ? 0.03 : 0.04),
+      position: [side * (x + (iris ? 0.036 : 0.03)), y + 0.01, z + (iris ? 0.048 : 0.04)],
       color: '#1a1a1a',
-    } satisfies Part,
+    },
   ]);
 }
 
@@ -92,6 +140,8 @@ interface Frame {
   tailEnd: [number, number];
   /** Where the arms hang (bipeds). */
   shoulder: [number, number];
+  /** Colour of the iris (rare colours), or plain black eyes. */
+  iris?: string | undefined;
 }
 
 const IVORY = '#f4ecd8';
@@ -110,7 +160,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             rotation: along,
             color: p.light,
           },
-          ...eyes(0.17, y + 0.1, z + 0.1),
+          ...eyes(f.iris, 0.17, y + 0.1, z + 0.1),
         ],
         top: y + 0.3,
       };
@@ -123,7 +173,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             rotation: along,
             color: p.main,
           },
-          ...eyes(0.13, y + 0.1, z - 0.05),
+          ...eyes(f.iris, 0.13, y + 0.1, z - 0.05),
         ],
         top: y + 0.25,
       };
@@ -132,7 +182,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
         parts: [
           { geometry: capsule(0.18, 0.4), position: [0, y, z], rotation: along, color: p.main },
           { size: [0.3, 0.08, 0.32], position: [0, y - 0.08, z + 0.35], color: p.light },
-          ...eyes(0.13, y + 0.08, z),
+          ...eyes(f.iris, 0.13, y + 0.08, z),
         ],
         top: y + 0.22,
       };
@@ -146,7 +196,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             rotation: along,
             color: p.accent,
           },
-          ...eyes(0.1, y + 0.06, z + 0.02),
+          ...eyes(f.iris, 0.1, y + 0.06, z + 0.02),
         ],
         top: y + 0.18,
       };
@@ -161,7 +211,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             rotation: [-0.8, 0, 0],
             color: IVORY,
           })),
-          ...eyes(0.12, y + 0.06, z + 0.08),
+          ...eyes(f.iris, 0.12, y + 0.06, z + 0.08),
         ],
         top: y + 0.4,
       };
@@ -169,7 +219,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
       return {
         parts: [
           { geometry: capsule(0.13, 0.25), position: [0, y, z], rotation: along, color: p.main },
-          ...eyes(0.09, y + 0.06, z + 0.05),
+          ...eyes(f.iris, 0.09, y + 0.06, z + 0.05),
         ],
         top: y + 0.2,
       };
@@ -177,7 +227,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
       return {
         parts: [
           { geometry: capsule(0.3, 0.4), position: [0, y, z], rotation: along, color: p.main },
-          ...eyes(0.2, y + 0.12, z + 0.2),
+          ...eyes(f.iris, 0.2, y + 0.12, z + 0.2),
         ],
         top: y + 0.35,
       };
@@ -190,7 +240,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             rotation: along,
             color: p.main,
           },
-          ...eyes(0.1, y + 0.03, z + 0.05),
+          ...eyes(f.iris, 0.1, y + 0.03, z + 0.05),
         ],
         top: y + 0.2,
       };
@@ -473,6 +523,8 @@ function pattern(f: Frame, color: DinoColor): Part[] {
       color: c,
     }));
   }
+  if (color === 'gold') return goldCoins(f);
+  if (color === 'white') return frost(f);
   if (color === 'spotted') {
     return Array.from({ length: 10 }, (_, i): Part => {
       const a = 0.5 + (i % 3) * 0.7;
@@ -489,6 +541,42 @@ function pattern(f: Frame, color: DinoColor): Part[] {
   return [];
 }
 
+/** Golden: shiny round scales like coins along the back and the sides. */
+function goldCoins(f: Frame): Part[] {
+  const { look, p, bodyY, bodyZ } = f;
+  const half = look.len / 2;
+  return Array.from({ length: 14 }, (_, i): Part => {
+    const a = 0.95 + (i % 3) * 0.6;
+    const side = i % 2 ? 1 : -1;
+    const z = bodyZ - half * 0.9 + ((i * 0.53) % 1) * look.len * 0.9;
+    return {
+      geometry: sphere(look.r * 0.16).scale(1, 1, 0.35),
+      position: [side * Math.cos(a) * look.r * 0.99, bodyY + Math.sin(a) * look.r * 0.93, z],
+      rotation: [0, side * (HALF_PI - (a - HALF_PI) * 0.6), 0],
+      color: p.light,
+    };
+  });
+}
+
+/** White: frost lines across the back and little ice spikes along the spine. */
+function frost(f: Frame): Part[] {
+  const { look, p, bodyY, bodyZ, backY } = f;
+  const half = look.len / 2;
+  const lines: Part[] = [-0.55, -0.15, 0.25, 0.6].map((k) => ({
+    geometry: new CylinderGeometry(look.r * 1.02, look.r * 1.02, 0.05, 12, 1, true, Math.PI - 1.1, 2.2),
+    position: [0, bodyY, bodyZ + k * half * 1.6],
+    rotation: [HALF_PI, 0, 0],
+    color: p.accent,
+  }));
+  const spikes: Part[] = Array.from({ length: 5 }, (_, i) => ({
+    geometry: cone(look.r * 0.09, look.r * (0.35 + (i % 2) * 0.15), 5),
+    position: [0, backY + look.r * 0.12, bodyZ - half * 0.7 + (i / 4) * half * 1.4],
+    rotation: [0, i * 0.7, (i % 2 ? 1 : -1) * 0.12],
+    color: '#e6f7ff',
+  }));
+  return [...lines, ...spikes];
+}
+
 function arms(f: Frame): Part[] {
   const features = f.look.features;
   if (features.includes('claws')) return [];
@@ -503,6 +591,7 @@ function arms(f: Frame): Part[] {
 }
 
 function finish(f: Frame, body: Part[], color: DinoColor): Part[] {
+  f.iris = IRIS[color];
   const h = head(f, f.look.head);
   const frame = { ...f, headTop: h.top };
   return [
@@ -828,11 +917,16 @@ export function dinoMaterial(color: DinoColor): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: DoubleSide });
   // Rare colours glow a little (strong enough for the bloom).
   if (color === 'gold') {
-    m.emissive = new Color('#ffb000');
-    m.emissiveIntensity = 0.9;
-  } else if (color === 'white') {
-    m.emissive = new Color('#9fc8ff');
+    // Metal: shiny, with dark gold in the shadows.
+    m.emissive = new Color('#ff9a00');
     m.emissiveIntensity = 0.55;
+    m.metalness = 0.5;
+    m.roughness = 0.35;
+  } else if (color === 'white') {
+    // Snow: matt, a faint cold light.
+    m.emissive = new Color('#9fc8ff');
+    m.emissiveIntensity = 0.22;
+    m.roughness = 0.9;
   } else if (color === 'crystal') {
     m.emissive = new Color('#5ab8ff');
     m.emissiveIntensity = 0.45;
@@ -848,6 +942,14 @@ export function dinoMaterial(color: DinoColor): MeshStandardMaterial {
     m.emissive = new Color('#4a1870');
     m.emissiveIntensity = 0.12;
   }
+  // Only the coloured skin glows: black pupils stay black, so the eyes show on every colour.
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;',
+    );
+  };
+  m.customProgramCacheKey = () => 'dino-glow-by-colour';
   materials.set(color, m);
   return m;
 }

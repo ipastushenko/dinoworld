@@ -62,14 +62,14 @@ function FitCamera({ target }: { target: React.RefObject<Group | null> }) {
 }
 
 /** One dinosaur on a see-through background, for the Dinopedia pictures (?zoo&portrait=trex). */
-function Portrait({ species }: { species: Species }) {
+function Portrait({ species, color }: { species: Species; color: DinoColor }) {
   const ref = useRef<Group>(null);
   return (
     <div style={{ width: '100vw', height: '100vh' }} className="portrait">
       <Canvas camera={{ fov: 35 }} gl={{ alpha: true, preserveDrawingBuffer: true }}>
         <ambientLight intensity={1.3} />
         <directionalLight position={[5, 10, 7]} intensity={2.2} />
-        <Dino species={species} color="normal" x={0} z={0} groupRef={ref} />
+        <Dino species={species} color={color} x={0} z={0} groupRef={ref} />
         <FitCamera target={ref} />
       </Canvas>
     </div>
@@ -102,10 +102,10 @@ export function ZooPage() {
   if (params.has('heroes')) return <Heroes />;
   const portrait = params.get('portrait');
   const kind = EVERY_SPECIES.find((s) => s === portrait);
-  if (kind) return <Portrait species={kind} />;
+  const color = (params.get('color') ?? 'normal') as DinoColor;
+  if (kind) return <Portrait species={kind} color={color} />;
   if (portrait === 'list') return <pre id="species">{EVERY_SPECIES.join(' ')}</pre>;
   const page = Number(params.get('zoo') ?? '0');
-  const color = (params.get('color') ?? 'normal') as DinoColor;
   const list = EVERY_SPECIES.slice(page * 12, page * 12 + 12);
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#9cc' }}>
