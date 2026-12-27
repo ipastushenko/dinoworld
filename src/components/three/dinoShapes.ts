@@ -10,6 +10,7 @@ import {
   type BufferGeometry,
 } from 'three';
 
+import { SPECIES } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 
 import { LOOKS, mixLook, type Feature, type Look, type Palette } from './dinoLooks';
@@ -89,12 +90,20 @@ export interface DinoGeometry {
   top: number;
 }
 
-const capsule = (r: number, len: number) => new CapsuleGeometry(r, len, 4, 10);
-const sphere = (r: number) => new SphereGeometry(r, 12, 9);
-const cone = (r: number, h: number, seg = 8) => new ConeGeometry(r, h, seg);
+/**
+ * Up close (the detailed model) the shapes are rounder and carry small parts: jaws, nostrils,
+ * brows, teeth, toes and claws, a glint in the eye. Set only while a model is being built.
+ */
+let fine = false;
+const capsule = (r: number, len: number) =>
+  fine ? new CapsuleGeometry(r, len, 6, 16) : new CapsuleGeometry(r, len, 4, 10);
+const sphere = (r: number) => (fine ? new SphereGeometry(r, 18, 12) : new SphereGeometry(r, 12, 9));
+const cone = (r: number, h: number, seg = 8) => new ConeGeometry(r, h, fine ? seg + 4 : seg);
 const HALF_PI = Math.PI / 2;
 
-function eyes(iris: string | undefined, x: number, y: number, z: number): Part[] {
+function eyes(iris: string | undefined, eyeX: number, y: number, z: number): Part[] {
+  // The rounder head of the detailed model is a little fuller: the eyes sit a little out.
+  const x = fine ? eyeX * 1.1 + 0.01 : eyeX;
   return [-1, 1].flatMap((side): Part[] => [
     { geometry: sphere(0.07), position: [side * x, y, z], color: '#ffffff' },
     ...(iris
@@ -111,7 +120,70 @@ function eyes(iris: string | undefined, x: number, y: number, z: number): Part[]
       position: [side * (x + (iris ? 0.036 : 0.03)), y + 0.01, z + (iris ? 0.048 : 0.04)],
       color: '#1a1a1a',
     },
+    // Up close: a glint of light in the eye.
+    ...(fine
+      ? [
+          {
+            geometry: sphere(0.012),
+            position: [side * (x + 0.05), y + 0.035, z + 0.062],
+            color: '#ffffff',
+          } satisfies Part,
+        ]
+      : []),
   ]);
+}
+
+/**
+ * Up close: a lower jaw under the snout (with teeth for meat-eaters), two nostrils at its tip
+ * and a brow ridge over each eye. `w` is the head's half width, `snout` the tip of the snout.
+ */
+function faceDetail(
+  f: Omit<Frame, 'headTop'>,
+  w: number,
+  y: number,
+  z: number,
+  snout: number,
+  eyeX: number,
+  eyeY: number,
+  eyeZ: number,
+): Part[] {
+  if (!fine) return [];
+  const along: [number, number, number] = [HALF_PI + 0.12, 0, 0];
+  const jawLen = Math.max(0.1, snout - z) * 0.75;
+  const parts: Part[] = [
+    {
+      geometry: capsule(w * 0.5, jawLen),
+      position: [0, y - w * 0.5, z + jawLen * 0.2],
+      rotation: along,
+      color: f.p.light,
+    },
+    ...[-1, 1].map((s): Part => ({
+      geometry: sphere(w * 0.12),
+      position: [s * w * 0.32, y + w * 0.32, snout - w * 0.08],
+      color: '#2a2220',
+    })),
+    ...[-1, 1].map((s): Part => ({
+      geometry: capsule(0.025, 0.09),
+      position: [s * (eyeX * 1.1 + 0.01), eyeY + 0.075, eyeZ - 0.01],
+      rotation: [HALF_PI, 0, s * 0.25],
+      color: f.p.main,
+    })),
+  ];
+  if (f.predator) {
+    const n = 5;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < n; i++) {
+        const t = i / (n - 1);
+        parts.push({
+          geometry: cone(0.02, 0.08, 4),
+          position: [s * w * 0.5 * (1 - t * 0.3), y - w * 0.3, z + jawLen * 0.2 + t * jawLen * 0.9],
+          rotation: [Math.PI, 0, 0],
+          color: IVORY,
+        });
+      }
+    }
+  }
+  return parts;
 }
 
 function stripes(p: Palette, along: number[], y: number, r: number): Part[] {
@@ -124,9 +196,31 @@ function stripes(p: Palette, along: number[], y: number, r: number): Part[] {
 }
 
 function leg(r: number, length: number, color: string, foot: string): BufferGeometry {
+  const toes: Part[] = fine
+    ? [-1, 0, 1].flatMap((t): Part[] => [
+        {
+          geometry: capsule(r * 0.32, r * 0.7),
+          position: [t * r * 0.55, -length + r * 0.3, r * 1.05],
+          rotation: [HALF_PI, t * 0.35, 0],
+          color: foot,
+        },
+        {
+          geometry: cone(r * 0.2, r * 0.55, 4),
+          position: [t * r * 0.7, -length + r * 0.25, r * 1.75],
+          rotation: [HALF_PI + 0.3, 0, 0],
+          color: IVORY,
+        },
+      ])
+    : [];
+  // A knee: the leg is a little thicker half way down.
+  const knee: Part[] = fine
+    ? [{ geometry: sphere(r * 1.08), position: [0, -length * 0.45, r * 0.15], color }]
+    : [];
   return mergeParts([
     { geometry: capsule(r, length - 2 * r), position: [0, -length / 2, 0], color },
+    ...knee,
     { geometry: sphere(r * 1.2), position: [0, -length + r * 0.6, r * 0.4], color: foot },
+    ...toes,
   ]);
 }
 
@@ -147,6 +241,8 @@ interface Frame {
   shoulder: [number, number];
   /** Colour of the iris (rare colours), or plain black eyes. */
   iris?: string | undefined;
+  /** A meat-eater: teeth show up close. */
+  predator?: boolean;
 }
 
 const IVORY = '#f4ecd8';
@@ -166,6 +262,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             color: p.light,
           },
           ...eyes(f.iris, 0.17, y + 0.1, z + 0.1),
+          ...faceDetail(f, 0.27, y, z, z + 0.52, 0.17, y + 0.1, z + 0.1),
         ],
         top: y + 0.3,
       };
@@ -179,6 +276,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             color: p.main,
           },
           ...eyes(f.iris, 0.13, y + 0.1, z - 0.05),
+          ...faceDetail(f, 0.17, y, z + 0.1, z + 0.67, 0.13, y + 0.1, z - 0.05),
         ],
         top: y + 0.25,
       };
@@ -188,6 +286,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
           { geometry: capsule(0.18, 0.4), position: [0, y, z], rotation: along, color: p.main },
           { size: [0.3, 0.08, 0.32], position: [0, y - 0.08, z + 0.35], color: p.light },
           ...eyes(f.iris, 0.13, y + 0.08, z),
+          ...faceDetail(f, 0.18, y, z, z + 0.38, 0.13, y + 0.08, z),
         ],
         top: y + 0.22,
       };
@@ -202,6 +301,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             color: p.accent,
           },
           ...eyes(f.iris, 0.1, y + 0.06, z + 0.02),
+          ...faceDetail(f, 0.14, y, z, z + 0.29, 0.1, y + 0.06, z + 0.02),
         ],
         top: y + 0.18,
       };
@@ -217,6 +317,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             color: IVORY,
           })),
           ...eyes(f.iris, 0.12, y + 0.06, z + 0.08),
+          ...faceDetail(f, 0.17, y, z, z + 0.32, 0.12, y + 0.06, z + 0.08),
         ],
         top: y + 0.4,
       };
@@ -225,6 +326,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
         parts: [
           { geometry: capsule(0.13, 0.25), position: [0, y, z], rotation: along, color: p.main },
           ...eyes(f.iris, 0.09, y + 0.06, z + 0.05),
+          ...faceDetail(f, 0.13, y, z, z + 0.25, 0.09, y + 0.06, z + 0.05),
         ],
         top: y + 0.2,
       };
@@ -233,6 +335,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
         parts: [
           { geometry: capsule(0.3, 0.4), position: [0, y, z], rotation: along, color: p.main },
           ...eyes(f.iris, 0.2, y + 0.12, z + 0.2),
+          ...faceDetail(f, 0.3, y, z, z + 0.5, 0.2, y + 0.12, z + 0.2),
         ],
         top: y + 0.35,
       };
@@ -246,6 +349,7 @@ function head(f: Omit<Frame, 'headTop'>, kind: Look['head']): { parts: Part[]; t
             color: p.main,
           },
           ...eyes(f.iris, 0.1, y + 0.03, z + 0.05),
+          ...faceDetail(f, 0.15, y - 0.05, z - 0.05, z + 0.3, 0.1, y + 0.03, z + 0.05),
         ],
         top: y + 0.2,
       };
@@ -606,6 +710,7 @@ function arms(f: Frame): Part[] {
 
 function finish(f: Frame, body: Part[], color: DinoColor): Part[] {
   f.iris = IRIS[color];
+  f.predator = predatorNow;
   const h = head(f, f.look.head);
   const frame = { ...f, headTop: h.top };
   return [
@@ -897,7 +1002,9 @@ function swimmer(look: Look, p: Palette, color: DinoColor): DinoGeometry {
 }
 
 /** Builds a dinosaur's model from its look. */
-export function buildDino(look: Look, p: Palette, color: DinoColor): DinoGeometry {
+let predatorNow = false;
+
+function buildBy(look: Look, p: Palette, color: DinoColor): DinoGeometry {
   switch (look.stance) {
     case 'biped':
       return biped(look, p, color);
@@ -910,17 +1017,175 @@ export function buildDino(look: Look, p: Palette, color: DinoColor): DinoGeometr
   }
 }
 
+/** How a model is built: up close (detailed) or simple, and whether it has teeth. */
+export interface BuildOptions {
+  detail?: boolean;
+  predator?: boolean;
+  skin?: Skin;
+}
+
+export function buildDino(
+  look: Look,
+  p: Palette,
+  color: DinoColor,
+  opts: BuildOptions = {},
+): DinoGeometry {
+  fine = opts.detail === true;
+  predatorNow = opts.predator === true;
+  try {
+    const g = buildBy(look, p, color);
+    paintSkin(g.body, p, opts.skin ?? 'plain');
+    for (const l of g.legs) paintSkin(l.geometry, p, 'plain');
+    return g;
+  } finally {
+    fine = false;
+    predatorNow = false;
+  }
+}
+
+/** The pattern on a species' skin, painted into the colours of its body. */
+export type Skin = 'plain' | 'stripes' | 'spots' | 'saddle';
+
+const SKINS: Partial<Record<Species, Skin>> = {
+  trex: 'saddle',
+  raptor: 'stripes',
+  spino: 'stripes',
+  longneck: 'saddle',
+  triceratops: 'spots',
+  ankylo: 'spots',
+  iguanodon: 'stripes',
+  gallimimus: 'stripes',
+  maiasaura: 'spots',
+  stegosaurus: 'spots',
+  allosaurus: 'stripes',
+  deinonychus: 'stripes',
+  troodon: 'spots',
+  styraco: 'saddle',
+  protocera: 'spots',
+  oviraptor: 'stripes',
+  carno: 'saddle',
+  argentino: 'saddle',
+  paraso: 'stripes',
+  baryonyx: 'spots',
+  edmonto: 'saddle',
+  diplodocus: 'stripes',
+  compy: 'stripes',
+  dilopho: 'stripes',
+  cryolopho: 'saddle',
+  leaellyna: 'spots',
+  edmontonia: 'spots',
+  therizino: 'stripes',
+  giganoto: 'saddle',
+  deinosuchus: 'spots',
+  tyrannotitan: 'stripes',
+  pachy: 'spots',
+  mosa: 'saddle',
+  koolasuchus: 'spots',
+  beelzebufo: 'spots',
+};
+
+export const skinOf = (species: Species): Skin => SKINS[species] ?? 'plain';
+
+const skinMain = new Color();
+const skinAccent = new Color();
+const skinColor = new Color();
+
+function skinHash(x: number, y: number, z: number): number {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+
+/**
+ * Paints the skin: a lighter belly and a darker back on every body, and the species' pattern
+ * (stripes across the back, spots, or a dark saddle) on its main colour.
+ */
+function paintSkin(geo: BufferGeometry, p: Palette, skin: Skin): void {
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const col = geo.getAttribute('color');
+  skinMain.set(p.main);
+  skinAccent.set(p.accent);
+  for (let i = 0; i < pos.count; i++) {
+    skinColor.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+    const sum = skinColor.r + skinColor.g + skinColor.b;
+    // Eyes, teeth and claws keep their colours.
+    if (sum > 2.6 || sum < 0.06) continue;
+    const ny = nor.getY(i);
+    const isMain =
+      Math.abs(skinColor.r - skinMain.r) +
+        Math.abs(skinColor.g - skinMain.g) +
+        Math.abs(skinColor.b - skinMain.b) <
+      0.02;
+    if (isMain && ny > 0.15) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (skin === 'stripes' && Math.sin(z * 11 + y * 3) > 0.35)
+        skinColor.lerp(skinAccent, 0.45 * Math.min(1, (ny - 0.15) * 3));
+      else if (
+        skin === 'spots' &&
+        skinHash(Math.floor(x * 7), Math.floor(y * 7), Math.floor(z * 7)) > 0.72
+      )
+        skinColor.lerp(skinAccent, 0.5);
+      else if (skin === 'saddle' && ny > 0.45 && Math.abs(z) < 0.45) skinColor.multiplyScalar(0.72);
+    }
+    // Light belly, darker back.
+    skinColor.multiplyScalar(ny < 0 ? 1 - ny * 0.12 : 1 - ny * 0.1);
+    col.setXYZ(i, skinColor.r, skinColor.g, skinColor.b);
+  }
+  col.needsUpdate = true;
+}
+
 const cache = new Map<string, DinoGeometry>();
 
-export function dinoGeometry(species: Species, color: DinoColor, parts?: Species): DinoGeometry {
-  const key = `${species}/${color}/${parts ?? ''}`;
+export function dinoGeometry(
+  species: Species,
+  color: DinoColor,
+  parts?: Species,
+  detail = false,
+): DinoGeometry {
+  const key = `${species}/${color}/${parts ?? ''}/${detail ? 'd' : 's'}`;
   const cached = cache.get(key);
   if (cached) return cached;
   const look = lookOf(species, parts);
-  const g = buildDino(look, paletteFor(look, color), color);
+  const g = buildDino(look, paletteFor(look, color), color, {
+    detail,
+    predator: SPECIES[species].predator,
+    skin: skinOf(species),
+  });
   cache.set(key, g);
   return g;
 }
+
+/** Is the detailed model already built (switching to it then costs nothing)? */
+export const detailReady = (species: Species, color: DinoColor, parts?: Species): boolean =>
+  cache.has(`${species}/${color}/${parts ?? ''}/d`);
+
+const waiting: [Species, DinoColor, Species | undefined][] = [];
+
+/**
+ * Builds the detailed model ahead, when the browser is idle (one at a time), so a dinosaur
+ * coming near never stops a frame.
+ */
+export function prepareDetail(species: Species, color: DinoColor, parts?: Species): void {
+  if (detailReady(species, color, parts)) return;
+  if (waiting.some(([s, c, p]) => s === species && c === color && p === parts)) return;
+  waiting.push([species, color, parts]);
+  if (waiting.length === 1) idle(buildNext);
+}
+
+function buildNext() {
+  const next = waiting[0];
+  if (!next) return;
+  dinoGeometry(next[0], next[1], next[2], true);
+  waiting.shift();
+  if (waiting.length > 0) idle(buildNext);
+}
+
+const idle = (f: () => void) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(f, { timeout: 500 });
+  else setTimeout(f, 30);
+};
 
 const materials = new Map<DinoColor, MeshStandardMaterial>();
 
@@ -962,9 +1227,30 @@ export function dinoMaterial(color: DinoColor): MeshStandardMaterial {
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;',
     );
+    // Scales: a fine diamond pattern on the skin, only up close (eyes, teeth and claws stay
+    // smooth).
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDinoPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vDinoPos = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDinoPos;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  {
+    float near = 1.0 - smoothstep(7.0, 16.0, length(vViewPosition));
+    float bright = dot(vColor.rgb, vec3(1.0));
+    if (near > 0.01 && bright < 2.6 && bright > 0.06) {
+      vec3 q = vDinoPos * 28.0;
+      float a = sin(q.z + sin(q.y * 0.5) * 1.5) * sin(q.y + q.x * 0.7);
+      float edge = smoothstep(0.0, 0.3, abs(a));
+      diffuseColor.rgb *= mix(1.0, 0.8 + 0.2 * edge, near);
+    }
+  }`,
+      );
     landLightPatch(shader);
   };
-  m.customProgramCacheKey = () => 'dino-glow-by-colour';
+  m.customProgramCacheKey = () => 'dino-skin-glow-by-colour';
   materials.set(color, m);
   return m;
 }

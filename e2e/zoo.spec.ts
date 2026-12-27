@@ -36,3 +36,20 @@ test('zoo: golden and white up close', async ({ page }) => {
     await shot(page, `zoo-0-${color}`);
   }
 });
+
+/** The detailed models (up close in the game) next to the simple ones (farther away). */
+test('zoo: detailed and simple models', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const zoo of [0, 1, 2, 3]) {
+    for (const lod of ['detail', 'simple']) {
+      await page.goto(`/?zoo=${zoo}&lod=${lod}`);
+      await page.waitForTimeout(2000);
+      await shot(page, `lod-${zoo}-${lod}`);
+    }
+  }
+  for (const species of ['trex', 'raptor', 'triceratops', 'stegosaurus', 'longneck', 'ptero']) {
+    await page.goto(`/?zoo&portrait=${species}`);
+    await page.waitForTimeout(1500);
+    await shot(page, `detail-${species}`);
+  }
+});

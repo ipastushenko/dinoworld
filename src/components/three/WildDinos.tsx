@@ -15,7 +15,8 @@ import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
-import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { DinoMeshes } from './DinoMeshes';
+import { dinoGeometry } from './dinoShapes';
 import { frameState } from './frameState';
 import { PoacherBody } from './Places';
 import { sleepTexture, sparkleTexture, zzzTexture } from './sprites';
@@ -119,7 +120,6 @@ function DinoView({
   const dots = useRef<Sprite>(null);
   const phase = useRef({ value: 0 });
   const geometry = dinoGeometry(dino.species, dino.color);
-  const material = dinoMaterial(dino.color);
   useFrame((state, dt) => {
     const sim = simRef.current;
     const g = group.current;
@@ -136,27 +136,7 @@ function DinoView({
   return (
     <group ref={group}>
       <group ref={body}>
-        <mesh geometry={geometry.body} material={material} castShadow />
-        {geometry.legs.map((l, i) => (
-          <mesh
-            key={i}
-            name={`leg${i}`}
-            geometry={l.geometry}
-            material={material}
-            position={[l.x, l.y, l.z]}
-            castShadow
-          />
-        ))}
-        {geometry.wings.map((w) => (
-          <mesh
-            key={w.side}
-            name={`wing${w.side}`}
-            geometry={w.geometry}
-            material={material}
-            position={[w.x, w.y, w.z]}
-            castShadow
-          />
-        ))}
+        <DinoMeshes species={dino.species} color={dino.color} />
       </group>
       <sprite ref={zzz} position={[0.3, top + 0.4, 0]} scale={[0.9, 0.45, 1]} visible={false}>
         <spriteMaterial map={zzzTexture()} transparent depthWrite={false} />

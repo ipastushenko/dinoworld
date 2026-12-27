@@ -99,6 +99,7 @@ import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
+import { dinoDetail } from './dinoLod';
 import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
@@ -1180,6 +1181,7 @@ export function World3D({
   );
   useEffect(() => {
     debugApi.quality = () => quality.level;
+    dinoDetail.on = quality.level !== 'low';
     debugApi.graphicsInfo = getStats;
     debugApi.gpu = getGpuState;
     debugApi.sound = () => soundEngine.info();

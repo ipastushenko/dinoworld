@@ -18,7 +18,8 @@ import {
 } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
-import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { DinoMeshes } from './DinoMeshes';
+import { dinoGeometry } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive } from './farmLive';
 import { emojiTexture } from './sprites';
 
@@ -87,7 +88,6 @@ export function Buddy({
   const bubble = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
   const geometry = dinoGeometry(info.species, info.color, info.hybrid?.parts);
-  const material = dinoMaterial(info.color);
   const size = SPECIES[info.species].size * (info.baby ? 0.5 : 1);
   const heart = emojiTexture('💕');
   const paw = emojiTexture('🐾');
@@ -180,17 +180,7 @@ export function Buddy({
   return (
     <group ref={group} visible={false}>
       <group ref={body}>
-        <mesh geometry={geometry.body} material={material} castShadow />
-        {geometry.legs.map((l, i) => (
-          <mesh
-            key={i}
-            name={`leg${i}`}
-            geometry={l.geometry}
-            material={material}
-            position={[l.x, l.y, l.z]}
-            castShadow
-          />
-        ))}
+        <DinoMeshes species={info.species} color={info.color} parts={info.hybrid?.parts} />
       </group>
       <sprite ref={bubble} scale={[0.7, 0.7, 1]} visible={false}>
         <spriteMaterial transparent depthWrite={false} />

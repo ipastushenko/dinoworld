@@ -22,7 +22,8 @@ import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { useText } from '@/i18n/lang';
 
-import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { DinoMeshes } from './DinoMeshes';
+import { dinoGeometry } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
 import { FM, GHOST_BAD, GHOST_OK, gridMaterial, setFarmNight } from './farmMaterials';
 import { FarmModel } from './FarmModels';
@@ -226,7 +227,6 @@ function FarmDino({
   const pop = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
   const geometry = dinoGeometry(dino.species, dino.color, dino.hybrid?.parts);
-  const material = dinoMaterial(dino.color);
   const size = SPECIES[dino.species].size * (dino.baby ? 0.5 : 1);
 
   useFrame((state, rawDt) => {
@@ -336,27 +336,7 @@ function FarmDino({
   return (
     <group ref={group}>
       <group ref={body}>
-        <mesh geometry={geometry.body} material={material} castShadow />
-        {geometry.legs.map((l, i) => (
-          <mesh
-            key={i}
-            name={`leg${i}`}
-            geometry={l.geometry}
-            material={material}
-            position={[l.x, l.y, l.z]}
-            castShadow
-          />
-        ))}
-        {geometry.wings.map((wg) => (
-          <mesh
-            key={wg.side}
-            name={`wing${wg.side}`}
-            geometry={wg.geometry}
-            material={material}
-            position={[wg.x, wg.y, wg.z]}
-            castShadow
-          />
-        ))}
+        <DinoMeshes species={dino.species} color={dino.color} parts={dino.hybrid?.parts} />
       </group>
       <sprite ref={mood} position={[0, top + 0.6, 0]} scale={[0.8, 0.8, 1]}>
         <spriteMaterial transparent depthWrite={false} />

@@ -2,11 +2,11 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { useLayoutEffect, useRef } from 'react';
 import { Box3, Vector3, type Group, type PerspectiveCamera } from 'three';
 
-import { dinoGeometry, dinoMaterial } from '@/components/three/dinoShapes';
 import { createOutfit, JACKETS } from '@/game/outfit';
 import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { DinoColor, Species } from '@/game/types';
 
+import { DinoMeshes } from './DinoMeshes';
 import { Hero } from './Hero';
 
 /** Only for development (?zoo): every species in a row, to look at the models. */
@@ -16,15 +16,16 @@ function Dino({
   x,
   z,
   groupRef,
+  detail = true,
 }: {
   species: Species;
   color: DinoColor;
   x: number;
   z: number;
   groupRef?: React.Ref<Group>;
+  /** The detailed model (up close in the game) or the simple one (`&lod=simple`). */
+  detail?: boolean;
 }) {
-  const g = dinoGeometry(species, color);
-  const m = dinoMaterial(color);
   return (
     <group
       ref={groupRef ?? null}
@@ -32,13 +33,7 @@ function Dino({
       rotation={[0, -0.9, 0]}
       scale={SPECIES[species].size}
     >
-      <mesh geometry={g.body} material={m} />
-      {g.legs.map((l, i) => (
-        <mesh key={i} geometry={l.geometry} material={m} position={[l.x, l.y, l.z]} />
-      ))}
-      {g.wings.map((w) => (
-        <mesh key={w.side} geometry={w.geometry} material={m} position={[w.x, w.y, w.z]} />
-      ))}
+      <DinoMeshes species={species} color={color} detail={detail} shadows={false} />
     </group>
   );
 }
@@ -106,6 +101,7 @@ export function ZooPage() {
   if (kind) return <Portrait species={kind} color={color} />;
   if (portrait === 'list') return <pre id="species">{EVERY_SPECIES.join(' ')}</pre>;
   const page = Number(params.get('zoo') ?? '0');
+  const detail = params.get('lod') !== 'simple';
   const list = EVERY_SPECIES.slice(page * 12, page * 12 + 12);
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#9cc' }}>
@@ -119,6 +115,7 @@ export function ZooPage() {
             color={color}
             x={((i % 4) - 1.5) * 6}
             z={(Math.floor(i / 4) - 1) * 6}
+            detail={detail}
           />
         ))}
       </Canvas>
