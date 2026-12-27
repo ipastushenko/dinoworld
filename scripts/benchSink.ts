@@ -76,6 +76,8 @@ interface Row {
   longTasks: { count: number; totalMs: number; maxMs: number };
 }
 interface Run extends Omit<Row, 'scene' | 'change'> {
+  newShaders?: string[];
+  programChecks?: string[];
   profile?: {
     self: { fn: string; pct: number }[];
     spikeMs: number;
@@ -114,6 +116,12 @@ function table(d: BenchResult) {
           '',
           ...r.profile.spikes.map((p) => `- ${p.pct}% ${p.fn}`),
           '',
+          ...(r.programChecks
+            ? [`Shader checks during ${name}: ${r.programChecks.join('; ') || 'none'}`, '']
+            : []),
+          ...(r.newShaders
+            ? [`New shaders during ${name}: ${r.newShaders.join(', ') || 'none'}`, '']
+            : []),
         ]
       : [];
   return [

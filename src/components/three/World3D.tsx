@@ -17,6 +17,8 @@ import {
   type DirectionalLight,
   type Group,
   type HemisphereLight,
+  type Material,
+  type Object3D,
 } from 'three';
 
 import { engine as soundEngine } from '@/game/audio/engine';
@@ -106,6 +108,8 @@ import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
 import { sharedUniforms } from './seeThrough';
+import { setDrawsIntoPicture } from './shadersFirst';
+import { ShadowWarmers } from './ShadowWarmers';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
 import { Water } from './Water';
@@ -895,6 +899,43 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
   useEffect(() => {
     publishStats({ level, auto });
   }, [level, auto]);
+  useEffect(() => {
+    // For the speed bench: which things use the given shaders (by the shader's number).
+    debugApi.shaderUsers = (ids: number[]) => {
+      const { gl, scene } = get();
+      const out: string[] = [];
+      scene.traverse((o) => {
+        const { material: m, geometry } = o as {
+          material?: Material | Material[];
+          geometry?: { type: string };
+        };
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          const prog = (gl.properties.get(mat) as { currentProgram?: { id: number } })
+            .currentProgram;
+          if (!prog || !ids.includes(prog.id)) continue;
+          const path: string[] = [];
+          for (let p: Object3D | null = o; p; p = p.parent) {
+            if (p.name) path.push(p.name);
+          }
+          out.push(
+            `#${String(prog.id)} ${o.type} ${mat.type} ${geometry?.type ?? '-'} in ${path.join('<') || '?'}`,
+          );
+        }
+      });
+      return [...new Set(out)].slice(0, 20);
+    };
+  }, [get]);
+  useEffect(() => {
+    // For the speed bench: which shaders exist (to see what a hitch had to build).
+    debugApi.programNames = () =>
+      (get().gl.info.programs ?? []).map((p) =>
+        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? p.cacheKey.slice(0, 120) : p.cacheKey}`.replace(
+          /\s+/g,
+          ' ',
+        ),
+      );
+  }, [get]);
   useFrame((_, dt) => {
     const { info } = get().gl;
     const a = acc.current;
@@ -1000,6 +1041,8 @@ export function World3D({
   const quality = useQuality();
   const gfx = useGfx();
   const q = withGfx(QUALITY[quality.level], gfx);
+  // Set before the chunks mount (their shaders are built ahead for the same output).
+  setDrawsIntoPicture(q.effects);
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
@@ -1110,6 +1153,7 @@ export function World3D({
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
       <GpuWatch />
+      <ShadowWarmers />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

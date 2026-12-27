@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react';
-import { Color, MeshStandardMaterial } from 'three';
+import { memo, useMemo, useRef, type ReactNode } from 'react';
+import { Color, MeshStandardMaterial, type Group } from 'three';
 
 import { NO_PAGES } from '@/game/diary';
 import type { ChunkData } from '@/game/world3d/chunk';
@@ -13,6 +13,7 @@ import { Instances } from './Instances';
 import { MysteryView } from './MysteryView';
 import { FoodView, PageView } from './Pickups';
 import { placement, type Placement } from './placement';
+import { useShadersFirst } from './shadersFirst';
 import {
   BUSH,
   bushMaterial,
@@ -203,10 +204,22 @@ interface ChunkViewProps {
   empty: ReadonlySet<string>;
 }
 
+function NearThings({ children }: { children: ReactNode }) {
+  const ref = useRef<Group>(null);
+  useShadersFirst(ref);
+  return (
+    <group ref={ref} name="gfx-near">
+      {children}
+    </group>
+  );
+}
+
 export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
   const chunk = useMemo(() => world.chunk(cx, cz), [world, cx, cz]);
+  const ref = useRef<Group>(null);
+  useShadersFirst(ref);
   return (
-    <group>
+    <group ref={ref}>
       <group name="gfx-ground">
         <ChunkGround world={world} chunk={chunk} />
       </group>
@@ -219,7 +232,7 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
         ))}
       </group>
       {lod === 0 && (
-        <group name="gfx-near">
+        <NearThings>
           <ChunkFlowers world={world} chunk={chunk} />
           <ChunkDecor world={world} chunk={chunk} />
           {(chunk.buildings.length > 0 || chunk.decor.length > 0) &&
@@ -278,7 +291,7 @@ export function ChunkView({ world, cx, cz, lod, empty }: ChunkViewProps) {
               />
             ),
           )}
-        </group>
+        </NearThings>
       )}
     </group>
   );

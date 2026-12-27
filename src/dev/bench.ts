@@ -1,3 +1,5 @@
+import { Material } from 'three';
+
 import { debugApi } from '@/hooks/debugApi';
 
 /**
@@ -216,6 +218,34 @@ function prepare() {
   call('dispatch', { type: 'caught', species: 'quetzal', color: 'normal', baby: false });
 }
 
+/**
+ * How often three works out which shader a material needs (it does when something about the
+ * material or the thing drawn with it changed since the last draw): per material, a second.
+ */
+function countProgramChecks() {
+  const proto = Material.prototype as Material & { customProgramCacheKey: () => string };
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its material below
+  const original = proto.customProgramCacheKey;
+  const counts = new Map<string, number>();
+  const t0 = performance.now();
+  proto.customProgramCacheKey = function (this: Material) {
+    const c = (this as Material & { color?: { getHexString: () => string } }).color;
+    const key = `${this.type} "${this.name}" side ${String(this.side)} #${c?.getHexString() ?? '-'}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return original.call(this);
+  };
+  return {
+    stop: () => {
+      proto.customProgramCacheKey = original;
+      const secs = (performance.now() - t0) / 1000;
+      return [...counts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15)
+        .map(([m, n]) => `${String(Math.round(n / secs))}/s ${m}`);
+    },
+  };
+}
+
 const SWITCHES: { name: string; gfx: object }[] = [
   { name: 'no bloom', gfx: { bloom: false } },
   { name: 'no post effects', gfx: { effects: false } },
@@ -387,14 +417,29 @@ export async function runBench(mode: string, name: string) {
   // Standing still (a profile of an ordinary frame).
   say('profile: standing at the start');
   await teleport(w.landmarks.home.x, w.landmarks.home.z - 4);
+  const checks = countProgramChecks();
   const standing = await profiled(() => record(4000));
+  const programChecks = checks.stop();
 
   // A straight flight over new places: hitches when new chunks and shaders come.
   say('flying straight over new places');
   call('skipTime', 11 * 25);
   await mount(w);
   hold({ forward: 1 });
+  const shadersBefore = new Set(call<string[]>('programNames'));
   const flight = await profiled(() => record(diag ? 10_000 : quick ? 15_000 : 40_000));
+  const allShaders = call<string[]>('programNames');
+  const newShaders = allShaders.filter((n) => !shadersBefore.has(n));
+  const newIds = newShaders.map((n) => Number(/#(\d+)/.exec(n)?.[1] ?? -1));
+  newShaders.push(...call<string[]>('shaderUsers', newIds).map((u) => `(used by) ${u}`));
+  // The shadow shaders made before, to compare with a new one.
+  if (newShaders.some((n) => n.includes(' depth,'))) {
+    newShaders.push(
+      ...allShaders
+        .filter((n) => n.includes(' depth,') && shadersBefore.has(n))
+        .map((n) => `(had) ${n}`),
+    );
+  }
   hold(null);
   // Walking (running) over new places.
   say('running over new places');
@@ -423,8 +468,8 @@ export async function runBench(mode: string, name: string) {
     quality: call<string>('quality'),
     url: location.search,
     rows,
-    standing: { ...standing.result, profile: standing.profile },
-    flight: { ...flight.result, profile: flight.profile },
+    standing: { ...standing.result, profile: standing.profile, programChecks },
+    flight: { ...flight.result, profile: flight.profile, newShaders },
     run,
   };
   say('sending');
