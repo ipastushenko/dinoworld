@@ -103,6 +103,7 @@ import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
+import { FireLight } from './FireView';
 import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
@@ -1196,6 +1197,8 @@ export function World3D({
           empty={view.empty}
         />
       ))}
+      {/* The one warm light of the nearest camp fire ("Beautiful" only, always there). */}
+      {quality.level === 'ultra' && <FireLight />}
       <group name="gfx-places">
         <Places world={world} camps={camps} />
         <Bridges bridges={world.bridges()} />

@@ -16,6 +16,7 @@ import type { Rect } from '@/game/world3d/geometry';
 import type { City } from '@/game/world3d/landmarks';
 
 import { FarmModel } from './FarmModels';
+import { FireView } from './FireView';
 import { emojiTexture, fadeNear } from './sprites';
 
 const std = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
@@ -160,30 +161,11 @@ function Fence({ pieces, ground }: { pieces: Rect[]; ground: number }) {
   );
 }
 
-/** Stones in a ring, crossed logs and a flickering flame. */
+/** The camp fire (see FireView: alive on "Beautiful") and two logs to sit on. */
 function Campfire({ x, z, ground }: { x: number; z: number; ground: number }) {
-  const flame = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    const f = flame.current;
-    if (!f) return;
-    const t = clock.elapsedTime;
-    const s = 1 + Math.sin(t * 11) * 0.08 + Math.sin(t * 17) * 0.05;
-    f.scale.set(s, 1 + Math.sin(t * 9) * 0.15, s);
-  });
   return (
     <group position={[x, ground, z]}>
-      <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} material={M.stone}>
-        <torusGeometry args={[0.5, 0.14, 5, 9]} />
-      </mesh>
-      {[0, Math.PI / 2].map((a) => (
-        <mesh key={a} position={[0, 0.15, 0]} rotation={[0, a, Math.PI / 2]} material={M.log}>
-          <cylinderGeometry args={[0.07, 0.07, 0.8, 6]} />
-        </mesh>
-      ))}
-      <mesh ref={flame} position={[0, 0.45, 0]} material={M.flame}>
-        <coneGeometry args={[0.25, 0.7, 7]} />
-      </mesh>
-      {/* Logs to sit on. */}
+      <FireView stones />
       {[1, -1].map((side) => (
         <mesh
           key={side}

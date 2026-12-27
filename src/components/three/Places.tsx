@@ -9,7 +9,7 @@ import type { City } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
 import { dinoGeometry, dinoMaterial } from './dinoShapes';
-import { Glow } from './Glow';
+import { FireView } from './FireView';
 import { ResearchCamp } from './ResearchCamp';
 import { hash } from './util';
 
@@ -237,21 +237,8 @@ function Camp({
         <meshStandardMaterial color="#4a3f36" flatShading />
       </mesh>
       <group position={[2.4, 0, 1.2]}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[0, 0.12, 0]} rotation={[0, (i * Math.PI) / 3, Math.PI / 2]}>
-            <cylinderGeometry args={[0.08, 0.08, 0.9]} />
-            <meshStandardMaterial color="#5a3d22" />
-          </mesh>
-        ))}
-        {!freed && (
-          <>
-            <mesh position={[0, 0.45, 0]}>
-              <coneGeometry args={[0.3, 0.7, 6]} />
-              <meshStandardMaterial color="#ffb02e" emissive="#ff6a00" emissiveIntensity={3} />
-            </mesh>
-            <Glow position={[0, 0.8, 0]} color="#ff8a2a" size={4} />
-          </>
-        )}
+        {/* Out once the camp is freed. */}
+        <FireView lit={!freed} />
       </group>
       <group position={[-2.2, 0, -2.4]}>
         <Cage open={freed} captives={state.captives} />

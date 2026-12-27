@@ -18,9 +18,12 @@ declare const process: { env: Record<string, string | undefined> };
  * night, and the gallery of all flora shapes. Pictures go to notes/graphics/look/<LOOK_TAG>/
  * (LOOK_TAG defaults to "now"; e.g. LOOK_TAG=before on an older commit to compare).
  *
- *   docker compose run --rm -e LOOK=1 e2e npx playwright test look
+ *   docker compose run --rm -e LOOK=1 [-e LOOK_ONLY=fire] e2e npx playwright test e2e/look.spec.ts
  */
 const DIR = `notes/graphics/look/${process.env.LOOK_TAG ?? 'now'}`;
+/** LOOK_ONLY=fire takes only the pictures whose names hold that word (quick tries). */
+const ONLY = process.env.LOOK_ONLY ?? '';
+const wanted = (name: string) => !ONLY || name.includes(ONLY);
 
 interface P {
   x: number;
@@ -46,6 +49,7 @@ const programs = (page: Page) =>
   );
 
 async function standAndShoot(page: Page, x: number, z: number, angle: number, name: string) {
+  if (!wanted(name)) return;
   await teleport(page, x, z, angle, 500);
   await waitForChunks(page);
   await page.waitForTimeout(2500);
@@ -62,6 +66,7 @@ test.describe('the look of the world (pictures)', () => {
     const fps: string[] = [];
 
     for (const biome of BIOMES) {
+      if (!wanted(`biome-${biome}`)) continue;
       const p = await findBiome(page, biome);
       expect(p, biome).not.toBeNull();
       if (!p) continue;
@@ -83,7 +88,8 @@ test.describe('the look of the world (pictures)', () => {
     // The same places by day, then at night.
     for (const time of ['day', 'night'] as const) {
       if (time === 'night') await skipTime(page, 13 * 25);
-      await standAndShoot(page, fire.x, fire.z - 6, 0, `camp-fire-${time}`);
+      // From the side and a little away: the hero does not stand in front of the fire.
+      await standAndShoot(page, fire.x - 3.5, fire.z - 3.5, Math.PI / 4, `camp-fire-${time}`);
       if (camp) await standAndShoot(page, camp.x + 2.4, camp.z - 6, 0, `poachers-${time}`);
       for (const b of buildings)
         await standAndShoot(page, b.at.x, b.at.z - 14, 0, `${b.name}-${time}`);
@@ -100,6 +106,7 @@ test.describe('the look of the world (pictures)', () => {
   });
 
   test('the gallery of all shapes', async ({ page }) => {
+    test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
     for (const cls of ['tree', 'bush', 'rock', 'medium', 'small']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
