@@ -139,6 +139,23 @@ function SoundPicker() {
             setSoundSettings({ volume: Number(e.target.value) / 100 });
           }}
         />
+        <label className="sound-land">
+          <span>{t('ui.sound.land')}</span>
+          <input
+            type="range"
+            className="sound-ambience"
+            min={0}
+            max={100}
+            step={5}
+            value={Math.round(sound.ambience * 100)}
+            disabled={sound.muted}
+            aria-label={t('ui.sound.land')}
+            title={t('ui.sound.land')}
+            onChange={(e) => {
+              setSoundSettings({ ambience: Number(e.target.value) / 100 });
+            }}
+          />
+        </label>
       </div>
     </div>
   );

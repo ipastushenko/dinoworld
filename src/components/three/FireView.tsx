@@ -25,7 +25,6 @@ import {
   Vector3,
   type Group,
   type Mesh,
-  type PointLight,
   type Sprite,
 } from 'three';
 
@@ -33,6 +32,8 @@ import { useDrawLevel } from './drawLevel';
 import { addFire, flicker, nearestFire } from './fireLight';
 import { frameState } from './frameState';
 import { Glow } from './Glow';
+import { landUniforms } from './landLight';
+import { sharedUniforms } from './seeThrough';
 import { useShadersFirst } from './shadersFirst';
 import { glowTexture } from './sprites';
 
@@ -419,23 +420,35 @@ export function FireView({
 }
 
 /**
- * The one warm light of the fires ("Beautiful" only). It is always there, so no shader is
- * rebuilt when a fire comes near; only its strength changes, and far from fires it is 0.
+ * The warm glow of the nearest fire and the drifting cloud shadows, both drawn by the materials
+ * themselves (landLight.ts): no light object, so no shader is rebuilt and nothing is lit twice.
+ * The glow is there on every level; cloud shadows only on "Beautiful" and "Normal".
  */
-export function FireLight() {
-  const light = useRef<PointLight>(null);
+export function LandLight({ clouds }: { clouds: boolean }) {
   useFrame(({ clock, camera }) => {
-    const l = light.current;
-    if (!l) return;
+    const t = clock.elapsedTime;
+    const fire = landUniforms.uFire.value;
     const n = nearestFire(camera.position.x, camera.position.z);
     const fade = n ? 1 - Math.min(1, Math.max(0, (n.d - 50) / 40)) : 0;
     if (!n || fade <= 0) {
-      l.intensity = 0;
-      return;
+      fire.w = 0;
+    } else {
+      fire.set(
+        n.fire.x,
+        n.fire.y + 0.9 * n.fire.size,
+        n.fire.z,
+        (0.35 + 1.4 * night()) * flicker(t, 0.7) * fade * n.fire.size,
+      );
     }
-    l.position.set(n.fire.x, n.fire.y + 1.1 * n.fire.size, n.fire.z);
-    const t = clock.elapsedTime;
-    l.intensity = (4 + 26 * night()) * flicker(t, 0.7) * fade * n.fire.size;
+    const cloud = landUniforms.uCloud.value;
+    const w = frameState.weather;
+    const day = Math.max(0, Math.min(1, (frameState.daylight - 0.25) * 2));
+    const grey = w.kind === 'cloudy' || w.kind === 'rain' || w.kind === 'storm' ? w.strength : 0;
+    // Clouds drift slowly with the wind; under a grey sky everything is in shade already.
+    cloud.x = t * 0.004 * sharedUniforms.uWind.value;
+    cloud.y = t * 0.0025 * sharedUniforms.uWind.value;
+    cloud.z = clouds ? day * (0.26 - grey * 0.16) : 0;
+    cloud.w = night();
   });
-  return <pointLight ref={light} intensity={0} color="#ff9440" distance={18} decay={1.7} />;
+  return null;
 }

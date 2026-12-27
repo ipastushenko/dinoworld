@@ -19,3 +19,37 @@ test('zoo: every species model', async ({ page }) => {
     await shot(page, `zoo-${zoo}-${color}`);
   }
 });
+
+/** Rare colours up close: eyes, coins of the golden ones, frost of the white ones. */
+test('zoo: golden and white up close', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const species of ['trex', 'stegosaurus', 'ptero', 'plesio', 'triceratops']) {
+    for (const color of ['normal', 'gold', 'white']) {
+      await page.goto(`/?zoo&portrait=${species}&color=${color}`);
+      await page.waitForTimeout(1500);
+      await shot(page, `rare-${species}-${color}`);
+    }
+  }
+  for (const color of ['gold', 'white']) {
+    await page.goto(`/?zoo=0&color=${color}`);
+    await page.waitForTimeout(2000);
+    await shot(page, `zoo-0-${color}`);
+  }
+});
+
+/** The detailed models (up close in the game) next to the simple ones (farther away). */
+test('zoo: detailed and simple models', async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const zoo of [0, 1, 2, 3]) {
+    for (const lod of ['detail', 'simple']) {
+      await page.goto(`/?zoo=${zoo}&lod=${lod}`);
+      await page.waitForTimeout(2000);
+      await shot(page, `lod-${zoo}-${lod}`);
+    }
+  }
+  for (const species of ['trex', 'raptor', 'triceratops', 'stegosaurus', 'longneck', 'ptero']) {
+    await page.goto(`/?zoo&portrait=${species}`);
+    await page.waitForTimeout(1500);
+    await shot(page, `detail-${species}`);
+  }
+});

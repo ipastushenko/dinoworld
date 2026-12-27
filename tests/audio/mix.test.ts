@@ -10,6 +10,7 @@ const base: Scene = {
   flying: false,
   underRoof: false,
   weather: 'clear',
+  nearFire: 0,
 };
 const total = (s: Scene) => {
   const m = ambienceMix(s);
@@ -17,6 +18,42 @@ const total = (s: Scene) => {
 };
 
 describe('sounds of the land', () => {
+  it('leaves rustle in the woods, louder in a storm, not in the desert', () => {
+    expect(ambienceMix(base).leaves).toBeGreaterThan(0.15);
+    expect(ambienceMix({ ...base, weather: 'storm' }).leaves).toBeGreaterThan(
+      ambienceMix(base).leaves,
+    );
+    expect(ambienceMix({ ...base, biome: 'desert' }).leaves).toBe(0);
+  });
+
+  it('a fire is heard only near it', () => {
+    expect(ambienceMix(base).crackle).toBe(0);
+    expect(ambienceMix({ ...base, nearFire: 1 }).crackle).toBeGreaterThan(0.5);
+    expect(ambienceMix({ ...base, nearFire: 0.5 }).fire).toBeLessThan(
+      ambienceMix({ ...base, nearFire: 1 }).fire,
+    );
+  });
+
+  it('drops echo inside ruins; gusts blow in the mountains and the snow', () => {
+    expect(ambienceMix(base).echo).toBe(0);
+    expect(ambienceMix({ ...base, underRoof: true }).echo).toBeGreaterThan(0.3);
+    expect(ambienceMix({ ...base, biome: 'rocky' }).gusts).toBeGreaterThan(0.3);
+    expect(ambienceMix({ ...base, biome: 'snow' }).gusts).toBeGreaterThan(0.3);
+    expect(ambienceMix(base).gusts).toBe(0);
+  });
+
+  it('every layer stays between 0 and 1', () => {
+    for (const biome of ['forest', 'jungle', 'snow', 'rocky', 'volcano', 'swamp'] as const) {
+      for (const weather of ['clear', 'rain', 'storm'] as const) {
+        const m = ambienceMix({ ...base, biome, weather, nearFire: 1, underRoof: true });
+        for (const k of LAYERS) {
+          expect(m[k]).toBeGreaterThanOrEqual(0);
+          expect(m[k]).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+  });
+
   it('the farm is quiet: the wild plays at a quarter, and no music at all', () => {
     const wild = total(base);
     const farm = total({ ...base, nearFarm: 1 });

@@ -8,7 +8,7 @@ import { campCenter } from '@/game/world3d/hunt';
 import type { City } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
-import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { DinoMeshes } from './DinoMeshes';
 import { FireView } from './FireView';
 import { ResearchCamp } from './ResearchCamp';
 import { hash } from './util';
@@ -99,15 +99,10 @@ function DarkCity({ city, ground, defeated }: { city: City; ground: number; defe
 
 /** A sad dinosaur in a cage, made small enough to fit. */
 function CaptiveDino({ captive, x, z }: { captive: Captive; x: number; z: number }) {
-  const geometry = dinoGeometry(captive.species, captive.color);
-  const material = dinoMaterial(captive.color);
   const scale = Math.min(SPECIES[captive.species].size, 0.8);
   return (
     <group position={[x, 0.12, z]} rotation={[0, Math.PI / 2 + x, 0]} scale={scale}>
-      <mesh geometry={geometry.body} material={material} castShadow />
-      {geometry.legs.map((l, i) => (
-        <mesh key={i} geometry={l.geometry} material={material} position={[l.x, l.y, l.z]} />
-      ))}
+      <DinoMeshes species={captive.species} color={captive.color} />
     </group>
   );
 }

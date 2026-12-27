@@ -9,6 +9,8 @@ import type { Listen } from './engine';
 
 /** Farther than this outside the farm, nothing is hushed any more. */
 const FARM_FADE = 40;
+/** A fire is heard this far. */
+const FIRE_RANGE = 25;
 
 const outsideBy = (p: Vec2, r: Rect) =>
   Math.hypot(Math.max(r.minX - p.x, 0, p.x - r.maxX), Math.max(r.minZ - p.z, 0, p.z - r.maxZ));
@@ -35,6 +37,8 @@ export interface Around {
   underRoof: boolean;
   daylight: number;
   weather: Weather;
+  /** Metres to the nearest burning fire (Infinity when none). */
+  fireAt: number;
   wild: readonly (Vec2 & {
     id: string;
     species: keyof typeof SPECIES;
@@ -60,6 +64,7 @@ export function listen(world: World, a: Around): Listen {
     biome: world.biome(hero.x, hero.z, h),
     nearFarm: nearFarm(world, hero),
     nearWater: nearWater(world, hero),
+    nearFire: Math.max(0, 1 - a.fireAt / FIRE_RANGE),
     voices: a.wild
       .filter((d) => Math.abs(d.x - hero.x) < 90 && Math.abs(d.z - hero.z) < 90)
       .map((d) => ({

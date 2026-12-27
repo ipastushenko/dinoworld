@@ -29,6 +29,7 @@ import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { autoStart, getGpuState, gpuNotWorking, onGpuState, startGpuCheck } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
+import { mapOf } from '@/game/maps';
 import type { Shot } from '@/game/photos';
 import {
   autoStep,
@@ -98,12 +99,14 @@ import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
+import { dinoDetail } from './dinoLod';
 import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
-import { FireLight } from './FireView';
+import { nearestFire } from './fireLight';
+import { LandLight } from './FireView';
 import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
@@ -112,7 +115,9 @@ import { GpuWatch } from './GpuWatch';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
+import { MorningMist } from './MorningMist';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { PhotoCamera } from './PhotoCamera';
@@ -124,6 +129,8 @@ import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
+import { Volcanoes } from './Volcano';
+import { forcedEruption } from './volcanoMaterials';
 import { Water } from './Water';
 import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
@@ -318,6 +325,7 @@ function GameLoop({
 
   useEffect(() => {
     debugApi.world = world;
+    debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
     debugApi.teleport = (x: number, z: number, angle?: number) => {
@@ -333,6 +341,11 @@ function GameLoop({
     debugApi.appeared = () => appearRef.current;
     /** How far chunks are seen (on foot and flying) and small things come. */
     debugApi.reach = () => ({ view: viewDistance, fly: flyView, detail });
+    debugApi.volcanoes = () =>
+      world.volcanoes(0, 0, 2400).map((v) => ({ x: v.x, z: v.z, y: world.height(v.x, v.z) }));
+    debugApi.erupt = () => {
+      forcedEruption.at = frameState.time;
+    };
     debugApi.hold = (input: Partial<SimInput> | null) => {
       forcedInput.current = input;
     };
@@ -368,6 +381,7 @@ function GameLoop({
   // second to where the hero is.
   const soundAt = useRef({ x: 0, z: 0, wait: 0, dt: 0, run: false });
   const noticed = useRef(new Set<string>());
+  const volcanoSeen = useRef(false);
   // Lightning: when the next flash comes, and the thunder that follows it.
   const storm = useRef({ next: 8, thunderIn: -1, rainbowSaid: -1 });
   useEffect(() => {
@@ -435,6 +449,7 @@ function GameLoop({
       (debugApi.drive as ((dt: number) => unknown) | undefined)?.(0);
     }
     simRef.current = sim;
+    frameState.time = sim.time;
 
     const { hero } = sim;
     const heard = soundAt.current;
@@ -446,6 +461,16 @@ function GameLoop({
       // Tests can ask for a weather (`__dino.forceWeather`).
       const forced = debugApi.forceWeather as WeatherNow | undefined;
       frameState.weather = localWeather(forced ?? weatherAt(world.seed, sim.time), here);
+      // The first eruption seen from near enough: a message and a note in the backpack.
+      if (
+        active &&
+        !volcanoSeen.current &&
+        frameState.volcano.glow > 0.3 &&
+        frameState.volcano.near < 900
+      ) {
+        volcanoSeen.current = true;
+        onEvents([{ type: 'volcano' }]);
+      }
       // A mystery place close by: say what it is (once per visit).
       for (const m of world.mysteries()) {
         const near = Math.hypot(m.x - hero.x, m.z - hero.z) < MYSTERY_NOTICE;
@@ -465,6 +490,7 @@ function GameLoop({
           underRoof: frameState.insideBuilding !== null,
           daylight: frameState.daylight,
           weather: frameState.weather.strength > 0.3 ? frameState.weather.kind : 'clear',
+          fireAt: nearestFire(hero.x, hero.z)?.d ?? Infinity,
           wild: sim.hunt.wild,
         }),
         heard.dt,
@@ -619,6 +645,13 @@ function GameLoop({
     }
     // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
     cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
+    // An eruption near by: the ground trembles a little (the camera only).
+    const shake = frameState.volcano.shake;
+    if (shake > 0.01) {
+      const tt = state.clock.elapsedTime;
+      cam.rotateX(Math.sin(tt * 37) * 0.006 * shake);
+      cam.rotateY(Math.sin(tt * 29 + 1.3) * 0.005 * shake);
+    }
     // Tests: how far up the camera looks (the y of its direction, 1 = straight up).
     debugApi.cameraUp ??= () => cam.getWorldDirection(new Vector3()).y;
     sharedUniforms.uSeeCam.value.copy(cam.position);
@@ -1148,6 +1181,7 @@ export function World3D({
   );
   useEffect(() => {
     debugApi.quality = () => quality.level;
+    dinoDetail.on = quality.level !== 'low';
     debugApi.graphicsInfo = getStats;
     debugApi.gpu = getGpuState;
     debugApi.sound = () => soundEngine.info();
@@ -1198,7 +1232,7 @@ export function World3D({
         />
       ))}
       {/* The one warm light of the nearest camp fire ("Beautiful" only, always there). */}
-      {quality.level === 'ultra' && <FireLight />}
+      <LandLight clouds={quality.level === 'ultra' || quality.level === 'high'} />
       <group name="gfx-places">
         <Places world={world} camps={camps} />
         <Bridges bridges={world.bridges()} />
@@ -1253,6 +1287,14 @@ export function World3D({
         <Wildlife world={world} followRef={followRef} rich={q.effects} />
       </group>
       <Footprints world={world} simRef={simRef} />
+      {q.effects && <Kickup world={world} simRef={simRef} />}
+      {(quality.level === 'ultra' || quality.level === 'high') && <MorningMist simRef={simRef} />}
+      <Volcanoes
+        world={world}
+        drops={quality.level === 'ultra' ? 280 : quality.level === 'high' ? 160 : 60}
+        ash={quality.level === 'ultra'}
+        heroAt={() => followRef.current}
+      />
       <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}

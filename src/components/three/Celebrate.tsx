@@ -15,20 +15,15 @@ import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
 import { FINALE_SECONDS, NEW_KIND_SECONDS, now } from './celebrateShow';
-import { dinoGeometry, dinoMaterial } from './dinoShapes';
+import { DinoMeshes } from './DinoMeshes';
 import { DOT } from './dot';
 import { frameState } from './frameState';
 
 /** A small model of a kind, hopping on the spot. */
 function Hopper({ species, color }: { species: Species; color: DinoColor }) {
-  const geometry = dinoGeometry(species, color);
-  const material = dinoMaterial(color);
   return (
     <group>
-      <mesh geometry={geometry.body} material={material} castShadow />
-      {geometry.legs.map((l, i) => (
-        <mesh key={i} geometry={l.geometry} material={material} position={[l.x, l.y, l.z]} />
-      ))}
+      <DinoMeshes species={species} color={color} />
     </group>
   );
 }

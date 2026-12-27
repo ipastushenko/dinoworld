@@ -132,9 +132,13 @@ export function horsetail(rng: Rng, size = 1) {
 }
 
 /** Mushrooms: a cluster of caps (red with white dots, brown, pale), small. */
+/** The cap of a mushroom that glows at night. */
+export const GLOW_CAP = '#3fe0d0';
+
 export function mushrooms(rng: Rng) {
-  const kind = Math.floor(rng.next() * 3);
-  const cap = new Color(['#c8322a', '#8a5a32', '#e8dcc0'][kind] ?? '#8a5a32');
+  // Kind 3 has a cap that glows at night (flora material: the GLOW_CAP colour).
+  const kind = Math.floor(rng.next() * 4);
+  const cap = new Color(['#c8322a', '#8a5a32', '#e8dcc0', GLOW_CAP][kind] ?? '#8a5a32');
   const dot = new Color('#fff7ea');
   const parts: Part[] = [];
   const n = 1 + Math.floor(rng.next() * 4);

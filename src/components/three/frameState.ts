@@ -25,4 +25,8 @@ export const frameState = {
   show: null as { since: number; parade: Species[] } | null,
   /** Photo mode: the camera zooms in; `snap` asks for a picture at the next frame. */
   photo: { on: false, snap: false },
+  /** The world clock (game seconds), for things that follow it (volcano eruptions). */
+  time: 0,
+  /** The nearest volcano: how much its eruption lights the sky (0…1) and shakes the camera. */
+  volcano: { glow: 0, shake: 0, near: Infinity },
 };

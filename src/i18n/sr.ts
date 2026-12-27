@@ -196,6 +196,9 @@ export const sr: Dict = {
     'nature.standingStones.title': 'Uspravno kamenje',
     'nature.standingStones.text':
       'Staro mahovinasto kamenje postavljeno uspravno, ponekad u krugu. Ko ga je ovde postavio? Mira je zapisala: „Zagonetka za neki drugi dan.“',
+    'nature.volcano.title': '🌋 Vulkan se probudio!',
+    'nature.volcano.text':
+      'Videli smo to svojim očima: planina je zatutnjala, iz kratera je uvis poletela užarena lava, niz padine su potekli svetleći potoci, a sivi pepeo je padao kao sneg. U vreme dinosaurusa vulkana je bilo jako mnogo. Neki su izlivali toliko lave da je prekrivala zemlje velike kao cela država, a njihov pepeo je godinama zamračivao nebo. Lava je toplija od bilo koje vatre, oko 1000 stepeni, pa smo gledali samo izdaleka. Mira je zapisala: „Zemlja se ovde još pravi.“',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',
@@ -244,6 +247,88 @@ export const sr: Dict = {
     'diary.title.16': 'Novom čuvaru',
     'diary.text.16':
       'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži svetleća jaja. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
+    'map.title.1': 'Kako crtam mape',
+    'map.text.1':
+      'Sever je uvek gore, voda plava, planine braon. Moj kompas je star, ali pošten. Ako se izgubiš, popni se više i potraži dim našeg logora.',
+    'map.title.2': 'Šuma',
+    'map.text.2':
+      'U šumi je hlad i svežina, a pod nogama mekana mahovina. Ovde pasu biljojedi: plašljivi su, pa priđi tiho, sa vetrom u lice.',
+    'map.title.3': 'Livada',
+    'map.text.3':
+      'Sa livade se vidi daleko, daleko. Krda ovde idu zajedno: mladunci u sredini, odrasli oko njih. Tako se niko ne plaši.',
+    'map.title.4': 'Džungla',
+    'map.text.4':
+      'U džungli je toplo i vlažno, a sa lišća stalno kaplje. Noću ovde svetle pečurke. Mira kaže da to nije čarolija, nego sićušna živa svetla.',
+    'map.title.5': 'Pustinja',
+    'map.text.5':
+      'Danju je pesak vruć kao Boov tiganj, a noću je hladno. Kosti se dobro čuvaju u pustinji: vetar oduva pesak i one se same pokažu.',
+    'map.title.6': 'Močvara',
+    'map.text.6':
+      'U močvari noge tonu, ali ovde žive žabe velike kao jastuci. Rastavići su viši od moje glave. Gazi po busenima!',
+    'map.title.7': 'Četinarska šuma',
+    'map.text.7':
+      'U četinarskoj šumi miriše smola. Jele i bori su veoma stara drveća: njihove šišarke su videle prve dinosauruse. Zimi je ovde najtiše.',
+    'map.title.8': 'Stene i planine',
+    'map.text.8':
+      'U planinama vetar duva na mahove, a kamenje se kotrlja nadole. Odozgo se vidi pola doline: odavde sam nacrtao najviše mapa.',
+    'map.title.9': 'Sneg',
+    'map.text.9':
+      'U snegu je hladno, a mraz crta šare po ivicama mojih naočara. Noću nad snegom ponekad bude polarna svetlost: zelene trake preko celog neba.',
+    'map.title.10': 'Vulkan',
+    'map.text.10':
+      'Zemlja je ovde topla, a u pukotinama svetli lava. Do same lave ne smeš da priđeš, ali izdaleka je prelepo. Vulkani stvaraju novu zemlju.',
+    'map.title.11': 'Jezera',
+    'map.text.11':
+      'Voda u jezerima je čista i hladna. U zoru nad njom leži magla. Ako dugo sediš tiho, i najveći divovi dođu da piju.',
+    'map.title.12': 'Reke',
+    'map.text.12':
+      'Reke teku od planina do jezera. Preko širokih smo napravili mostove, a uske možeš pregaziti. Lišće koje pluta pokazuje kuda voda teče.',
+    'map.title.13': 'Tragovi',
+    'map.text.13':
+      'Po tragovima se vidi ko je prošao: tri prsta su lovac na dve noge, okrugle rupe ogromni dugovrati. Prati tragove i naći ćeš krdo.',
+    'map.title.14': 'Krda',
+    'map.text.14':
+      'Biljojedi vole društvo. Ako vidiš jednog, u blizini ih ima još. Dozivaju se brujanjem, kao velike trube.',
+    'map.title.15': 'Lovci',
+    'map.text.15':
+      'Mesojedi su radoznali i brzi. Ne beži od njih pravo: bolja je strelica za spavanje. Lina nas je učila: nikoga ne povređujemo, samo ga uspavamo na kratko.',
+    'map.title.16': 'Nebo',
+    'map.text.16':
+      'Iznad doline lete pterosaurusi. Oni nisu dinosaurusi, nego njihovi susedi: leteći gmizavci sa kožnim krilima. Odozgo vide sve, baš kao ja na planini.',
+    'map.title.17': 'Duboka voda',
+    'map.text.17':
+      'U velikim jezerima žive morski gmizavci. Dišu vazduh, kao kitovi, i izranjaju da udahnu. Gledaj krugove na vodi!',
+    'map.title.18': 'Noć',
+    'map.text.18':
+      'Dolina noću ne spava: zriču cvrčci i lete svitci. A stari kamenovi na livadama pokazuju sazvežđa, ako im dođeš noću.',
+    'map.title.19': 'Vreme',
+    'map.text.19':
+      'Ovde ne pada kiša često, ali posle kiše na nebu je duga. Uvek obeležim na mapi gde je stajala, tek onako, za sreću.',
+    'map.title.20': 'Kamene glave',
+    'map.text.20':
+      'Na ulazima u stare ruševine stoje kamene glave dinosaurusa. Nikada nismo saznali ko ih je isklesao. Možda ćeš ti saznati?',
+    'map.title.21': 'Ćilibar i fosili',
+    'map.text.21':
+      'Ćilibar je stara smola koja se stvrdnula. Ponekad je u njemu zarobljena mušica ili listić. A fosili su tragovi života koji su se pretvorili u kamen.',
+    'map.title.22': 'Logori lovokradica',
+    'map.text.22':
+      'Na mapi sam obeležio logore sa kavezima. Lovokradice se boje hrabrih ljudi i beže. Oslobodi zarobljenike i stavi kvačicu pored logora.',
+    'map.title.23': 'Mračni grad',
+    'map.text.23':
+      'Na ivici doline stoji Mračni grad. Crtao sam ga samo izdaleka. Tamo drže najvećeg diva od svih; idi tamo kad skupiš sve što ti treba.',
+    'map.title.24': 'Prazna ivica mape',
+    'map.text.24':
+      'Ovu mapu nisam završio: iza planina ima mesta gde još nisam bio. Uzmi olovku i dovrši je sam. Dobrom kartografu nikad nije dosadno! — Tom',
+    'prompt.map': '{@E} — pročitaj Tomovu mapu 🗺️',
+    'msg.map.found':
+      '🗺️ Našao si Tomovu mapu {n} od {total}: „{title}“. Pročitaj belešku na njoj u rancu.',
+    'msg.map.again': '🗺️ Ovu mapu si već pročitao: „{title}“. Nalazi se u rancu.',
+    'msg.map.done':
+      '🗺️ Skupio si svih {total} Tomovih mapa! Sada poznaješ dolinu kao pravi kartograf.',
+    'ui.maps': '🗺️ Tomove mape',
+    'ui.maps.intro':
+      'Tom je kartograf ekspedicije. Njegove mape vise na zidovima starih stanica i laboratorija. Priđi mapi i pritisni E.',
+    'ui.maps.count': 'Pronađeno {have} od {total}',
     'msg.place.bones':
       '🦴 Ogromne kosti u travi! Dinosaurus koji je ovde živeo bio je veći od kuće. Ko bi to mogao da bude?',
     'msg.place.stones':
@@ -353,6 +438,8 @@ export const sr: Dict = {
     'ui.bigMap.done': 'Već urađeno',
     'ui.bigMap.close': 'Zatvori mapu (M)',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
+    'msg.volcano.awake':
+      '🌋 Vulkan se probudio! Iz kratera leti lava i teče niz padine. Odavde je bezbedno gledati. Mira je o tome pisala u svojim beleškama u rancu.',
     'msg.noDarts':
       'Nema više strelica! Potraži kutije 📦 u starim ruševinama ili kupi u prodavnici.',
     'msg.dartHit':
@@ -615,6 +702,7 @@ export const sr: Dict = {
     'ui.sound.on': '🔊 Sa zvukom',
     'ui.sound.mute': '🔇 Bez zvuka',
     'ui.sound.volume': 'Jačina zvuka',
+    'ui.sound.land': '🌿 Zvuci prirode',
     'ui.gfx.title': '🖥️ Grafika sada',
     'ui.gfx.fps': '🎞️ Sličica u sekundi: {n}',
     'ui.gfx.frame': '⏱️ Sličica: {avg} ms, najduža {worst} ms',

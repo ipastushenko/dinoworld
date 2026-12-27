@@ -93,6 +93,20 @@ test.describe('frames per second in heavy places', () => {
     if (camp) await scene('poachers camp', camp.x, camp.z - 14, 0);
     const dark = lm.dark as { x: number; z: number };
     await scene('Dark Town', dark.x, dark.z - 30, 0);
+    // The nearest volcano: first at rest, then erupting (lava fountain, ash, streams).
+    const volcanoes = await page.evaluate(() =>
+      (window.__dino?.volcanoes as (() => { x: number; z: number }[]) | undefined)?.(),
+    );
+    const v = volcanoes?.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    if (v) {
+      await scene('volcano', v.x - 215, v.z - 215, Math.PI / 4);
+      await page.evaluate(() => {
+        (window.__dino?.erupt as () => void)();
+      });
+      await page.waitForTimeout(6000);
+      const erupting = await measure(page, 4000);
+      readings.push({ scene: 'volcano erupting', ...erupting, ...(await stats(page)) });
+    }
     const farm = lm.farm as { x: number; z: number };
     await skipTime(page, 13 * 25);
     await scene('farm at night', farm.x, farm.z - 10, 0);

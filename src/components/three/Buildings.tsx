@@ -12,6 +12,7 @@ import {
   type Mesh,
 } from 'three';
 
+import { mapOf } from '@/game/maps';
 import {
   WALL_HEIGHT,
   fallenSide,
@@ -39,6 +40,7 @@ import {
 import { useDrawLevel } from './drawLevel';
 import { FireView } from './FireView';
 import { frameState } from './frameState';
+import { landLightPatch, wallLightPatch } from './landLight';
 import { mergeParts, type Part } from './mergeParts';
 import { designRuin } from './ruinDesign';
 import {
@@ -57,6 +59,8 @@ const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
 
 const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 const propMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+wallMaterial.onBeforeCompile = wallLightPatch;
+propMaterial.onBeforeCompile = landLightPatch;
 
 function seed(id: string, salt: number): number {
   let h = salt;
@@ -214,6 +218,7 @@ function wallParts(b: Building): Part[] {
     });
   }
   if (b.kind === 'lab') parts.push(...labExtras(b));
+  parts.push(...roomParts(b));
   parts.push(...doorProps(b));
   parts.push(...overgrowth(b, pickOf(look.walls, b, 40)));
   return parts;
@@ -334,6 +339,120 @@ function weather(g: BufferGeometry, b: Building): BufferGeometry {
 }
 
 /** Inside a lost lab: an overturned table, a fallen shelf, broken glass and old papers. */
+const BOOKS = ['#8a2f2a', '#2f5a8a', '#3f7a3a', '#b08a2a', '#6a3f7a', '#8a5a2a', '#2a6a6a'];
+const WOOD = '#7a5634';
+const DARK_WOOD = '#5a3c22';
+
+/**
+ * Inside a station or a lab: Tom's map on the wall with a desk and a chair under it; in a station
+ * also a shelf of books and a bed. Only to look at (nothing here blocks the way).
+ */
+function roomParts(b: Building): Part[] {
+  const m = mapOf(b);
+  if (!m) return [];
+  const g = b.floor;
+  const s = m.side;
+  const parts: Part[] = [];
+  // The map: a frame, the paper, and what Tom drew on it (a lake, woods, hills, the red path).
+  const wall = m.wallX - s * 0.03;
+  parts.push(
+    { size: [0.04, 1.0, 1.36], position: [wall, g + 1.65, m.z], color: DARK_WOOD },
+    { size: [0.04, 0.88, 1.22], position: [wall - s * 0.02, g + 1.65, m.z], color: '#e9dcb0' },
+    {
+      size: [0.03, 0.26, 0.4],
+      position: [wall - s * 0.035, g + 1.78, m.z - 0.25],
+      color: '#5f9fcf',
+    },
+    { size: [0.03, 0.3, 0.34], position: [wall - s * 0.035, g + 1.5, m.z + 0.3], color: '#6f9a4a' },
+    {
+      size: [0.03, 0.16, 0.2],
+      position: [wall - s * 0.035, g + 1.86, m.z + 0.32],
+      color: '#9a7a52',
+    },
+    {
+      size: [0.03, 0.03, 0.9],
+      position: [wall - s * 0.04, g + 1.64, m.z],
+      rotation: [0.5, 0, 0],
+      color: '#c0392b',
+    },
+  );
+  // A desk under the map, with a pile of books and an inkpot, and a chair.
+  const deskX = m.wallX - s * 0.42;
+  parts.push(
+    { size: [0.75, 0.06, 1.3], position: [deskX, g + 0.76, m.z], color: WOOD },
+    ...[-1, 1].flatMap((a) =>
+      [-1, 1].map((c): Part => ({
+        size: [0.06, 0.73, 0.06],
+        position: [deskX + a * 0.3, g + 0.37, m.z + c * 0.58],
+        color: DARK_WOOD,
+      })),
+    ),
+    { size: [0.26, 0.08, 0.34], position: [deskX, g + 0.83, m.z - 0.35], color: '#8a2f2a' },
+    {
+      size: [0.24, 0.07, 0.3],
+      position: [deskX + 0.02, g + 0.9, m.z - 0.36],
+      rotation: [0, 0.3, 0],
+      color: '#2f5a8a',
+    },
+    { size: [0.08, 0.08, 0.08], position: [deskX - 0.1, g + 0.83, m.z + 0.35], color: '#1d2433' },
+    {
+      size: [0.3, 0.01, 0.4],
+      position: [deskX + 0.05, g + 0.795, m.z + 0.05],
+      rotation: [0, 0.15, 0],
+      color: '#efe6c8',
+    },
+  );
+  const chairX = deskX - s * 0.75;
+  parts.push(
+    { size: [0.45, 0.05, 0.45], position: [chairX, g + 0.46, m.z], color: WOOD },
+    { size: [0.05, 0.5, 0.45], position: [chairX - s * 0.2, g + 0.72, m.z], color: WOOD },
+    ...[-1, 1].flatMap((a) =>
+      [-1, 1].map((c): Part => ({
+        size: [0.05, 0.45, 0.05],
+        position: [chairX + a * 0.18, g + 0.22, m.z + c * 0.18],
+        color: DARK_WOOD,
+      })),
+    ),
+  );
+  if (b.kind !== 'center') return parts;
+  const back = b.z - (b.doorSide * b.d) / 2;
+  const deep = (k: number) => back + b.doorSide * k;
+  // A shelf of books on the other wall, in the back half (a front half may have fallen in).
+  const shelfX = b.x - s * (b.w / 2 - 0.3 - 0.18);
+  parts.push({ size: [0.36, 1.8, 1.3], position: [shelfX, g + 0.9, deep(2.4)], color: DARK_WOOD });
+  for (let row = 0; row < 3; row++) {
+    let z = deep(2.4) - 0.55;
+    let k = 0;
+    while (z < deep(2.4) + 0.55) {
+      const w = 0.07 + seed(b.id, 300 + row * 20 + k) * 0.06;
+      const h = 0.26 + seed(b.id, 340 + row * 20 + k) * 0.12;
+      parts.push({
+        size: [0.26, h, w],
+        position: [shelfX + s * 0.04, g + 0.38 + row * 0.55 + h / 2, z + w / 2],
+        color: BOOKS[(k + row * 3) % BOOKS.length] ?? WOOD,
+      });
+      z += w + 0.01;
+      k++;
+    }
+  }
+  // A bed along the map's wall, in the back half: a frame, a blanket and a pillow.
+  const bedX = m.wallX - s * 0.5;
+  parts.push(
+    { size: [0.9, 0.32, 2.0], position: [bedX, g + 0.2, deep(2.6)], color: WOOD },
+    {
+      size: [0.86, 0.1, 1.5],
+      position: [bedX, g + 0.4, deep(2.6) + b.doorSide * 0.22],
+      color: '#3f6a8a',
+    },
+    {
+      size: [0.6, 0.1, 0.35],
+      position: [bedX, g + 0.42, deep(2.6) - b.doorSide * 0.75],
+      color: '#efe9dc',
+    },
+  );
+  return parts;
+}
+
 function labExtras(b: Building): Part[] {
   const g = b.floor;
   const back = b.z - (b.doorSide * b.d) / 2;
@@ -518,6 +637,12 @@ export function BuildingView({ b, close = false }: { b: Building; close?: boolea
       {hasRoof(b) && <Roof b={b} />}
     </group>
   );
+}
+
+/** Only for the gallery (?gallery=rooms): the walls and what is inside, without the roof. */
+export function RoomPreview({ b }: { b: Building }) {
+  const walls = useMemo(() => weather(mergeParts(wallParts(b)), b), [b]);
+  return <mesh geometry={walls} material={wallMaterial} />;
 }
 
 /** The fires in a ruin's braziers: lit at dusk, out by day (only near the hero). */

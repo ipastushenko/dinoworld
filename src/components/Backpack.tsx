@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { bagItems, type InventoryProps } from '@/game/bag';
 import { DIARY_PAGES, pagesFound, pageText, pageTitle, type Diary } from '@/game/diary';
+import { MAP_NOTES, mapsRead, noteText, noteTitle, type Maps } from '@/game/maps';
 import type { Photo } from '@/game/photos';
 import { useText } from '@/i18n/lang';
 
@@ -15,7 +16,12 @@ export function Backpack({
   onClose,
   onDeletePhoto,
 }: {
-  state: InventoryProps & { diary: Diary; photos: readonly Photo[] };
+  state: InventoryProps & {
+    diary: Diary;
+    maps?: Maps;
+    photos: readonly Photo[];
+    volcanoSeen?: true;
+  };
   pad: boolean;
   onClose: () => void;
   onDeletePhoto: (id: number) => void;
@@ -51,7 +57,8 @@ export function Backpack({
           ))}
         </ul>
         <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
-        <NatureNotes />
+        <MapNotes maps={state.maps ?? {}} />
+        <NatureNotes volcano={state.volcanoSeen === true} />
         <Album photos={state.photos} onDelete={onDeletePhoto} />
         <h3>{t('ui.bag.keys')}</h3>
         <p className="bag-keys">
@@ -62,6 +69,31 @@ export function Backpack({
         </button>
       </div>
     </div>
+  );
+}
+
+/** Tom's maps: the notes read so far, each one opens like Mira's plant notes. */
+function MapNotes({ maps }: { maps: Maps }) {
+  const { t } = useText();
+  const read = Array.from({ length: MAP_NOTES }, (_, i) => i + 1).filter((n) => maps[n]);
+  return (
+    <details className="diary nature map-notes">
+      <summary>
+        <h3>{t('ui.maps')}</h3>
+      </summary>
+      <p className="nature-intro">{t('ui.maps.intro')}</p>
+      <p className="map-count">{t('ui.maps.count', { have: mapsRead(maps), total: MAP_NOTES })}</p>
+      <dl className="map-list">
+        {read.map((n) => (
+          <div key={n} data-map={n}>
+            <dt>
+              {n}. {t(noteTitle(n))}
+            </dt>
+            <dd className="map-text">{t(noteText(n))}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 
@@ -82,8 +114,9 @@ const NATURE = [
   'standingStones',
 ] as const;
 
-function NatureNotes() {
+function NatureNotes({ volcano }: { volcano: boolean }) {
   const { t } = useText();
+  const notes = volcano ? (['volcano', ...NATURE] as const) : NATURE;
   return (
     <details className="diary nature">
       <summary>
@@ -91,7 +124,7 @@ function NatureNotes() {
       </summary>
       <p className="nature-intro">{t('ui.nature.intro')}</p>
       <dl className="nature-notes">
-        {NATURE.map((id) => (
+        {notes.map((id) => (
           <div key={id} data-note={id}>
             <dt>{t(`nature.${id}.title`)}</dt>
             <dd className="nature-text">{t(`nature.${id}.text`)}</dd>

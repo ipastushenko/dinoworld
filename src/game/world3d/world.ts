@@ -32,6 +32,7 @@ import {
 } from '@/game/world3d/landmarks';
 import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
+import type { Volcano } from '@/game/world3d/volcanoes';
 
 export const CAMP_RADIUS = 1.8;
 
@@ -59,6 +60,8 @@ export interface World {
   mysteries: () => MysterySite[];
   /** Bridges where the roads cross rivers (worked out once, on first use). */
   bridges: () => Bridge[];
+  /** Volcano mountains in a square of half side `r` around a point. */
+  volcanoes: (x: number, z: number, r: number) => Volcano[];
 }
 
 const CHUNK_CACHE = 160;
@@ -239,6 +242,7 @@ export function createWorld(seed: number): World {
     labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
     mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
     bridges: () => (bridges ??= findBridges(noise, landmarks)),
+    volcanoes: noise.volcanoes,
     roadDistance,
     camp,
   };

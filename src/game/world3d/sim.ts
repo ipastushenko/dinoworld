@@ -1,5 +1,6 @@
 import { pageWaits } from '@/game/diary';
 import { NO_FARM, type FarmLink, type FarmUse } from '@/game/farm/farm';
+import { mapOf } from '@/game/maps';
 import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
@@ -132,6 +133,8 @@ export type SimEvent =
   | { type: 'crateLocked'; id: string }
   | { type: 'flask'; id: string; biome: Biome; puzzle: FlaskPuzzle }
   | { type: 'page'; id: string }
+  /** E at Tom's map on a wall. */
+  | { type: 'map'; id: string }
   /** E at the start of a line of tracks: whose they are and where the herd is. */
   | { type: 'trail'; species: Species; to: Vec2 }
   /** E at a mystery place (`night` for the stars over the stones). */
@@ -151,6 +154,8 @@ export type SimEvent =
   | { type: 'buddyFriends'; species: Species }
   /** The scene noticed a mystery place close by. */
   | { type: 'mystery'; kind: MysteryKind }
+  /** The first eruption of a volcano seen from near by. */
+  | { type: 'volcano' }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }
@@ -164,6 +169,8 @@ export type Interaction =
   | { kind: 'flask'; id: string }
   /** A page of the expedition diary (spots that gave one are not offered). */
   | { kind: 'page'; id: string }
+  /** Tom's map on the wall of a station or a lab (always there to read). */
+  | { kind: 'map'; id: string }
   /** The 🐾 sign where a line of tracks begins. */
   | { kind: 'trail'; id: string; species: Species }
   /** A mystery place whose puzzle (or stash) is not done yet. */
@@ -278,6 +285,12 @@ export function nearestInteraction(
       // Whatever is closer wins; a crate just as close comes first.
       if (d < INTERACT_DISTANCE && pageWaits(diary, p.id))
         options.push({ d: d + 0.05, i: { kind: 'page', id: p.id } });
+    }
+    for (const b of chunk.buildings) {
+      const m = mapOf(b);
+      if (!m) continue;
+      const d = dist(h, m);
+      if (d < INTERACT_DISTANCE) options.push({ d: d + 0.08, i: { kind: 'map', id: m.id } });
     }
   }
   for (const chunk of world.chunksNear(h, 64)) {
@@ -437,6 +450,9 @@ function interact(
     }
     case 'page':
       events.push({ type: 'page', id: target.id });
+      return sim;
+    case 'map':
+      events.push({ type: 'map', id: target.id });
       return sim;
     case 'trail': {
       const trail = world
@@ -748,6 +764,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.flask');
     case 'page':
       return msg('prompt.page');
+    case 'map':
+      return msg('prompt.map');
     case 'place':
       return msg(`prompt.place.${i.place}`);
     case 'trail':

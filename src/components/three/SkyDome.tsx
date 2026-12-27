@@ -166,7 +166,8 @@ export function SkyDome({ world, followRef }: { world: World; followRef: RefObje
       uGold: skyColors.gold,
       uClear: 1 - cloudy,
       uAurora: look.aurora,
-      uGlow: look.glow,
+      // An eruption near by: the sky over the volcano glows brighter.
+      uGlow: Math.min(1.4, look.glow + frameState.volcano.glow * 0.9),
       uTime: clock.elapsedTime,
     });
   });

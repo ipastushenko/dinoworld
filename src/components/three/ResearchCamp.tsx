@@ -17,10 +17,15 @@ import type { City } from '@/game/world3d/landmarks';
 
 import { FarmModel } from './FarmModels';
 import { FireView } from './FireView';
+import { landLightPatch } from './landLight';
 import { emojiTexture, fadeNear } from './sprites';
 
 const std = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
-  Object.assign(new MeshStandardMaterial({ color, flatShading: true, roughness: 0.9 }), extra);
+  Object.assign(
+    new MeshStandardMaterial({ color, flatShading: true, roughness: 0.9 }),
+    { onBeforeCompile: landLightPatch },
+    extra,
+  );
 
 const M = {
   stake: std('#8a5a30'),

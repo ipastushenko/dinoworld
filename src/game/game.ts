@@ -26,6 +26,7 @@ import {
 import type { Rot } from '@/game/farm/layout';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
 import { openFlask, type FlaskInfo } from '@/game/lostLabs';
+import { readMap } from '@/game/maps';
 import {
   addEgg,
   feastDino,
@@ -119,7 +120,9 @@ export type GameAction =
   | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
   | { type: 'visitPlace'; place: PlaceVisit }
+  | { type: 'volcanoSeen' }
   | { type: 'pickPage'; id: string }
+  | { type: 'readMap'; id: string }
   | { type: 'fieldMove'; index: number }
   | { type: 'closeField' }
   | { type: 'nightfall' }
@@ -196,6 +199,7 @@ export function newGame(seed: number): GameState {
     outfit: createOutfit(),
     flasks: {},
     diary: {},
+    maps: {},
     collections: [],
     ...newParts(),
     screen: 'forest',
@@ -536,6 +540,8 @@ function reduce(state: GameState, action: GameAction): GameState {
       return withRng(state, (rng) => lockedCrate(state, action.id, rng));
     case 'pickPage':
       return inForest ? pickPage(state, action.id) : state;
+    case 'readMap':
+      return inForest ? readMap(state, action.id) : state;
     case 'openFlask':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => openFlask(state, action.flask, rng));
@@ -562,6 +568,10 @@ function reduce(state: GameState, action: GameAction): GameState {
         track: { species: action.species, x: action.at.x, z: action.at.z },
         message: msg('msg.trail', { species: action.species }),
       };
+    case 'volcanoSeen':
+      return state.volcanoSeen
+        ? state
+        : { ...state, volcanoSeen: true, message: msg('msg.volcano.awake') };
     case 'visitPlace':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => visitPlace(state, action.place, rng));

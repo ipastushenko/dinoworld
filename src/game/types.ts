@@ -195,6 +195,10 @@ export interface GameState {
   flasks: Record<string, true>;
   /** Pages of the lost expedition's diary found: page number → the spot it lay in. */
   diary: Record<number, string>;
+  /** Tom's maps read: note number → the map it came from. */
+  maps: Record<number, string>;
+  /** A volcano was seen erupting (its note is in Mira's book). Missing in older saves. */
+  volcanoSeen?: true;
   /** Dinopedia sets already completed (their rewards are given). */
   collections: CollectionId[];
   /** What the explorer wears (hats and backpacks from the shop). */

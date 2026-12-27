@@ -39,6 +39,8 @@ export function actionFor(event: SimEvent): GameAction {
       };
     case 'page':
       return { type: 'pickPage', id: event.id };
+    case 'map':
+      return { type: 'readMap', id: event.id };
     case 'sniff':
       return { type: 'buddySniff', at: event.at };
     case 'buddyFriends':
@@ -62,6 +64,8 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.weather.rainbow');
     case 'mystery':
       return note(`msg.place.${event.kind}`);
+    case 'volcano':
+      return { type: 'volcanoSeen' };
     case 'goldCrate':
       return { type: 'goldCrate' };
     case 'dartFired':

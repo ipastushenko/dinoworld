@@ -4,6 +4,7 @@
  */
 import { DoubleSide, MeshLambertMaterial, MeshStandardMaterial } from 'three';
 
+import { glowCapPatch } from '../landLight';
 import { windPatch } from '../seeThrough';
 
 /** Whole trees (trunk and crown in one shape): they sway a little and let the hero be seen. */
@@ -27,4 +28,9 @@ floraMediumMaterial.onBeforeCompile = windPatch(0.02, false, 'medium');
 
 /** Small things close by (cheaper light): they melt away a few tens of metres off. */
 export const floraSmallMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
-floraSmallMaterial.onBeforeCompile = windPatch(0.12, false, 'small');
+const smallWind = windPatch(0.12, false, 'small');
+floraSmallMaterial.onBeforeCompile = (shader) => {
+  smallWind(shader);
+  glowCapPatch(shader);
+};
+floraSmallMaterial.customProgramCacheKey = () => 'flora-small-glow';
