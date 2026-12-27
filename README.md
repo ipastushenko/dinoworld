@@ -2,6 +2,8 @@
 
 A browser game. Client only: React + Vite + TypeScript.
 
+**Play:** https://ipastushenko.github.io/dinoworld/
+
 ## Development
 
 Everything runs in Docker; Node is not needed on the host.
