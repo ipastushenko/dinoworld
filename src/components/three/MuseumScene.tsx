@@ -10,17 +10,18 @@ import {
   type ShaderMaterial,
 } from 'three';
 
+import { boneId, type FindId } from '@/game/finds';
 import type { HallId } from '@/game/museum';
 import type { MuseumPlan } from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
-import type { Species } from '@/game/types';
 import type { SimInput } from '@/game/world3d/sim';
 
 import { Hero } from './Hero';
 import { MuseumEffects } from './MuseumEffects';
 import {
   bronzeMaterial,
+  boneMaterial,
   chalkMaterial,
   dustMaterial,
   floorMaterial,
@@ -31,15 +32,9 @@ import {
   windowMaterial,
   woodMaterial,
 } from './museumMaterials';
-import {
-  lampsOf,
-  museumGeometry,
-  projectionGeometry,
-  rubbleGeometry,
-  toolsGeometry,
-  windowsOf,
-} from './museumShapes';
+import { lampsOf, museumGeometry, rubbleGeometry, toolsGeometry, windowsOf } from './museumShapes';
 import { cameraBack, solidsOf, walk, type Walker } from './museumWalk';
+import { hallBones } from './skeletonShapes';
 
 /** Beams of light from the windows down to the floor: two crossed sheets each. */
 function shaftGeometry(plan: MuseumPlan): BufferGeometry {
@@ -112,7 +107,8 @@ function setTime(m: ShaderMaterial, t: number) {
 interface SceneProps {
   plan: MuseumPlan;
   open: readonly HallId[];
-  done: (s: Species) => boolean;
+  /** Bones put on the skeletons (the rest stand as chalk projections). */
+  placed: Partial<Record<FindId, true>>;
   toolsTaken: boolean;
   quality: Quality;
   outfit: Outfit;
@@ -127,7 +123,7 @@ interface SceneProps {
 export function MuseumScene({
   plan,
   open,
-  done,
+  placed,
   toolsTaken,
   quality,
   outfit,
@@ -152,6 +148,7 @@ export function MuseumScene({
       lamp: lampMaterial(),
       window: windowMaterial(),
       chalk: chalkMaterial(),
+      bone: boneMaterial(),
       shaft: shaftMaterial(),
       dust: dustMaterial(),
     }),
@@ -164,13 +161,12 @@ export function MuseumScene({
   );
   const rubble = useMemo(() => rubbleGeometry(plan, closed), [plan, closed]);
   const tools = useMemo(() => toolsGeometry(), []);
-  const doneKey = plan.halls
-    .flatMap((h) => h.pedestals.map((p) => (done(p.species) ? '1' : '0')))
-    .join('');
-  const projections = useMemo(
-    () => plan.halls.filter((h) => h.pedestals.length > 0).map((h) => projectionGeometry(h, done)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- doneKey stands for `done`
-    [plan, doneKey],
+  const skeletons = useMemo(
+    () =>
+      plan.halls
+        .filter((h) => h.pedestals.length > 0)
+        .map((h) => hallBones(h, (s, part) => placed[boneId(s, part)] === true)),
+    [plan, placed],
   );
   const shafts = useMemo(() => shaftGeometry(plan), [plan]);
   const dust = useMemo(() => dustGeometry(plan, ultra ? 2400 : 1200), [plan, ultra]);
@@ -290,8 +286,17 @@ export function MuseumScene({
           name="museum-tools"
         />
       )}
-      {projections.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.chalk} renderOrder={2} />
+      {skeletons.map((g, i) => (
+        <mesh
+          key={`b${i}`}
+          geometry={g.bones}
+          material={mats.bone}
+          castShadow={high}
+          receiveShadow
+        />
+      ))}
+      {skeletons.map((g, i) => (
+        <mesh key={`c${i}`} geometry={g.chalk} material={mats.chalk} renderOrder={2} />
       ))}
       <mesh geometry={shafts} material={mats.shaft} renderOrder={3} frustumCulled={false} />
       {high && <points geometry={dust} material={mats.dust} frustumCulled={false} />}

@@ -3164,3 +3164,147 @@ button.inventory:focus-visible {
 .museum-prompt {
   pointer-events: none;
 }
+
+/* The museum: putting a skeleton together at its pedestal. */
+.skeleton-board {
+  position: absolute;
+  inset: 4vh 50% auto auto;
+  transform: translateX(50%);
+  width: min(920px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1rem 1.4rem 1.2rem;
+  border-radius: 16px;
+  background: #2b241dee;
+  color: #f4ead6;
+  box-shadow: 0 12px 40px #0008;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.skeleton-board h2 {
+  margin: 0 0 0.2rem;
+}
+
+.skeleton-board h3 {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.skeleton-count {
+  margin: 0 0 0.5rem;
+  opacity: 0.85;
+}
+
+.skeleton-outline {
+  display: block;
+  width: 100%;
+  height: min(36vh, 320px);
+  background: radial-gradient(ellipse at center, #3d342a 0%, #231d17 100%);
+  border-radius: 12px;
+}
+
+.skeleton-part line {
+  stroke: #e9eef0;
+  stroke-opacity: 0.35;
+  stroke-linecap: round;
+  cursor: pointer;
+}
+
+.skeleton-part:hover line,
+.skeleton-part.chosen line {
+  stroke: #ffe28a;
+  stroke-opacity: 0.75;
+}
+
+.skeleton-part.in line {
+  stroke: #e9dfc6;
+  stroke-opacity: 1;
+}
+
+.skeleton-places,
+.skeleton-bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.skeleton-board .skeleton-place,
+.skeleton-board .skeleton-bone {
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  border: 2px dashed #e9eef066;
+  background: #ffffff10;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.skeleton-board .skeleton-bone {
+  border-style: solid;
+  border-color: #e9dfc699;
+  background: #e9dfc622;
+  cursor: grab;
+}
+
+.skeleton-board .skeleton-place.chosen,
+.skeleton-board .skeleton-bone.chosen,
+.skeleton-board .skeleton-place:focus,
+.skeleton-board .skeleton-bone:focus,
+.skeleton-board .skeleton-place:hover,
+.skeleton-board .skeleton-bone:hover {
+  border-color: #ffe28a;
+  background: #ffe28a33;
+  color: #fff6dc;
+}
+
+.skeleton-board .skeleton-place.in {
+  border-style: solid;
+  border-color: #9ccf7a;
+  opacity: 0.8;
+  cursor: default;
+}
+
+.skeleton-note {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: #ffffff14;
+  font-weight: 600;
+}
+
+.skeleton-note.right,
+.skeleton-note.whole {
+  background: #9ccf7a33;
+}
+
+.skeleton-howto,
+.skeleton-keys,
+.skeleton-empty {
+  margin: 0.5rem 0 0;
+  opacity: 0.85;
+}
+
+.skeleton-keys {
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.skeleton-close {
+  margin-top: 0.8rem;
+  padding: 0.45rem 1rem;
+  border-radius: 10px;
+  border: none;
+  background: #f4ead6;
+  color: #2b241d;
+  font: inherit;
+  cursor: pointer;
+}
+
+.museum-plaque em {
+  max-width: 420px;
+  text-align: center;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}

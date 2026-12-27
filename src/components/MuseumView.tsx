@@ -4,11 +4,12 @@ import { ACESFilmicToneMapping } from 'three';
 
 import { MuseumScene } from '@/components/three/MuseumScene';
 import type { Walker } from '@/components/three/museumWalk';
+import { skeletonSize } from '@/components/three/skeletonShapes';
 import { useQuality } from '@/components/three/useQuality';
 import { boneId, BONE_PARTS } from '@/game/finds';
 import type { GameAction } from '@/game/game';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
-import { HALL_COST, skeletonDone, type HallId } from '@/game/museum';
+import { HALL_COST, type HallId } from '@/game/museum';
 import { hallAt, museumPlan } from '@/game/museumLayout';
 import type { GameState, Species } from '@/game/types';
 import { debugApi } from '@/hooks/debugApi';
@@ -16,6 +17,7 @@ import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import { useText } from '@/i18n/lang';
 
 import { KeyText } from './KeyText';
+import { SkeletonBoard } from './SkeletonBoard';
 
 /** What the hero stands next to in the museum. */
 type Near =
@@ -36,15 +38,18 @@ interface Props {
   readPad: () => { move: PadMove; presses: PadPresses };
   /** False while a window (the journal, a message) covers the museum. */
   active: boolean;
+  /** The pedestal whose skeleton is being put together (its window is open), and opening it. */
+  stand: Species | null;
+  onStand: (species: Species | null) => void;
 }
 
 /**
  * The old museum, a scene of its own: the halls, the hero walking in them, and on the screen
  * the hall's name, what E does here and the plaque of the pedestal close by.
  */
-export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props) {
+export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, onStand }: Props) {
   const { t, rt, dict } = useText();
-  const plan = museumPlan();
+  const plan = museumPlan(skeletonSize);
   const quality = useQuality();
   const arch = state.arch;
   const walkerRef = useRef<Walker>({ ...plan.start, stride: 0 });
@@ -116,18 +121,18 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props)
       if (found.kind === 'exit') onLeave((performance.now() - since.current) / 1000);
       else if (found.kind === 'tools') dispatch({ type: 'takeTools' });
       else if (found.kind === 'repair') dispatch({ type: 'repairHall', hall: found.hall });
+      else onStand(found.species);
     },
-    [plan, dispatch, onLeave],
+    [plan, dispatch, onLeave, onStand],
   );
 
-  const done = useCallback((s: Species) => skeletonDone(arch.museum, s), [arch.museum]);
   const open = arch.museum.open;
   const scene = useMemo(
     () => (
       <MuseumScene
         plan={plan}
         open={open}
-        done={done}
+        placed={arch.museum.placed}
         toolsTaken={arch.tools}
         quality={quality.level}
         outfit={state.outfit}
@@ -137,7 +142,17 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props)
         onStep={onStep}
       />
     ),
-    [plan, open, done, arch.tools, quality.level, state.outfit, readInput, active, onStep],
+    [
+      plan,
+      open,
+      arch.museum.placed,
+      arch.tools,
+      quality.level,
+      state.outfit,
+      readInput,
+      active,
+      onStep,
+    ],
   );
 
   const prompt = (() => {
@@ -153,7 +168,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props)
         metal: c.metal,
       });
     }
-    return null;
+    return rt('prompt.museum.stand');
   })();
   const plaque = (() => {
     if (near?.kind !== 'pedestal') return null;
@@ -162,6 +177,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props)
     const bones = BONE_PARTS.filter((p) => arch.museum.placed[boneId(s, p)]).length;
     return {
       name: known ? dict.species[s].name : t('museum.plaque.unknown'),
+      about: known ? dict.species[s].about : null,
       bones: t('museum.plaque.bones', { n: bones }),
     };
   })();
@@ -189,15 +205,26 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active }: Props)
         {plaque && (
           <div className="museum-plaque">
             <strong>{plaque.name}</strong>
+            {plaque.about && <em>{plaque.about}</em>}
             <span>{plaque.bones}</span>
           </div>
         )}
-        {prompt && (
+        {prompt && !stand && (
           <div className="hud-prompt museum-prompt">
             <KeyText text={prompt} />
           </div>
         )}
       </div>
+      {stand && (
+        <SkeletonBoard
+          species={stand}
+          state={state}
+          dispatch={dispatch}
+          onClose={() => {
+            onStand(null);
+          }}
+        />
+      )}
     </div>
   );
 }

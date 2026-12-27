@@ -46,6 +46,7 @@ import { stepTab, type JournalTab } from '@/game/journal';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import { LEGEND } from '@/game/species';
+import type { Species } from '@/game/types';
 import type { CameraMode } from '@/game/world3d/camera';
 import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
@@ -191,6 +192,8 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const [bag, setBag] = useState(false);
+  // In the museum: the pedestal whose skeleton is being put together.
+  const [stand, setStand] = useState<Species | null>(null);
   const [journalTab, setJournalTab] = useState<JournalTab>('bag');
   const [bigMap, setBigMap] = useState(false);
   const closeMap = useCallback(() => {
@@ -284,7 +287,13 @@ export function HomePage() {
   // A puzzle out in the world (a cage, a safe), a new kind's card or the trophy screen covers
   // the forest.
   const overlay =
-    bag || bigMap || state.field !== null || finale || state.farmMenu !== null || kindCard;
+    bag ||
+    bigMap ||
+    state.field !== null ||
+    finale ||
+    state.farmMenu !== null ||
+    kindCard ||
+    (inMuseum && stand !== null);
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(outside && !overlay, build !== null, setBuild);
   useRideKey(outside && build === null && !overlay, dispatch);
@@ -319,6 +328,10 @@ export function HomePage() {
   useEffect(() => {
     menuOpen.current = state.farmMenu !== null;
   }, [state.farmMenu]);
+  const standOpen = useRef(false);
+  useEffect(() => {
+    standOpen.current = stand !== null;
+  }, [stand]);
   const bagOpen = useRef(false);
   useEffect(() => {
     bagOpen.current = bag;
@@ -399,6 +412,10 @@ export function HomePage() {
         case 'back':
           if (bagOpen.current) {
             setBag(false);
+            break;
+          }
+          if (standOpen.current) {
+            setStand(null);
             break;
           }
           if (mapOpen.current) {
@@ -566,10 +583,13 @@ export function HomePage() {
           dispatch={dispatch}
           readPad={pad.read}
           active={!overlay}
+          stand={stand}
+          onStand={setStand}
           onLeave={(seconds) => {
             const sim = simRef.current;
             // The valley's time went on while the hero was inside.
             if (sim) simRef.current = { ...sim, time: sim.time + seconds };
+            setStand(null);
             dispatch({ type: 'leaveMuseum' });
           }}
         />

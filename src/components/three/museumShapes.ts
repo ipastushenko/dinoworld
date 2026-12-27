@@ -24,7 +24,6 @@ import {
 import { findKind } from '@/game/finds';
 import { HALL_PICTURE, type HallId } from '@/game/museum';
 import type { Hall, MuseumPlan, Pedestal } from '@/game/museumLayout';
-import { SPECIES } from '@/game/species';
 import type { Rect } from '@/game/world3d/geometry';
 
 import { dinoGeometry } from './dinoShapes';
@@ -800,38 +799,6 @@ export function toolsGeometry(): BufferGeometry {
     { size: [0.4, 0.06, 0.06], position: [0.1, 0.98, -0.3], color: '#c8503f' },
     { size: [0.14, 0.08, 0.12], position: [0.35, 0.98, -0.3], color: '#e8d9a8' },
   ]);
-}
-
-/**
- * The pale projections of the skeletons on the pedestals of a hall, in one geometry (the
- * skeleton branch draws the bones; until then the projection is the animal's outline).
- */
-export function projectionGeometry(
-  hall: Hall,
-  done: (species: Hall['pedestals'][number]['species']) => boolean,
-): BufferGeometry {
-  const parts: Part[] = [];
-  for (const p of hall.pedestals) {
-    if (done(p.species)) continue;
-    const d = dinoGeometry(p.species, 'normal');
-    const k = SPECIES[p.species].size;
-    const pieces = [
-      d.body,
-      ...d.legs.map((l) => l.geometry.clone().translate(l.x, l.y, l.z)),
-      ...d.wings.map((w) => w.geometry.clone().translate(w.x, w.y, w.z)),
-    ];
-    for (const g of pieces) {
-      const scaled = g.clone().scale(k, k, k);
-      parts.push({
-        geometry: scaled,
-        position: [p.x, 1.14, p.z],
-        // The models look along +z: turned to look along the pedestal (±x).
-        rotation: [0, p.angle + Math.PI / 2, 0],
-        color: '#ffffff',
-      });
-    }
-  }
-  return mergeParts(parts);
 }
 
 /** A flat geometry of the floor's outline (for the floor material). */

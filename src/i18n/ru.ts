@@ -394,6 +394,24 @@ export const ru: Dict = {
     'ui.field.place.stars': '✨ Звёзды над камнями',
     'ui.field.place.bones': '🦴 Огромные кости',
     'prompt.dig': '{@E} — копать здесь ⛏️',
+    'prompt.museum.stand': '{@E} — собирать этот скелет 🦴',
+    'museum.board.title': '🦴 Скелет: {name}',
+    'museum.board.unknown': 'неизвестное животное',
+    'museum.board.count': 'Костей на месте: {n} из 5',
+    'museum.board.howto':
+      'Перетащи кость из сумки на её место в меловом контуре. Или нажми на кость, а потом на её место.',
+    'museum.board.keys': '← → выбрать кость · ↑ ↓ выбрать место · E положить · Esc отойти',
+    'museum.board.bag': 'Кости этого зала в твоей сумке',
+    'museum.board.empty': 'В сумке пока нет костей этого зала. Их можно раскопать на раскопках ⛏️',
+    'museum.board.places': 'Места на скелете',
+    'museum.board.right': '✨ Кость встала на своё место!',
+    'museum.board.whole':
+      '🎉 Скелет собран! Мелового контура больше нет: теперь это настоящий скелет.',
+    'museum.board.otherKind':
+      'Хм, эта кость от другого животного: {name}. Его скелет стоит на другом постаменте.',
+    'museum.board.otherPlace': 'Не сюда: это {part}. Поищи место для этой кости в контуре.',
+    'museum.board.pick': 'Сначала выбери кость в сумке.',
+    'museum.board.close': '🚶 Отойти',
     'prompt.museum.exit': '{@E} — выйти в долину',
     'prompt.museum.tools': '{@E} — взять старую лопату и кисточку 🪏🖌️',
     'prompt.museum.repair':

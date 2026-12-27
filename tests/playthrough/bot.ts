@@ -27,9 +27,11 @@ import {
   type FarmStats,
 } from '@/game/farm/farm';
 import { cellGap, cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
+import { boneOf } from '@/game/finds';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { openedCount } from '@/game/lostLabs';
+import { bonesToPlace, HALL_COST, hallOf, type HallId } from '@/game/museum';
 import { isAdult } from '@/game/nest';
 import { HATS, ownsWear, PACKS } from '@/game/outfit';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
@@ -150,6 +152,8 @@ const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 const TRAIL_REACH = 20;
 /** A mystery place this near the robot's way is worth a visit. */
 const PLACE_DETOUR = 100;
+/** This many bones in the bag are worth a trip to the museum. */
+const MUSEUM_BONES = 1;
 /** How far the robot walks for its first digs. */
 const DIG_TRIP = 700;
 /** A lost lab this near the robot's way is worth a visit. */
@@ -332,7 +336,13 @@ export class Bot {
           JSON.stringify(
             this.sim.hunt.wild
               .filter((d) => d.guard !== undefined && d.guard === DARK_CAMP)
-              .map((d) => [d.species, d.mode, sizeOf(d).toFixed(2), Math.round(d.x), Math.round(d.z)]),
+              .map((d) => [
+                d.species,
+                d.mode,
+                sizeOf(d).toFixed(2),
+                Math.round(d.x),
+                Math.round(d.z),
+              ]),
           ),
           'darts',
           this.state.darts,
@@ -792,6 +802,9 @@ export class Bot {
     // A mystery place on the way whose puzzle is not solved yet.
     const place = this.placeTask();
     if (place) return place;
+    // Bones in the bag: to the museum, to put them on the skeletons.
+    if (this.museumWorth() && (this.given.get('museum') ?? 0) <= this.played)
+      return this.museumTask();
     // A dig site on the way: dig it out.
     const dig = this.digTask();
     if (dig) return dig;
@@ -1149,11 +1162,55 @@ export class Bot {
     });
   }
 
-  /** Inside the museum: a walk round the halls, the tools from the table, and out. */
+  /** The hall to repair now (the one with most bones waiting), if there is plenty to pay. */
+  private hallToRepair(): HallId | null {
+    const s = this.state;
+    const waiting = new Map<HallId, number>();
+    for (const id of bonesToPlace(s.arch)) {
+      const b = boneOf(id);
+      if (b) waiting.set(hallOf(b.species), (waiting.get(hallOf(b.species)) ?? 0) + 1);
+    }
+    const hall = [...waiting.entries()]
+      .filter(([h]) => h !== 'entrance' && !s.arch.museum.open.includes(h))
+      .sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (!hall || hall === 'entrance') return null;
+    const c = HALL_COST[hall];
+    return s.coins >= c.coins + SPARE_COINS && s.planks >= c.planks && s.metal >= c.metal
+      ? hall
+      : null;
+  }
+
+  /** Enough bones for an open hall, or a hall to repair for them. */
+  private museumWorth(): boolean {
+    const a = this.state.arch;
+    const ready = bonesToPlace(a).filter((id) => {
+      const b = boneOf(id);
+      return b !== null && a.museum.open.includes(hallOf(b.species));
+    });
+    return ready.length >= MUSEUM_BONES || this.hallToRepair() !== null;
+  }
+
+  /**
+   * Inside the museum: a walk round the halls, the tools from the table, a hall repaired when
+   * there is plenty to pay with (the one with most bones waiting), the bones put on, and out.
+   */
   private museumVisit() {
+    this.given.set('museum', this.played + 1200);
     if (!this.state.arch.tools) {
       this.dispatch({ type: 'takeTools' });
       this.count('took the tools in the museum');
+    }
+    const repair = this.hallToRepair();
+    if (repair) {
+      this.dispatch({ type: 'repairHall', hall: repair });
+      this.count(`repaired hall ${repair}`);
+    }
+    for (const id of bonesToPlace(this.state.arch)) {
+      const b = boneOf(id);
+      if (!b || !this.state.arch.museum.open.includes(hallOf(b.species))) continue;
+      this.dispatch({ type: 'placeBone', id });
+      this.think(10);
+      this.count('bones put on skeletons');
     }
     this.count('museum visits');
     this.think(THINK.museum);

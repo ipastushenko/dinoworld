@@ -402,6 +402,24 @@ export const EN_TEXT = {
   'ui.field.place.stars': '✨ The stars over the stones',
   'ui.field.place.bones': '🦴 The giant bones',
   'prompt.dig': '{@E} — dig here ⛏️',
+  'prompt.museum.stand': '{@E} — put bones on this skeleton 🦴',
+  'museum.board.title': '🦴 The skeleton of {name}',
+  'museum.board.unknown': 'an unknown animal',
+  'museum.board.count': 'Bones in place: {n} of 5',
+  'museum.board.howto':
+    'Drag a bone from your bag onto its place in the chalk outline. Or click a bone, then its place.',
+  'museum.board.keys': '← → choose a bone · ↑ ↓ choose a place · E put it · Esc walk away',
+  'museum.board.bag': 'Bones of this hall in your bag',
+  'museum.board.empty': 'No bones of this hall in your bag yet. Dig them out at the dig sites ⛏️',
+  'museum.board.places': 'Places on the skeleton',
+  'museum.board.right': '✨ The bone is in its place!',
+  'museum.board.whole':
+    '🎉 The skeleton is whole! The chalk outline is gone: now it is a real skeleton.',
+  'museum.board.otherKind':
+    'Hmm, this bone is from another animal: {name}. Its skeleton stands on another pedestal.',
+  'museum.board.otherPlace': 'Not here: this is the {part}. Look for its place in the outline.',
+  'museum.board.pick': 'First choose a bone from the bag.',
+  'museum.board.close': '🚶 Walk away',
   'prompt.museum.exit': '{@E} — go out into the valley',
   'prompt.museum.tools': '{@E} — take the old shovel and brush 🪏🖌️',
   'prompt.museum.repair':

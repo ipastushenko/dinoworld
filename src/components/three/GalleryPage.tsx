@@ -3,10 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
 import type { DigSite } from '@/game/arch';
+import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
 import { museumPlan } from '@/game/museumLayout';
 import { createOutfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
+import { EVERY_SPECIES } from '@/game/species';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { createWorld } from '@/game/world3d/world';
 
@@ -27,6 +29,7 @@ import { MuseumScene } from './MuseumScene';
 import type { Walker } from './museumWalk';
 import { sharedUniforms } from './seeThrough';
 import { bushMaterial } from './shapes';
+import { skeletonSize } from './skeletonShapes';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
 
@@ -303,7 +306,7 @@ const STILL = {
  */
 function MuseumGallery() {
   const params = new URLSearchParams(location.search);
-  const plan = museumPlan();
+  const plan = museumPlan(skeletonSize);
   const at = params.get('at') ?? 'entrance';
   const quality = (params.get('quality') ?? 'ultra') as Quality;
   const open = params.has('open') ? [...HALLS] : ['entrance' as const];
@@ -329,6 +332,18 @@ function MuseumGallery() {
     return { ...plan.start, stride: 0 };
   })();
   const walkerRef = useRef<Walker>(spot);
+  // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after
+  // kind with 0, 1, … 5 bones put on), to see bones and chalk side by side.
+  const bones = params.get('bones') ?? 'mix';
+  const placed = useMemo(() => {
+    const out: Partial<Record<FindId, true>> = {};
+    if (bones === 'none') return out;
+    EVERY_SPECIES.forEach((sp, i) => {
+      const n = bones === 'all' ? BONE_PARTS.length : i % (BONE_PARTS.length + 1);
+      for (const part of BONE_PARTS.slice(0, n)) out[boneId(sp, part)] = true;
+    });
+    return out;
+  }, [bones]);
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
       <Canvas
@@ -343,7 +358,7 @@ function MuseumGallery() {
         <MuseumScene
           plan={plan}
           open={open}
-          done={() => false}
+          placed={placed}
           toolsTaken={false}
           quality={quality}
           outfit={createOutfit()}

@@ -177,3 +177,78 @@ test('a shovel stroke on a find breaks it', async ({ page }) => {
   await shot(page, 'dig-broken');
   expect((await game(page)).arch.broken).toBeGreaterThan(0);
 });
+
+interface Stand extends Spot {
+  species: string;
+}
+
+/** In the museum: at a pedestal E opens the skeleton; a bone dragged to its place stays. */
+test('a skeleton: bones from the bag go onto their places at the pedestal @critical', async ({
+  page,
+}) => {
+  const errors = await openGame(page);
+  // Rich and lucky: the predators' hall repaired, a T-rex skull and ribs and a raptor's skull.
+  await page.evaluate(() => {
+    const s = (window.__dino?.state as () => ArchGame)();
+    (window.__dino?.give as (p: object) => void)({
+      arch: {
+        ...s.arch,
+        tools: true,
+        found: { 'bone:trex:skull': true, 'bone:trex:ribs': true, 'bone:raptor:skull': true },
+        museum: { ...s.arch.museum, open: ['entrance', 'predators'] },
+      },
+    });
+  });
+  const door = await page.evaluate(
+    () => (window.__dino?.world as { landmarks: { museum: { door: Spot } } }).landmarks.museum.door,
+  );
+  await teleport(page, door.x, door.z, 0);
+  await expect(page.locator('.hud-prompt')).toBeVisible({ timeout: 5000 });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.museum-view')).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'))
+    .toBe(true);
+  const stand = await page.evaluate(() => {
+    const m = (window.__dino?.museum as () => { plan: { halls: { pedestals: Stand[] }[] } })();
+    return m.plan.halls.flatMap((h) => h.pedestals).find((p) => p.species === 'trex');
+  });
+  if (!stand) throw new Error('no T-rex pedestal');
+  await museumTo(page, stand.x, stand.z - 3.5);
+  await expect(page.locator('.museum-plaque')).toBeVisible();
+  await page.keyboard.press('KeyE');
+  const board = page.locator('.skeleton-board');
+  await expect(board).toBeVisible();
+  await expect(board.locator('.skeleton-bone')).toHaveCount(3);
+  await shot(page, 'museum-skeleton-board');
+
+  // A raptor's skull is not the T-rex's: a kind word, and it stays in the bag.
+  await board.locator('[data-bone="bone:raptor:skull"]').click();
+  await board.locator('[data-place="skull"]').click();
+  await expect(board.locator('.skeleton-note.otherKind')).toBeVisible();
+  // The ribs are not a skull.
+  await board.locator('[data-bone="bone:trex:ribs"]').dragTo(board.locator('[data-place="skull"]'));
+  await expect(board.locator('.skeleton-note.otherPlace')).toBeVisible();
+  // Dragged onto the outline's skull: in place.
+  await board
+    .locator('[data-bone="bone:trex:skull"]')
+    .dragTo(board.locator('.skeleton-part[data-part="skull"]'));
+  await expect(board.locator('.skeleton-note.right')).toBeVisible();
+  await expect(board.locator('.skeleton-bone')).toHaveCount(2);
+  // The keyboard: the ribs chosen with the arrows, their place too, E puts them.
+  await board.locator('[data-bone="bone:trex:ribs"]').click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('KeyE');
+  await expect(board.locator('[data-place="ribs"]')).toBeDisabled();
+  const placed = await page.evaluate(
+    () =>
+      (window.__dino?.state as () => { arch: { museum: { placed: Record<string, true> } } })().arch
+        .museum.placed,
+  );
+  expect(Object.keys(placed).sort()).toEqual(['bone:trex:ribs', 'bone:trex:skull']);
+  await shot(page, 'museum-skeleton-placed');
+  await page.keyboard.press('Escape');
+  await expect(board).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

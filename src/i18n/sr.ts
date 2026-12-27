@@ -397,6 +397,23 @@ export const sr: Dict = {
     'ui.field.place.stars': '✨ Zvezde nad kamenjem',
     'ui.field.place.bones': '🦴 Ogromne kosti',
     'prompt.dig': '{@E} — kopaj ovde ⛏️',
+    'prompt.museum.stand': '{@E} — slagati ovaj kostur 🦴',
+    'museum.board.title': '🦴 Kostur: {name}',
+    'museum.board.unknown': 'nepoznata životinja',
+    'museum.board.count': 'Kostiju na mestu: {n} od 5',
+    'museum.board.howto':
+      'Prevuci kost iz torbe na njeno mesto u obrisu od krede. Ili klikni na kost, pa na njeno mesto.',
+    'museum.board.keys': '← → izaberi kost · ↑ ↓ izaberi mesto · E stavi · Esc odlazi',
+    'museum.board.bag': 'Kosti ove sale u tvojoj torbi',
+    'museum.board.empty': 'U torbi još nema kostiju ove sale. Iskopaj ih na mestima iskopavanja ⛏️',
+    'museum.board.places': 'Mesta na kosturu',
+    'museum.board.right': '✨ Kost je na svom mestu!',
+    'museum.board.whole': '🎉 Kostur je ceo! Obrisa od krede više nema: sada je to pravi kostur.',
+    'museum.board.otherKind':
+      'Hmm, ova kost je od druge životinje: {name}. Njen kostur stoji na drugom postolju.',
+    'museum.board.otherPlace': 'Ne ovde: ovo je {part}. Potraži mesto za ovu kost u obrisu.',
+    'museum.board.pick': 'Prvo izaberi kost iz torbe.',
+    'museum.board.close': '🚶 Odlazi',
     'prompt.museum.exit': '{@E} — izađi u dolinu',
     'prompt.museum.tools': '{@E} — uzmi staru lopatu i četkicu 🪏🖌️',
     'prompt.museum.repair':

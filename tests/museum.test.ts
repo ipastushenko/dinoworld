@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { skeletonOf, skeletonSize } from '@/components/three/skeletonShapes';
 import { createArch, type Arch } from '@/game/arch';
 import { shopPrice } from '@/game/city';
 import { boneId, BONE_PARTS } from '@/game/finds';
@@ -122,7 +123,7 @@ describe('the museum halls', () => {
 });
 
 describe('the museum building', () => {
-  const plan = museumPlan();
+  const plan = museumPlan(skeletonSize);
 
   it('halls do not overlap and every pedestal stands in its own hall', () => {
     for (const [i, a] of plan.halls.entries())
@@ -187,5 +188,28 @@ describe('old saves and the museum', () => {
     expect(back?.game.arch.goldBrush).toBe(false);
     expect(back?.game.arch.tools).toBe(true);
     expect(back?.game.arch.found['bone:trex:skull']).toBe(true);
+  });
+});
+
+describe('the skeletons', () => {
+  it('every kind has five finite bones that fit on its pedestal', { timeout: 20_000 }, () => {
+    const plan = museumPlan(skeletonSize);
+    for (const h of plan.halls)
+      for (const p of h.pedestals) {
+        const s = skeletonOf(p.species);
+        let verts = 0;
+        for (const part of BONE_PARTS) {
+          const pos = s.geometry[part].getAttribute('position');
+          expect(pos.count, `${p.species} ${part}`).toBeGreaterThan(0);
+          expect(Array.from(pos.array).every(Number.isFinite), `${p.species} ${part}`).toBe(true);
+          verts += pos.count;
+          expect(s.side[part].length, `${p.species} ${part} side view`).toBeGreaterThan(0);
+        }
+        // One skeleton stays a modest draw (a hall merges about twenty of them).
+        expect(verts, p.species).toBeLessThan(40_000);
+        const size = skeletonSize(p.species);
+        expect(size.len, p.species).toBeLessThan(p.len);
+        expect(size.wide, p.species).toBeLessThan(p.wide);
+      }
   });
 });

@@ -183,6 +183,24 @@ diffuseColor.rgb *= 0.82 + 0.18 * ring;`,
   return m;
 }
 
+/** Old bone: pale, with tiny pores, brown stains of the earth and darker joints. */
+export function boneMaterial(): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
+  m.onBeforeCompile = (shader) => {
+    withWorld(shader);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+float stain = smoothstep(0.45, 0.75, mFbm(vWorldPos * 1.7));
+float pores = smoothstep(0.62, 0.8, mNoise(vWorldPos * 38.0));
+diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.66, 0.5), stain * 0.7);
+diffuseColor.rgb *= 1.0 - pores * 0.22;`,
+    );
+  };
+  m.customProgramCacheKey = () => 'museum-bone';
+  return m;
+}
+
 /** Glass of the showcases: clear, with a shine. */
 export const glassMaterial = () =>
   new MeshPhysicalMaterial({

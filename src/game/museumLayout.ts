@@ -53,7 +53,10 @@ export interface MuseumPlan {
   tools: Vec2;
 }
 
-/** Real size of a skeleton: the live animal's length and width (metres). */
+/** How big a kind's skeleton stands: length, width and height (metres). */
+export type Sizer = (species: Species) => { len: number; wide: number; high: number };
+
+/** A rough real size from the kind's size alone (the scene passes the skeletons' own sizes). */
 export function bodySize(species: Species): { len: number; wide: number; high: number } {
   const k = SPECIES[species].size;
   // Measured from the animals' models (dinoShapes): length about 5.1, height about 2.7 and
@@ -70,7 +73,11 @@ const HALL_W = 48;
 const WALK = 3.4;
 
 /** Rows of pedestals filling a hall of the given width; returns them and the depth used. */
-function packPedestals(kinds: Species[], width: number): { list: Pedestal[]; depth: number } {
+function packPedestals(
+  kinds: Species[],
+  width: number,
+  bodySize: Sizer,
+): { list: Pedestal[]; depth: number } {
   const sized = kinds.map((s) => ({ s, ...bodySize(s) })).sort((a, b) => b.len - a.len);
   const list: Pedestal[] = [];
   let z = WALK + 1;
@@ -114,11 +121,12 @@ function packShowcases(finds: FindId[], width: number): { list: Showcase[]; dept
   return { list, depth: WALK + 4 + Math.ceil(finds.length / perRow) * 4.5 };
 }
 
-let cached: MuseumPlan | null = null;
+const cache = new Map<Sizer, MuseumPlan>();
 
 /** The museum's plan (the same in every world). */
-export function museumPlan(): MuseumPlan {
-  if (cached) return cached;
+export function museumPlan(size: Sizer = bodySize): MuseumPlan {
+  const known = cache.get(size);
+  if (known) return known;
   const halls: Hall[] = [];
   const walls: Rect[] = [];
   const rubble: MuseumPlan['rubble'] = {};
@@ -144,11 +152,11 @@ export function museumPlan(): MuseumPlan {
     // The next hall goes to the shorter side: the gallery stays as short as it can be.
     const s: -1 | 1 = side[-1] <= side[1] ? -1 : 1;
     const kinds = kindsIn(id);
-    const longest = Math.max(0, ...kinds.map((k) => bodySize(k).len));
+    const longest = Math.max(0, ...kinds.map((k) => size(k).len));
     const width = Math.max(HALL_W, longest + 2 + 2 * WALK + 4);
     const show = showcaseOf(id);
     const cases = packShowcases(show, width);
-    const stands = packPedestals(kinds, width);
+    const stands = packPedestals(kinds, width, size);
     const depth = Math.max(26, show.length > 0 ? cases.depth : stands.depth);
     const z0 = side[s];
     side[s] = z0 + depth + WALL;
@@ -164,7 +172,7 @@ export function museumPlan(): MuseumPlan {
     const cx = (rect.minX + rect.maxX) / 2;
     const pedestals = stands.list;
     const showcases = show.length > 0 ? cases.list : [];
-    const high = Math.max(0, ...kinds.map((k) => bodySize(k).high));
+    const high = Math.max(0, ...kinds.map((k) => size(k).high));
     halls.push({
       id,
       rect,
@@ -223,7 +231,7 @@ export function museumPlan(): MuseumPlan {
     };
   }
 
-  cached = {
+  const plan: MuseumPlan = {
     halls,
     gallery,
     galleryHeight: 16,
@@ -233,7 +241,8 @@ export function museumPlan(): MuseumPlan {
     exit: { x: 0, z: e.minZ + 0.5 },
     tools: { x: -8, z: e.minZ + 9 },
   };
-  return cached;
+  cache.set(size, plan);
+  return plan;
 }
 
 /** The hall a point is in (the gallery counts as none). */
