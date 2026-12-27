@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   freshMemory,
+  PAD_LOOK_SPEED,
   PAD_ZOOM_SPEED,
   mergeInput,
   nextInDirection,
@@ -111,12 +112,22 @@ describe('gamepad', () => {
     expect(both).toMatchObject({ forward: 1, turn: -0.4, run: true, fire: true, interact: true });
   });
 
-  it('the right stick brings the camera nearer or farther, only while walking', () => {
-    const down = readPad(pad([], [0, 0], [0, 1]), freshMemory(), 'walk', 0.5);
+  it('LT + the right stick brings the camera nearer or farther, only while walking', () => {
+    const down = readPad(pad([PAD.LT], [0, 0], [0, 1]), freshMemory(), 'walk', 0.5);
     expect(down.commands).toEqual([{ type: 'zoom', step: PAD_ZOOM_SPEED * 0.5 }]);
-    const small = readPad(pad([], [0, 0], [0, 0.1]), freshMemory(), 'walk', 0.5);
+    const small = readPad(pad([PAD.LT], [0, 0], [0, 0.1]), freshMemory(), 'walk', 0.5);
     expect(small.commands).toEqual([]);
-    expect(readPad(pad([], [0, 0], [0, 1]), freshMemory(), 'build', 0.5).commands).toEqual([]);
+    expect(readPad(pad([PAD.LT], [0, 0], [0, 1]), freshMemory(), 'build', 0.5).commands).toEqual(
+      [],
+    );
+  });
+
+  it('the right stick alone looks around: right turns right, up looks up', () => {
+    const up = readPad(pad([], [0, 0], [0, -1]), freshMemory(), 'walk', 0.5);
+    expect(up.commands).toEqual([{ type: 'look', dx: 0, dy: PAD_LOOK_SPEED * 0.5 }]);
+    const right = readPad(pad([], [0, 0], [1, 0]), freshMemory(), 'walk', 0.5);
+    expect(right.commands).toEqual([{ type: 'look', dx: PAD_LOOK_SPEED * 0.5, dy: -0 }]);
+    expect(readPad(pad([], [0, 0], [1, 0]), freshMemory(), 'build', 0.5).commands).toEqual([]);
   });
 
   it('every button in every mode does exactly what the table says, and nothing else', () => {

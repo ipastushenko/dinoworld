@@ -1,0 +1,180 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  findBiome,
+  findBuilding,
+  measureFps,
+  openGame,
+  skipTime,
+  teleport,
+  waitForChunks,
+} from './helpers';
+
+declare const process: { env: Record<string, string | undefined> };
+
+/**
+ * One look at everything, on "Beautiful", on demand (LOOK=1): every biome, the explorers'
+ * camp fire by day and at night, a poachers' camp, a house, a centre and a lab by day and at
+ * night, and the gallery of all flora shapes. Pictures go to notes/graphics/look/<LOOK_TAG>/
+ * (LOOK_TAG defaults to "now"; e.g. LOOK_TAG=before on an older commit to compare).
+ *
+ *   docker compose run --rm -e LOOK=1 [-e LOOK_ONLY=fire] e2e npx playwright test e2e/look.spec.ts
+ */
+const DIR = `notes/graphics/look/${process.env.LOOK_TAG ?? 'now'}`;
+/** LOOK_ONLY=fire takes only the pictures whose names hold that word (quick tries). */
+const ONLY = process.env.LOOK_ONLY ?? '';
+const wanted = (name: string) => !ONLY || name.includes(ONLY);
+
+interface P {
+  x: number;
+  z: number;
+}
+
+const BIOMES = [
+  'forest',
+  'meadow',
+  'pine',
+  'jungle',
+  'swamp',
+  'rocky',
+  'desert',
+  'snow',
+  'volcano',
+];
+
+const programs = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window.__dino?.graphicsInfo as (() => { programs: number }) | undefined)?.().programs ?? 0,
+  );
+
+async function standAndShoot(page: Page, x: number, z: number, angle: number, name: string) {
+  if (!wanted(name)) return;
+  await teleport(page, x, z, angle, 500);
+  await waitForChunks(page);
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${DIR}/${name}.png` });
+}
+
+test.describe('the look of the world (pictures)', () => {
+  test.skip(!process.env.LOOK, 'only on demand: LOOK=1');
+
+  test('biomes, camps and buildings by day and at night', async ({ page }) => {
+    test.setTimeout(900_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    await page.waitForTimeout(2000);
+    const fps: string[] = [];
+
+    for (const biome of BIOMES) {
+      if (!wanted(`biome-${biome}`)) continue;
+      const p = await findBiome(page, biome);
+      expect(p, biome).not.toBeNull();
+      if (!p) continue;
+      await standAndShoot(page, p.x - 14, p.z - 14, Math.atan2(14, 14), `biome-${biome}`);
+      fps.push(`${biome} ${(await measureFps(page, 1500)).toFixed(0)}`);
+    }
+
+    const { fire, camps } = await page.evaluate(() => {
+      const w = window.__dino?.world as { camp: { fire: P }; landmarks: { camps: P[] } };
+      return { fire: w.camp.fire, camps: w.landmarks.camps };
+    });
+    const buildings: { name: string; at: P }[] = [];
+    for (const kind of ['house', 'center', 'lab']) {
+      const b = (await findBuilding(page, kind))?.building as P | undefined;
+      if (b) buildings.push({ name: kind, at: b });
+    }
+    const camp = camps[0];
+
+    // The same places by day, then at night.
+    for (const time of ['day', 'night'] as const) {
+      if (time === 'night') await skipTime(page, 13 * 25);
+      // From the side and a little away: the hero does not stand in front of the fire.
+      await standAndShoot(page, fire.x - 3.5, fire.z - 3.5, Math.PI / 4, `camp-fire-${time}`);
+      if (camp) await standAndShoot(page, camp.x + 2.4, camp.z - 6, 0, `poachers-${time}`);
+      for (const b of buildings)
+        await standAndShoot(page, b.at.x, b.at.z - 14, 0, `${b.name}-${time}`);
+    }
+
+    // Walking off and back to the fire at night builds no new shader.
+    const before = await programs(page);
+    await teleport(page, fire.x + 200, fire.z, 0, 1500);
+    await standAndShoot(page, fire.x - 4, fire.z - 3, 0.9, 'camp-fire-night-close');
+    expect(await programs(page)).toBeLessThanOrEqual(before + 1);
+
+    console.log(`fps: ${fps.join(', ')}`);
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
+  test('ruins of every land and the crates, full and empty', async ({ page }) => {
+    test.setTimeout(900_000);
+    test.skip(!wanted('ruin') && !wanted('crate'), 'not in LOOK_ONLY');
+    const errors = await openGame(page, { quality: 'ultra' });
+    await page.waitForTimeout(2000);
+    interface B extends P {
+      id: string;
+      kind: string;
+      style: string;
+      d: number;
+      doorSide: number;
+    }
+    // One ruin of each style, nearest to the middle of the world.
+    const ruins = await page.evaluate(() => {
+      const w = window.__dino?.world as {
+        chunk: (cx: number, cz: number) => { buildings: B[] };
+      };
+      const found = new Map<string, B>();
+      for (let r = 0; r < 26; r++)
+        for (let cx = -r; cx <= r; cx++)
+          for (let cz = -r; cz <= r; cz++) {
+            if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+            for (const b of w.chunk(cx, cz).buildings)
+              if (b.kind === 'house' && !found.has(b.style)) found.set(b.style, b);
+          }
+      return [...found.values()];
+    });
+    expect(ruins.length).toBeGreaterThan(3);
+    const front = (b: B, away: number) => {
+      const z = b.z + b.doorSide * (b.d / 2 + away);
+      return { x: b.x + 3, z, angle: Math.atan2(-3, b.z - z) };
+    };
+    for (const time of ['day', 'night'] as const) {
+      if (time === 'night') await skipTime(page, 13 * 25);
+      for (const b of ruins) {
+        const at = front(b, 9);
+        await standAndShoot(page, at.x, at.z, at.angle, `ruin-${b.style}-${time}`);
+      }
+    }
+    await skipTime(page, 11 * 25);
+
+    // Crates: a centre (wooden crates, cases and the golden chest) and a ruin (stone caskets).
+    for (const kind of ['center', 'lab', 'house']) {
+      const found = await findBuilding(page, kind);
+      if (!found) continue;
+      const b = found.building as B;
+      for (const [i, box] of (found.boxes as (P & { gold?: boolean })[]).entries()) {
+        if (i > 2) break;
+        const name = `crate-${kind}-${i}${box.gold ? '-gold' : ''}`;
+        // Inside, a little towards the door, looking at it (the roof fades, the camera is high).
+        const at = { x: box.x + 1.6, z: box.z + b.doorSide * 3.2 };
+        const look = Math.atan2(box.x - at.x, box.z - at.z);
+        await standAndShoot(page, at.x, at.z, look, `${name}-full`);
+        // Step up to it and open it (E), then back off and look again.
+        await teleport(page, box.x, box.z + b.doorSide, look, 1500);
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(800);
+        await standAndShoot(page, at.x, at.z, look, `${name}-empty`);
+      }
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
+  test('the gallery of all shapes', async ({ page }) => {
+    test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
+    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates']) {
+      await page.goto(`/?gallery=${cls}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `${DIR}/gallery-${cls}.png` });
+    }
+  });
+});

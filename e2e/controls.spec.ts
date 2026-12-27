@@ -232,6 +232,9 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'B',
     'R',
     'V',
+    '🖱️ drag the mouse',
+    '🖱️ тяни мышью',
+    '🖱️ vuci mišem',
     'P',
     'M',
   ];
@@ -247,6 +250,9 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'Y',
     'Start',
     'R3',
+    'right stick',
+    'правый стик',
+    'desna palica',
     'LB',
     'L3',
   ];
@@ -395,6 +401,39 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await expect.poll(async () => (await savedView()).zoom ?? 1).toBeLessThan(0.7);
   for (let k = 0; k < 4; k++) await page.mouse.wheel(0, 400);
   await expect.poll(async () => (await savedView()).zoom ?? 1).toBeGreaterThan(0.9);
+
+  // ---------- Looking around: drag the mouse up to the sky; walking brings the view back ----------
+  const lookNow = () =>
+    page.evaluate(() => {
+      const d = window.__dino as Record<string, unknown>;
+      const l = d.look as { yaw: number; pitch: number };
+      return { yaw: l.yaw, pitch: l.pitch, up: (d.cameraUp as () => number)() };
+    });
+  const flatUp = (await lookNow()).up;
+  await page.mouse.move(640, 560);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(600, 300, { steps: 12 });
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(1200);
+  const sky = await lookNow();
+  expect(sky.pitch).toBeGreaterThan(0.8);
+  // The camera now looks well above the horizon (at the sky), not down at the hero.
+  expect(sky.up).toBeGreaterThan(0.5);
+  expect(flatUp).toBeLessThan(0);
+  await shot(page, 'controls-01-look-sky');
+  // Standing still, the view stays.
+  await page.waitForTimeout(1000);
+  expect((await lookNow()).pitch).toBeGreaterThan(0.8);
+  // A few steps, and the camera is behind the back again.
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyW');
+  await expect
+    .poll(async () => {
+      const l = await lookNow();
+      return Math.abs(l.pitch) + Math.abs(l.yaw);
+    })
+    .toBeLessThan(0.02);
 
   // ---------- The photo camera (P, LB) and the big map (M, L3) ----------
   await page.keyboard.press('KeyP');

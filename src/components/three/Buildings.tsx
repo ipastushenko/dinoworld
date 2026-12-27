@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
+  Color,
   CylinderGeometry,
+  type BufferGeometry,
   DodecahedronGeometry,
   DoubleSide,
   SphereGeometry,
@@ -14,7 +16,6 @@ import {
   WALL_HEIGHT,
   fallenSide,
   hasRoof,
-  type BoxSpot,
   type Building,
   type DebrisSpot,
   type FlaskSpot,
@@ -32,7 +33,11 @@ import {
   templeTop,
   tintStone,
   openTop,
+  brazierSpots,
+  rubble,
 } from './ancientParts';
+import { useDrawLevel } from './drawLevel';
+import { FireView } from './FireView';
 import { frameState } from './frameState';
 import { mergeParts, type Part } from './mergeParts';
 import { designRuin } from './ruinDesign';
@@ -112,6 +117,7 @@ function ancientWallParts(b: Building): Part[] {
     parts.push(...niche(wx, g + 1.25, b.z + (b.doorSide * b.d) / 6, false, stone));
   }
   parts.push(...doorway(b, stone, design), ...ancientExtras(b, stone, design));
+  parts.push(...rubble(b, stone));
   parts.push(...overgrowth(b, stone.blocks[0] ?? '#8f8f84'));
   return parts;
 }
@@ -208,8 +214,123 @@ function wallParts(b: Building): Part[] {
     });
   }
   if (b.kind === 'lab') parts.push(...labExtras(b));
+  parts.push(...doorProps(b));
   parts.push(...overgrowth(b, pickOf(look.walls, b, 40)));
   return parts;
+}
+
+/**
+ * Left by the old expedition outside its buildings, by the front corners (never in the door):
+ * a barrel with iron hoops, a bucket, a cart with a broken wheel, a stack of planks.
+ */
+function doorProps(b: Building): Part[] {
+  const out = b.doorSide;
+  const front = b.z + (out * b.d) / 2;
+  const parts: Part[] = [];
+  for (const side of [-1, 1]) {
+    const x = b.x + side * (b.w / 2 + 0.7);
+    const z = front - out * 0.9;
+    const what = Math.floor(seed(b.id, 1700 + side) * 4);
+    const wood = weathered(b, '#8a6440');
+    if (what === 0) {
+      parts.push(
+        { geometry: BARREL, position: [x, b.floor + 0.42, z], color: wood },
+        ...[0.18, 0.66].map((y): Part => ({
+          geometry: HOOP,
+          position: [x, b.floor + y, z],
+          color: '#3d3a36',
+        })),
+        {
+          geometry: BUCKET,
+          position: [x + side * 0.55, b.floor + 0.15, z + out * 0.3],
+          color: '#7d8488',
+        },
+      );
+    } else if (what === 1) {
+      // A cart that lost a wheel: it leans on its axle, the wheel lies in the grass.
+      parts.push(
+        {
+          size: [0.8, 0.22, 1.3],
+          position: [x, b.floor + 0.42, z],
+          rotation: [0.08, 0.2 * side, side * 0.22],
+          color: wood,
+        },
+        {
+          size: [0.06, 0.3, 1.3],
+          position: [x - 0.38, b.floor + 0.6, z],
+          rotation: [0, 0.2 * side, side * 0.22],
+          color: shade('#8a6440', 0.8),
+        },
+        {
+          geometry: WHEEL,
+          position: [x + side * 0.45, b.floor + 0.36, z],
+          rotation: [0, Math.PI / 2, 0],
+          color: '#5a4030',
+        },
+        {
+          geometry: WHEEL,
+          position: [x - side * 0.2, b.floor + 0.05, z - out * 1.0],
+          rotation: [Math.PI / 2, 0, 0.3],
+          color: '#5a4030',
+        },
+      );
+    } else if (what === 2) {
+      // Planks stacked crosswise, the top ones slid off.
+      for (let i = 0; i < 4; i++)
+        parts.push({
+          size: [1.6, 0.06, 0.22],
+          position: [x, b.floor + 0.05 + i * 0.07, z + (i % 2) * 0.25],
+          rotation: [0, (i > 2 ? 0.5 : 0.08) * side, 0],
+          color: shade('#9a7450', 0.85 + i * 0.05),
+        });
+    }
+  }
+  return parts;
+}
+
+const BARREL = new CylinderGeometry(0.3, 0.27, 0.84, 10);
+const HOOP = new CylinderGeometry(0.315, 0.315, 0.05, 10);
+const BUCKET = new CylinderGeometry(0.17, 0.13, 0.3, 8);
+const WHEEL = new TorusGeometry(0.34, 0.05, 4, 10);
+
+const MOSS = new Color('#5f7d3a');
+const COATS: Record<string, [Color, number]> = {
+  forester: [MOSS, 0.55],
+  ranger: [MOSS, 0.4],
+  stilt: [new Color('#4f7a32'), 0.75],
+  log: [new Color('#eef2f5'), 0.9],
+  adobe: [new Color('#d9bd85'), 0.6],
+  fieldLab: [new Color('#4a4644'), 0.55],
+  cave: [new Color('#a8a070'), 0.4],
+  hangar: [MOSS, 0.3],
+};
+
+/**
+ * Time and weather on a building: darker and damp near the ground, a little bleached high up,
+ * and on the faces that look up the coat of its land (moss, snow, sand, ash or lichen) in
+ * patches. Only the vertex colours change.
+ */
+function weather(g: BufferGeometry, b: Building): BufferGeometry {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  if (!g.hasAttribute('color')) return g;
+  const col = g.getAttribute('color');
+  const [coat, amount] = COATS[b.style] ?? [MOSS, 0.4];
+  const c = new Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const h = pos.getY(i) - b.floor;
+    const z = pos.getZ(i);
+    c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+    const damp = 1 - 0.28 * (1 - Math.min(1, Math.max(0, h / 0.8)));
+    const bleach = 1 + 0.06 * Math.min(1, Math.max(0, (h - 1.8) / 1.2));
+    c.multiplyScalar(damp * bleach);
+    if (nor.getY(i) > 0.55 && h > 0.12 && hash(Math.round(x * 1.7), Math.round(z * 1.7)) < amount)
+      c.lerp(coat, 0.75);
+    col.setXYZ(i, c.r, c.g, c.b);
+  }
+  col.needsUpdate = true;
+  return g;
 }
 
 /** Inside a lost lab: an overturned table, a fallen shelf, broken glass and old papers. */
@@ -347,7 +468,7 @@ function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: num
 
 /** The roof fades away while the hero is inside, so the camera can look in from above. */
 function Roof({ b }: { b: Building }) {
-  const geometry = useMemo(() => mergeParts(roofParts(b)), [b]);
+  const geometry = useMemo(() => weather(mergeParts(roofParts(b)), b), [b]);
   const material = useMemo(() => {
     const m = new MeshStandardMaterial({
       vertexColors: true,
@@ -365,66 +486,58 @@ function Roof({ b }: { b: Building }) {
   useFrame((_, dt) => {
     fadeRoof(material, ref.current, frameState.insideBuilding === b.id ? 0 : 1, dt);
   });
-  return <mesh ref={ref} geometry={geometry} material={material} castShadow receiveShadow />;
+  return (
+    <mesh
+      ref={ref}
+      geometry={geometry}
+      material={material}
+      castShadow
+      receiveShadow
+      matrixAutoUpdate={false}
+    />
+  );
 }
 
-export function BuildingView({ b }: { b: Building }) {
-  const walls = useMemo(() => mergeParts(wallParts(b)), [b]);
+export function BuildingView({ b, close = false }: { b: Building; close?: boolean }) {
+  const walls = useMemo(() => weather(mergeParts(wallParts(b)), b), [b]);
+  const level = useDrawLevel();
+  const braziers = useMemo(
+    () => (b.kind === 'house' ? brazierSpots(b, designRuin(b.id, b.style, b.decay)) : []),
+    [b],
+  );
   return (
     <group>
-      <mesh geometry={walls} material={wallMaterial} castShadow receiveShadow />
+      {close && braziers.length > 0 && level === 'ultra' && <NightFires spots={braziers} />}
+      <mesh
+        geometry={walls}
+        material={wallMaterial}
+        castShadow
+        receiveShadow
+        matrixAutoUpdate={false}
+      />
       {hasRoof(b) && <Roof b={b} />}
     </group>
   );
 }
 
-const boxGeometry = (full: boolean, gold: boolean) =>
-  mergeParts([
-    {
-      size: [0.9, 0.6, 0.6],
-      position: [0, 0.3, 0],
-      color: gold ? '#d9a520' : full ? '#9c6b34' : '#5e4630',
-    },
-    {
-      size: [0.92, 0.12, 0.62],
-      position: [0, 0.3, 0],
-      color: gold ? '#fff2a8' : full ? '#3aa35c' : '#3d3d3d',
-    },
-    {
-      size: [0.92, 0.06, 0.62],
-      position: [0, full ? 0.63 : 0.75, full ? 0 : -0.28],
-      rotation: [full ? 0 : -1.1, 0, 0],
-      color: gold ? '#f0c040' : full ? '#b07b40' : '#5e4630',
-    },
-  ]);
-const BOX_FULL = boxGeometry(true, false);
-const BOX_EMPTY = boxGeometry(false, false);
-const GOLD_FULL = boxGeometry(true, true);
-const GOLD_EMPTY = boxGeometry(false, true);
-const goldMaterial = new MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.3,
-  metalness: 0.6,
-  emissive: '#ffb000',
-  emissiveIntensity: 0.35,
-});
-
-export function BoxView({ spot, full, ground }: { spot: BoxSpot; full: boolean; ground: number }) {
-  const geometry = spot.gold ? (full ? GOLD_FULL : GOLD_EMPTY) : full ? BOX_FULL : BOX_EMPTY;
+/** The fires in a ruin's braziers: lit at dusk, out by day (only near the hero). */
+function NightFires({ spots }: { spots: [number, number, number][] }) {
+  const [lit, setLit] = useState(false);
+  const frame = useRef(0);
+  useFrame(() => {
+    if (++frame.current % 20 !== 0) return;
+    const dark = frameState.daylight < (lit ? 0.4 : 0.3);
+    if (dark !== lit) setLit(dark);
+  });
+  if (!lit) return null;
   return (
-    <group position={[spot.x, ground, spot.z]}>
-      <mesh geometry={geometry} material={spot.gold ? goldMaterial : propMaterial} castShadow />
-      {full && (
-        <mesh position={[0, 0.85, 0]}>
-          <octahedronGeometry args={[spot.gold ? 0.18 : 0.13]} />
-          <meshStandardMaterial
-            color={spot.gold ? '#fff2a8' : '#7dff9a'}
-            emissive={spot.gold ? '#ffc020' : '#3dff6a'}
-            emissiveIntensity={spot.gold ? 3 : 2.5}
-          />
-        </mesh>
-      )}
-    </group>
+    <>
+      {spots.map(([x, y, z]) => (
+        <group key={`${x}/${z}`} position={[x, y, z]}>
+          <FireView size={0.45} bare />
+        </group>
+      ))}
+    </>
   );
 }
 

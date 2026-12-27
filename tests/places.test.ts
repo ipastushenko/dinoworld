@@ -162,7 +162,15 @@ describe('the mystery places in the game', () => {
 
   it('is offered with E in the world (the stones by day and at night), not when done', () => {
     const world = createWorld(7919);
-    const site = world.mysteries().find((m) => m.kind === 'stones') ?? world.mysteries()[0]!;
+    // A place with no diary page lying right next to it (a page would be offered first).
+    const alone = world
+      .mysteries()
+      .filter((m) =>
+        world
+          .chunksNear(m, 8)
+          .every((c) => c.pages.every((p) => Math.hypot(p.x - m.x, p.z - m.z) > 8)),
+      );
+    const site = alone.find((m) => m.kind === 'stones') ?? alone[0]!;
     let sim = createSim(world);
     sim = { ...sim, hero: { ...sim.hero, x: site.x + 1, z: site.z + 1 } };
     expect(nearestInteraction(world, sim)).toEqual({

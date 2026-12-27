@@ -93,7 +93,9 @@ test(
     await page.waitForTimeout(1500);
     await shot(page, 'fly-05-night');
 
-    // Let go: it lands by itself.
+    // Let go: it lands by itself (over dry land: the lakes are big, and over water it keeps
+    // low and waits for the shore, see below).
+    await teleport(page, open.x, open.z, 0, 300);
     await hold(page, null);
     await expect.poll(async () => (await hero(page)).alt ?? 0, { timeout: 20_000 }).toBe(0);
     await page.waitForTimeout(800);
@@ -141,18 +143,23 @@ test('over a lake the flyer does not fall into the water: it keeps low and says 
   await hold(page, { forward: 1 });
   await page.waitForTimeout(4000);
 
-  // The deepest lake around: fly over it and let go.
+  // The deepest lake around (water 30 m all around: not a river): fly over it and let go.
   const lake = await page.evaluate(() => {
     const w = window.__dino?.world as { height: (x: number, z: number) => number };
     const h = (window.__dino?.sim as () => { hero: { x: number; z: number } })().hero;
+    const wet = (x: number, z: number) =>
+      [0, 1, 2, 3, 4, 5, 6, 7].every(
+        (k) => w.height(x + Math.sin(k * 0.785) * 30, z + Math.cos(k * 0.785) * 30) < -0.5,
+      );
     let best = { x: 0, z: 0, h: Infinity };
-    for (let x = h.x - 500; x <= h.x + 500; x += 8)
-      for (let z = h.z - 500; z <= h.z + 500; z += 8) {
+    for (let x = h.x - 900; x <= h.x + 900; x += 8)
+      for (let z = h.z - 900; z <= h.z + 900; z += 8) {
         const y = w.height(x, z);
-        if (y < best.h) best = { x, z, h: y };
+        if (y < best.h && wet(x, z)) best = { x, z, h: y };
       }
     return best;
   });
+  expect(lake.h).toBeLessThan(0);
   await teleport(page, lake.x, lake.z, 0, 300);
   await waitForChunks(page);
   await hold(page, null);

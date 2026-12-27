@@ -48,6 +48,7 @@ import {
   LONG_RANGE,
   aimTarget,
   needOf,
+  outOfOrder,
   sizeOf,
   type Gear,
   type WildDino,
@@ -646,6 +647,18 @@ export class Bot {
       st.since = this.forest;
       st.tries++;
       this.count('replan (stuck)');
+      // BOT_STUCK=1: where the robot stands still, and where it wanted to go.
+      if (process.env.BOT_STUCK)
+        console.log(
+          'STUCK',
+          Math.round(this.forest),
+          hero.x,
+          hero.z,
+          '->',
+          to.x,
+          to.z,
+          this.task?.kind,
+        );
       // Stuck in one spot for long at the farm: the way the map shows is too narrow to walk.
       if (st.tries >= 8) {
         st.tries = 0;
@@ -1262,7 +1275,12 @@ export class Bot {
     // In the Dark Town yard: the smallest awake guard first.
     // (The game compares real sizes: a baby is half as big.)
     const guard = this.sim.hunt.wild
-      .filter((d) => d.guard === camp && d.mode !== 'sleep' && dist(d, where) < 60)
+      // (In the yard every awake guard counts, also one that wandered off on steep ground:
+      // the game checks them all, so a far small one must sleep before a near big one.)
+      .filter(
+        (d) =>
+          d.guard === camp && d.mode !== 'sleep' && (camp === DARK_CAMP || dist(d, where) < 60),
+      )
       .sort((a, b) => sizeOf(a) - sizeOf(b))[0];
     if (guard && dist(this.sim.hero, where) < 70) {
       if (this.state.darts < needOf(guard)) return this.boxTask();
@@ -1273,6 +1291,8 @@ export class Bot {
         return () => {
           const d = this.sim.hunt.wild.find((w) => w.id === id);
           if (!d || d.mode === 'sleep') return true;
+          // A smaller guard woke up again meanwhile: that one first (choose again).
+          if (outOfOrder(this.sim.hunt.wild, d)) return true;
           const off = Math.abs(wrap(heading(this.sim.hero, d) - this.sim.hero.angle));
           // The dart flies to whatever the sight is on: only when that is this guard.
           const aimed = aimTarget(this.sim.hunt, this.sim.hero, this.gear());

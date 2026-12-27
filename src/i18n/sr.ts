@@ -154,6 +154,48 @@ export const sr: Dict = {
     'ui.diary.missing': 'Još nije pronađena',
     'ui.diary.back': '← Sve stranice',
     'ui.diary.page': 'Stranica {n}',
+    'ui.nature': '🌿 Mirine beleške o biljkama',
+    'ui.nature.intro':
+      'Mira zna svaku biljku. Evo šta je zapisala o čudnim stvarima koje rastu i leže u dolini.',
+    'nature.ginkgo.title': 'Ginko',
+    'nature.ginkgo.text':
+      'Drvo sa listovima kao male lepeze. Ginko je rastao kada su hodali prvi dinosaurusi, i raste i danas. U jesen njegovi listovi postanu jarko zlatni.',
+    'nature.magnolia.title': 'Magnolija',
+    'nature.magnolia.text':
+      'Jedno od prvih drveća sa cvetovima! Pre cveća ceo svet je bio zelen. Bube su dolazile na magnolije mnogo pre nego što su se pojavile pčele.',
+    'nature.araucaria.title': 'Araukarija',
+    'nature.araucaria.text':
+      'Njene grane rastu u krugovima, kao kišobrani složeni jedan iznad drugog na visokom stablu. Dugovrati dinosaurusi su dosezali do njenih bodljikavih listova.',
+    'nature.sequoia.title': 'Sekvoja',
+    'nature.sequoia.text':
+      'Džin sa debelom crvenom korom. Sekvoje su među najvišim drvećem na Zemlji, a neke koje rastu danas starije su od 3000 godina.',
+    'nature.treeFern.title': 'Drvolika paprat',
+    'nature.treeFern.text':
+      'Paprat visoka kao drvo! Njeni listovi su dugi i perasti, kao velika pera. Drvolike paprati su starije od dinosaurusa.',
+    'nature.cycad.title': 'Cikas',
+    'nature.cycad.text':
+      'Liči na palmu kojoj je stablo ananas, ali uopšte nije palma. Dinosaurusi biljojedi su mnogo voleli da grickaju cikase.',
+    'nature.horsetail.title': 'Rastavić',
+    'nature.horsetail.text':
+      'Visoke zelene stabljike sa tamnim prstenovima, rastu pored vode. Davno su njihovi rođaci rasli visoki kao kuća.',
+    'nature.lepidodendron.title': 'Lepidodendron',
+    'nature.lepidodendron.text':
+      'Džinovska drevna biljka. Njeno stablo je prekriveno ljuspicama u obliku rombova, kao koža zmije. Rasla je u močvarama još pre dinosaurusa.',
+    'nature.prototaxites.title': 'Prototaksites',
+    'nature.prototaxites.text':
+      'Ovi sivi stubovi nisu drveće, već ogromne gljive iz vremena kada drveća uopšte nije bilo. Neke su bile više od žirafe.',
+    'nature.ammonite.title': 'Amonit',
+    'nature.ammonite.text':
+      'Spiralna školjka koja se pretvorila u kamen. Amoniti su bili morske životinje sa pipcima. Ako nađeš amonit, ovde je nekada bilo more!',
+    'nature.amber.title': 'Ćilibar',
+    'nature.amber.text':
+      'Zlatni kamen od stare smole drveća. Ponekad se unutra zaglavi sićušni insekt ili listić i ostane tamo milionima godina.',
+    'nature.fossils.title': 'Fosili',
+    'nature.fossils.text':
+      'Kosti, školjke i otisci listova koji su se polako pretvorili u kamen. Zahvaljujući fosilima znamo koje su životinje i biljke živele davno.',
+    'nature.standingStones.title': 'Uspravno kamenje',
+    'nature.standingStones.text':
+      'Staro mahovinasto kamenje postavljeno uspravno, ponekad u krugu. Ko ga je ovde postavio? Mira je zapisala: „Zagonetka za neki drugi dan.“',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',
@@ -298,7 +340,7 @@ export const sr: Dict = {
       'Izaberi oznaku i klikni na mapu da je postaviš. Vidi se i na kompasu. Klikni na svoju oznaku na mapi da je skloniš. Vuci mapu da razgledaš.',
     'ui.bigMap.legend': 'Šta znače znakovi',
     'ui.bigMap.you': 'Ti',
-    'ui.bigMap.home': 'Logor istraživača',
+    'ui.bigMap.home': 'Istraživački kamp',
     'ui.bigMap.farm': 'Tvoja farma',
     'ui.bigMap.dark': 'Mračni grad krivolovaca',
     'ui.bigMap.camp': 'Logor krivolovaca',
@@ -474,11 +516,11 @@ export const sr: Dict = {
       'Oslobodio si sve logore i Mračni grad. Vođa krivolovaca je pobegao glavom bez obzira, krivolovci su zauvek otišli iz doline, a dinosaurusi su bezbedni! Na farmi je slavlje 🎉',
     'ui.finale.go': 'Igraj dalje 🦕',
     'msg.star.dream':
-      '🌟 Šesta zvezdica! Tvoja farma je sada «Rezervat snova»! Boljeg rezervata nema u celoj dolini.',
+      '🌟 Šesta zvezdica! Tvoja farma je sada „Rezervat snova“! Boljeg rezervata nema u celoj dolini.',
     'guide.dark.yard':
       'U dvorištu Mračnog grada spavaju čuvari 🦖: uspavljuj ih redom — od najmanjeg do najvećeg',
     'guide.dark.tower': 'Dvorište spava! Otvori bravu vođine kule 🗼 kod kapije Mračnog grada',
-    'goal.dark': '🏯 Prvo oslobodi Mračni grad — onda se otvara šesta zvezdica «Rezervat snova»',
+    'goal.dark': '🏯 Prvo oslobodi Mračni grad — onda se otvara šesta zvezdica „Rezervat snova“',
     'msg.dark.gate':
       '🏯 Kapiju Mračnog grada drži lukava struja. Provedi struju kroz žice i kapija će se otvoriti!',
     'msg.dark.gateOpen':
@@ -506,7 +548,7 @@ export const sr: Dict = {
     'ui.finale.legend':
       '🐲 Vođa je u kuli krio legendarnog {species:acc}! Sada živi na tvojoj farmi. Takvog dinosaurusa nema nigde na svetu.',
     'ui.finale.next':
-      'Možeš da igraš dalje: osvoji šestu zvezdicu «Rezervat snova» 🌟, sve vrste za Dinopediju, retke boje i nove vrste iz laboratorije 🧪.',
+      'Možeš da igraš dalje: osvoji šestu zvezdicu „Rezervat snova“ 🌟, sve vrste za Dinopediju, retke boje i nove vrste iz laboratorije 🧪.',
     'ui.trophy.title': '🏆 Polica trofeja',
     'ui.trophy.camps': '⛺ Oslobođenih logora: {have} od {need}',
     'ui.trophy.dark': '🏯 Mračni grad je slobodan',
@@ -515,7 +557,7 @@ export const sr: Dict = {
     'ui.trophy.species': '📖 Vrsta u Dinopediji: {have} od {need}',
     'ui.trophy.colors': '✨ Pronađenih retkih boja: {n}',
     'ui.trophy.hybrids': '🧪 Novih vrsta iz laboratorije: {n}',
-    'ui.farm.dreamStar': 'Do 6. zvezdice «Rezervat snova» 🌟:',
+    'ui.farm.dreamStar': 'Do 6. zvezdice „Rezervat snova“ 🌟:',
     'ui.pedia.legend': '🐲 Legenda',
     'ui.farm.night':
       '🌙 Noću krivolovci mogu doći po tužnog dinosaurusa. Oteraće ih 🗼 osmatračnica, 🛡️ dinosaurus-čuvar (ankilosaurus, stegosaurus…) ili 🌟 veliki grabljivac — zvezda farme — ili sam uspavaj njihovog grabljivca.',
@@ -563,25 +605,25 @@ export const sr: Dict = {
     'ui.bag.keys': '⌨️ Dugmad',
     'ui.bag.close': '✕ Zatvori',
     'ui.settings': '⚙️ Podešavanja',
-    'ui.settings.open': 'Podešavanja: jezik i nova igra',
+    'ui.settings.open': 'Podešavanja: jezik, grafika, zvuk i nova igra',
     'ui.quality': 'Grafika',
-    'ui.quality.auto': '🤖 Sama',
+    'ui.quality.auto': '🤖 Auto',
     'ui.quality.ultra': '✨ Lepo',
     'ui.quality.high': '🙂 Obično',
     'ui.quality.low': '⚡ Brzo',
     'ui.sound': 'Zvuk',
     'ui.sound.on': '🔊 Sa zvukom',
     'ui.sound.mute': '🔇 Bez zvuka',
-    'ui.sound.volume': 'Jačina',
+    'ui.sound.volume': 'Jačina zvuka',
     'ui.gfx.title': '🖥️ Grafika sada',
-    'ui.gfx.fps': '🎞️ Slika u sekundi: {n}',
-    'ui.gfx.frame': '⏱️ Slika: {avg} ms, najduža {worst} ms',
+    'ui.gfx.fps': '🎞️ Sličica u sekundi: {n}',
+    'ui.gfx.frame': '⏱️ Sličica: {avg} ms, najduža {worst} ms',
     'ui.gfx.level': '🎨 Sada: {level}',
-    'ui.gfx.byItself': '🤖 izabrala sama',
+    'ui.gfx.byItself': '🤖 Auto',
     'ui.gfx.byHand': '✋ izabrano ručno',
     'ui.gfx.wait': '🤖 Merenje za {n} s',
-    'ui.gfx.measured': '🤖 Merenje: {n} slika u sekundi → {level}',
-    'ui.gfx.stay': '🤖 Merenje: {n} slika u sekundi → ostaje',
+    'ui.gfx.measured': '🤖 Merenje: {n} sličica u sekundi → {level}',
+    'ui.gfx.stay': '🤖 Merenje: {n} sličica u sekundi → ostaje',
     'ui.gfx.screen': '🔺 Na ekranu: {tri} trouglova, {calls} crtanja',
     'ui.gfx.world': '🧱 Svet: {loaded} delova od {wanted}',
     'ui.gfx.memory': '💾 Memorija: {geo} oblika, {tex} slika, {prog} šejdera',
@@ -591,8 +633,8 @@ export const sr: Dict = {
     'ui.gfx.gpuChip': '🔹 ugrađena u procesor',
     'ui.gfx.gpuNone': '🐢 nema grafičke kartice: crta procesor',
     'ui.gfx.gpuLost': '🐢 pregledač crta bez grafičke kartice',
-    'ui.gfx.gpuUnknown': '❔ nije poznato',
-    'ui.gfx.draw': '🖼️ Crtam: {w}×{h}',
+    'ui.gfx.gpuUnknown': '❔ nepoznato',
+    'ui.gfx.draw': '🖼️ Veličina slike: {w}×{h}',
     'ui.gpu.lost':
       '🐢 Pregledač sada crta bez grafičke kartice. Zatvori ga potpuno i otvori ponovo — biće brže.',
     'ui.gpu.none':
@@ -602,7 +644,7 @@ export const sr: Dict = {
     'ui.gpu.ok': 'Razumem',
     'ui.gfx.hide': 'F1 — sakrij',
     'ui.help.graphics': 'F1 — grafika',
-    'ui.help.all': 'H — sve pomoći',
+    'ui.help.all': 'H — svi saveti',
     'ui.help.allPad': '🎮 Back — ranac i sva dugmad',
     'ui.hud.stars': 'Zvezdice farme',
     'ui.hud.farm': 'Farma',
@@ -619,9 +661,9 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · P — foto · M — mapa',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · 🖱️ vuci mišem — razgledaj okolo i pogledaj nebo · P — foto · M — mapa',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje · LB — foto · L3 — mapa',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera · desna palica — razgledaj okolo, LT + desna palica — bliže/dalje · LB — foto · L3 — mapa',
     'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',
@@ -672,7 +714,7 @@ export const sr: Dict = {
     'ui.kin.ptero': 'leteći gušter, pterosaurus',
     'ui.kin.sea': 'morski gušter',
     'ui.kin.croc': 'krokodil',
-    'ui.kin.mammal': 'krzneni sisar, kao mi',
+    'ui.kin.mammal': 'krznati sisar, kao mi',
     'ui.kin.amphibian': 'vodozemac, rođak žaba',
     'ui.kin.lizard': 'gušter',
     'ui.kin.turtle': 'kornjača',
@@ -734,7 +776,7 @@ export const sr: Dict = {
     'ui.farm.nextStar': 'Do {stars}. zvezdice:',
     'ui.farm.more': 'ℹ️ Više o noći i čuvarima',
     'ui.farm.allStars':
-      '🏆 Farma ima svih šest zvezdica — to je «Rezervat snova»! Ti si pravi čuvar doline.',
+      '🏆 Farma ima svih šest zvezdica — to je „Rezervat snova“! Ti si pravi čuvar doline.',
     'ui.farm.visitors': '🎟️ Posetilaca: {n} · u blagajni 🪙{coins} — uzmi kod blagajne ({@E})',
     'ui.farm.buildKassa': '🎟️ Napravi blagajnu — doći će posetioci i plaćaće novčićima!',
     'ui.farm.kassaLocked': '🎟️ Blagajna za posetioce se otvara na {stars} ⭐.',
@@ -765,7 +807,7 @@ export const sr: Dict = {
       '🏠 {item} br. {n}: stiže jaje, a za bebu nema mesta — preseli nekoga ili napravi još jedan tor',
     'ui.alert.homeless': '🏡 Bez tora: {n} — treba im tor za njihovu vrstu',
     'ui.farm.egg': '💕 uskoro jaje {pct}%',
-    'ui.farm.eggNoRoom': '💕 nema mesta za mladunče',
+    'ui.farm.eggNoRoom': '💕 nema mesta za bebu',
     'ui.farm.penEmpty': 'Prazno. Uhvati dinosaurusa — sam će doći ovde.',
     'ui.farm.waiting': '🧺 Čekaju svoj tor',
     'ui.farm.about':
@@ -788,15 +830,15 @@ export const sr: Dict = {
     'ui.job.sad': 'ne radi: treba sreća {n}+',
     'ui.job.working': 'radi!',
     'ui.job.made': 'radi! Već je doneo: {n}',
-    'ui.log.title': '🗒️ Dnevnik za odrasle ({n} {n#zapis|zapisa|zapisa})',
-    'ui.log.download': '💾 Preuzmi dnevnik',
+    'ui.log.title': '🗒️ Zapisnik za odrasle ({n} {n#zapis|zapisa|zapisa})',
+    'ui.log.download': '💾 Preuzmi zapisnik',
     'ui.log.copy': '📋 Kopiraj',
     'ui.log.clear': '🗑️ Obriši',
     'ui.log.downloaded': 'Fajl je preuzet.',
     'ui.log.copied': 'Kopirano!',
     'ui.log.copyFailed': 'Kopiranje nije uspelo — preuzmi fajl.',
-    'ui.log.confirmClear': 'Obrisati ceo dnevnik igre?',
-    'ui.log.cleared': 'Dnevnik je obrisan.',
+    'ui.log.confirmClear': 'Obrisati ceo zapisnik igre?',
+    'ui.log.cleared': 'Zapisnik je obrisan.',
   },
   species: {
     trex: {

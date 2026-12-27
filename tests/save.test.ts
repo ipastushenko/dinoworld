@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { newGame } from '@/game/game';
+import { rescueFromOldLand } from '@/game/rescue';
 import {
   clearSave,
   decodeSave,
@@ -10,6 +11,7 @@ import {
   SAVE_KEY,
   SAVE_VERSION,
   writeSave,
+  LAND_VERSION,
 } from '@/game/save';
 import { createSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
@@ -148,5 +150,22 @@ describe('save game', () => {
       },
     };
     expect(writeSave(full, game, sim, 5)).toBe(false);
+  });
+});
+
+describe('the land grew (v12)', () => {
+  it('a save from before stands the hero by the camp gate; a new save keeps the hero in place', () => {
+    const game = newGame(7919);
+    const world = createWorld(game.worldSeed);
+    const far = { ...createSim(world), hero: { ...createSim(world).hero, x: 900, z: -700 } };
+    const old = decodeSave(JSON.stringify({ version: SAVE_VERSION, savedAt: 1, game, sim: far }));
+    expect(old?.land).toBeUndefined();
+    const moved = rescueFromOldLand(game, far, old?.land);
+    const { gate } = world.landmarks.home;
+    expect(moved.hero.x).toBeCloseTo(gate.x + 9);
+    expect(moved.hero.z).toBeCloseTo(gate.z);
+    const now = decodeSave(encodeSave(game, far, 2));
+    expect(now?.land).toBe(LAND_VERSION);
+    expect(rescueFromOldLand(game, far, now?.land).hero.x).toBe(900);
   });
 });

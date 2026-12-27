@@ -67,7 +67,7 @@ export function Settings({ onNewGame, children }: { onNewGame: () => void; child
 
 const CHOICES: readonly QualityChoice[] = ['auto', 'ultra', 'high', 'low'];
 
-/** "Beautiful / Normal / Fast", or picked by itself from how smooth the game runs. */
+/** "Beautiful / Normal / Fast", or "Auto": picked from how smooth the game runs. */
 function QualityPicker() {
   const { t } = useText();
   const [choice, setChoice] = useState(getQualityChoice);

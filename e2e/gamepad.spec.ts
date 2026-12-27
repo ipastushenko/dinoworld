@@ -17,7 +17,7 @@ test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ 
   expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThan(1);
   await shot(page, 'pad-01-walk');
 
-  // R3 changes the camera view; the right stick brings it farther.
+  // R3 changes the camera view; LT + the right stick brings it farther.
   const view = () =>
     page.evaluate(
       () =>
@@ -32,12 +32,28 @@ test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ 
     expect((await view()).mode).toBe(want);
   };
   await viewTo('close');
-  await setPad(page, [], [0, 0, 0, 1]);
+  // LT + the right stick: nearer or farther (the right stick alone looks around).
+  await setPad(page, [6], [0, 0, 0, 1]);
   await page.waitForTimeout(1500);
   await setPad(page, []);
   expect((await view()).zoom ?? 1).toBeGreaterThan(1.2);
   await shot(page, 'pad-01b-camera');
   await viewTo('normal');
+
+  // The right stick alone looks around and up; walking brings the view back behind the hero.
+  const pitch = () =>
+    page.evaluate(
+      () => ((window.__dino as Record<string, unknown>).look as { pitch: number }).pitch,
+    );
+  await setPad(page, [], [0, 0, 0, -1]);
+  await expect.poll(pitch).toBeGreaterThan(0.5);
+  await setPad(page, []);
+  await page.waitForTimeout(800);
+  expect(await pitch()).toBeGreaterThan(0.5);
+  await shot(page, 'pad-01c-look-up');
+  await setPad(page, [], [0, -1, 0, 0]);
+  await expect.poll(pitch).toBeLessThan(0.02);
+  await setPad(page, []);
 
   // Start opens build mode, RB flips to the next building, B closes it.
   await tap(page, 9);

@@ -27,7 +27,7 @@ const GREEN = new Color('#6fae45');
 /** A new layout is spread over this many frames, so running never stutters. */
 const FRAMES_PER_LAYOUT = 12;
 /** Cells kept in the cache before it is emptied (a few layouts' worth). */
-const CACHE_LIMIT = 200_000;
+const CACHE_LIMIT = 400_000;
 const dummy = new Object3D();
 
 /** Instances of one mesh while a layout is being built. */

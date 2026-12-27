@@ -2829,3 +2829,32 @@ button.inventory:focus-visible {
   color: #fff;
   background: #2f9d4f;
 }
+
+/* Mira's plant notes: a fold-out list under the diary. */
+.nature summary {
+  cursor: pointer;
+}
+
+.nature summary h3 {
+  display: inline;
+}
+
+.nature-notes {
+  margin: 0;
+}
+
+.nature-notes dt {
+  margin-top: 0.6rem;
+  font-weight: 700;
+}
+
+.nature-intro {
+  margin: 0.4rem 0 0.2rem;
+}
+
+.nature-notes dd {
+  margin: 0.1rem 0 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.05rem;
+  line-height: 1.55;
+}

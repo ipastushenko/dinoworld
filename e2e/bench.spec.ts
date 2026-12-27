@@ -68,7 +68,9 @@ async function slowDown(page: Page) {
 test('speed bench inside the game', async ({ page }) => {
   test.skip(!process.env.BENCH, 'only on demand: BENCH=1');
   test.setTimeout(1_800_000);
-  const mode = ['quick', 'diag'].includes(process.env.BENCH ?? '') ? process.env.BENCH : '';
+  const mode = ['quick', 'diag', 'parts'].includes(process.env.BENCH ?? '')
+    ? process.env.BENCH
+    : '';
   await slowDown(page);
   const tag = process.env.BENCH_TAG ? `-${process.env.BENCH_TAG}` : '';
   const name = `${MACHINE}-${QUALITY}${tag}`;

@@ -10,6 +10,7 @@ import {
   type PadPresses,
 } from '@/game/gamepad';
 import { noteAction, padActions } from '@/game/learn';
+import { look } from '@/game/world3d/lookAround';
 
 const STILL: PadMove = { forward: 0, turn: 0, run: false };
 const NO_PRESSES: PadPresses = { interact: false, fire: false, cloud: false, trap: false };
@@ -74,6 +75,10 @@ export function useGamepad(mode: PadMode, onCommand: (command: PadCommand) => vo
         cloud: p.cloud || result.presses.cloud,
         trap: p.trap || result.presses.trap,
       };
+      // The stick holds the view while tilted; let go, and walking turns it back.
+      const was = look.pad;
+      look.pad = result.commands.some((c) => c.type === 'look');
+      if (look.pad && !was) noteAction('look');
       for (const c of result.commands) commandRef.current(c);
     };
     frame = requestAnimationFrame(tick);

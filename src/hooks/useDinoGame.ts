@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { guardedCamps } from '@/game/poachers';
-import { rescueHero } from '@/game/rescue';
+import { rescueFromOldLand, rescueHero } from '@/game/rescue';
 import { clearSave, loadSave, writeSave } from '@/game/save';
 import type { GameState } from '@/game/types';
 import type { Gear } from '@/game/world3d/hunt';
@@ -36,7 +36,7 @@ function startingPoint(): Start {
     const field = game.field?.puzzle.solved ? null : game.field;
     return {
       game: { ...game, screen: 'forest', puzzle: null, field },
-      sim: rescueHero(game, sim),
+      sim: rescueFromOldLand(game, rescueHero(game, sim), saved.land),
     };
   }
   return { game: newGame(firstSeed()), sim: null };

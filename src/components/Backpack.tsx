@@ -51,6 +51,7 @@ export function Backpack({
           ))}
         </ul>
         <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
+        <NatureNotes />
         <Album photos={state.photos} onDelete={onDeletePhoto} />
         <h3>{t('ui.bag.keys')}</h3>
         <p className="bag-keys">
@@ -61,6 +62,43 @@ export function Backpack({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The ancient plants and finds of the valley, in Mira's words (always there to read). */
+const NATURE = [
+  'ginkgo',
+  'magnolia',
+  'araucaria',
+  'sequoia',
+  'treeFern',
+  'cycad',
+  'horsetail',
+  'lepidodendron',
+  'prototaxites',
+  'ammonite',
+  'amber',
+  'fossils',
+  'standingStones',
+] as const;
+
+function NatureNotes() {
+  const { t } = useText();
+  return (
+    <details className="diary nature">
+      <summary>
+        <h3>{t('ui.nature')}</h3>
+      </summary>
+      <p className="nature-intro">{t('ui.nature.intro')}</p>
+      <dl className="nature-notes">
+        {NATURE.map((id) => (
+          <div key={id} data-note={id}>
+            <dt>{t(`nature.${id}.title`)}</dt>
+            <dd className="nature-text">{t(`nature.${id}.text`)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

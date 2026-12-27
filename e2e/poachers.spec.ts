@@ -6,6 +6,7 @@ import {
   landmarks,
   openGame,
   shot,
+  skipTime,
   teleport,
   waitForChunks,
   type Vec2,
@@ -341,27 +342,43 @@ test('poachers: camps, guards, the cage lock, "Fix the power", night raids, towe
       },
       { ids: yardIds, spots: yardIds.map((_, i) => yardAt(i)) },
     );
+  // Calm down first, away from the yard (a heart comes back every 25 s with nobody near):
+  // the guards come close on the way in, and a frightened hero faints before the dart flies.
+  await teleport(page, dark.x - 160, dark.z, 0, 300);
+  for (let k = 0; k < 5; k++) {
+    await skipTime(page, 26);
+    await page.waitForTimeout(250);
+  }
   await placeYard();
   await teleport(page, dark.x - 50, dark.z, facing({ x: dark.x - 50, z: dark.z }, dark), 600);
   await shot(page, 'poachers-14-dark-yard');
   // The wrong order: a dart at the T-rex while the smaller guards are awake wakes them all.
-  const shootOnce = async (id: string) => {
+  // From the west, then a little from the south and the north: a rock or a trunk of the
+  // land may stand in the way of one of them.
+  const seen = new Set<string>();
+  const shootOnce = async (id: string, side = 0) => {
     const s = await poachSim(page);
     const d = s.hunt.wild.find((w) => w.id === id);
     if (!d) return;
-    const angle = facing(s.hero, d);
-    await teleport(page, d.x - Math.sin(angle) * 5, d.z - Math.cos(angle) * 5, angle, 300);
+    const angle = Math.PI / 2 + [0, 0.7, -0.7][side % 3]!;
+    await teleport(page, d.x - Math.sin(angle) * 6, d.z - Math.cos(angle) * 6, angle, 300);
     await page.keyboard.press('Space');
-    await page.waitForTimeout(900);
+    // The T-rex comes at the hero at once: its fright may soon cover the message, so every
+    // message of the next second is noted.
+    for (let t = 0; t < 25; t++) {
+      const key = (await game(page)).message?.key;
+      if (key) seen.add(key);
+      await page.waitForTimeout(40);
+    }
   };
   // A slow computer may miss once (the T-rex keeps moving): try again a couple of times.
-  for (let k = 0; k < 3 && (await game(page)).message?.key !== 'msg.dark.wake'; k++) {
-    await shootOnce('guard/3/3');
+  // The guards come for the hero meanwhile: each try starts from the row again.
+  for (let k = 0; k < 3 && !seen.has('msg.dark.wake'); k++) {
+    await placeYard();
+    await shootOnce('guard/3/3', k);
     await page.waitForTimeout(1500);
   }
-  await expect
-    .poll(async () => (await game(page)).message?.key, { timeout: 10_000 })
-    .toBe('msg.dark.wake');
+  expect([...seen]).toContain('msg.dark.wake');
   await shot(page, 'poachers-15-yard-wake');
   // The right order: from the smallest to the biggest.
   await placeYard();

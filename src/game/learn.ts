@@ -3,7 +3,7 @@
  * the help line at the bottom. Kept in localStorage, like the language.
  */
 export type LearnAction =
-  'walk' | 'run' | 'dart' | 'cloud' | 'net' | 'action' | 'build' | 'ride' | 'camera';
+  'walk' | 'run' | 'dart' | 'cloud' | 'net' | 'action' | 'build' | 'ride' | 'camera' | 'look';
 
 /** The help line's parts, in the order the texts list them. */
 export const KEY_HINTS: readonly LearnAction[] = [
@@ -16,6 +16,7 @@ export const KEY_HINTS: readonly LearnAction[] = [
   'build',
   'ride',
   'camera',
+  'look',
 ];
 export const PAD_HINTS: readonly LearnAction[] = [
   'walk',
@@ -27,6 +28,7 @@ export const PAD_HINTS: readonly LearnAction[] = [
   'ride',
   'build',
   'camera',
+  'look',
 ];
 
 /** Done this many times, the hint goes. */

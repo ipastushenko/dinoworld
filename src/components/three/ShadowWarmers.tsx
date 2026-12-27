@@ -13,6 +13,8 @@ import {
   type Side,
 } from 'three';
 
+import { INSTANCED_DEPTH } from './instancedDepth';
+
 /**
  * Tiny things that are never seen but cast shadows: one of every kind (one-sided, two-sided,
  * back-sided; plain, many copies, many coloured copies). The shadow shaders for all of them
@@ -34,6 +36,8 @@ export function ShadowWarmers() {
       const coloured = new InstancedMesh(box, material(), 1);
       coloured.setMatrixAt(0, new Matrix4());
       coloured.setColorAt(0, new Color('#fff'));
+      many.customDepthMaterial = INSTANCED_DEPTH;
+      coloured.customDepthMaterial = INSTANCED_DEPTH;
       for (const t of [plain, many, coloured]) {
         t.castShadow = true;
         t.frustumCulled = false;

@@ -31,8 +31,8 @@ import { BIOME_COLORS, ROAD_COLOR, WATER_COLOR } from './mapColors';
 
 /** The canvas size (it is shrunk by CSS on small screens). */
 const MAP_PX = 640;
-/** Metres per pixel of the painted land (painted once per world). */
-const PAINT = 8;
+/** Metres per pixel of the painted land (painted once per world; 320×320 noise looks). */
+const PAINT = 16;
 /** Zoom levels: metres per map pixel. */
 const ZOOMS = [1, 2, 4, 8] as const;
 const FOG = '#d9ccaa';

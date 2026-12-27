@@ -1,4 +1,4 @@
-import { Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 
 /** Values shared by all patched materials, updated every frame by the game loop. */
 export const sharedUniforms = {
@@ -7,7 +7,44 @@ export const sharedUniforms = {
   uTime: { value: 0 },
   /** How hard the wind blows: 1 usually, more in rain and storms. */
   uWind: { value: 1 },
+  /**
+   * Grass and small things melt away with distance: each one between x and y metres from the
+   * camera (its own point, by a hash of its place), so the edge is never a line.
+   */
+  uFadeGrass: { value: new Vector2(1e5, 1e5) },
+  uFadeSmall: { value: new Vector2(1e5, 1e5) },
+  uFadeMedium: { value: new Vector2(1e5, 1e5) },
 };
+
+export type FadeKind = 'grass' | 'small' | 'medium';
+
+const FADE_UNIFORM: Record<FadeKind, 'uFadeGrass' | 'uFadeSmall' | 'uFadeMedium'> = {
+  grass: 'uFadeGrass',
+  small: 'uFadeSmall',
+  medium: 'uFadeMedium',
+};
+
+/** Shrinks an instance to nothing past its own distance (in the band of `uniform`). */
+const fadeVertex = (uniform: string) => `
+  #ifdef USE_INSTANCING
+  {
+    vec3 fadeAt = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
+    float fadeHash = fract(sin(dot(fadeAt.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    float fadeEnd = mix(${uniform}.x, ${uniform}.y, fadeHash);
+    transformed *= 1.0 - smoothstep(fadeEnd - 10.0, fadeEnd, distance(fadeAt, cameraPosition));
+  }
+  #endif`;
+
+/** Material patch that only fades instances with distance (for cheap far grass). */
+export function fadePatch(kind: FadeKind) {
+  const uniform = FADE_UNIFORM[kind];
+  return (shader: WebGLProgramParametersWithUniforms) => {
+    shader.uniforms[uniform] = sharedUniforms[uniform];
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform vec2 ${uniform};`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${fadeVertex(uniform)}`);
+  };
+}
 
 /** Kept for older imports: the camera and hero uniforms. */
 export const seeThroughUniforms = sharedUniforms;
@@ -41,13 +78,20 @@ export function applySeeThrough(shader: WebGLProgramParametersWithUniforms): voi
  * with the height above the instance's base, so roots stay in place.
  */
 /** Wind sway; `shrink` also makes grass low right in front of the camera. */
-export function windPatch(strength: number, shrink = false) {
+export function windPatch(strength: number, shrink = false, fade?: FadeKind) {
   return (shader: WebGLProgramParametersWithUniforms) => {
-    patch(shader, strength, shrink);
+    patch(shader, strength, shrink, fade);
   };
 }
 
-function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink = false): void {
+function patch(
+  shader: WebGLProgramParametersWithUniforms,
+  wind: number,
+  shrink = false,
+  fade?: FadeKind,
+): void {
+  const fadeUniform = fade ? FADE_UNIFORM[fade] : null;
+  if (fadeUniform) shader.uniforms[fadeUniform] = sharedUniforms[fadeUniform];
   shader.uniforms.uSeeCam = sharedUniforms.uSeeCam;
   shader.uniforms.uSeeHero = sharedUniforms.uSeeHero;
   shader.uniforms.uTime = sharedUniforms.uTime;
@@ -73,12 +117,13 @@ function patch(shader: WebGLProgramParametersWithUniforms, wind: number, shrink 
     transformed.z += cos(t * 0.8) * bend * 0.6;
   }`
       : '#include <begin_vertex>';
+  const faded = fadeUniform ? `${sway}${fadeVertex(fadeUniform)}` : sway;
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
-      '#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;\nuniform float uWind;\nuniform vec3 uSeeCam;',
+      `#include <common>\nvarying vec3 vSeeWorld;\nuniform float uTime;\nuniform float uWind;\nuniform vec3 uSeeCam;${fadeUniform ? `\nuniform vec2 ${fadeUniform};` : ''}`,
     )
-    .replace('#include <begin_vertex>', sway)
+    .replace('#include <begin_vertex>', faded)
     .replace('#include <project_vertex>', SEE_VERTEX);
   shader.fragmentShader = shader.fragmentShader
     .replace(
