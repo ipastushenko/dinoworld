@@ -615,6 +615,7 @@ export const ru: Dict = {
     'ui.sound.on': '🔊 Со звуком',
     'ui.sound.mute': '🔇 Без звука',
     'ui.sound.volume': 'Громкость',
+    'ui.sound.land': '🌿 Звуки мест',
     'ui.gfx.title': '🖥️ Графика сейчас',
     'ui.gfx.fps': '🎞️ Кадров в секунду: {n}',
     'ui.gfx.frame': '⏱️ Кадр: {avg} мс, самый долгий {worst} мс',

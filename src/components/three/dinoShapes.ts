@@ -61,7 +61,11 @@ export function paletteFor(look: Look, color: DinoColor): Palette {
   const d = DERIVED[color];
   if (d) {
     const p = look.palette;
-    return { main: tint(p.main, d.main), light: tint(p.light, d.light), accent: tint(p.accent, d.accent) };
+    return {
+      main: tint(p.main, d.main),
+      light: tint(p.light, d.light),
+      accent: tint(p.accent, d.accent),
+    };
   }
   return COLOR_PALETTES[color] ?? look.palette;
 }
@@ -563,7 +567,16 @@ function frost(f: Frame): Part[] {
   const { look, p, bodyY, bodyZ, backY } = f;
   const half = look.len / 2;
   const lines: Part[] = [-0.55, -0.15, 0.25, 0.6].map((k) => ({
-    geometry: new CylinderGeometry(look.r * 1.02, look.r * 1.02, 0.05, 12, 1, true, Math.PI - 1.1, 2.2),
+    geometry: new CylinderGeometry(
+      look.r * 1.02,
+      look.r * 1.02,
+      0.05,
+      12,
+      1,
+      true,
+      Math.PI - 1.1,
+      2.2,
+    ),
     position: [0, bodyY, bodyZ + k * half * 1.6],
     rotation: [HALF_PI, 0, 0],
     color: p.accent,

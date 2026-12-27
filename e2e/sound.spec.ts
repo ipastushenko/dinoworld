@@ -4,7 +4,7 @@ import { findBiome, landmarks, openGame, shot, skipTime, teleport, type Vec2 } f
 
 interface SoundInfo {
   running: boolean;
-  settings: { volume: number; muted: boolean };
+  settings: { volume: number; muted: boolean; ambience: number };
   mix: Record<string, number>;
   total: number;
   where: { biome: string; nearFarm: number } | null;
@@ -33,14 +33,20 @@ test('sound starts with the first press, is hushed on the farm, and "no sound" i
   const wild = (await sound(page)).total;
   expect((await sound(page)).where?.biome).toBe('forest');
   expect(wild).toBeGreaterThan(quiet * 2.5);
+  // The leaves of the forest rustle.
+  expect((await sound(page)).mix.leaves ?? 0).toBeGreaterThan(0.1);
 
   // ⚙️ → "No sound", and it stays after a reload.
   await page.locator('.settings-button').click();
   await shot(page, 'sound-settings');
+  // The sounds of the land have their own slider.
+  await page.locator('.sound-ambience').fill('40');
+  await expect.poll(async () => (await sound(page)).settings.ambience).toBeCloseTo(0.4);
   await page.locator('.sound-toggle').click();
   await expect.poll(async () => (await sound(page)).settings.muted).toBe(true);
   await page.reload();
   await page.waitForFunction(() => typeof window.__dino?.sound === 'function');
   expect((await sound(page)).settings.muted).toBe(true);
+  expect((await sound(page)).settings.ambience).toBeCloseTo(0.4);
   expect(errors).toEqual([]);
 });

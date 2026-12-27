@@ -103,6 +103,7 @@ import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
+import { nearestFire } from './fireLight';
 import { FireLight } from './FireView';
 import { Footprints } from './Footprints';
 import { frameState } from './frameState';
@@ -465,6 +466,7 @@ function GameLoop({
           underRoof: frameState.insideBuilding !== null,
           daylight: frameState.daylight,
           weather: frameState.weather.strength > 0.3 ? frameState.weather.kind : 'clear',
+          fireAt: nearestFire(hero.x, hero.z)?.d ?? Infinity,
           wild: sim.hunt.wild,
         }),
         heard.dt,

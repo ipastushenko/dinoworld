@@ -30,9 +30,11 @@ export interface SoundSettings {
   /** 0…1 */
   volume: number;
   muted: boolean;
+  /** 0…1: how loud the sounds of the land are (wind, leaves, birds, fire...). */
+  ambience: number;
 }
 
-const DEFAULTS: SoundSettings = { volume: 0.6, muted: false };
+const DEFAULTS: SoundSettings = { volume: 0.6, muted: false, ambience: 1 };
 
 function load(): SoundSettings {
   try {
@@ -42,6 +44,8 @@ function load(): SoundSettings {
     return {
       volume: typeof v.volume === 'number' ? Math.max(0, Math.min(1, v.volume)) : DEFAULTS.volume,
       muted: v.muted === true,
+      ambience:
+        typeof v.ambience === 'number' ? Math.max(0, Math.min(1, v.ambience)) : DEFAULTS.ambience,
     };
   } catch {
     return DEFAULTS;
@@ -103,6 +107,8 @@ export interface Happened {
 class Engine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** The sounds of the land go through this, under their own slider. */
+  private land: GainNode | null = null;
   private loops = new Map<Layer, Loop>();
   private mix: Mix = ambienceMix({
     biome: 'meadow',
@@ -112,6 +118,7 @@ class Engine {
     flying: false,
     underRoof: false,
     weather: 'clear',
+    nearFire: 0,
   });
   private stepIn = 0;
   private flapIn = 0;
@@ -134,9 +141,12 @@ class Engine {
     const master = ctx.createGain();
     master.connect(ctx.destination);
     this.master = master;
+    const land = ctx.createGain();
+    land.connect(master);
+    this.land = land;
     this.applyVolume();
     for (const layer of LAYERS) {
-      const loop = makeLoop(ctx, layer, master);
+      const loop = makeLoop(ctx, layer, land);
       if (loop) this.loops.set(layer, loop);
     }
     document.addEventListener('visibilitychange', () => {
@@ -150,6 +160,8 @@ class Engine {
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(s.muted ? 0 : s.volume, this.ctx.currentTime, 0.1);
     }
+    if (this.land && this.ctx)
+      this.land.gain.setTargetAtTime(s.ambience, this.ctx.currentTime, 0.1);
   }
 
   /** Called every frame by the game loop. */
@@ -169,7 +181,9 @@ class Engine {
     // Birds, crickets, frogs and drops, now and then, as often as the mix says.
     for (const [layer, rate] of Object.entries(CALLS_PER_SECOND) as [Layer, number][]) {
       const v = this.mix[layer];
-      if (v > 0.01 && Math.random() < rate * v * dt * 2) layerCall(ctx, out, layer, 0.6 + v);
+      if (v > 0.01 && Math.random() < rate * v * dt * 2) {
+        layerCall(ctx, this.land ?? out, layer, 0.6 + v);
+      }
     }
 
     // Steps (or strokes in the water), quicker when running.

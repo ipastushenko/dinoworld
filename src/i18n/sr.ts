@@ -615,6 +615,7 @@ export const sr: Dict = {
     'ui.sound.on': '🔊 Sa zvukom',
     'ui.sound.mute': '🔇 Bez zvuka',
     'ui.sound.volume': 'Jačina zvuka',
+    'ui.sound.land': '🌿 Zvuci prirode',
     'ui.gfx.title': '🖥️ Grafika sada',
     'ui.gfx.fps': '🎞️ Sličica u sekundi: {n}',
     'ui.gfx.frame': '⏱️ Sličica: {avg} ms, najduža {worst} ms',

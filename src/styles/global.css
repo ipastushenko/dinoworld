@@ -2248,9 +2248,17 @@ button.inventory:focus-visible {
   color: #555;
 }
 
-.sound-volume {
+.sound-volume,
+.sound-ambience {
   accent-color: #2f6b1f;
   width: 100%;
+}
+
+.sound-land {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9em;
 }
 
 /* The big "new kind!" card. */

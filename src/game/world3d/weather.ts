@@ -64,8 +64,7 @@ export function weatherAt(seed: number, time: number): WeatherNow {
   const before = index > 0 ? spellKind(seed, index - 1, hourAt((index - 1) * SPELL)) : 'clear';
   const hour = hourAt(time);
   const sunUp = hour > 7 && hour < 19;
-  const afterRain =
-    wet(before) && (kind === 'clear' || kind === 'cloudy');
+  const afterRain = wet(before) && (kind === 'clear' || kind === 'cloudy');
   const rainbow = afterRain && sunUp ? smooth(Math.max(0, 1 - Math.abs(into - 0.3) / 0.3)) : 0;
   return { kind, strength, rainbow };
 }

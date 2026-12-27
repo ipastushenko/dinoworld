@@ -627,6 +627,7 @@ export const EN_TEXT = {
   'ui.sound.on': '🔊 Sound on',
   'ui.sound.mute': '🔇 No sound',
   'ui.sound.volume': 'Volume',
+  'ui.sound.land': '🌿 Sounds of the land',
   'ui.gfx.title': '🖥️ Graphics now',
   'ui.gfx.fps': '🎞️ Frames a second: {n}',
   'ui.gfx.frame': '⏱️ Frame: {avg} ms, slowest {worst} ms',

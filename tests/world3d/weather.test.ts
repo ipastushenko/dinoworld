@@ -41,7 +41,10 @@ describe('weather', () => {
 
   it('rain is rare and never comes back soon', () => {
     for (const seed of [1, 42, 7919]) {
-      const kinds = Array.from({ length: 10000 }, (_, i) => weatherAt(seed, (i + 0.5) * SPELL).kind);
+      const kinds = Array.from(
+        { length: 10000 },
+        (_, i) => weatherAt(seed, (i + 0.5) * SPELL).kind,
+      );
       const wet = kinds.map((k) => k === 'rain' || k === 'storm');
       const share = wet.filter(Boolean).length / kinds.length;
       expect(share).toBeGreaterThan(0.05);

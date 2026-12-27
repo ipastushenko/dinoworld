@@ -101,6 +101,23 @@ export function makeLoop(ctx: AudioContext, layer: Layer, out: AudioNode): Loop 
     case 'breeze':
       chain(filter(ctx, 'lowpass', 340), filter(ctx, 'highpass', 90));
       break;
+    case 'leaves': {
+      // Many small leaves: bright, soft noise that swells with the gusts.
+      const swell = ctx.createGain();
+      swell.gain.value = 0.6;
+      stops.push(stopOf(wobble(ctx, swell.gain, 0.17, 0.4)));
+      const lift = ctx.createGain();
+      lift.gain.value = 0.7;
+      chain(filter(ctx, 'highpass', 2600), filter(ctx, 'lowpass', 7500), swell, lift);
+      break;
+    }
+    case 'fire': {
+      // The low breath of a fire.
+      const f = filter(ctx, 'lowpass', 420, 0.7);
+      stops.push(stopOf(wobble(ctx, f.frequency, 0.6, 120)));
+      chain(f);
+      break;
+    }
     default:
       // Birds, crickets, frogs and drips are short sounds played now and then.
       src.disconnect();
@@ -251,6 +268,46 @@ export function layerCall(ctx: AudioContext, out: AudioNode, layer: Layer, volum
       }
       break;
     }
+    case 'crackle': {
+      // A log cracks: one to three sharp clicks.
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        burst(ctx, out, t + i * (0.02 + Math.random() * 0.05), {
+          type: 'highpass',
+          frequency: 1800 + Math.random() * 2500,
+          length: 0.02 + Math.random() * 0.03,
+          volume: volume * (0.08 + Math.random() * 0.08),
+          attack: 0.001,
+        });
+      }
+      break;
+    }
+    case 'echo': {
+      // A drop far in the dark of a ruin, and its echo off the stones.
+      const f = 700 + Math.random() * 600;
+      for (let i = 0; i < 3; i++) {
+        tone(ctx, out, t + i * 0.19, {
+          from: f,
+          to: f * 0.6,
+          length: 0.09,
+          volume: volume * 0.09 * 0.45 ** i,
+          attack: 0.002,
+        });
+      }
+      break;
+    }
+    case 'gusts':
+      // A gust rushes past over the rocks.
+      burst(ctx, out, t, {
+        type: 'bandpass',
+        frequency: 300 + Math.random() * 200,
+        to: 900 + Math.random() * 400,
+        q: 0.7,
+        length: 1.6 + Math.random() * 1.4,
+        volume: volume * 0.16,
+        attack: 0.7,
+      });
+      break;
     case 'drips':
       tone(ctx, out, t, {
         from: 900 + Math.random() * 700,
@@ -272,6 +329,9 @@ export const CALLS_PER_SECOND: Partial<Record<Layer, number>> = {
   frogs: 0.8,
   drips: 1.6,
   lap: 0.7,
+  crackle: 4,
+  echo: 0.45,
+  gusts: 0.12,
 };
 
 export function step(ctx: AudioContext, out: AudioNode, surface: Surface, volume: number) {
