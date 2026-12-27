@@ -52,7 +52,17 @@ test('zoo: detailed and simple models', async ({ page }) => {
       await shot(page, `lod-${zoo}-${lod}`);
     }
   }
-  for (const species of ['trex', 'raptor', 'triceratops', 'stegosaurus', 'longneck', 'ptero']) {
+  for (const species of [
+    'trex',
+    'raptor',
+    'triceratops',
+    'stegosaurus',
+    'longneck',
+    'ptero',
+    'deinosuchus',
+    'sarcosuchus',
+    'beelzebufo',
+  ]) {
     await page.goto(`/?zoo&portrait=${species}`);
     await page.waitForTimeout(1500);
     await shot(page, `detail-${species}`);
