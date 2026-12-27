@@ -1,13 +1,18 @@
 /**
- * How good the 3D world looks: "Beautiful" (ultra), "Normal" (high), "Fast" (low), or picked
- * by itself from how smooth the first seconds are. The choice is kept, like the language.
+ * How good the 3D world looks: "Beautiful" (ultra), "Normal" (high), "Fast" (low), or "Auto",
+ * picked from how smooth the first seconds are. The choice is kept, like the language.
  */
 export type Quality = 'ultra' | 'high' | 'low';
 export type QualityChoice = Quality | 'auto';
 
 export const QUALITIES: readonly Quality[] = ['ultra', 'high', 'low'];
 
-const KEY = 'dinoworld:quality';
+/**
+ * Where the choice is kept. A new key since v12: everybody starts again on "Auto" once, and a
+ * level picked by hand after that is kept as before.
+ */
+export const QUALITY_KEY = 'dinoworld:quality:v2';
+const OLD_KEYS = ['dinoworld:quality'];
 const listeners = new Set<() => void>();
 
 const params = () =>
@@ -30,9 +35,12 @@ function fromAddress(): QualityChoice | null {
   return null;
 }
 
-function stored(): QualityChoice {
+/** The kept choice ("Auto" when there is none); a choice kept under an old key is dropped. */
+export function readStoredChoice(): QualityChoice {
   try {
-    const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(KEY);
+    if (typeof localStorage === 'undefined') return 'auto';
+    for (const old of OLD_KEYS) localStorage.removeItem(old);
+    const raw = localStorage.getItem(QUALITY_KEY);
     return raw === 'auto' || (raw !== null && (QUALITIES as readonly string[]).includes(raw))
       ? (raw as QualityChoice)
       : 'auto';
@@ -41,14 +49,14 @@ function stored(): QualityChoice {
   }
 }
 
-let choice: QualityChoice = fromAddress() ?? stored();
+let choice: QualityChoice = fromAddress() ?? readStoredChoice();
 
 export const getQualityChoice = (): QualityChoice => choice;
 
 export function setQualityChoice(next: QualityChoice) {
   choice = next;
   try {
-    localStorage.setItem(KEY, next);
+    localStorage.setItem(QUALITY_KEY, next);
   } catch {
     // Private mode: the choice lasts until the page closes.
   }

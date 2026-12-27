@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { autoStep, getQualityChoice, setQualityChoice } from '@/game/quality';
+import {
+  QUALITY_KEY,
+  autoStep,
+  getQualityChoice,
+  readStoredChoice,
+  setQualityChoice,
+} from '@/game/quality';
 
 describe('graphics quality', () => {
   it('auto steps down when slow and up to "Beautiful" when very smooth', () => {
@@ -16,7 +22,18 @@ describe('graphics quality', () => {
   it('a choice is kept', () => {
     setQualityChoice('ultra');
     expect(getQualityChoice()).toBe('ultra');
-    expect(localStorage.getItem('dinoworld:quality')).toBe('ultra');
+    expect(localStorage.getItem(QUALITY_KEY)).toBe('ultra');
+    expect(readStoredChoice()).toBe('ultra');
+    setQualityChoice('auto');
+  });
+
+  it('a level kept before v12 is forgotten once: everybody starts on "Auto"', () => {
+    localStorage.removeItem(QUALITY_KEY);
+    localStorage.setItem('dinoworld:quality', 'ultra');
+    expect(readStoredChoice()).toBe('auto');
+    expect(localStorage.getItem('dinoworld:quality')).toBeNull();
+    setQualityChoice('low');
+    expect(readStoredChoice()).toBe('low');
     setQualityChoice('auto');
   });
 });
