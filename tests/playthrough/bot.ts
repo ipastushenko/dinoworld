@@ -326,6 +326,17 @@ export class Bot {
     if (action.type === 'note' && action.message.key === 'msg.fainted') {
       this.count('fainted');
       this.trouble('got scared and fainted');
+      if (process.env.BOT_DEBUG)
+        console.log(
+          `fainted at ${Math.round(this.played)} task ${this.task?.kind ?? '-'} near`,
+          JSON.stringify(
+            this.sim.hunt.wild
+              .filter((d) => d.guard !== undefined && d.guard === DARK_CAMP)
+              .map((d) => [d.species, d.mode, sizeOf(d).toFixed(2), Math.round(d.x), Math.round(d.z)]),
+          ),
+          'darts',
+          this.state.darts,
+        );
       // Scared at a camp: a child would leave it for later.
       if (this.task?.kind === 'camp') {
         this.campPause = this.played + 900;
@@ -590,6 +601,16 @@ export class Bot {
           console.log('  farm walls near hero', JSON.stringify(rects));
           console.log('  world solids near hero', JSON.stringify(this.world.solidsNear(h2, 3)));
           console.log('  route', JSON.stringify(this.route?.points.slice(0, 6)));
+          console.log(
+            '  wild near hero',
+            JSON.stringify(
+              this.sim.hunt.wild
+                .filter((d) => dist(d, h2) < 30)
+                .map((d) => [d.species, d.mode, Math.round(dist(d, h2))]),
+            ),
+            'message',
+            this.state.message?.key,
+          );
         }
         this.count(`gave up ${this.task.kind}`);
         if (this.task.kind === 'build') this.buildPause = this.played + 600;
