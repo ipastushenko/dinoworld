@@ -49,6 +49,8 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'studyTrail', species: event.species, at: event.to };
     case 'dig':
       return { type: 'openDig', id: event.id };
+    case 'museum':
+      return { type: 'enterMuseum' };
     case 'place':
       return {
         type: 'visitPlace',

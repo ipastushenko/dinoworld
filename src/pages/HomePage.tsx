@@ -12,6 +12,7 @@ import { Inventory } from '@/components/Inventory';
 import { Journal } from '@/components/Journal';
 import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
+import { MuseumView } from '@/components/MuseumView';
 import { Navigator } from '@/components/Navigator';
 import { NewKindCard } from '@/components/NewKind';
 import { PadBadge, PadNote } from '@/components/PadNote';
@@ -202,6 +203,9 @@ export function HomePage() {
   const grow = state.farm.grow;
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
+  // In the museum the valley waits (not drawn), and its keys and signs are put away.
+  const inMuseum = inForest && state.arch.museum.inside;
+  const outside = inForest && !inMuseum;
   const goal = useMemo(() => nextGoal(state), [state]);
   // The kind the stones told about comes first, until it is in the Dinopedia.
   const seek = useMemo(
@@ -282,10 +286,10 @@ export function HomePage() {
   const overlay =
     bag || bigMap || state.field !== null || finale || state.farmMenu !== null || kindCard;
   // Their keys stay with them: B and R do nothing behind a cage's lock.
-  useBuildKeys(inForest && !overlay, build !== null, setBuild);
-  useRideKey(inForest && build === null && !overlay, dispatch);
-  const camera = useCameraControls(inForest && !overlay);
-  useMapKey(inForest && !overlay && build === null, setBigMap);
+  useBuildKeys(outside && !overlay, build !== null, setBuild);
+  useRideKey(outside && build === null && !overlay, dispatch);
+  const camera = useCameraControls(outside && !overlay);
+  useMapKey(outside && !overlay && build === null, setBigMap);
   // J opens the journal (the backpack, the books, the Dinopedia...), on the farm too.
   useMapKey(!overlay && build === null, setBag, 'KeyJ');
   useExplore(inForest, world, simRef, state, dispatch);
@@ -294,7 +298,7 @@ export function HomePage() {
   useEffect(() => {
     if (digsOpen < sitesWanted(state.arch)) dispatch({ type: 'fillDigs', spots: world.digSpots() });
   }, [digsOpen, state.arch, world, dispatch]);
-  const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
+  const photo = usePhotoMode(outside && !overlay && build === null, dispatch);
   const photoPress = useRef(photo);
   useEffect(() => {
     photoPress.current = photo;
@@ -542,7 +546,8 @@ export function HomePage() {
         simRef={simRef}
         initialSim={initialSim}
         getGear={getGear}
-        active={inForest && !overlay}
+        active={outside && !overlay}
+        paused={inMuseum}
         onEvents={onEvents}
         onHud={setHud}
         farm={farmScene}
@@ -554,7 +559,21 @@ export function HomePage() {
         readPad={pad.read}
         onPhoto={photo.onPhoto}
       />
-      {inForest && <ScreenFeel />}
+      {outside && <ScreenFeel />}
+      {inMuseum && (
+        <MuseumView
+          state={state}
+          dispatch={dispatch}
+          readPad={pad.read}
+          active={!overlay}
+          onLeave={(seconds) => {
+            const sim = simRef.current;
+            // The valley's time went on while the hero was inside.
+            if (sim) simRef.current = { ...sim, time: sim.time + seconds };
+            dispatch({ type: 'leaveMuseum' });
+          }}
+        />
+      )}
 
       <div className="hud-top">
         <h1>DinoWorld</h1>
@@ -627,13 +646,13 @@ export function HomePage() {
       {inForest && !overlay && camera.view.mode === 'first' && (
         <div className="crosshair" aria-hidden="true" />
       )}
-      {inForest && camera.hint && (
+      {outside && camera.hint && (
         <p className="camera-hint" data-mode={camera.view.mode}>
           {t(CAMERA_NAME[camera.view.mode])}
         </p>
       )}
 
-      {inForest && (
+      {outside && (
         <>
           <Hud
             hud={hud}

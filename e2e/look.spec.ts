@@ -234,6 +234,61 @@ test.describe('the look of the world (pictures)', () => {
     await page.screenshot({ path: `${DIR}/digs-gallery.png` });
   });
 
+  test('the museum: the entrance, the gallery and the halls, closed and repaired', async ({
+    page,
+  }) => {
+    test.skip(!wanted('museum'), 'not in LOOK_ONLY');
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shots: [string, string][] = [
+      ['entrance', 'at=entrance'],
+      ['gallery', 'at=gallery'],
+      ['far', 'at=far'],
+      ['predators-closed', 'at=predators'],
+      ['predators', 'at=predators&open'],
+      ['longnecks', 'at=longnecks&open'],
+      ['sky', 'at=sky&open'],
+      ['fossils', 'at=fossils&open'],
+      ['gallery-high', 'at=gallery&quality=high'],
+      ['gallery-low', 'at=gallery&quality=low'],
+    ];
+    for (const [name, query] of shots) {
+      await page.goto(`/?gallery=museum&${query}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: `${DIR}/museum-${name}.png` });
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
+  });
+
+  test('the museum in the valley: its broken front from afar and at the door', async ({ page }) => {
+    test.skip(!wanted('facade'), 'not in LOOK_ONLY');
+    test.setTimeout(180_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    const m = await page.evaluate(
+      () =>
+        (
+          window.__dino?.world as {
+            landmarks: { museum: { x: number; z: number; face: P; door: P } };
+          }
+        ).landmarks.museum,
+    );
+    for (const [name, back, side] of [
+      ['facade-far', 45, 14],
+      ['facade-door', 14, 4],
+    ] as const) {
+      const at = {
+        x: m.door.x + m.face.x * back + m.face.z * side,
+        z: m.door.z + m.face.z * back + m.face.x * side,
+      };
+      await standAndShoot(page, at.x, at.z, Math.atan2(m.x - at.x, m.z - at.z), name);
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
   test('the volcano in the game: from afar and erupting near by', async ({ page }) => {
     test.skip(!wanted('volcano'), 'not in LOOK_ONLY');
     test.setTimeout(300_000);

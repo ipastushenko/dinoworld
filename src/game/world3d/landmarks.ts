@@ -58,7 +58,26 @@ export interface Landmarks {
   roads: Vec2[][];
   segments: Segment[];
   farm: FarmPlot;
+  museum: MuseumSite;
 }
+
+/**
+ * The old museum: a big stone building not far from the farm, its front (with the door)
+ * towards home. Only the front is walked up to; the halls are a scene of their own.
+ */
+export interface MuseumSite extends Vec2 {
+  /** Width along the front and depth (metres). */
+  w: number;
+  d: number;
+  /** Which way the front looks: +1 / -1 along x or z. */
+  face: { x: number; z: number };
+  /** In front of the door, where E takes the hero in. */
+  door: Vec2;
+  rect: Rect;
+}
+
+export const MUSEUM_W = 34;
+export const MUSEUM_D = 24;
 
 function city(kind: City['kind'], x: number, z: number, half: number, gateDir: 1 | -1): City {
   return {
@@ -147,6 +166,37 @@ function farmPlot(home: City, segments: Segment[]): FarmPlot {
   );
 }
 
+/** A clear place 150–210 m from home, away from roads, the farm and the camps; nearest the farm. */
+function museumSite(home: City, farm: FarmPlot, camps: Camp[], segments: Segment[]): MuseumSite {
+  const make = (a: number, r: number): MuseumSite => {
+    const x = home.x + Math.cos(a) * r;
+    const z = home.z + Math.sin(a) * r;
+    const alongX = Math.abs(home.x - x) > Math.abs(home.z - z);
+    const face = alongX ? { x: Math.sign(home.x - x), z: 0 } : { x: 0, z: Math.sign(home.z - z) };
+    const [hx, hz] = alongX ? [MUSEUM_D / 2, MUSEUM_W / 2] : [MUSEUM_W / 2, MUSEUM_D / 2];
+    const front = alongX ? hx : hz;
+    return {
+      x,
+      z,
+      w: MUSEUM_W,
+      d: MUSEUM_D,
+      face,
+      door: { x: x + face.x * (front + 3), z: z + face.z * (front + 3) },
+      rect: { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz },
+    };
+  };
+  const options: MuseumSite[] = [];
+  for (const r of [150, 175, 200])
+    for (let k = 0; k < 24; k++) options.push(make((k / 24) * Math.PI * 2, r));
+  const fits = (m: MuseumSite) =>
+    segments.every(([a, b]) => rectDistance(m.rect, a, b) > 22) &&
+    Math.hypot(m.x - farm.x, m.z - farm.z) > FARM_HALF_MAX * 1.45 + 45 &&
+    camps.every((c) => Math.hypot(m.x - c.x, m.z - c.z) > 70);
+  const byFarm = (m: MuseumSite) => Math.hypot(m.x - farm.x, m.z - farm.z);
+  const best = options.filter(fits).sort((a, b) => byFarm(a) - byFarm(b))[0];
+  return best ?? options.sort((a, b) => byFarm(a) - byFarm(b))[0] ?? make(Math.PI, 175);
+}
+
 export function createLandmarks(seed: number): Landmarks {
   const rng = createRng(seed ^ 0x1a2d);
   const jitter = (v: number, amount: number) => v + (rng.next() * 2 - 1) * amount;
@@ -164,5 +214,14 @@ export function createLandmarks(seed: number): Landmarks {
   const segments: Segment[] = roads.flatMap((points) =>
     points.slice(1).map((p, i): Segment => [points[i] ?? p, p]),
   );
-  return { home, dark, camps, roads, segments, farm: farmPlot(home, segments) };
+  const farm = farmPlot(home, segments);
+  return {
+    home,
+    dark,
+    camps,
+    roads,
+    segments,
+    farm,
+    museum: museumSite(home, farm, camps, segments),
+  };
 }

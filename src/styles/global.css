@@ -3105,3 +3105,62 @@ button.inventory:focus-visible {
 .dig-lost {
   opacity: 0.75;
 }
+
+/* The museum: its own scene over the valley, the hall's name and the plaque on top. */
+.museum-view {
+  position: absolute;
+  inset: 0;
+  background: #1d1a17;
+}
+
+.museum-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.museum-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.museum-hall {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  background: rgba(40, 30, 20, 0.72);
+  color: #f3e6c8;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.museum-plaque {
+  position: absolute;
+  bottom: 150px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-items: center;
+  min-width: 18rem;
+  padding: 0.6rem 1.2rem;
+  border: 2px solid #c99b55;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #8a5d2c, #6b4420);
+  color: #fbeccb;
+  font-family: Georgia, 'Times New Roman', serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.museum-plaque strong {
+  font-size: 1.15rem;
+}
+
+.museum-prompt {
+  pointer-events: none;
+}

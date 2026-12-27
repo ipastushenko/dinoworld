@@ -113,10 +113,15 @@ describe('the dig puzzle', () => {
     expect(digResult(q)).toEqual({ found: [], broken: ['fossil:ammonite'], left: [] });
   });
 
-  it('the shovel takes a rock in one stroke', () => {
+  it('the shovel takes a rock in two strokes, the strong shovel in one', () => {
     const p = someDigs(3)[1] ?? newDig([], 3, createRng(1));
     const rock = p.rock.indexOf(true);
-    expect(press(pick(p, 'shovel'), rock).layers[rock]).toBe(0);
+    const once = press(pick(p, 'shovel'), rock);
+    expect(once.layers[rock]).toBe(1);
+    expect(press(once, rock).layers[rock]).toBe(0);
+    const strong = newDig(['fossil:tooth'], 3, createRng(1001), { strongShovel: true });
+    const r = strong.rock.indexOf(true);
+    expect(press(pick(strong, 'shovel'), r).layers[r]).toBe(0);
   });
 
   it('an open cell counts the find cells around it', () => {
@@ -223,7 +228,9 @@ describe('the dig sites', () => {
     let g: GameState = fillDigs(newGame(42), spots);
     const site = g.arch.sites[0];
     if (!site) throw new Error('no site');
-    g = openDig(g, site.id);
+    // The tools wait in the museum: without them nothing opens.
+    expect(openDig(g, site.id).field).toBeNull();
+    g = openDig({ ...g, arch: { ...g.arch, tools: true } }, site.id);
     expect(g.field?.goal).toEqual({ kind: 'dig', id: site.id });
     const board = g.field?.puzzle.board as DigPuzzle;
     const cell = board.finds[0]?.cells[0] ?? 0;

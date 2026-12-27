@@ -64,9 +64,11 @@ export function Shop({ state, priceFactor, onBuy, onWear, onLook }: ShopProps) {
               <span className="about">{dict.shop[item.id].about}</span>
               {price === null ? (
                 <span className="short">
-                  {state.farm.grow >= FARM_GROW_MAX
-                    ? t('ui.shop.landMax')
-                    : t('ui.shop.landLocked', { stars: LAND_STARS })}
+                  {item.id === 'wideBrush' || item.id === 'strongShovel'
+                    ? t(state.arch[item.id] ? 'ui.shop.toolHave' : 'ui.shop.toolLocked')
+                    : state.farm.grow >= FARM_GROW_MAX
+                      ? t('ui.shop.landMax')
+                      : t('ui.shop.landLocked', { stars: LAND_STARS })}
                 </span>
               ) : (
                 <>
@@ -129,7 +131,9 @@ export function Shop({ state, priceFactor, onBuy, onWear, onLook }: ShopProps) {
         <h3>{t('ui.shop.wardrobe')}</h3>
         <p>{t('ui.shop.wardrobeAbout')}</p>
         <div className="shop">
-          {HATS.map((h) => wearCard('hat', h))}
+          {HATS.filter((h) => !h.reward || ownsWear(state.outfit, 'hat', h.id)).map((h) =>
+            wearCard('hat', h),
+          )}
           {PACKS.map((p) => wearCard('pack', p))}
         </div>
       </section>

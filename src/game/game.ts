@@ -25,9 +25,18 @@ import {
   operateBuilding,
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
+import type { FindId } from '@/game/finds';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
 import { openFlask, type FlaskInfo } from '@/game/lostLabs';
 import { readMap } from '@/game/maps';
+import {
+  enterMuseum,
+  leaveMuseum,
+  placeBone,
+  repairHall,
+  takeTools,
+  type HallId,
+} from '@/game/museum';
 import {
   addEgg,
   feastDino,
@@ -125,6 +134,11 @@ export type GameAction =
   /** Dig sites open where the game finds room (spots from the world: see digSpots.ts). */
   | { type: 'fillDigs'; spots: readonly DigSpot[] }
   | { type: 'openDig'; id: number }
+  | { type: 'enterMuseum' }
+  | { type: 'leaveMuseum' }
+  | { type: 'repairHall'; hall: HallId }
+  | { type: 'takeTools' }
+  | { type: 'placeBone'; id: FindId }
   | { type: 'volcanoSeen' }
   | { type: 'pickPage'; id: string }
   | { type: 'readMap'; id: string }
@@ -587,6 +601,16 @@ function reduce(state: GameState, action: GameAction): GameState {
       return state.field ? { ...leaveDig(state), field: null } : state;
     case 'fillDigs':
       return fillDigs(state, action.spots);
+    case 'enterMuseum':
+      return enterMuseum(state);
+    case 'leaveMuseum':
+      return leaveMuseum(state);
+    case 'repairHall':
+      return repairHall(state, action.hall);
+    case 'takeTools':
+      return takeTools(state);
+    case 'placeBone':
+      return placeBone(state, action.id);
     case 'openDig':
       if (!inForest || state.field) return state;
       return openDig(state, action.id);

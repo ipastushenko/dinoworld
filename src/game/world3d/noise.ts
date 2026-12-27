@@ -142,6 +142,7 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     { x: lm.farm.x, z: lm.farm.z, r: FARM_HALF_MAX * 1.45 + 20 },
     { x: lm.dark.x, z: lm.dark.z, r: lm.dark.half * 1.6 + 20 },
     ...lm.camps.map((c) => ({ x: c.x, z: c.z, r: 25 })),
+    { x: lm.museum.x, z: lm.museum.z, r: 40 },
   ];
 
   /**

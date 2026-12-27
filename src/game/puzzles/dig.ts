@@ -1,6 +1,7 @@
 /**
  * A dig: a square of earth, each cell under 1–3 layers. Finds lie under some cells, rocks sit
- * on others. The shovel takes two layers at once but breaks a find it reaches; the brush takes
+ * on others (two shovel strokes each, one with the strong shovel). The shovel takes two layers
+ * at once but breaks a find it reaches; the brush takes
  * one and never breaks anything. Each stroke costs strength, and there is not enough to brush
  * the whole square: a cleared cell shows how many find cells are around it (like the mine
  * game, but nothing explodes), so the clever digger brushes near the finds and shovels the
@@ -30,6 +31,8 @@ export interface DigPuzzle {
   strengthMax: number;
   /** Looks with the magnifier left: it shows what lies under a cell, for free. */
   lens: number;
+  /** The strong shovel moves a rock in one stroke (the plain one needs two). */
+  strongShovel: boolean;
   /** Cells looked at with the magnifier. */
   peeked: number[];
   /** What the last stroke did, for the picture and the message. */
@@ -77,7 +80,7 @@ export function newDig(
   finds: readonly FindId[],
   tier: DigTier,
   rng: Rng,
-  opts: { lens?: number; extra?: number } = {},
+  opts: { lens?: number; extra?: number; strongShovel?: boolean } = {},
 ): DigPuzzle {
   const { size, rocks, deep } = DIG_TIERS[tier];
   const n = size * size;
@@ -98,7 +101,7 @@ export function newDig(
   for (let i = 0; i < n; i++) {
     const l = layers[i] ?? 0;
     if (findCell.has(i)) least += l;
-    else least += rock[i] ? 1 : Math.ceil(l / 2);
+    else least += rock[i] ? (opts.strongShovel ? 1 : 2) : Math.ceil(l / 2);
     brushAll += rock[i] ? 1 : l;
   }
   const want = Math.ceil(least * SLACK) + 2 + (opts.extra ?? 0);
@@ -114,6 +117,7 @@ export function newDig(
     strength,
     strengthMax: strength,
     lens: opts.lens ?? 0,
+    strongShovel: opts.strongShovel ?? false,
     peeked: [],
     last: null,
   };
@@ -167,7 +171,7 @@ export function pressDig(p: DigPuzzle, index: number): DigPuzzle | null {
     };
   }
   if (p.tool === 'brush' && p.rock[index]) return { ...p, last: { cell: index, what: 'hard' } };
-  const take = p.tool === 'shovel' ? (p.rock[index] ? left : 2) : 1;
+  const take = p.tool === 'shovel' ? (p.rock[index] ? (p.strongShovel ? left : 1) : 2) : 1;
   const layers = p.layers.map((l, i) => (i === index ? Math.max(0, l - take) : l));
   const find = findAt(p, index);
   const reached = find !== undefined && (layers[index] ?? 0) === 0;

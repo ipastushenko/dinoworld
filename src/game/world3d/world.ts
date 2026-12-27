@@ -7,6 +7,7 @@ import {
   generateChunk,
   generateFeatures,
   landmarkZones,
+  MUSEUM_REACH,
   type Building,
   type ChunkData,
   type ChunkFeatures,
@@ -110,6 +111,7 @@ export function createWorld(seed: number): World {
     // The yard before the Dark Town gate, where the chief's guards stand: dry and even.
     { x: landmarks.dark.gate.x - 24, z: landmarks.dark.gate.z, r: 26, level: 0 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
+    { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH, level: 0 },
   ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
 
   const featureCache = new Map<string, ChunkFeatures>();
@@ -194,7 +196,7 @@ export function createWorld(seed: number): World {
     r: CAMP_RADIUS,
   }));
   const camp = campLayout(landmarks.home);
-  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect];
+  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect, landmarks.museum.rect];
 
   const solidsNear = (p: Vec2, r: number) => {
     const circles: Circle[] = [];

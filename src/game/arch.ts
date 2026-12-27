@@ -5,6 +5,7 @@
  * hold bones of skeletons already started more often, and a kind's bones lie where it lives.
  */
 import { ALL_BONES, boneOf, bonesLand, findKind, OTHER_FINDS, type FindId } from '@/game/finds';
+import { createMuseum, GOLD_BRUSH_STRENGTH, WIDE_BRUSH_STRENGTH, type Museum } from '@/game/museum';
 import { digResult, newDig, type DigPuzzle, type DigTier } from '@/game/puzzles/dig';
 import { createRng, randomInt, type Rng } from '@/game/rng';
 import type { GameState, Species } from '@/game/types';
@@ -44,6 +45,13 @@ export interface Arch {
   lens: number;
   /** One more open site (the finds bag). */
   bag: boolean;
+  /** Better tools: rewards and the shop (see museum.ts). */
+  goldBrush: boolean;
+  wideBrush: boolean;
+  strongShovel: boolean;
+  /** Night digs are lit. */
+  lantern: boolean;
+  museum: Museum;
 }
 
 export const createArch = (): Arch => ({
@@ -54,9 +62,14 @@ export const createArch = (): Arch => ({
   broken: 0,
   lastBiome: null,
   recent: [],
-  tools: true,
+  tools: false,
   lens: 0,
   bag: false,
+  goldBrush: false,
+  wideBrush: false,
+  strongShovel: false,
+  lantern: false,
+  museum: createMuseum(),
 });
 
 /** How many sites are open at once. */
@@ -217,7 +230,15 @@ export function fillDigs(state: GameState, spots: readonly DigSpot[]): GameState
 
 /** The dig of a site: as it was left, or a new one. */
 export function siteBoard(a: Arch, site: DigSite): DigPuzzle {
-  return site.board ?? newDig(site.finds, site.tier, createRng(site.seed), { lens: a.lens });
+  const extra = (a.goldBrush ? GOLD_BRUSH_STRENGTH : 0) + (a.wideBrush ? WIDE_BRUSH_STRENGTH : 0);
+  return (
+    site.board ??
+    newDig(site.finds, site.tier, createRng(site.seed), {
+      lens: a.lens,
+      extra,
+      strongShovel: a.strongShovel,
+    })
+  );
 }
 
 /** E at a site: its dig opens (if the tools are there). */

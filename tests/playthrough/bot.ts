@@ -83,6 +83,8 @@ const THINK = {
   dna: { easy: 90, hard: 150 },
   /** The mystery places' puzzles. */
   place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30, dig: 90 } as Record<string, number>,
+  /** A walk through the museum's halls (and the tools from the table). */
+  museum: 120,
 };
 
 export interface Milestone {
@@ -510,6 +512,8 @@ export class Bot {
     } else if (s.poachers.finale) {
       this.report.finished = true;
       this.dispatch({ type: 'closeFinale' });
+    } else if (s.arch.museum.inside) {
+      this.museumVisit();
     } else if (s.field) {
       this.solveField();
     } else if (s.screen === 'city') {
@@ -1094,6 +1098,8 @@ export class Bot {
       .filter((d) => dist(d, hero) < reach && (this.given.get(`dig:${d.id}`) ?? 0) <= this.played)
       .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
     if (!site) return null;
+    // No shovel and brush yet: first to the old museum for them.
+    if (!this.state.arch.tools) return this.museumTask();
     return this.newTask('dig site', {
       target: () => site,
       near: 1.5,
@@ -1105,6 +1111,32 @@ export class Bot {
         return true;
       },
     });
+  }
+
+  /** To the museum door and in (E). */
+  private museumTask(): Task {
+    const door = this.world.landmarks.museum.door;
+    return this.newTask('museum', {
+      target: () => door,
+      near: 1.5,
+      limit: 240,
+      arrived: () => {
+        if (dist(this.sim.hero, door) > 3) return false;
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** Inside the museum: a walk round the halls, the tools from the table, and out. */
+  private museumVisit() {
+    if (!this.state.arch.tools) {
+      this.dispatch({ type: 'takeTools' });
+      this.count('took the tools in the museum');
+    }
+    this.count('museum visits');
+    this.think(THINK.museum);
+    this.dispatch({ type: 'leaveMuseum' });
   }
 
   /** The 🐾 sign of tracks a few steps away, not studied yet: press E there. */
@@ -1694,7 +1726,7 @@ export class Bot {
       ...HATS.map((w) => ({ part: 'hat' as const, ...w })),
       ...PACKS.map((w) => ({ part: 'pack' as const, ...w })),
     ]
-      .filter((w) => !ownsWear(this.state.outfit, w.part, w.id))
+      .filter((w) => !w.reward && !ownsWear(this.state.outfit, w.part, w.id))
       .sort((a, b) => a.price - b.price)[0];
     if (!wanted || this.state.coins - wanted.price < keep + SPARE_COINS) return;
     this.dispatch({ type: 'wear', part: wanted.part, id: wanted.id });

@@ -52,6 +52,8 @@ export const STEP_METERS = 2;
 export const INTERACT_DISTANCE = 2.2;
 /** A dig site's square: E works from its edge. */
 export const DIG_REACH = 3;
+/** How close to the museum's door E takes the hero in. */
+const MUSEUM_REACH = 3.5;
 /** How far from its middle a mystery place can be used: inside the stone ring, by the ribs. */
 export const PLACE_REACH: Record<MysteryKind, number> = { stones: 4, bones: 4, camp: 3, nest: 2.5 };
 export const PICKUP_DISTANCE = 1.1;
@@ -143,6 +145,7 @@ export type SimEvent =
   /** E at a mystery place (`night` for the stars over the stones). */
   | { type: 'place'; id: string; kind: MysteryKind; night: boolean }
   | { type: 'dig'; id: number }
+  | { type: 'museum' }
   | { type: 'tookOff' }
   | { type: 'landed' }
   | { type: 'flyNets' }
@@ -181,6 +184,7 @@ export type Interaction =
   | { kind: 'place'; id: string; place: MysteryKind }
   /** An open dig site. */
   | { kind: 'dig'; id: number }
+  | { kind: 'museum' }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
@@ -328,6 +332,10 @@ export function nearestInteraction(
     const d = Math.max(0, dist(h, g) - DIG_REACH);
     if (d < INTERACT_DISTANCE) options.push({ d: d + 0.15, i: { kind: 'dig', id: g.id } });
   }
+  // The museum's door.
+  const door = world.landmarks.museum.door;
+  const toDoor = dist(h, door);
+  if (toDoor < MUSEUM_REACH) options.push({ d: toDoor, i: { kind: 'museum' } });
   for (const d of sim.hunt.wild) {
     if (d.mode !== 'sleep') continue;
     const reach = catchDistance(d);
@@ -485,6 +493,9 @@ function interact(
     }
     case 'dig':
       events.push({ type: 'dig', id: target.id });
+      return sim;
+    case 'museum':
+      events.push({ type: 'museum' });
       return sim;
     case 'place':
       events.push({
@@ -794,6 +805,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg(`prompt.place.${i.place}`);
     case 'dig':
       return msg('prompt.dig');
+    case 'museum':
+      return msg('prompt.museum');
     case 'trail':
       return msg('prompt.trail');
     case 'bush':

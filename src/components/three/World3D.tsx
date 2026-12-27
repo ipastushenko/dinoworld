@@ -28,17 +28,11 @@ import { listen } from '@/game/audio/listen';
 import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
-import { autoStart, getGpuState, gpuNotWorking, onGpuState, startGpuCheck } from '@/game/gpuCheck';
+import { getGpuState } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import { mapOf } from '@/game/maps';
 import type { Shot } from '@/game/photos';
-import {
-  autoStep,
-  getQualityChoice,
-  onQualityChoice,
-  type Quality,
-  type QualityChoice,
-} from '@/game/quality';
+import { autoStep, type Quality } from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
 import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
@@ -122,6 +116,7 @@ import { LightShafts } from './LightShafts';
 import { MorningMist } from './MorningMist';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
+import { MuseumFacade } from './MuseumFacade';
 import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
@@ -131,6 +126,7 @@ import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
+import { useQuality } from './useQuality';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
 import { Water } from './Water';
@@ -850,6 +846,8 @@ interface World3DProps {
   initialSim: SimState | null;
   getGear: () => Gear;
   active: boolean;
+  /** The hero is in the museum (its own scene): the valley is not drawn and waits. */
+  paused?: boolean;
   onEvents: (events: SimEvent[]) => void;
   onHud: (hud: HudInfo) => void;
   /** What the farm looks like (changes when something is built or moves in). */
@@ -1094,56 +1092,13 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
   return null;
 }
 
-/** The quality the world uses now: a fixed choice, or "auto" measured from the frames. */
-function useQuality(): {
-  level: Quality;
-  auto: boolean;
-  choseAuto: boolean;
-  step: (q: Quality) => void;
-} {
-  const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
-  // Without a graphics card "auto" starts (and stays) on "Fast".
-  const [autoLevel, setAutoLevel] = useState<Quality>(() => autoStart(startGpuCheck()));
-  // Once "Beautiful" was too slow, "auto" does not try it again.
-  const [tried, setTried] = useState<Quality[]>(() =>
-    gpuNotWorking(getGpuState()) ? ['low'] : [],
-  );
-  useEffect(
-    () =>
-      onQualityChoice(() => {
-        setChoice(getQualityChoice());
-      }),
-    [],
-  );
-  // The frames show the browser lost its graphics card: "auto" goes to "Fast" at once.
-  useEffect(
-    () =>
-      onGpuState(() => {
-        if (!gpuNotWorking(getGpuState())) return;
-        setAutoLevel('low');
-        setTried((t) => (t.includes('low') ? t : [...t, 'low']));
-      }),
-    [],
-  );
-  const step = useCallback((q: Quality) => {
-    setTried((t) => [...t, q]);
-    setAutoLevel(q);
-  }, []);
-  const auto = choice === 'auto' && !tried.includes('low') && tried.length < 2;
-  return {
-    level: choice === 'auto' ? autoLevel : choice,
-    auto,
-    choseAuto: choice === 'auto',
-    step,
-  };
-}
-
 export function World3D({
   world,
   simRef,
   initialSim,
   getGear,
   active,
+  paused = false,
   onEvents,
   onHud,
   farm,
@@ -1203,6 +1158,8 @@ export function World3D({
   return (
     <Canvas
       className="world-canvas"
+      frameloop={paused ? 'never' : 'always'}
+      style={paused ? { visibility: 'hidden' } : undefined}
       shadows
       dpr={q.dpr}
       camera={{
@@ -1242,6 +1199,7 @@ export function World3D({
       <group name="gfx-places">
         <Places world={world} camps={camps} />
         <DigSites world={world} sites={digs} />
+        <MuseumFacade world={world} />
         <Bridges bridges={world.bridges()} />
       </group>
       <group name="gfx-water">

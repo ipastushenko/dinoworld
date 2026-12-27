@@ -2,7 +2,7 @@ import type { GameState } from '@/game/types';
 import { msg } from '@/i18n/msg';
 
 /** What the explorer wears: something to spend coins on once the farm runs well. */
-export type HatId = 'safari' | 'cap' | 'top' | 'hood' | 'crown';
+export type HatId = 'safari' | 'cap' | 'top' | 'hood' | 'crown' | 'digger';
 export type PackId = 'leather' | 'dino' | 'rocket' | 'golden';
 export type OutfitPart = 'hat' | 'pack';
 /** Who the explorer is (free to change any time): a boy, or a girl with braids. */
@@ -23,6 +23,8 @@ export interface Wearable<T extends string> {
   id: T;
   emoji: string;
   price: number;
+  /** Not sold: given as a reward (the museum's archaeologist hat). */
+  reward?: true;
 }
 
 export const HATS: Wearable<HatId>[] = [
@@ -31,6 +33,7 @@ export const HATS: Wearable<HatId>[] = [
   { id: 'top', emoji: '🎩', price: 90 },
   { id: 'hood', emoji: '🦖', price: 160 },
   { id: 'crown', emoji: '👑', price: 300 },
+  { id: 'digger', emoji: '⛏️', price: 0, reward: true },
 ];
 
 export const PACKS: Wearable<PackId>[] = [
@@ -57,9 +60,11 @@ export function setLook(state: GameState, look: { kind?: HeroKind; jacket?: Jack
 
 const listOf = (part: OutfitPart): Wearable<string>[] => (part === 'hat' ? HATS : PACKS);
 
-export const ownsWear = (outfit: Outfit, part: OutfitPart, id: string): boolean =>
-  (listOf(part).find((w) => w.id === id)?.price ?? 1) === 0 ||
-  outfit.owned.includes(`${part}:${id}`);
+export function ownsWear(outfit: Outfit, part: OutfitPart, id: string): boolean {
+  const item = listOf(part).find((w) => w.id === id);
+  if (outfit.owned.includes(`${part}:${id}`)) return true;
+  return item !== undefined && !item.reward && item.price === 0;
+}
 
 /** Puts a hat or a backpack on; buys it first if it is not the hero's yet. */
 export function wear(state: GameState, part: OutfitPart, id: string): GameState {
@@ -71,6 +76,8 @@ export function wear(state: GameState, part: OutfitPart, id: string): GameState 
   if (ownsWear(outfit, part, id)) {
     return { ...state, outfit: put(outfit), message: msg('msg.outfit.wear') };
   }
+  // A reward is earned (the museum), never bought.
+  if (item.reward) return state;
   if (state.coins < item.price) {
     return { ...state, message: msg('msg.shop.noCoins', { price: item.price }) };
   }

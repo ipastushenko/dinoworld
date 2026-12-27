@@ -1,7 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ACESFilmicToneMapping } from 'three';
 
 import type { DigSite } from '@/game/arch';
+import { HALLS } from '@/game/museum';
+import { museumPlan } from '@/game/museumLayout';
+import { createOutfit } from '@/game/outfit';
+import type { Quality } from '@/game/quality';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { createWorld } from '@/game/world3d/world';
 
@@ -18,6 +23,8 @@ import {
   floraTreeMaterial,
 } from './flora/materials';
 import { frameState } from './frameState';
+import { MuseumScene } from './MuseumScene';
+import type { Walker } from './museumWalk';
 import { sharedUniforms } from './seeThrough';
 import { bushMaterial } from './shapes';
 import { Volcanoes } from './Volcano';
@@ -50,6 +57,7 @@ export function GalleryPage() {
   if (asked === 'rooms') return <RoomGallery />;
   if (asked === 'volcano') return <VolcanoGallery />;
   if (asked === 'digs') return <DigGallery />;
+  if (asked === 'museum') return <MuseumGallery />;
   return <FloraGallery asked={asked} />;
 }
 
@@ -274,6 +282,76 @@ function DigGallery() {
           <meshStandardMaterial color="#7fa556" />
         </mesh>
         <DigSites world={flat} sites={sites} />
+      </Canvas>
+    </div>
+  );
+}
+
+const STILL = {
+  forward: 0,
+  turn: 0,
+  run: false,
+  interact: false,
+  fire: false,
+  cloud: false,
+  trap: false,
+};
+
+/**
+ * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, gallery,
+ * far, or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
+ */
+function MuseumGallery() {
+  const params = new URLSearchParams(location.search);
+  const plan = museumPlan();
+  const at = params.get('at') ?? 'entrance';
+  const quality = (params.get('quality') ?? 'ultra') as Quality;
+  const open = params.has('open') ? [...HALLS] : ['entrance' as const];
+  const hall = plan.halls.find((h) => h.id === at);
+  const spot: Walker = (() => {
+    if (at === 'gallery') return { x: 0, z: 4, angle: 0, stride: 0 };
+    if (at === 'far') return { x: 0, z: plan.gallery.maxZ - 6, angle: Math.PI, stride: 0 };
+    // A closed hall is seen from the gallery (its fallen stones), an open one from inside.
+    if (hall && hall.side !== 0 && !params.has('open'))
+      return {
+        x: hall.door.x - hall.side * 6,
+        z: hall.door.z - 2,
+        angle: hall.side > 0 ? Math.PI / 2 - 0.25 : -Math.PI / 2 + 0.25,
+        stride: 0,
+      };
+    if (hall && hall.side !== 0)
+      return {
+        x: hall.door.x + hall.side * 4,
+        z: hall.door.z - 3,
+        angle: hall.side > 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35,
+        stride: 0,
+      };
+    return { ...plan.start, stride: 0 };
+  })();
+  const walkerRef = useRef<Walker>(spot);
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
+      <Canvas
+        shadows="soft"
+        camera={{ fov: 58, near: 0.1, far: 400 }}
+        gl={{
+          preserveDrawingBuffer: true,
+          toneMapping: ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+      >
+        <MuseumScene
+          plan={plan}
+          open={open}
+          done={() => false}
+          toolsTaken={false}
+          quality={quality}
+          outfit={createOutfit()}
+          walkerRef={walkerRef}
+          readInput={() => STILL}
+          active={false}
+          onStep={() => undefined}
+        />
       </Canvas>
     </div>
   );

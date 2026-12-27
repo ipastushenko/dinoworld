@@ -1,4 +1,4 @@
-import { archFromSkeletons } from '@/game/arch';
+import { archFromSkeletons, createArch } from '@/game/arch';
 import { cleanCollections } from '@/game/collections';
 import { createFarm } from '@/game/farm/farm';
 import { newParts, START_COINS, START_PLANKS } from '@/game/game';
@@ -26,7 +26,7 @@ export const OLD_SAVE_KEYS = [
  * The shape of the land the save was made in. 2: the biomes grew twice as big (v12), so the
  * same world seed makes different land; the hero of an older save starts again at the camp.
  */
-export const LAND_VERSION = 2;
+export const LAND_VERSION = 3;
 
 export interface SaveData {
   version: number;
@@ -167,6 +167,9 @@ export function decodeSave(text: string | null): SaveData | null {
         ...data.game,
         arch: archFromSkeletons(isObject(data.game.skeletons) ? data.game.skeletons : {}),
       };
+    // Saves from before the museum get its closed halls and the new tool flags.
+    if (isObject(data.game) && isObject(data.game.arch) && !isObject(data.game.arch.museum))
+      data.game = { ...data.game, arch: { ...createArch(), ...data.game.arch } };
     // Saves from before a newer part of the game get its empty start.
     if (isObject(data.game)) {
       const fresh = newParts();
