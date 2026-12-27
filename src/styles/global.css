@@ -2973,3 +2973,135 @@ button.inventory:focus-visible {
   background: #eef6e4;
   border-color: #b7d6a2;
 }
+
+/* The dig: earth, rock, finds and the tools. */
+.dig {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.dig-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dig-tool[aria-pressed='true'] {
+  background: #f2c14e;
+  color: #3a2a10;
+  outline: 3px solid #8a5a1a;
+}
+
+.dig-strength {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-weight: 700;
+}
+
+.dig-bar {
+  display: inline-block;
+  width: 160px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #e9dcc0;
+}
+
+.dig-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c77d2e, #f2c14e);
+  transition: width 0.2s;
+}
+
+.dig-tip {
+  max-width: 34rem;
+}
+
+.dig-grid {
+  --p-cell: 54px;
+  gap: 4px;
+}
+
+.dig-cell {
+  font-size: 1.4rem;
+  color: #f6ead0;
+  border: none;
+  letter-spacing: -2px;
+}
+
+.dig-earth.dig-l1 {
+  background: #b98a55;
+}
+
+.dig-earth.dig-l2 {
+  background: #8f6539;
+}
+
+.dig-earth.dig-l3 {
+  background: #6b4826;
+}
+
+.dig-rock {
+  background: #7d7b78;
+}
+
+.dig-peeked {
+  box-shadow: inset 0 0 0 3px #9fd0ff;
+}
+
+.dig-open {
+  background: #eedcb6;
+  color: #5a3c1c;
+}
+
+.dig-open.dig-n2,
+.dig-open.dig-n3 {
+  color: #b5541c;
+}
+
+.dig-open.dig-n4,
+.dig-open.dig-n5,
+.dig-open.dig-n6,
+.dig-open.dig-n7,
+.dig-open.dig-n8 {
+  color: #a01c1c;
+}
+
+.dig-find {
+  background: #fff4d6;
+  box-shadow: inset 0 0 0 3px #d9a441;
+}
+
+.dig-find.dig-broken {
+  background: #d9c3b0;
+  box-shadow: inset 0 0 0 3px #a04a3a;
+}
+
+.dig-last {
+  outline: 3px solid #fff;
+}
+
+.dig-last-text {
+  font-weight: 700;
+}
+
+.dig-last-text.dig-broke {
+  color: #a01c1c;
+}
+
+.dig-result h4 {
+  margin: 0.4rem 0 0.2rem;
+}
+
+.dig-result ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.dig-lost {
+  opacity: 0.75;
+}

@@ -97,7 +97,7 @@ export function mysterySites(
   return sites;
 }
 
-function clearGround(
+export function clearGround(
   p: Vec2,
   noise: TerrainNoise,
   landmarks: Landmarks,

@@ -110,6 +110,7 @@ export function useDinoGame() {
       labs: s.flasks,
       diary: s.diary,
       places: s.solvedPlaces,
+      digs: s.arch.sites,
     };
   }, []);
 

@@ -162,6 +162,15 @@ export interface Gear {
   diary?: Readonly<Record<number, string>>;
   /** Mystery places done (see places.ts). */
   places?: Readonly<Record<string, true>>;
+  /** Open dig sites (see arch.ts). */
+  digs?: readonly DigPoint[];
+}
+
+/** Where a dig site is, for the E key. */
+export interface DigPoint {
+  id: number;
+  x: number;
+  z: number;
 }
 
 /** What the forest needs to know about the poachers. */

@@ -23,6 +23,19 @@ export interface Board {
   from?: number | null;
   turns?: number[];
   odd?: number;
+  /** The dig: earth on each cell, the finds under it, the tool in hand. */
+  layers?: number[];
+  finds?: { cells: number[] }[];
+  tool?: string;
+}
+
+/** A careful digger who knows where the finds lie: the brush, only on the find cells. */
+function solveDig(board: Board): number[] {
+  const n = board.size * board.size;
+  const out = board.tool === 'brush' ? [] : [n + 1];
+  for (const f of board.finds ?? [])
+    for (const c of f.cells) for (let k = 0; k < (board.layers?.[c] ?? 0); k++) out.push(c);
+  return out;
 }
 
 /** Star lines one after the other: press the start (unless the line goes on from there). */
@@ -203,6 +216,7 @@ export function solution(board: Board): number[] {
   if (board.kind === 'dna') return solveDna(board);
   if (board.kind === 'riddle') return [(board.options ?? []).indexOf(board.answer ?? '')];
   if (board.kind === 'stars') return solveStars(board);
+  if (board.kind === 'dig') return solveDig(board);
   if (board.kind === 'bones')
     return (board.turns ?? []).flatMap((t, i) => Array.from({ length: (4 - t) % 4 }, () => i));
   // The odd egg: one round at a time (the next round's eggs are only known then).

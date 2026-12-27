@@ -7,6 +7,7 @@ export const MAP_GROUPS = [
   'ruin',
   'lab',
   'mystery',
+  'dig',
   'page',
   'goal',
   'mark',

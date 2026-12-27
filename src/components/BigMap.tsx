@@ -20,6 +20,7 @@ import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import type { Vec2 } from '@/game/world3d/geometry';
+import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
@@ -86,6 +87,7 @@ const LEGEND: readonly [string, TextKey, MapGroup | null][] = [
   ['🏚️', 'ui.bigMap.ruin', 'ruin'],
   ['🧪', 'ui.bigMap.lab', 'lab'],
   ['🗿🦴🪺🎒', 'ui.bigMap.mystery', 'mystery'],
+  ['⛏️', 'ui.bigMap.dig', 'dig'],
   ['📖', 'ui.bigMap.page', 'page'],
   ['🎯', 'ui.bigMap.goal', 'goal'],
   ['📍⭐❤️', 'ui.bigMap.mark', 'mark'],
@@ -114,6 +116,8 @@ export interface BigMapProps {
   flasks: Readonly<Record<string, true>>;
   diary: Diary;
   places: Readonly<Record<string, true>>;
+  /** Open dig sites: always on the map, so the way there is known. */
+  digs: readonly DigPoint[];
   track: (Vec2 & { species: Species }) | null;
   sniff: (Vec2 & { what: SniffWhat }) | null;
   onAddMark: (at: Vec2, icon: MarkIcon) => void;
@@ -144,8 +148,10 @@ function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
     if (p.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true, group: 'lab' });
     else if (seen(lab)) list.push({ at: lab, icon: '🧪', group: 'lab' });
   }
+  for (const d of p.digs) list.push({ at: d, icon: '⛏️', group: 'dig' });
   for (const m of world.mysteries()) {
-    if (!seen(m)) continue;
+    // The giant bones are only to look at now; digs open there.
+    if (!seen(m) || m.kind === 'bones') continue;
     const done =
       p.places[placeKey(m.id, m.kind, false)] === true &&
       (m.kind !== 'stones' || p.places[placeKey(m.id, m.kind, true)] === true);

@@ -22,6 +22,7 @@ import {
   type Object3D,
 } from 'three';
 
+import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
 import { pagesGone, type Diary } from '@/game/diary';
@@ -99,6 +100,7 @@ import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
+import { DigSites } from './DigSites';
 import { dinoDetail } from './dinoLod';
 import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
@@ -761,6 +763,7 @@ function GameLoop({
               getGear().labs,
               getGear().diary,
               getGear().places,
+              getGear().digs,
             ),
           );
     const heat = eggHeat(world, sim);
@@ -853,6 +856,8 @@ interface World3DProps {
   farm: FarmSceneData;
   /** The poachers' camps: which are freed and who sits in the cages. */
   camps: CampScene;
+  /** The open dig sites. */
+  digs: readonly DigSite[];
   /** The farm for the game loop, read every frame. */
   farmRef: RefObject<FarmLive | null>;
   build: FarmLive['build'];
@@ -1143,6 +1148,7 @@ export function World3D({
   onHud,
   farm,
   camps,
+  digs,
   farmRef,
   build,
   onBuildPress,
@@ -1235,6 +1241,7 @@ export function World3D({
       <LandLight clouds={quality.level === 'ultra' || quality.level === 'high'} />
       <group name="gfx-places">
         <Places world={world} camps={camps} />
+        <DigSites world={world} sites={digs} />
         <Bridges bridges={world.bridges()} />
       </group>
       <group name="gfx-water">

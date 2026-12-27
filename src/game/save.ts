@@ -1,3 +1,4 @@
+import { archFromSkeletons } from '@/game/arch';
 import { cleanCollections } from '@/game/collections';
 import { createFarm } from '@/game/farm/farm';
 import { newParts, START_COINS, START_PLANKS } from '@/game/game';
@@ -159,6 +160,12 @@ export function decodeSave(text: string | null): SaveData | null {
         ...data.game,
         outfit: cleanOutfit(data.game.outfit),
         collections: cleanCollections(data.game.collections),
+      };
+    // Saves from before archaeology: each skeleton of the giant bones gives its skull.
+    if (isObject(data.game) && !isObject(data.game.arch))
+      data.game = {
+        ...data.game,
+        arch: archFromSkeletons(isObject(data.game.skeletons) ? data.game.skeletons : {}),
       };
     // Saves from before a newer part of the game get its empty start.
     if (isObject(data.game)) {

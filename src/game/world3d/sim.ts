@@ -21,6 +21,7 @@ import {
   NO_GEAR,
   stepHunt,
   syncWild,
+  type DigPoint,
   type Gear,
   isFlyer,
   type Mount,
@@ -49,6 +50,8 @@ export const TURN_SPEED = 2.6;
 /** Metres of walking that count as one game step (for hatching eggs). */
 export const STEP_METERS = 2;
 export const INTERACT_DISTANCE = 2.2;
+/** A dig site's square: E works from its edge. */
+export const DIG_REACH = 3;
 /** How far from its middle a mystery place can be used: inside the stone ring, by the ribs. */
 export const PLACE_REACH: Record<MysteryKind, number> = { stones: 4, bones: 4, camp: 3, nest: 2.5 };
 export const PICKUP_DISTANCE = 1.1;
@@ -139,6 +142,7 @@ export type SimEvent =
   | { type: 'trail'; species: Species; to: Vec2 }
   /** E at a mystery place (`night` for the stars over the stones). */
   | { type: 'place'; id: string; kind: MysteryKind; night: boolean }
+  | { type: 'dig'; id: number }
   | { type: 'tookOff' }
   | { type: 'landed' }
   | { type: 'flyNets' }
@@ -175,6 +179,8 @@ export type Interaction =
   | { kind: 'trail'; id: string; species: Species }
   /** A mystery place whose puzzle (or stash) is not done yet. */
   | { kind: 'place'; id: string; place: MysteryKind }
+  /** An open dig site. */
+  | { kind: 'dig'; id: number }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
   | { kind: 'dark' }
@@ -256,6 +262,7 @@ export function nearestInteraction(
   labs: Readonly<Record<string, true>> = {},
   diary: Readonly<Record<number, string>> = {},
   places: Readonly<Record<string, true>> = {},
+  digs: readonly DigPoint[] = [],
 ): Interaction | null {
   const h = sim.hero;
   const options: { d: number; i: Interaction }[] = [];
@@ -303,6 +310,8 @@ export function nearestInteraction(
   const night = dayLight(sim.time).isNight;
   for (const chunk of world.chunksNear(h, PLACE_REACH.stones + INTERACT_DISTANCE)) {
     for (const m of chunk.mystery) {
+      // The giant bones are only to look at now: digs open there (see arch.ts).
+      if (m.kind === 'bones') continue;
       // Stones done by day still say to come back at night, until the stars are done too.
       const done = places[placeKey(m.id, m.kind, night)];
       if (done && (m.kind !== 'stones' || night || places[placeKey(m.id, m.kind, true)])) continue;
@@ -314,6 +323,10 @@ export function nearestInteraction(
           i: { kind: 'place', id: m.id, place: m.kind },
         });
     }
+  }
+  for (const g of digs) {
+    const d = Math.max(0, dist(h, g) - DIG_REACH);
+    if (d < INTERACT_DISTANCE) options.push({ d: d + 0.15, i: { kind: 'dig', id: g.id } });
   }
   for (const d of sim.hunt.wild) {
     if (d.mode !== 'sleep') continue;
@@ -395,7 +408,15 @@ function interact(
   events: SimEvent[],
   gear: Gear,
 ): SimState {
-  const target = nearestInteraction(world, sim, farm, gear.labs, gear.diary, gear.places);
+  const target = nearestInteraction(
+    world,
+    sim,
+    farm,
+    gear.labs,
+    gear.diary,
+    gear.places,
+    gear.digs,
+  );
   if (!target) return sim;
   switch (target.kind) {
     case 'box': {
@@ -462,6 +483,9 @@ function interact(
       if (trail) events.push({ type: 'trail', species: trail.species, to: trail.to });
       return sim;
     }
+    case 'dig':
+      events.push({ type: 'dig', id: target.id });
+      return sim;
     case 'place':
       events.push({
         type: 'place',
@@ -768,6 +792,8 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.map');
     case 'place':
       return msg(`prompt.place.${i.place}`);
+    case 'dig':
+      return msg('prompt.dig');
     case 'trail':
       return msg('prompt.trail');
     case 'bush':

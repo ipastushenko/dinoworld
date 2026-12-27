@@ -1,4 +1,5 @@
 import { isBonesSolved, newBones, pressBones, type BonesPuzzle } from '@/game/puzzles/bones';
+import { isDigOver, newDig, pressDig, type DigPuzzle } from '@/game/puzzles/dig';
 import { isDnaSolved, newDna, pressDna, type DnaPuzzle } from '@/game/puzzles/dna';
 import { newLockPuzzle, pressLock, type LockPuzzle } from '@/game/puzzles/lock';
 import { isOddEggSolved, newOddEgg, pressOddEgg, type OddEggPuzzle } from '@/game/puzzles/oddEgg';
@@ -33,7 +34,9 @@ export type PuzzleKind =
   | 'riddle'
   | 'stars'
   | 'bones'
-  | 'oddEgg';
+  | 'oddEgg'
+  /** A dig (see arch.ts). */
+  | 'dig';
 export type Difficulty = 'easy' | 'hard';
 export type PuzzleBoard =
   | SlidePuzzle
@@ -45,7 +48,8 @@ export type PuzzleBoard =
   | RiddlePuzzle
   | StarsPuzzle
   | BonesPuzzle
-  | OddEggPuzzle;
+  | OddEggPuzzle
+  | DigPuzzle;
 
 export interface ActivePuzzle {
   difficulty: Difficulty;
@@ -65,6 +69,7 @@ export const PUZZLE_INFO: Record<PuzzleKind, { emoji: string }> = {
   stars: { emoji: '✨' },
   bones: { emoji: '🦴' },
   oddEgg: { emoji: '🥚' },
+  dig: { emoji: '⛏️' },
 };
 
 /** Up to this many moves earns a bonus. */
@@ -79,6 +84,7 @@ const GOOD_MOVES: Record<PuzzleKind, Record<Difficulty, number>> = {
   stars: { easy: 12, hard: 14 },
   bones: { easy: 14, hard: 30 },
   oddEgg: { easy: 3, hard: 3 },
+  dig: { easy: 30, hard: 60 },
 };
 
 export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): ActivePuzzle {
@@ -94,6 +100,7 @@ export function newPuzzle(kind: PuzzleKind, difficulty: Difficulty, rng: Rng): A
     board = newStars(pick(rng, STAR_SPECIES) ?? 'longneck', hard ? 5 : 3, rng);
   else if (kind === 'bones') board = newBones('trex', hard ? 4 : 3, rng);
   else if (kind === 'oddEgg') board = newOddEgg(Math.floor(rng.next() * 2 ** 31));
+  else if (kind === 'dig') board = newDig(['fossil:ammonite'], hard ? 2 : 1, rng);
   else board = newLockPuzzle(rng, hard ? 4 : 3);
   return { difficulty, board, moves: 0, solved: false };
 }
@@ -110,6 +117,7 @@ export function puzzleMove(active: ActivePuzzle, index: number): ActivePuzzle {
   else if (board.kind === 'riddle') next = pressRiddle(board, index);
   else if (board.kind === 'bones') next = pressBones(board, index);
   else if (board.kind === 'oddEgg') next = pressOddEgg(board, index);
+  else if (board.kind === 'dig') next = pressDig(board, index);
   else if (board.kind === 'stars') {
     const pressed = pressStar(board, index);
     next = pressed?.puzzle ?? null;
@@ -146,6 +154,7 @@ export function isBoardSolved(board: PuzzleBoard): boolean {
   if (board.kind === 'stars') return isStarsSolved(board);
   if (board.kind === 'bones') return isBonesSolved(board);
   if (board.kind === 'oddEgg') return isOddEggSolved(board);
+  if (board.kind === 'dig') return isDigOver(board);
   return isVolcanoSolved(board);
 }
 

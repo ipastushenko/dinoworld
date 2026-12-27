@@ -99,7 +99,8 @@ test.describe('the look of the world (pictures)', () => {
     const before = await programs(page);
     await teleport(page, fire.x + 200, fire.z, 0, 1500);
     await standAndShoot(page, fire.x - 4, fire.z - 3, 0.9, 'camp-fire-night-close');
-    expect(await programs(page)).toBeLessThanOrEqual(before + 1);
+    const after = await programs(page);
+    expect(after, `shader programs ${before} -> ${after}`).toBeLessThanOrEqual(before + 1);
 
     console.log(`fps: ${fps.join(', ')}`);
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
@@ -223,6 +224,14 @@ test.describe('the look of the world (pictures)', () => {
       await page.screenshot({ path: `${DIR}/volcano-${name}.png` });
     }
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
+  test('the dig sites: easy, middle and hard', async ({ page }) => {
+    test.skip(!wanted('digs'), 'not in LOOK_ONLY');
+    await page.goto('/?gallery=digs');
+    await page.locator('.gallery canvas').waitFor();
+    await page.waitForTimeout(2000);
+    await page.screenshot({ path: `${DIR}/digs-gallery.png` });
   });
 
   test('the volcano in the game: from afar and erupting near by', async ({ page }) => {

@@ -12,6 +12,7 @@ import {
   type ChunkFeatures,
   type WorldContext,
 } from '@/game/world3d/chunk';
+import { digSpotsOf, type DigSpot } from '@/game/world3d/digSpots';
 import {
   dist,
   distToSegment,
@@ -58,6 +59,8 @@ export interface World {
   labs: () => LabSite[];
   /** The mystery places of this world (bones, stones, camps, nests). */
   mysteries: () => MysterySite[];
+  /** Where digs can open (worked out once, on first use). */
+  digSpots: () => DigSpot[];
   /** Bridges where the roads cross rivers (worked out once, on first use). */
   bridges: () => Bridge[];
   /** Volcano mountains in a square of half side `r` around a point. */
@@ -241,6 +244,17 @@ export function createWorld(seed: number): World {
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
     mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
+    digSpots: () => {
+      const zones = landmarkZones(landmarks);
+      return digSpotsOf(
+        seed,
+        noise,
+        landmarks,
+        zones,
+        mysterySites(seed, noise, landmarks, zones),
+        labSites(seed, noise, landmarks, zones),
+      );
+    },
     bridges: () => (bridges ??= findBridges(noise, landmarks)),
     volcanoes: noise.volcanoes,
     roadDistance,

@@ -8,6 +8,7 @@
  * It plays like a sensible child: hunt what the farm lacks, build what the next star needs,
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
+import { sitesWanted } from '@/game/arch';
 import { canBuddy } from '@/game/buddy';
 import { HOME_PRICE_FACTOR, shopPrice, type ShopItemId } from '@/game/city';
 import { pageWaits, pagesFound } from '@/game/diary';
@@ -81,7 +82,7 @@ const THINK = {
   wires: { easy: 60, hard: 120 },
   dna: { easy: 90, hard: 150 },
   /** The mystery places' puzzles. */
-  place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30 } as Record<string, number>,
+  place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30, dig: 90 } as Record<string, number>,
 };
 
 export interface Milestone {
@@ -147,6 +148,8 @@ const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 const TRAIL_REACH = 20;
 /** A mystery place this near the robot's way is worth a visit. */
 const PLACE_DETOUR = 100;
+/** How far the robot walks for its first digs. */
+const DIG_TRIP = 700;
 /** A lost lab this near the robot's way is worth a visit. */
 const LAB_DETOUR = 80;
 /** A diary page this close is picked up on the way (no detour for it). */
@@ -444,6 +447,7 @@ export class Bot {
       labs: s.flasks,
       diary: s.diary,
       places: s.solvedPlaces,
+      digs: s.arch.sites,
     };
   }
 
@@ -496,6 +500,9 @@ export class Bot {
 
   /** One turn of play: the finale, a puzzle out in the world, the camp, or a step outside. */
   private turn() {
+    // The page opens new dig sites as old ones are done; the robot has no page.
+    if (this.state.arch.sites.length < sitesWanted(this.state.arch))
+      this.dispatch({ type: 'fillDigs', spots: this.world.digSpots() });
     const s = this.state;
     if (s.newKinds.length > 0) {
       // A new kind's big card: a look, and on.
@@ -760,6 +767,9 @@ export class Bot {
     // A mystery place on the way whose puzzle is not solved yet.
     const place = this.placeTask();
     if (place) return place;
+    // A dig site on the way: dig it out.
+    const dig = this.digTask();
+    if (dig) return dig;
     // Tracks right here: see whose they are (a child would).
     const trail = this.trailTask();
     if (trail) return trail;
@@ -1053,6 +1063,7 @@ export class Bot {
       .mysteries()
       .filter(
         (m) =>
+          m.kind !== 'bones' &&
           !s.solvedPlaces[placeKey(m.id, m.kind, night)] &&
           dist(m, hero) < PLACE_DETOUR &&
           (this.given.get(`place:${m.id}`) ?? 0) <= this.played,
@@ -1066,6 +1077,30 @@ export class Bot {
       arrived: () => {
         if (dist(this.sim.hero, site) > 3) return false;
         this.given.set(`place:${site.id}`, this.played + 90);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /**
+   * A dig site near the way: walk up, press E, and the dig opens (solved like a place). The
+   * first two digs are worth a trip of their own (a child wants to try the new thing).
+   */
+  private digTask(): Task | null {
+    const hero = this.sim.hero;
+    const reach = this.state.arch.digs < 2 ? DIG_TRIP : PLACE_DETOUR;
+    const site = this.state.arch.sites
+      .filter((d) => dist(d, hero) < reach && (this.given.get(`dig:${d.id}`) ?? 0) <= this.played)
+      .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    if (!site) return null;
+    return this.newTask('dig site', {
+      target: () => site,
+      near: 1.5,
+      limit: 180,
+      arrived: () => {
+        if (dist(this.sim.hero, site) > 2.5) return false;
+        this.given.set(`dig:${site.id}`, this.played + 90);
         this.press({ interact: true });
         return true;
       },
@@ -1733,6 +1768,7 @@ export class Bot {
     const field = this.state.field;
     if (!field) return;
     const kind = field.puzzle.board.kind;
+    const finds = Object.keys(this.state.arch.found).length;
     this.solve(
       () => this.state.field?.puzzle.board ?? null,
       (index) => {
@@ -1742,6 +1778,8 @@ export class Bot {
     const level = field.puzzle.difficulty;
     this.think(THINK.place[kind] ?? (kind === 'wires' ? THINK.wires[level] : THINK.lock[level]));
     this.count(`field ${kind}`);
+    if (kind === 'dig')
+      this.count('finds dug out', Object.keys(this.state.arch.found).length - finds);
     if (this.state.field && !this.state.field.puzzle.solved) {
       // Still closed: a puzzle the robot cannot solve. Never come back to that flask.
       const goal = field.goal;
@@ -1750,6 +1788,7 @@ export class Bot {
         this.count(`robot could not open a flask (${kind})`);
       }
       if (goal.kind === 'place') this.count(`robot could not solve a place (${kind})`);
+      if (goal.kind === 'dig') this.count('robot could not finish a dig');
     }
     if (this.state.field) this.dispatch({ type: 'closeField' });
   }

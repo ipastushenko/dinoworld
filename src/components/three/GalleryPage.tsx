@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
+import type { DigSite } from '@/game/arch';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { createWorld } from '@/game/world3d/world';
 
@@ -8,6 +9,7 @@ import { RoomPreview } from './Buildings';
 import { ChunkGround } from './ChunkView';
 import { CrateModel } from './Crates';
 import type { CrateKind } from './crateShapes';
+import { DigSites } from './DigSites';
 import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
 import {
   floraMediumMaterial,
@@ -47,6 +49,7 @@ export function GalleryPage() {
   if (asked === 'crates') return <CrateGallery />;
   if (asked === 'rooms') return <RoomGallery />;
   if (asked === 'volcano') return <VolcanoGallery />;
+  if (asked === 'digs') return <DigGallery />;
   return <FloraGallery asked={asked} />;
 }
 
@@ -244,4 +247,34 @@ function WorldClock() {
     frameState.time += Math.min(dt, 0.1);
   });
   return null;
+}
+
+/** ?gallery=digs: three dig sites, easy, middle and hard, on flat ground. */
+function DigGallery() {
+  const flat = useMemo(() => ({ ...createWorld(7919), height: () => 0 }), []);
+  const sites: DigSite[] = ([1, 2, 3] as const).map((tier, i) => ({
+    id: i + 1,
+    spot: `g${i}`,
+    x: (i - 1) * 7,
+    z: 0,
+    biome: 'meadow',
+    tier,
+    finds: [],
+    seed: i,
+  }));
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
+      <Canvas camera={{ position: [3, 7, 12], fov: 45 }} gl={{ preserveDrawingBuffer: true }}>
+        <LookAt x={0} y={0} z={0} />
+        <ambientLight intensity={0.9} />
+        <hemisphereLight args={['#dfefff', '#6a7a4a', 0.8]} />
+        <directionalLight position={[10, 20, 8]} intensity={2.2} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+          <planeGeometry args={[60, 30]} />
+          <meshStandardMaterial color="#7fa556" />
+        </mesh>
+        <DigSites world={flat} sites={sites} />
+      </Canvas>
+    </div>
+  );
 }

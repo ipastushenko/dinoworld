@@ -24,6 +24,7 @@ import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
 import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
+import { sitesWanted } from '@/game/arch';
 import {
   openBuild,
   pickIndex,
@@ -288,6 +289,11 @@ export function HomePage() {
   // J opens the journal (the backpack, the books, the Dinopedia...), on the farm too.
   useMapKey(!overlay && build === null, setBag, 'KeyJ');
   useExplore(inForest, world, simRef, state, dispatch);
+  // Dig sites: a new one opens as soon as one is finished (spots are worked out once).
+  const digsOpen = state.arch.sites.length;
+  useEffect(() => {
+    if (digsOpen < sitesWanted(state.arch)) dispatch({ type: 'fillDigs', spots: world.digSpots() });
+  }, [digsOpen, state.arch, world, dispatch]);
   const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
   const photoPress = useRef(photo);
   useEffect(() => {
@@ -541,6 +547,7 @@ export function HomePage() {
         onHud={setHud}
         farm={farmScene}
         camps={campScene}
+        digs={state.arch.sites}
         farmRef={farmRef}
         build={inForest ? build : null}
         onBuildPress={onBuildPress}
@@ -585,6 +592,7 @@ export function HomePage() {
           flasks={state.flasks}
           diary={state.diary}
           places={state.solvedPlaces}
+          digs={state.arch.sites}
           track={state.track}
           sniff={state.sniff}
           onAddMark={(at, icon) => {
@@ -671,6 +679,7 @@ export function HomePage() {
             flasks={state.flasks}
             diary={state.diary}
             places={state.solvedPlaces}
+            digs={state.arch.sites}
             track={state.track}
             sniff={state.sniff}
             marks={state.marks}
