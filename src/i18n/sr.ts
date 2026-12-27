@@ -619,9 +619,9 @@ export const sr: Dict = {
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
     'ui.pad.badge': 'Džojstik je povezan',
     'ui.help.keys':
-      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · P — foto · M — mapa',
+      'WASD — hodaj · Shift — trči · Razmak — strelica · F — oblak · T — mreža · E — radnja · B — gradnja · R — jahanje · V — kamera · 🖱️ vuci mišem — razgledaj okolo i pogledaj nebo · P — foto · M — mapa',
     'ui.help.pad':
-      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera, desna palica — bliže/dalje · LB — foto · L3 — mapa',
+      '🎮 Palica — hodaj · LT — trči · RT — strelica · A — radnja · X — oblak · ↓ — mreža · Y — jahanje · Start — gradnja · R3 — kamera · desna palica — razgledaj okolo, LT + desna palica — bliže/dalje · LB — foto · L3 — mapa',
     'ui.camera.normal': '🎥 Pogled: iza junaka (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.close': '🎥 Pogled: izbliza (V — promeni, točkić — bliže ili dalje)',
     'ui.camera.high': '🎥 Pogled: odozgo, kao ptica (V — promeni, točkić — bliže ili dalje)',

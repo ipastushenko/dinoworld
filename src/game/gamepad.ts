@@ -21,8 +21,11 @@ export const PAD = {
   R3: 11,
 } as const;
 
-/** Right stick up and down: the camera comes nearer or goes farther, this much a second. */
+/** LT + right stick up and down: the camera comes nearer or goes farther, this much a second. */
 export const PAD_ZOOM_SPEED = 1.2;
+
+/** Right stick at full tilt turns the view this much a second (radians). */
+export const PAD_LOOK_SPEED = 2.4;
 
 export const DEAD_ZONE = 0.25;
 /** Holding a direction in a menu moves the focus again after this long, then faster. */
@@ -56,7 +59,9 @@ export type PadCommand =
   | { type: 'photoOff' }
   | { type: 'map' }
   | { type: 'mapClose' }
-  | { type: 'zoom'; step: number };
+  | { type: 'zoom'; step: number }
+  /** Right stick: look around (radians this frame; `dy` up). */
+  | { type: 'look'; dx: number; dy: number };
 
 export type PadMode = 'walk' | 'build' | 'menu';
 
@@ -152,8 +157,18 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
       if (tap(PAD.LB)) commands.push({ type: 'photo' });
       if (tap(PAD.B)) commands.push({ type: 'photoOff' });
       if (tap(PAD.L3)) commands.push({ type: 'map' });
-      const zoom = dead(pad.axes[3] ?? 0);
-      if (zoom !== 0) commands.push({ type: 'zoom', step: zoom * PAD_ZOOM_SPEED * dt });
+      // The right stick looks around; with LT held, up and down bring the camera nearer.
+      const sx = dead(pad.axes[2] ?? 0);
+      const sy = dead(pad.axes[3] ?? 0);
+      if (isDown(pad, PAD.LT)) {
+        if (sy !== 0) commands.push({ type: 'zoom', step: sy * PAD_ZOOM_SPEED * dt });
+      } else if (sx !== 0 || sy !== 0) {
+        commands.push({
+          type: 'look',
+          dx: sx * PAD_LOOK_SPEED * dt,
+          dy: -sy * PAD_LOOK_SPEED * dt,
+        });
+      }
     } else {
       if (tap(PAD.LB)) commands.push({ type: 'group', step: -1 });
       if (tap(PAD.RB)) commands.push({ type: 'group', step: 1 });

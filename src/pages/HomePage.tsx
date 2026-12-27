@@ -47,6 +47,7 @@ import type { CameraMode } from '@/game/world3d/camera';
 import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { grownPlot } from '@/game/world3d/landmarks';
+import { look, turnLook } from '@/game/world3d/lookAround';
 import type { SimEvent } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
 import { debugApi } from '@/hooks/debugApi';
@@ -359,6 +360,9 @@ export function HomePage() {
           break;
         case 'zoom':
           zoomCamera(c.step);
+          break;
+        case 'look':
+          turnLook(look, c.dx, c.dy);
           break;
         case 'bag':
           setBag(true);

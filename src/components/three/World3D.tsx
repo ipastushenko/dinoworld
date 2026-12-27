@@ -53,6 +53,7 @@ import {
   FLYERS,
   type Mount as MountKindType,
 } from '@/game/world3d/hunt';
+import { look, lookElevation, settleLook, tiltSpot } from '@/game/world3d/lookAround';
 import {
   createSim,
   FLY_ALT,
@@ -285,6 +286,7 @@ function GameLoop({
 
   useEffect(() => {
     debugApi.world = world;
+    debugApi.look = look;
     debugApi.sim = () => simRef.current;
     debugApi.teleport = (x: number, z: number, angle?: number) => {
       const sim = simRef.current;
@@ -504,8 +506,11 @@ function GameLoop({
 
     // Camera follows from behind and above, and comes closer when trees or walls are in the way.
     // Inside a house it comes close by itself (the far views show only walls there).
-    const fx = Math.sin(hero.angle);
-    const fz = Math.cos(hero.angle);
+    // Looking around (right mouse button / right stick) turns the camera around the hero and
+    // tilts it to the sky; walking, riding or flying brings it back behind the back.
+    settleLook(look, dt, hero.moving, hero.running || flying);
+    const fx = Math.sin(hero.angle + look.yaw);
+    const fz = Math.cos(hero.angle + look.yaw);
     const indoors = frameState.insideBuilding !== null;
     const view =
       indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
@@ -516,7 +521,8 @@ function GameLoop({
     if (g) g.visible = !first;
     if (m) m.visible = !first;
     // Up in the sky trees and walls are below: nothing comes between the camera and the hero.
-    const wanted = flying ? viewSpot(view) : cameraSpot(world, hero, hero.angle, view);
+    const usual = flying ? viewSpot(view) : cameraSpot(world, hero, hero.angle + look.yaw, view);
+    const wanted = first ? usual : tiltSpot(usual, look.pitch);
     const current = camSpot.current;
     if (snapCamera.current) Object.assign(current, wanted);
     const closer = wanted.distance < current.distance || wanted.height > current.height;
@@ -534,6 +540,10 @@ function GameLoop({
       groundY + (first ? EYE_HEIGHT + seat * 1.1 : current.height + ride + sky * 4),
       hero.z - fz * back,
     );
+    if (look.pitch > 0 && !first) {
+      // Low behind the hero to look up: never under the ground.
+      camTarget.setY(Math.max(camTarget.y, world.height(camTarget.x, camTarget.z) + 0.45));
+    }
     if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
       cam.position.copy(camTarget);
       snapCamera.current = false;
@@ -553,8 +563,22 @@ function GameLoop({
       lookAt.set(...showing.at);
       snapCamera.current = true;
     }
+    // Tilted up or down: the same direction around, higher or lower above the horizon.
+    if (look.pitch !== 0 && !showing) {
+      const dx = lookAt.x - cam.position.x;
+      const dz = lookAt.z - cam.position.z;
+      const flat = Math.hypot(dx, dz) || 1;
+      const e = lookElevation(Math.atan2(lookAt.y - cam.position.y, flat), look.pitch);
+      lookAt.set(
+        cam.position.x + (dx / flat) * Math.cos(e) * 10,
+        cam.position.y + Math.sin(e) * 10,
+        cam.position.z + (dz / flat) * Math.cos(e) * 10,
+      );
+    }
     // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
     cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
+    // Tests: how far up the camera looks (the y of its direction, 1 = straight up).
+    debugApi.cameraUp ??= () => cam.getWorldDirection(new Vector3()).y;
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
 
