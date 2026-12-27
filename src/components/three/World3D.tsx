@@ -17,6 +17,8 @@ import {
   type DirectionalLight,
   type Group,
   type HemisphereLight,
+  type Material,
+  type Object3D,
 } from 'three';
 
 import { engine as soundEngine } from '@/game/audio/engine';
@@ -24,6 +26,7 @@ import { listen } from '@/game/audio/listen';
 import { pagesGone, type Diary } from '@/game/diary';
 import { previewBuild } from '@/game/farm/buildMode';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
+import { autoStart, getGpuState, gpuNotWorking, onGpuState, startGpuCheck } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import type { Shot } from '@/game/photos';
 import {
@@ -94,6 +97,7 @@ import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
+import { GpuWatch } from './GpuWatch';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
@@ -104,6 +108,8 @@ import { PhotoCamera } from './PhotoCamera';
 import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
 import { sharedUniforms } from './seeThrough';
+import { setDrawsIntoPicture } from './shadersFirst';
+import { ShadowWarmers } from './ShadowWarmers';
 import { skyColors } from './skyColors';
 import { SkyDome } from './SkyDome';
 import { Water } from './Water';
@@ -708,7 +714,9 @@ function GameLoop({
       <group name="gfx-rain">
         <Rain drops={rainDrops} />
       </group>
-      <GfxProbe sun={() => sunRef.current} />
+      {(import.meta.env.DEV || import.meta.env.VITE_DEBUG_API) && (
+        <GfxProbe sun={() => sunRef.current} />
+      )}
       <hemisphereLight ref={hemiRef} args={['#dff3ff', '#5d7a3a', 0.9]} />
       <ambientLight ref={ambientRef} intensity={0.25} />
       <directionalLight
@@ -891,6 +899,43 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
   useEffect(() => {
     publishStats({ level, auto });
   }, [level, auto]);
+  useEffect(() => {
+    // For the speed bench: which things use the given shaders (by the shader's number).
+    debugApi.shaderUsers = (ids: number[]) => {
+      const { gl, scene } = get();
+      const out: string[] = [];
+      scene.traverse((o) => {
+        const { material: m, geometry } = o as {
+          material?: Material | Material[];
+          geometry?: { type: string };
+        };
+        if (!m) return;
+        for (const mat of Array.isArray(m) ? m : [m]) {
+          const prog = (gl.properties.get(mat) as { currentProgram?: { id: number } })
+            .currentProgram;
+          if (!prog || !ids.includes(prog.id)) continue;
+          const path: string[] = [];
+          for (let p: Object3D | null = o; p; p = p.parent) {
+            if (p.name) path.push(p.name);
+          }
+          out.push(
+            `#${String(prog.id)} ${o.type} ${mat.type} ${geometry?.type ?? '-'} in ${path.join('<') || '?'}`,
+          );
+        }
+      });
+      return [...new Set(out)].slice(0, 20);
+    };
+  }, [get]);
+  useEffect(() => {
+    // For the speed bench: which shaders exist (to see what a hitch had to build).
+    debugApi.programNames = () =>
+      (get().gl.info.programs ?? []).map((p) =>
+        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? p.cacheKey.slice(0, 120) : p.cacheKey}`.replace(
+          /\s+/g,
+          ' ',
+        ),
+      );
+  }, [get]);
   useFrame((_, dt) => {
     const { info } = get().gl;
     const a = acc.current;
@@ -913,6 +958,7 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
       programs: info.programs?.length ?? 0,
       heapMb: memory ? memory.usedJSHeapSize / 1048576 : null,
       chunks: getChunks(),
+      draw: { w: get().gl.domElement.width, h: get().gl.domElement.height },
     });
     a.time = 0;
     a.frames = 0;
@@ -929,13 +975,26 @@ function useQuality(): {
   step: (q: Quality) => void;
 } {
   const [choice, setChoice] = useState<QualityChoice>(getQualityChoice);
-  const [autoLevel, setAutoLevel] = useState<Quality>('high');
+  // Without a graphics card "auto" starts (and stays) on "Fast".
+  const [autoLevel, setAutoLevel] = useState<Quality>(() => autoStart(startGpuCheck()));
   // Once "Beautiful" was too slow, "auto" does not try it again.
-  const [tried, setTried] = useState<Quality[]>([]);
+  const [tried, setTried] = useState<Quality[]>(() =>
+    gpuNotWorking(getGpuState()) ? ['low'] : [],
+  );
   useEffect(
     () =>
       onQualityChoice(() => {
         setChoice(getQualityChoice());
+      }),
+    [],
+  );
+  // The frames show the browser lost its graphics card: "auto" goes to "Fast" at once.
+  useEffect(
+    () =>
+      onGpuState(() => {
+        if (!gpuNotWorking(getGpuState())) return;
+        setAutoLevel('low');
+        setTried((t) => (t.includes('low') ? t : [...t, 'low']));
       }),
     [],
   );
@@ -982,9 +1041,12 @@ export function World3D({
   const quality = useQuality();
   const gfx = useGfx();
   const q = withGfx(QUALITY[quality.level], gfx);
+  // Set before the chunks mount (their shaders are built ahead for the same output).
+  setDrawsIntoPicture(q.effects);
   useEffect(() => {
     debugApi.quality = () => quality.level;
     debugApi.graphicsInfo = getStats;
+    debugApi.gpu = getGpuState;
     debugApi.sound = () => soundEngine.info();
     debugApi.weather = () => frameState.weather;
     debugApi.sky = () => frameState.sky;
@@ -1090,6 +1152,8 @@ export function World3D({
       />
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
+      <GpuWatch />
+      <ShadowWarmers />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

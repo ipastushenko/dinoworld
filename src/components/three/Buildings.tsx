@@ -356,6 +356,9 @@ function Roof({ b }: { b: Building }) {
       side: DoubleSide,
     });
     m.onBeforeCompile = applySeeThrough;
+    // One pass: three draws a see-through two-sided thing twice (back, then front) and works out
+    // its shader again each time, for every roof in view and every frame.
+    m.forceSinglePass = true;
     return m;
   }, []);
   const ref = useRef<Mesh>(null);

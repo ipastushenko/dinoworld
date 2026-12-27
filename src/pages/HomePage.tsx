@@ -7,6 +7,7 @@ import { CityView } from '@/components/CityView';
 import { FarmMenu } from '@/components/FarmMenu';
 import { FieldPuzzle } from '@/components/FieldPuzzle';
 import { Finale } from '@/components/Finale';
+import { GpuNote } from '@/components/GpuNote';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
 import { KeyText } from '@/components/KeyText';
@@ -415,6 +416,14 @@ export function HomePage() {
     const speed = Number(params.get('speed') ?? '4') || 4;
     void import('@/dev/liveBot').then((m) => m.startLiveBot(seed, speed));
   }, [seed]);
+  // `?bench`: the speed bench walks the measured scenes by itself (dev and test builds).
+  useEffect(() => {
+    if (!import.meta.env.DEV && !import.meta.env.VITE_DEBUG_API) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('bench')) return;
+    const name = params.get('name') ?? 'bench';
+    void import('@/dev/bench').then((m) => m.runBench(params.get('bench') ?? '', name));
+  }, []);
   const { learned, showAll } = useLearned(inForest && !overlay);
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
@@ -580,6 +589,7 @@ export function HomePage() {
         </p>
       )}
       <PadNote />
+      {inForest && <GpuNote />}
       {photo.on && (
         <div className="photo-frame" aria-hidden="true">
           <span className="photo-corner tl" />

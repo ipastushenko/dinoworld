@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 import { type Drop, newDrop } from '@/components/screenDrops';
 import { frameState } from '@/components/three/frameState';
+import { getGpuState, gpuNotWorking } from '@/game/gpuCheck';
+import { getStats } from '@/game/graphicsStats';
 
 /** Frost crystals growing in from the edges: drawn once into a picture. */
 function frostPicture(w: number, h: number): string {
@@ -50,21 +52,42 @@ function frostPicture(w: number, h: number): string {
   return c.toDataURL();
 }
 
+/** Most drops on the glass at once ("Fast": fewer). */
+const MAX_DROPS = 40;
+const MAX_DROPS_FAST = 15;
+
 /**
  * How the weather feels on the screen: frost creeps in from the edges in the snow (more at
  * night), and raindrops sit on the edges of the "glass" and slide down in the rain. Only at
  * the edges and under the game's panels, so no text is covered.
+ *
+ * Each drop is a small element moved only by `transform` to whole pixels (a full-screen canvas
+ * redrawn every frame cost much). Drops get no layers of their own: many small layers cost the
+ * browser more than repainting a few small spots.
  */
 export function ScreenFeel() {
   const frost = useRef<HTMLDivElement>(null);
-  const rain = useRef<HTMLCanvasElement>(null);
+  const rain = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const f = frost.current;
-    const canvas = rain.current;
-    if (!f || !canvas) return;
+    const glass = rain.current;
+    if (!f || !glass) return;
     f.style.backgroundImage = `url(${frostPicture(960, 600)})`;
+    // A pool of drop elements, made once.
+    const pool: HTMLDivElement[] = [];
+    for (let i = 0; i < MAX_DROPS; i++) {
+      const el = document.createElement('div');
+      el.className = 'screen-drop';
+      el.style.display = 'none';
+      glass.appendChild(el);
+      pool.push(el);
+    }
+    const live = new Map<Drop, HTMLDivElement>();
     let drops: Drop[] = [];
     let frostNow = 0;
+    let frostShown = -1;
+    let frostOn = '';
+    let rainOn = '';
     let rainNow = 0;
     let last = performance.now();
     let frame = 0;
@@ -80,24 +103,42 @@ export function ScreenFeel() {
       const rainWant = indoors ? 0 : wet;
       frostNow += (frostWant - frostNow) * Math.min(1, dt * 0.4);
       rainNow += (rainWant - rainNow) * Math.min(1, dt * 0.8);
-      f.style.opacity = frostNow.toFixed(3);
-      f.dataset.on = frostNow > 0.05 ? '1' : '0';
-      canvas.dataset.on = rainNow > 0.05 ? '1' : '0';
+      // Styles are touched only when they change.
+      const shown = Math.round(frostNow * 200) / 200;
+      if (shown !== frostShown) {
+        frostShown = shown;
+        f.style.opacity = String(shown);
+      }
+      const fOn = frostNow > 0.05 ? '1' : '0';
+      if (fOn !== frostOn) f.dataset.on = frostOn = fOn;
+      const rOn = rainNow > 0.05 ? '1' : '0';
+      if (rOn !== rainOn) glass.dataset.on = rainOn = rOn;
 
-      const ctx = canvas.getContext('2d');
-      const cw = canvas.clientWidth;
-      const ch = canvas.clientHeight;
-      if (ctx && (rainNow > 0.01 || drops.length > 0)) {
-        if (canvas.width !== cw || canvas.height !== ch) {
-          canvas.width = cw;
-          canvas.height = ch;
-        }
+      if (rainNow > 0.01 || drops.length > 0) {
+        const cw = glass.clientWidth;
+        const ch = glass.clientHeight;
         // New drops come only while it rains; when it stops, the glass dries in a few seconds.
-        const want = Math.round(rainNow * 40);
+        // Without the graphics card the browser puts every moving thing over the 3D picture
+        // together on the processor: no drops then (the rain in the world stays).
+        const most = gpuNotWorking(getGpuState())
+          ? 0
+          : getStats().level === 'low'
+            ? MAX_DROPS_FAST
+            : MAX_DROPS;
+        const want = Math.min(most, Math.round(rainNow * most));
         if (rainNow > 0.05 && drops.length < want && Math.random() < dt * 30) {
-          drops.push(newDrop(cw, ch));
+          const d = newDrop(cw, ch);
+          const el = pool.find((p) => p.style.display === 'none');
+          if (el) {
+            const size = d.r * 2;
+            el.style.width = `${(size * 0.85).toFixed(1)}px`;
+            el.style.height = `${size.toFixed(1)}px`;
+            el.style.setProperty('--trail', `${(d.r * 2).toFixed(1)}px`);
+            el.style.display = '';
+            live.set(d, el);
+            drops.push(d);
+          }
         }
-        ctx.clearRect(0, 0, cw, ch);
         const drying = rainNow < 0.05;
         drops = drops.filter((d) => {
           d.wait -= dt;
@@ -109,42 +150,33 @@ export function ScreenFeel() {
             d.slide -= step;
           }
           if (d.slide <= 0 || drying) d.wet -= dt * (drying ? 0.5 : 0.8);
-          return d.wet > 0 && d.y - d.r < ch;
-        });
-        for (const d of drops) {
-          const a = d.wet;
-          const g = ctx.createRadialGradient(
-            d.x - d.r * 0.3,
-            d.y - d.r * 0.4,
-            d.r * 0.1,
-            d.x,
-            d.y,
-            d.r,
-          );
-          g.addColorStop(0, `rgba(255,255,255,${(0.55 * a).toFixed(3)})`);
-          g.addColorStop(0.6, `rgba(220,234,246,${(0.18 * a).toFixed(3)})`);
-          g.addColorStop(1, `rgba(200,218,232,${(0.25 * a).toFixed(3)})`);
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.ellipse(d.x, d.y, d.r * 0.85, d.r, 0, 0, Math.PI * 2);
-          ctx.fill();
-          if (d.speed > 20 && d.slide > 0) {
-            ctx.fillStyle = `rgba(220,232,244,${(0.1 * a).toFixed(3)})`;
-            ctx.fillRect(d.x - d.r * 0.2, d.y - d.r * 2.6, d.r * 0.4, d.r * 2);
+          const el = live.get(d);
+          const keep = d.wet > 0 && d.y - d.r < ch;
+          if (!el) return keep;
+          if (!keep) {
+            el.style.display = 'none';
+            el.classList.remove('sliding');
+            live.delete(d);
+            return false;
           }
-        }
+          el.style.transform = `translate(${Math.round(d.x - d.r * 0.85)}px, ${Math.round(d.y - d.r)}px)`;
+          el.style.opacity = d.wet.toFixed(2);
+          el.classList.toggle('sliding', d.speed > 20 && d.slide > 0);
+          return true;
+        });
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      for (const el of pool) el.remove();
     };
   }, []);
   return (
     <div className="screen-feel" aria-hidden="true">
       <div ref={frost} className="screen-frost" />
-      <canvas ref={rain} className="screen-rain" />
+      <div ref={rain} className="screen-rain" />
     </div>
   );
 }

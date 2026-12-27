@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
+import { browserLostGpu, getGpuState, onGpuState, shortGpuName } from '@/game/gpuCheck';
 import {
   BAD_FPS,
   fpsTone,
@@ -51,6 +52,7 @@ const round = (n: number) => Math.round(n).toLocaleString('en').replace(/,/g, ' 
 export function GraphicsInfo() {
   const shown = useSyncExternalStore(onInfoShown, getInfoShown, getInfoShown);
   const s = useSyncExternalStore(onStats, getStats, getStats);
+  const gpu = useSyncExternalStore(onGpuState, getGpuState, getGpuState);
   const { t } = useText();
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -66,6 +68,15 @@ export function GraphicsInfo() {
   }, []);
   if (!shown) return null;
   const tone = fpsTone(s.fps);
+  const gpuStatus = browserLostGpu(gpu)
+    ? 'ui.gfx.gpuLost'
+    : gpu.kind === 'none'
+      ? 'ui.gfx.gpuNone'
+      : gpu.kind === 'integrated'
+        ? 'ui.gfx.gpuChip'
+        : gpu.kind === 'discrete'
+          ? 'ui.gfx.gpuWorks'
+          : 'ui.gfx.gpuUnknown';
   const level = (q: string) => t(`ui.quality.${q}` as 'ui.quality.high');
   return (
     <div className="graphics-info" data-level={s.level} data-fps={Math.round(s.fps)}>
@@ -86,6 +97,10 @@ export function GraphicsInfo() {
               : t('ui.gfx.stay', { n: s.measure.fps })}
         </div>
       )}
+      <div className="gfx-gpu" data-kind={gpu.kind} data-lost={browserLostGpu(gpu) ? '1' : '0'}>
+        {t('ui.gfx.gpu', { name: shortGpuName(gpu.renderer) || '?' })} · {t(gpuStatus)}
+      </div>
+      <div>{t('ui.gfx.draw', { w: s.draw.w, h: s.draw.h })}</div>
       <div>{t('ui.gfx.screen', { tri: round(s.triangles), calls: s.calls })}</div>
       <div>{t('ui.gfx.world', { loaded: s.chunks.loaded, wanted: s.chunks.wanted })}</div>
       <div>{t('ui.gfx.memory', { geo: s.geometries, tex: s.textures, prog: s.programs })}</div>
