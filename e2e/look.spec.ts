@@ -105,9 +105,72 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
+  test('ruins of every land and the crates, full and empty', async ({ page }) => {
+    test.setTimeout(900_000);
+    test.skip(!wanted('ruin') && !wanted('crate'), 'not in LOOK_ONLY');
+    const errors = await openGame(page, { quality: 'ultra' });
+    await page.waitForTimeout(2000);
+    interface B extends P {
+      id: string;
+      kind: string;
+      style: string;
+      d: number;
+      doorSide: number;
+    }
+    // One ruin of each style, nearest to the middle of the world.
+    const ruins = await page.evaluate(() => {
+      const w = window.__dino?.world as {
+        chunk: (cx: number, cz: number) => { buildings: B[] };
+      };
+      const found = new Map<string, B>();
+      for (let r = 0; r < 26; r++)
+        for (let cx = -r; cx <= r; cx++)
+          for (let cz = -r; cz <= r; cz++) {
+            if (Math.max(Math.abs(cx), Math.abs(cz)) !== r) continue;
+            for (const b of w.chunk(cx, cz).buildings)
+              if (b.kind === 'house' && !found.has(b.style)) found.set(b.style, b);
+          }
+      return [...found.values()];
+    });
+    expect(ruins.length).toBeGreaterThan(3);
+    const front = (b: B, away: number) => {
+      const z = b.z + b.doorSide * (b.d / 2 + away);
+      return { x: b.x + 3, z, angle: Math.atan2(-3, b.z - z) };
+    };
+    for (const time of ['day', 'night'] as const) {
+      if (time === 'night') await skipTime(page, 13 * 25);
+      for (const b of ruins) {
+        const at = front(b, 9);
+        await standAndShoot(page, at.x, at.z, at.angle, `ruin-${b.style}-${time}`);
+      }
+    }
+    await skipTime(page, 11 * 25);
+
+    // Crates: a centre (wooden crates, cases and the golden chest) and a ruin (stone caskets).
+    for (const kind of ['center', 'lab', 'house']) {
+      const found = await findBuilding(page, kind);
+      if (!found) continue;
+      const b = found.building as B;
+      for (const [i, box] of (found.boxes as (P & { gold?: boolean })[]).entries()) {
+        if (i > 2) break;
+        const name = `crate-${kind}-${i}${box.gold ? '-gold' : ''}`;
+        // Inside, a little towards the door, looking at it (the roof fades, the camera is high).
+        const at = { x: box.x + 1.6, z: box.z + b.doorSide * 3.2 };
+        const look = Math.atan2(box.x - at.x, box.z - at.z);
+        await standAndShoot(page, at.x, at.z, look, `${name}-full`);
+        // Step up to it and open it (E), then back off and look again.
+        await teleport(page, box.x, box.z + b.doorSide, look, 1500);
+        await page.keyboard.press('KeyE');
+        await page.waitForTimeout(800);
+        await standAndShoot(page, at.x, at.z, look, `${name}-empty`);
+      }
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small']) {
+    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
       await page.waitForTimeout(1500);

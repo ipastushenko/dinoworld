@@ -6,8 +6,9 @@ import type { ChunkData } from '@/game/world3d/chunk';
 import type { Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
-import { BuildingView, BoxView, DebrisView, FlaskView } from './Buildings';
+import { BuildingView, DebrisView, FlaskView } from './Buildings';
 import { terrainGeometry } from './chunkGeometry';
+import { CrateView } from './Crates';
 import { ChunkDecor } from './DecorView';
 import { useDrawLevel } from './drawLevel';
 import { bushChoice, rockChoice, treeChoice, type Choice } from './flora/breeds';
@@ -253,7 +254,7 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
         </group>
         <group name="gfx-buildings">
           {chunk.buildings.map((b) => (
-            <BuildingView key={b.id} b={b} />
+            <BuildingView key={b.id} b={b} close={close} />
           ))}
         </group>
         {lod === 0 && (
@@ -262,17 +263,18 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
             {close && <ChunkFlowers world={world} chunk={chunk} />}
             <ChunkDecor world={world} chunk={chunk} />
             {(chunk.buildings.length > 0 || chunk.decor.length > 0) &&
-              chunk.boxes.map((box) => (
-                <BoxView
-                  key={box.id}
-                  spot={box}
-                  ground={
-                    chunk.buildings.find((b) => box.id.startsWith(`${b.id}/`))?.floor ??
-                    world.height(box.x, box.z)
-                  }
-                  full={!empty.has(box.id)}
-                />
-              ))}
+              chunk.boxes.map((box) => {
+                const home = chunk.buildings.find((b) => box.id.startsWith(`${b.id}/`));
+                return (
+                  <CrateView
+                    key={box.id}
+                    spot={box}
+                    ground={home?.floor ?? world.height(box.x, box.z)}
+                    place={!home ? 'wild' : home.kind === 'house' ? 'ruin' : 'expedition'}
+                    full={!empty.has(box.id)}
+                  />
+                );
+              })}
             {chunk.debris.map((d) =>
               empty.has(d.id) ? null : (
                 <DebrisView

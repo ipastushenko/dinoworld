@@ -4,6 +4,11 @@ export interface Part {
   /** Box size, or a ready geometry. */
   size?: [number, number, number];
   geometry?: BufferGeometry;
+  /**
+   * A worn stone block instead of the sharp box: which of the chipped shapes (any number; the
+   * shape is stretched by `size` like the box).
+   */
+  block?: number;
   position: [number, number, number];
   rotation?: [number, number, number];
   color: string;
@@ -26,6 +31,37 @@ function cornersOf(g: BufferGeometry): Corners {
 
 /** A box of size 1; each part's box is this one stretched. */
 const UNIT_BOX = cornersOf(new BoxGeometry(1, 1, 1));
+/**
+ * Worn blocks: a box of size 1 whose corners are knocked in by different amounts and whose
+ * top edges sag a little (old stone: chipped, rounded, never quite square).
+ */
+const CHIPPED: Corners[] = Array.from({ length: 8 }, (_, k) => {
+  const g = new BoxGeometry(1, 1, 1).toNonIndexed();
+  const pos = g.getAttribute('position');
+  const pushes = new Map<string, [number, number, number]>();
+  let r = 9301 * (k + 1);
+  const rnd = () => {
+    r = (r * 16807) % 2147483647;
+    return r / 2147483647;
+  };
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const key = `${x},${y},${z}`;
+    let p = pushes.get(key);
+    if (!p) {
+      // Some corners are knocked off hard (a chip), most only a little.
+      const hard = rnd() < 0.3 ? 0.22 : 0.07;
+      p = [1 - rnd() * hard, 1 - rnd() * hard * (y > 0 ? 1.2 : 0.4), 1 - rnd() * hard];
+      pushes.set(key, p);
+    }
+    pos.setXYZ(i, x * p[0], y * p[1], z * p[2]);
+  }
+  g.computeVertexNormals();
+  return cornersOf(g);
+});
+
 /** Ready shapes as triangles, worked out once per shape. */
 const shapes = new WeakMap<BufferGeometry, Corners>();
 
@@ -42,6 +78,7 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
   // Nothing left (a roof whose every beam fell in): an empty geometry.
   if (parts.length === 0) return new BufferGeometry();
   const shapeOf = (p: Part): Corners => {
+    if (p.block !== undefined) return CHIPPED[Math.abs(p.block) % CHIPPED.length] ?? UNIT_BOX;
     if (!p.geometry) return UNIT_BOX;
     let c = shapes.get(p.geometry);
     if (!c) {
@@ -72,9 +109,19 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
       pos[at + i + 1] = m1 * x + m5 * y + m9 * z + ty;
       pos[at + i + 2] = m2 * x + m6 * y + m10 * z + tz;
       // A box's faces face along its own axes, so stretching it keeps them; only the turn counts.
-      const a = c.normal[i] ?? 0;
-      const b = c.normal[i + 1] ?? 0;
-      const d = c.normal[i + 2] ?? 0;
+      // A worn block's faces lean a little: stretching tilts them the other way.
+      let a = c.normal[i] ?? 0;
+      let b = c.normal[i + 1] ?? 0;
+      let d = c.normal[i + 2] ?? 0;
+      if (p.block !== undefined) {
+        a /= sx;
+        b /= sy;
+        d /= sz;
+        const l = Math.hypot(a, b, d) || 1;
+        a /= l;
+        b /= l;
+        d /= l;
+      }
       nor[at + i] = m0 * a + m4 * b + m8 * d;
       nor[at + i + 1] = m1 * a + m5 * b + m9 * d;
       nor[at + i + 2] = m2 * a + m6 * b + m10 * d;

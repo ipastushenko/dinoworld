@@ -1,6 +1,8 @@
 import { Canvas } from '@react-three/fiber';
 import { useEffect } from 'react';
 
+import { CrateModel } from './Crates';
+import type { CrateKind } from './crateShapes';
 import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
 import {
   floraMediumMaterial,
@@ -34,6 +36,41 @@ const LAYOUT: Record<FloraClass, { gap: number; cam: [number, number, number] }>
  */
 export function GalleryPage() {
   const asked = new URLSearchParams(location.search).get('gallery');
+  if (asked === 'crates') return <CrateGallery />;
+  return <FloraGallery asked={asked} />;
+}
+
+const CRATE_KINDS: CrateKind[] = ['crate', 'case', 'casket', 'bundle', 'chest'];
+
+/** ?gallery=crates: every crate in both builds, full in the front row, opened behind. */
+function CrateGallery() {
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
+      <Canvas camera={{ position: [0, 5, 11], fov: 40 }} gl={{ preserveDrawingBuffer: true }}>
+        <ambientLight intensity={1.1} />
+        <hemisphereLight args={['#dfefff', '#6a7a4a', 0.8]} />
+        <directionalLight position={[6, 12, 8]} intensity={2.2} />
+        {CRATE_KINDS.flatMap((kind, k) =>
+          [0, 1].flatMap((build) =>
+            [true, false].map((full) => (
+              <group
+                key={`${kind}/${build}/${full ? 1 : 0}`}
+                position={[(k * 2 + build - 4.5) * 1.35, 0, full ? 1.2 : -1.2]}
+              >
+                <CrateModel kind={kind} build={build} full={full} turn={-0.4} />
+              </group>
+            )),
+          ),
+        )}
+      </Canvas>
+      <div style={{ position: 'absolute', top: 8, left: 8, fontSize: 14 }}>
+        {CRATE_KINDS.join(' · ')} — front: full, back: empty
+      </div>
+    </div>
+  );
+}
+
+function FloraGallery({ asked }: { asked: string | null }) {
   const cls: FloraClass =
     asked === 'bush' || asked === 'rock' || asked === 'medium' || asked === 'small'
       ? asked

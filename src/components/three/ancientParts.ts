@@ -161,6 +161,8 @@ export function stoneWall(
         size: along ? [k1 - k0 - 0.05, h, thick + bulge] : [thick + bulge, h, k1 - k0 - 0.05],
         position: [x, g + y0 + h / 2 + 0.02, z],
         color: shade(pick(stone.blocks, s), 0.92 + s * 0.14),
+        // Worn, chipped stone (a few shapes, never two the same next to each other).
+        block: Math.floor(s * 997) + k,
       });
       if (
         stone.cap &&
@@ -1106,7 +1108,47 @@ export function flagstones(b: Building, stone: Stone): Part[] {
           b.z - b.d / 2 + (b.d / nz) * (j + 0.5),
         ],
         color: shade(pick(stone.blocks, s), 0.75 + s * 0.15),
+        block: Math.floor(s * 991) + i + j,
       });
     }
+  return parts;
+}
+
+/** Where the bowls of a ruin's braziers are (their fire burns there at night). */
+export function brazierSpots(b: Building, design: RuinDesign): [number, number, number][] {
+  if (design.guards !== 'braziers') return [];
+  const out = b.doorSide;
+  const z = b.z + (out * b.d) / 2 + out * (design.portico === 4 ? 2.6 : 0.9);
+  return [-1, 1].map((side) => [b.x + side * 1.9, b.floor - 0.1 + 1.27, z]);
+}
+
+/**
+ * Stones fallen from a ruin: worn blocks lying around the outside of the walls (never in front
+ * of the door), more of them the more it has fallen apart. They are low: one walks over them.
+ */
+export function rubble(b: Building, stone: Stone): Part[] {
+  const parts: Part[] = [];
+  const n =
+    (b.decay === 'ruin' ? 8 : b.decay === 'half' ? 6 : 4) + Math.floor(seed(b.id, 1500) * 4);
+  for (let i = 0; i < n; i++) {
+    const s = seed(b.id, 1510 + i);
+    // A side of the building other than the door's, and a place along it.
+    const side = Math.floor(seed(b.id, 1530 + i) * 3);
+    const along = (seed(b.id, 1550 + i) - 0.5) * 0.9;
+    const off = 0.5 + seed(b.id, 1570 + i) * 1.3;
+    const back = -b.doorSide;
+    const [x, z] =
+      side === 0
+        ? [b.x + along * b.w, b.z + back * (b.d / 2 + off)]
+        : [b.x + (side === 1 ? -1 : 1) * (b.w / 2 + off), b.z + along * b.d];
+    const size = 0.22 + s * 0.35;
+    parts.push({
+      size: [size * (1.1 + s * 0.6), size * 0.7, size],
+      position: [x, b.floor + size * 0.25, z],
+      rotation: [s * 0.6 - 0.3, seed(b.id, 1590 + i) * 6, s * 0.5 - 0.25],
+      color: shade(pick(stone.blocks, s), 0.85 + s * 0.15),
+      block: i * 3 + 1,
+    });
+  }
   return parts;
 }

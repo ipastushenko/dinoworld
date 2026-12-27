@@ -281,7 +281,7 @@ function tick(t: number, px: number) {
   EMBER.emissiveIntensity = (1.1 + 0.9 * night()) * (0.75 + 0.25 * Math.sin(t * 1.7));
 }
 
-function LiveFlame({ size }: { size: number }) {
+function LiveFlame({ size, smoke }: { size: number; smoke: boolean }) {
   const group = useRef<Group>(null);
   const glow = useRef<Sprite>(null);
   const flames = useRef<(Mesh | null)[]>([]);
@@ -329,7 +329,7 @@ function LiveFlame({ size }: { size: number }) {
         />
       ))}
       <points geometry={SPARKS} material={SPARK} scale={size} renderOrder={3} />
-      <points geometry={PUFFS} material={SMOKE} scale={size} renderOrder={1} />
+      {smoke && <points geometry={PUFFS} material={SMOKE} scale={size} renderOrder={1} />}
       <sprite ref={glow} position={[0, 0.6 * size, 0]} scale={[4 * size, 4 * size, 1]}>
         <spriteMaterial
           map={glowTexture()}
@@ -370,11 +370,14 @@ export function FireView({
   size = 1,
   lit = true,
   stones = false,
+  bare = false,
 }: {
   size?: number;
   lit?: boolean;
   /** A ring of stones around it (the explorers' camp). */
   stones?: boolean;
+  /** Only the fire, no logs or ashes (in a brazier's bowl). */
+  bare?: boolean;
 }) {
   const level = useDrawLevel();
   const where = useRef<Group>(null);
@@ -393,20 +396,24 @@ export function FireView({
           <torusGeometry args={[0.5, 0.14, 5, 9]} />
         </mesh>
       )}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ASH} scale={size}>
-        <circleGeometry args={[0.38, 9]} />
-      </mesh>
-      {logs.map((a) => (
-        <mesh
-          key={a}
-          geometry={LOG}
-          material={LOG_MATERIAL}
-          position={[0, 0.12 * size, 0]}
-          rotation={[0, a, Math.PI / 2 - 0.12]}
-          scale={size}
-        />
-      ))}
-      {lit && (level === 'ultra' ? <LiveFlame size={size} /> : <SimpleFlame size={size} />)}
+      {!bare && (
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ASH} scale={size}>
+          <circleGeometry args={[0.38, 9]} />
+        </mesh>
+      )}
+      {!bare &&
+        logs.map((a) => (
+          <mesh
+            key={a}
+            geometry={LOG}
+            material={LOG_MATERIAL}
+            position={[0, 0.12 * size, 0]}
+            rotation={[0, a, Math.PI / 2 - 0.12]}
+            scale={size}
+          />
+        ))}
+      {lit &&
+        (level === 'ultra' ? <LiveFlame size={size} smoke={!bare} /> : <SimpleFlame size={size} />)}
     </group>
   );
 }
