@@ -808,6 +808,7 @@ export const ru: Dict = {
     'ui.bigMap.you': 'Ты',
     'ui.bigMap.home': 'Лагерь исследователей',
     'ui.bigMap.farm': 'Твоя ферма',
+    'ui.bigMap.museum': 'Старый музей',
     'ui.bigMap.dark': 'Тёмный город браконьеров',
     'ui.bigMap.camp': 'Лагерь браконьеров',
     'ui.bigMap.ruin': 'Старые развалины',

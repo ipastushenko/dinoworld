@@ -82,6 +82,7 @@ const LEGEND: readonly [string, TextKey, MapGroup | null][] = [
   ['🔺', 'ui.bigMap.you', null],
   ['🏕️', 'ui.bigMap.home', 'home'],
   ['🌾', 'ui.bigMap.farm', 'farm'],
+  ['🏛️', 'ui.bigMap.museum', 'museum'],
   ['🏯', 'ui.bigMap.dark', 'dark'],
   ['⛺', 'ui.bigMap.camp', 'camp'],
   ['🏚️', 'ui.bigMap.ruin', 'ruin'],
@@ -128,10 +129,11 @@ export interface BigMapProps {
 function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
   const { world, explored } = p;
   const seen = (at: Vec2) => isExplored(explored, at.x, at.z);
-  const { home, dark, camps, farm } = world.landmarks;
+  const { home, dark, camps, farm, museum } = world.landmarks;
   const list: Sign[] = [
     { at: home, icon: '🏕️', group: 'home' },
     { at: farm, icon: '🌾', group: 'farm' },
+    { at: museum.door, icon: '🏛️', group: 'museum' },
     { at: dark, icon: '🏯', group: 'dark' },
   ];
   for (const c of camps) {

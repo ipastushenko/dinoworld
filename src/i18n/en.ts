@@ -804,6 +804,7 @@ export const EN_TEXT = {
   'ui.bigMap.you': 'You',
   'ui.bigMap.home': 'The explorers’ camp',
   'ui.bigMap.farm': 'Your farm',
+  'ui.bigMap.museum': 'The old museum',
   'ui.bigMap.dark': 'The poachers’ Dark Town',
   'ui.bigMap.camp': 'A poachers’ camp',
   'ui.bigMap.ruin': 'Old ruins',

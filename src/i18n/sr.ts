@@ -795,6 +795,7 @@ export const sr: Dict = {
     'ui.bigMap.you': 'Ti',
     'ui.bigMap.home': 'Istraživački kamp',
     'ui.bigMap.farm': 'Tvoja farma',
+    'ui.bigMap.museum': 'Stari muzej',
     'ui.bigMap.dark': 'Mračni grad krivolovaca',
     'ui.bigMap.camp': 'Logor krivolovaca',
     'ui.bigMap.ruin': 'Stare ruševine',

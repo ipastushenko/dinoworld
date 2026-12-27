@@ -2,6 +2,7 @@
 export const MAP_GROUPS = [
   'home',
   'farm',
+  'museum',
   'dark',
   'camp',
   'ruin',
