@@ -15,7 +15,7 @@ services:
     ports:
       - '${WEB_PORT:-5174}:5173'
       # vite preview of a site build (speed measurements, also from the Windows browser).
-      - '4173:4173'
+      - '${PREVIEW_PORT:-4173}:4173'
     volumes:
       - .:/app
 

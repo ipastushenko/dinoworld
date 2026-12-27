@@ -54,6 +54,8 @@ gpu_files
 } >"$LOG"
 
 export WEB_PORT=5175
+# Its own port for a site preview too (the main one keeps 4173).
+export PREVIEW_PORT=4176
 compose up -d --build web >>"$LOG" 2>&1 || { echo "dev server did not start" >>"$LOG"; exit 1; }
 # A fresh copy installs its packages first (scripts/deps.sh): wait for the dev server.
 for _ in $(seq 1 120); do
