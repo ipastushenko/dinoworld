@@ -417,6 +417,10 @@ test.describe('graphics analysis', () => {
     await hold(page, { forward: 1, turn: 1 });
     await page.waitForTimeout(6000);
     await profile('flying in circles in rain', () => page.waitForTimeout(5000));
+    await hold(page, null);
+    await go('farm at night')?.go(page);
+    await page.waitForTimeout(3000);
+    await profile('standing at the farm at night', () => page.waitForTimeout(5000));
     await close();
     const fs = await nodeFs();
     fs.mkdirSync(OUT, { recursive: true });
