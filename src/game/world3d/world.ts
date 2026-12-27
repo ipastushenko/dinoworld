@@ -101,6 +101,8 @@ export function createWorld(seed: number): World {
     { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 8, level: 2 },
     { x: landmarks.farm.x, z: landmarks.farm.z, r: FARM_HALF_MAX * 1.45, level: 2 },
     { x: landmarks.dark.x, z: landmarks.dark.z, r: landmarks.dark.half * 1.6 + 4, level: 0 },
+    // The yard before the Dark Town gate, where the chief's guards stand: dry and even.
+    { x: landmarks.dark.gate.x - 24, z: landmarks.dark.gate.z, r: 26, level: 0 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
   ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
 
