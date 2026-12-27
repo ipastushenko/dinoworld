@@ -105,7 +105,7 @@ import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { Fireflies } from './Fireflies';
 import { nearestFire } from './fireLight';
-import { FireLight } from './FireView';
+import { LandLight } from './FireView';
 import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
@@ -114,7 +114,9 @@ import { GpuWatch } from './GpuWatch';
 import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
+import { MorningMist } from './MorningMist';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { PhotoCamera } from './PhotoCamera';
@@ -1202,7 +1204,7 @@ export function World3D({
         />
       ))}
       {/* The one warm light of the nearest camp fire ("Beautiful" only, always there). */}
-      {quality.level === 'ultra' && <FireLight />}
+      <LandLight clouds={quality.level === 'ultra' || quality.level === 'high'} />
       <group name="gfx-places">
         <Places world={world} camps={camps} />
         <Bridges bridges={world.bridges()} />
@@ -1257,6 +1259,8 @@ export function World3D({
         <Wildlife world={world} followRef={followRef} rich={q.effects} />
       </group>
       <Footprints world={world} simRef={simRef} />
+      {q.effects && <Kickup world={world} simRef={simRef} />}
+      {(quality.level === 'ultra' || quality.level === 'high') && <MorningMist simRef={simRef} />}
       <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}

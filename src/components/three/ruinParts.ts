@@ -153,6 +153,9 @@ function outside(b: Building, w: Rect, t: number, off: number) {
 }
 
 /** Vines, cracks, rubble, plants and the biome's own touches. */
+/** The colour of a glowing crack: the wall material makes this one colour glow. */
+export const LAVA_CRACK = '#ff6a14';
+
 export function overgrowth(b: Building, wallColor: string): Part[] {
   if (b.kind === 'lab') return [];
   const g = b.floor;
@@ -176,11 +179,37 @@ export function overgrowth(b: Building, wallColor: string): Part[] {
       position: [p.x, g + top - len / 2, p.z],
       color: i % 3 === 0 ? '#2f6a24' : '#3f7a2a',
     });
+    if (b.style !== 'stilt') continue;
+    // In the jungle the vines are thick with leaves, and roots grip the foot of the wall.
+    const ox = p.along ? 0 : 0.06 * Math.sign(p.x - b.x);
+    const oz = p.along ? 0.06 * Math.sign(p.z - b.z) : 0;
+    for (let k = 0; k * 0.32 < len; k++) {
+      const side = k % 2 ? 1 : -1;
+      parts.push({
+        size: [0.2, 0.05, 0.13],
+        position: [
+          p.x + (p.along ? side * 0.16 : ox * (1 + s(i * 7 + k) * 2)),
+          g + top - 0.15 - k * 0.32,
+          p.z + (p.along ? oz * (1 + s(i * 7 + k) * 2) : side * 0.16),
+        ],
+        rotation: [0.4 * side, s(i * 11 + k) * 3, 0.3],
+        color: k % 3 === 0 ? '#4f9a34' : '#3a8a2c',
+      });
+    }
+    for (let r = 0; r < 2; r++) {
+      const off = (r - 0.5) * 0.5;
+      parts.push({
+        size: p.along ? [0.08, 0.08, 0.7] : [0.7, 0.08, 0.08],
+        position: [p.x + (p.along ? off : ox * 4), g + 0.12, p.z + (p.along ? oz * 4 : off)],
+        rotation: p.along ? [-0.5, 0, 0] : [0, 0, 0.5],
+        color: '#5a4430',
+      });
+    }
   }
 
   // Cracks in the plaster (standing walls only).
   if (b.decay !== 'ruin') {
-    const cracks = b.style === 'adobe' ? 6 : 3;
+    const cracks = b.style === 'adobe' ? 6 : b.style === 'fieldLab' ? 7 : 3;
     for (let i = 0; i < cracks; i++) {
       const w = walls[Math.floor(s(100 + i) * walls.length)];
       if (!w) continue;
@@ -191,7 +220,8 @@ export function overgrowth(b: Building, wallColor: string): Part[] {
         size: p.along ? [0.04, 0.9, 0.03] : [0.03, 0.9, 0.04],
         position: [p.x, g + 0.6 + s(140 + i) * (top - 1.5), p.z],
         rotation: p.along ? [0, 0, (s(160 + i) - 0.5) * 1.2] : [(s(160 + i) - 0.5) * 1.2, 0, 0],
-        color: shade(wallColor, 0.45),
+        // On the volcano the cracks glow with the heat under the ground.
+        color: b.style === 'fieldLab' ? LAVA_CRACK : shade(wallColor, 0.45),
       });
     }
   }

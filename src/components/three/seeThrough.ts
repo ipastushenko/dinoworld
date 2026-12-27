@@ -1,5 +1,7 @@
 import { Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
 
+import { landLightPatch } from './landLight';
+
 /** Values shared by all patched materials, updated every frame by the game loop. */
 export const sharedUniforms = {
   uSeeCam: { value: new Vector3() },
@@ -43,6 +45,7 @@ export function fadePatch(kind: FadeKind) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nuniform vec2 ${uniform};`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${fadeVertex(uniform)}`);
+    landLightPatch(shader);
   };
 }
 
@@ -131,4 +134,5 @@ function patch(
       '#include <common>\nvarying vec3 vSeeWorld;\nuniform vec3 uSeeCam;\nuniform vec3 uSeeHero;',
     )
     .replace('#include <clipping_planes_fragment>', SEE_FRAGMENT);
+  landLightPatch(shader);
 }

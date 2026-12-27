@@ -13,6 +13,7 @@ import {
 import type { DinoColor, Species } from '@/game/types';
 
 import { LOOKS, mixLook, type Feature, type Look, type Palette } from './dinoLooks';
+import { landLightPatch } from './landLight';
 import { mergeParts, type Part } from './mergeParts';
 
 const COLOR_PALETTES: Partial<Record<DinoColor, Palette>> = {
@@ -961,6 +962,7 @@ export function dinoMaterial(color: DinoColor): MeshStandardMaterial {
       '#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;',
     );
+    landLightPatch(shader);
   };
   m.customProgramCacheKey = () => 'dino-glow-by-colour';
   materials.set(color, m);

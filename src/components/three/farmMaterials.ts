@@ -7,8 +7,14 @@ import {
   RepeatWrapping,
 } from 'three';
 
+import { landLightPatch } from './landLight';
+
 const std = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
-  Object.assign(new MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }), extra);
+  Object.assign(
+    new MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }),
+    { onBeforeCompile: landLightPatch },
+    extra,
+  );
 
 /** Materials shared by every farm building. */
 export const FM = {

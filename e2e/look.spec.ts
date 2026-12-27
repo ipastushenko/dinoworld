@@ -168,6 +168,42 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
+  test('atmosphere: morning mist, cloud shadows, glowing mushrooms, dust', async ({ page }) => {
+    test.skip(!wanted('atmo'), 'not in LOOK_ONLY');
+    test.setTimeout(600_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    await page.waitForTimeout(1500);
+    const hold = (input: object | null) =>
+      page.evaluate((i) => {
+        (window.__dino?.hold as (x: object | null) => void)(i);
+      }, input);
+    // Noon: shadows of clouds on a meadow, seen from a little hill of the camera.
+    const meadow = await findBiome(page, 'meadow');
+    if (meadow) {
+      await skipTime(page, 4 * 25);
+      await standAndShoot(page, meadow.x, meadow.z, 0.6, 'atmo-clouds-noon');
+    }
+    // Running in the desert kicks up dust.
+    const desert = await findBiome(page, 'desert');
+    if (desert) {
+      await teleport(page, desert.x, desert.z, 0, 500);
+      await waitForChunks(page);
+      await hold({ forward: 1, run: true });
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `${DIR}/atmo-dust.png` });
+      await hold(null);
+    }
+    // Night in the jungle: glowing mushrooms and fireflies.
+    const jungle = await findBiome(page, 'jungle');
+    await skipTime(page, 10 * 25);
+    if (jungle) await standAndShoot(page, jungle.x, jungle.z, 0.3, 'atmo-jungle-night');
+    // Dawn by a lake: the mist lies low over the water and the hollows.
+    const lake = await findBiome(page, 'lake');
+    await skipTime(page, 8 * 25);
+    if (lake) await standAndShoot(page, lake.x - 30, lake.z - 30, Math.PI / 4, 'atmo-mist-dawn');
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
     for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms']) {

@@ -40,6 +40,7 @@ import {
 import { useDrawLevel } from './drawLevel';
 import { FireView } from './FireView';
 import { frameState } from './frameState';
+import { landLightPatch, wallLightPatch } from './landLight';
 import { mergeParts, type Part } from './mergeParts';
 import { designRuin } from './ruinDesign';
 import {
@@ -58,6 +59,8 @@ const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
 
 const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 const propMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+wallMaterial.onBeforeCompile = wallLightPatch;
+propMaterial.onBeforeCompile = landLightPatch;
 
 function seed(id: string, salt: number): number {
   let h = salt;
