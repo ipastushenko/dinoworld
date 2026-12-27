@@ -20,6 +20,7 @@ import {
   step,
   thud,
   thunder,
+  rumble,
   wingFlap,
   type Loop,
 } from './synth';
@@ -102,6 +103,8 @@ export interface Listen extends Scene {
 /** The kinds of game events that make a sound. */
 export interface Happened {
   type: string;
+  /** How loud, 0…1 (for far sounds such as a volcano). */
+  volume?: number;
 }
 
 class Engine {
@@ -287,6 +290,9 @@ class Engine {
           break;
         case 'thunder':
           thunder(ctx, out, 1);
+          break;
+        case 'rumble':
+          rumble(ctx, out, e.volume ?? 1);
           break;
         case 'fishSplash':
           splash(ctx, out, 0.35);

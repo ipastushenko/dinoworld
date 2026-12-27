@@ -154,6 +154,8 @@ export type SimEvent =
   | { type: 'buddyFriends'; species: Species }
   /** The scene noticed a mystery place close by. */
   | { type: 'mystery'; kind: MysteryKind }
+  /** The first eruption of a volcano seen from near by. */
+  | { type: 'volcano' }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
   | { type: 'farmTick'; seconds: number }

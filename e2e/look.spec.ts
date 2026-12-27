@@ -204,6 +204,67 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
+  test('the volcano: at rest and erupting, by day and at night', async ({ page }) => {
+    test.skip(!wanted('volcano'), 'not in LOOK_ONLY');
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shots: [string, string][] = [
+      ['rest-day', ''],
+      ['erupt-day', '&erupt'],
+      ['rest-night', '&night'],
+      ['erupt-night', '&night&erupt'],
+    ];
+    for (const [name, query] of shots) {
+      await page.goto(`/?gallery=volcano${query}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForTimeout(query.includes('erupt') ? 9000 : 2500);
+      await page.screenshot({ path: `${DIR}/volcano-${name}.png` });
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
+  test('the volcano in the game: from afar and erupting near by', async ({ page }) => {
+    test.skip(!wanted('volcano'), 'not in LOOK_ONLY');
+    test.setTimeout(300_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    await page.waitForTimeout(1500);
+    const volcanoes = await page.evaluate(() =>
+      (window.__dino?.volcanoes as () => { x: number; z: number; y: number }[])(),
+    );
+    const v = volcanoes.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+    expect(v).toBeDefined();
+    if (!v) return;
+    // About 900 m away, looking at it: the smoke column over the land.
+    const far = { x: v.x - 640, z: v.z - 640 };
+    const look = Math.atan2(v.x - far.x, v.z - far.z);
+    await page.evaluate(() => {
+      (window.__dino?.erupt as () => void)();
+    });
+    await standAndShoot(page, far.x, far.z, look, 'volcano-far');
+    // On its foot, erupting.
+    const near = { x: v.x - 215, z: v.z - 215 };
+    await teleport(page, near.x, near.z, look, 2000);
+    await waitForChunks(page);
+    await page.evaluate(() => {
+      if (window.__dino) window.__dino.lookUp = 3.5;
+    });
+    await page.evaluate(() => {
+      (window.__dino?.erupt as () => void)();
+    });
+    await page.waitForTimeout(12_000);
+    await page.screenshot({ path: `${DIR}/volcano-near.png` });
+    await skipTime(page, 12 * 25);
+    await page.evaluate(() => {
+      (window.__dino?.erupt as () => void)();
+    });
+    await page.waitForTimeout(12_000);
+    await page.screenshot({ path: `${DIR}/volcano-near-night.png` });
+    await expect(page.locator('.hud-message')).toContainText('🌋');
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
     for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms']) {

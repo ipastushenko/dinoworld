@@ -64,6 +64,8 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.weather.rainbow');
     case 'mystery':
       return note(`msg.place.${event.kind}`);
+    case 'volcano':
+      return { type: 'volcanoSeen' };
     case 'goldCrate':
       return { type: 'goldCrate' };
     case 'dartFired':

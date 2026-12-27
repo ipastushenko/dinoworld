@@ -522,3 +522,24 @@ export function thunder(ctx: AudioContext, out: AudioNode, volume: number) {
     attack: 0.25,
   });
 }
+
+/** A volcano wakes up: a deep, long rumble that swells and rolls, with a crack at the start. */
+export function rumble(ctx: AudioContext, out: AudioNode, volume: number) {
+  const t = ctx.currentTime + 0.02;
+  burst(ctx, out, t, {
+    type: 'lowpass',
+    frequency: 120,
+    to: 40,
+    length: 6,
+    volume: volume * 0.55,
+    attack: 1.2,
+  });
+  burst(ctx, out, t + 0.1, {
+    type: 'lowpass',
+    frequency: 700,
+    to: 90,
+    length: 1.4,
+    volume: volume * 0.25,
+    attack: 0.03,
+  });
+}

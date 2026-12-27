@@ -199,6 +199,9 @@ export const EN_TEXT = {
   'nature.standingStones.title': 'Standing stones',
   'nature.standingStones.text':
     'Old mossy stones set upright, sometimes in a ring. Who put them here? Mira wrote: "A riddle for another day."',
+  'nature.volcano.title': '🌋 The volcano woke up!',
+  'nature.volcano.text':
+    'We saw it ourselves: the mountain rumbled, red-hot lava shot up from its crater and ran down the slopes in glowing streams, and grey ash fell like snow. In the time of the dinosaurs volcanoes were everywhere. Some of them poured out so much lava that it covered lands as big as a whole country, and their ash darkened the sky for years. Lava is hotter than any campfire, about 1000 degrees, so we watched only from far away. Mira wrote: "The land here is still being made."',
   'diary.title.1': 'Day 1. We have arrived',
   'diary.text.1':
     'The old truck stopped at the edge of the valley, and we could not believe our eyes. We are five: Professor Lina Vale, who leads us; Tom, who draws maps; Mira, who knows every plant; Bo, who cooks; and me, Sam, who writes this diary. Down below walk real, living dinosaurs!',
@@ -442,6 +445,8 @@ export const EN_TEXT = {
   'ui.bigMap.done': 'Done already',
   'ui.bigMap.close': 'Close the map (M)',
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
+  'msg.volcano.awake':
+    '🌋 The volcano woke up! Lava flies from the crater and runs down the slopes. It is safe to watch from here. Mira wrote about it in her notes in the backpack.',
   'msg.noDarts': 'No darts left! Look for boxes 📦 in the old ruins or buy some in the shop.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',

@@ -1,7 +1,15 @@
 import { createNoise2D } from 'simplex-noise';
 
 import { createRng } from '@/game/rng';
+import { distToSegment } from '@/game/world3d/geometry';
 import { createLandmarks, FARM_HALF_MAX } from '@/game/world3d/landmarks';
+import {
+  coneLift,
+  createVolcanoFinder,
+  VOLCANO_AWAY,
+  VOLCANO_R,
+  type Volcano,
+} from '@/game/world3d/volcanoes';
 
 export const WATER_LEVEL = 0;
 
@@ -55,6 +63,10 @@ export interface TerrainNoise {
   biomeMix: (x: number, z: number, h: number) => BiomeMix;
   /** A river near the point: how far its middle is and its half width, or null. */
   river: (x: number, z: number) => RiverHere | null;
+  /** The volcano mountain whose cone covers this point, or null. */
+  volcano: (x: number, z: number) => Volcano | null;
+  /** The volcano mountains in a square of half side `r` around a point. */
+  volcanoes: (x: number, z: number, r: number) => Volcano[];
 }
 
 export interface RiverHere {
@@ -178,6 +190,22 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     return bed < h ? h + (bed - h) * r.k : h;
   };
 
+  /** Volcano lands far from home: how good a place is for a volcano's middle (-1: none). */
+  const exoticAt = (x: number, z: number) =>
+    Math.min(1, Math.max(0, (Math.hypot(x, z) - EXOTIC_FROM) / (EXOTIC_FULL - EXOTIC_FROM)));
+  const volcanoScore = (x: number, z: number) => {
+    const r = rocks(x * ROCK_FREQ, z * ROCK_FREQ);
+    if (r < 0.42) return -1;
+    const t = temperature((x * 0.0019) / BIOME_SCALE, (z * 0.0019) / BIOME_SCALE);
+    if (t < 0.36 + (1 - exoticAt(x, z)) * 2) return -1;
+    if (lakes(x * LAKE_FREQ, z * LAKE_FREQ) > 0.3) return -1;
+    for (const c of dry) if (Math.hypot(x - c.x, z - c.z) < c.r + VOLCANO_AWAY) return -1;
+    const p = { x, z };
+    for (const [a, b] of lm.segments) if (distToSegment(p, a, b) < VOLCANO_R + 40) return -1;
+    return r;
+  };
+  const finder = createVolcanoFinder(volcanoScore);
+
   const base = (x: number, z: number) => {
     let h =
       5 +
@@ -189,7 +217,10 @@ export function createTerrainNoise(seed: number): TerrainNoise {
       h += (r - 0.3) ** 1.3 * 60 * (0.75 + 0.25 * bumps(x * 0.05, z * 0.05)) * foothills(x, z);
     const l = lakes(x * LAKE_FREQ, z * LAKE_FREQ);
     if (l > 0.45) h -= (l - 0.45) * 55;
-    return carve(h, river(x, z, r));
+    h = carve(h, river(x, z, r));
+    const v = finder.near(x, z);
+    if (v) h += coneLift(Math.hypot(x - v.x, z - v.z));
+    return h;
   };
 
   /**
@@ -200,6 +231,8 @@ export function createTerrainNoise(seed: number): TerrainNoise {
 
   const biome = (x: number, z: number, h: number): Biome => {
     if (h < WATER_LEVEL + 0.7) return 'lake';
+    // The whole cone of a volcano mountain is volcano land.
+    if (finder.near(x, z)) return 'volcano';
     const t = temperature((x * 0.0019) / BIOME_SCALE, (z * 0.0019) / BIOME_SCALE);
     const m = moisture((x * 0.0023) / BIOME_SCALE, (z * 0.0023) / BIOME_SCALE);
     // Near home the land is familiar; the new biomes grow in further away.
@@ -263,6 +296,8 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     biome,
     biomeMix,
     river: (x, z) => river(x, z, rocks(x * ROCK_FREQ, z * ROCK_FREQ)),
+    volcano: finder.near,
+    volcanoes: finder.around,
   };
 }
 

@@ -1,9 +1,11 @@
-import { Canvas } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 
+import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { createWorld } from '@/game/world3d/world';
 
 import { RoomPreview } from './Buildings';
+import { ChunkGround } from './ChunkView';
 import { CrateModel } from './Crates';
 import type { CrateKind } from './crateShapes';
 import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
@@ -13,8 +15,11 @@ import {
   floraSmallMaterial,
   floraTreeMaterial,
 } from './flora/materials';
+import { frameState } from './frameState';
 import { sharedUniforms } from './seeThrough';
 import { bushMaterial } from './shapes';
+import { Volcanoes } from './Volcano';
+import { forcedEruption } from './volcanoMaterials';
 
 const MATERIAL = {
   tree: floraTreeMaterial,
@@ -41,6 +46,7 @@ export function GalleryPage() {
   const asked = new URLSearchParams(location.search).get('gallery');
   if (asked === 'crates') return <CrateGallery />;
   if (asked === 'rooms') return <RoomGallery />;
+  if (asked === 'volcano') return <VolcanoGallery />;
   return <FloraGallery asked={asked} />;
 }
 
@@ -156,4 +162,86 @@ function FloraGallery({ asked }: { asked: string | null }) {
       </div>
     </div>
   );
+}
+
+/**
+ * ?gallery=volcano: the nearest volcano of world 7919 from its slope, with a button that makes
+ * it erupt now (`&erupt` erupts at once, `&night` shows it at night).
+ */
+function VolcanoGallery() {
+  const params = new URLSearchParams(location.search);
+  const night = params.has('night');
+  const world = useMemo(() => createWorld(7919), []);
+  const v = useMemo(
+    () =>
+      world
+        .volcanoes(0, 0, 2200)
+        .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? { id: 0, x: 0, z: 0 },
+    [world],
+  );
+  const chunks = useMemo(() => {
+    const list: ReturnType<typeof world.chunk>[] = [];
+    const reach = 5;
+    const c0x = Math.floor(v.x / CHUNK_SIZE);
+    const c0z = Math.floor(v.z / CHUNK_SIZE);
+    for (let i = -reach; i <= reach; i++)
+      for (let j = -reach; j <= reach; j++) list.push(world.chunk(c0x + i, c0z + j));
+    return list;
+  }, [world, v]);
+  const top = world.height(v.x, v.z);
+  const from: [number, number, number] = [v.x + 230, top + 40, v.z + 260];
+  const [erupting, setErupting] = useState(() => {
+    frameState.daylight = night ? 0.1 : 1;
+    if (!params.has('erupt')) return false;
+    forcedEruption.at = 0;
+    return true;
+  });
+  return (
+    <div
+      style={{ width: '100vw', height: '100vh', background: night ? '#141a2c' : '#bcd8e8' }}
+      className="gallery"
+    >
+      <button
+        type="button"
+        className="erupt-now"
+        style={{ position: 'absolute', zIndex: 2, left: 12, top: 12 }}
+        onClick={() => {
+          forcedEruption.at = frameState.time;
+          setErupting(true);
+        }}
+      >
+        🌋 {erupting ? '…' : 'Erupt'}
+      </button>
+      <Canvas camera={{ position: from, fov: 50, far: 3000 }} gl={{ preserveDrawingBuffer: true }}>
+        <LookAt x={v.x} y={top + 30} z={v.z} />
+        <WorldClock />
+        <ambientLight intensity={night ? 0.25 : 1.0} />
+        <hemisphereLight args={['#dfefff', '#6a7a4a', night ? 0.2 : 0.8]} />
+        <directionalLight
+          position={[v.x + 100, top + 200, v.z + 60]}
+          intensity={night ? 0.2 : 2.2}
+        />
+        {chunks.map((c) => (
+          <ChunkGround key={`${c.cx},${c.cz}`} world={world} chunk={c} />
+        ))}
+        <Volcanoes world={world} drops={280} ash heroAt={() => ({ x: v.x + 150, z: v.z + 170 })} />
+      </Canvas>
+    </div>
+  );
+}
+
+function LookAt({ x, y, z }: { x: number; y: number; z: number }) {
+  const camera = useThree((s) => s.camera);
+  useLayoutEffect(() => {
+    camera.lookAt(x, y, z);
+  }, [camera, x, y, z]);
+  return null;
+}
+
+/** The showcase has no game: its own clock drives the eruptions. */
+function WorldClock() {
+  useFrame((_, dt) => {
+    frameState.time += Math.min(dt, 0.1);
+  });
+  return null;
 }

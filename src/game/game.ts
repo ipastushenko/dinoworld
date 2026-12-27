@@ -120,6 +120,7 @@ export type GameAction =
   | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
   | { type: 'visitPlace'; place: PlaceVisit }
+  | { type: 'volcanoSeen' }
   | { type: 'pickPage'; id: string }
   | { type: 'readMap'; id: string }
   | { type: 'fieldMove'; index: number }
@@ -567,6 +568,10 @@ function reduce(state: GameState, action: GameAction): GameState {
         track: { species: action.species, x: action.at.x, z: action.at.z },
         message: msg('msg.trail', { species: action.species }),
       };
+    case 'volcanoSeen':
+      return state.volcanoSeen
+        ? state
+        : { ...state, volcanoSeen: true, message: msg('msg.volcano.awake') };
     case 'visitPlace':
       if (!inForest || state.field) return state;
       return withRng(state, (rng) => visitPlace(state, action.place, rng));

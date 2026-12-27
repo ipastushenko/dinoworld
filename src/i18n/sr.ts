@@ -196,6 +196,9 @@ export const sr: Dict = {
     'nature.standingStones.title': 'Uspravno kamenje',
     'nature.standingStones.text':
       'Staro mahovinasto kamenje postavljeno uspravno, ponekad u krugu. Ko ga je ovde postavio? Mira je zapisala: „Zagonetka za neki drugi dan.“',
+    'nature.volcano.title': '🌋 Vulkan se probudio!',
+    'nature.volcano.text':
+      'Videli smo to svojim očima: planina je zatutnjala, iz kratera je uvis poletela užarena lava, niz padine su potekli svetleći potoci, a sivi pepeo je padao kao sneg. U vreme dinosaurusa vulkana je bilo jako mnogo. Neki su izlivali toliko lave da je prekrivala zemlje velike kao cela država, a njihov pepeo je godinama zamračivao nebo. Lava je toplija od bilo koje vatre, oko 1000 stepeni, pa smo gledali samo izdaleka. Mira je zapisala: „Zemlja se ovde još pravi.“',
     'diary.title.1': 'Dan 1. Stigli smo',
     'diary.text.1':
       'Stari kamion se zaustavio na ivici doline, i nismo mogli da verujemo svojim očima. Nas je petoro: profesorka Lina Vejl, naša vođa; Tom, koji crta mape; Mira, koja zna svaku biljku; kuvar Bo i ja, Sem, koji pišem ovaj dnevnik. Dole hodaju pravi, živi dinosaurusi!',
@@ -435,6 +438,8 @@ export const sr: Dict = {
     'ui.bigMap.done': 'Već urađeno',
     'ui.bigMap.close': 'Zatvori mapu (M)',
     'msg.weather.rainbow': '🌈 Duga! Kiša je prestala, i nad zemljom je izašla duga.',
+    'msg.volcano.awake':
+      '🌋 Vulkan se probudio! Iz kratera leti lava i teče niz padine. Odavde je bezbedno gledati. Mira je o tome pisala u svojim beleškama u rancu.',
     'msg.noDarts':
       'Nema više strelica! Potraži kutije 📦 u starim ruševinama ili kupi u prodavnici.',
     'msg.dartHit':

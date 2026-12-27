@@ -15,7 +15,7 @@ import { bushChoice, rockChoice, treeChoice, type Choice } from './flora/breeds'
 import { floraShape } from './flora/catalog';
 import { floraRockMaterial, floraTreeMaterial } from './flora/materials';
 import { Instances } from './Instances';
-import { landLightPatch } from './landLight';
+import { groundLightPatch } from './landLight';
 import { MysteryView } from './MysteryView';
 import { FoodView, PageView } from './Pickups';
 import { placement, type Placement } from './placement';
@@ -36,7 +36,7 @@ import { TrailView } from './TrailView';
 import { hash } from './util';
 
 const terrainMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-terrainMaterial.onBeforeCompile = landLightPatch;
+terrainMaterial.onBeforeCompile = groundLightPatch;
 
 const TRUNK_COLORS = ['#6b4a2b', '#5c3f26', '#7a5534'].map((c) => new Color(c));
 const FLOWERS = ['#ff6b8a', '#ffd23a', '#ffffff', '#b48cff', '#ff8c3a'].map((c) => new Color(c));
@@ -48,7 +48,8 @@ interface StaticProps {
   chunk: ChunkData;
 }
 
-const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
+/** The ground of one chunk (also for the showcase pages). */
+export const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
   const geometry = useMemo(() => terrainGeometry(world, chunk), [world, chunk]);
   return (
     <mesh geometry={geometry} material={terrainMaterial} receiveShadow matrixAutoUpdate={false} />

@@ -16,7 +16,12 @@ export function Backpack({
   onClose,
   onDeletePhoto,
 }: {
-  state: InventoryProps & { diary: Diary; maps?: Maps; photos: readonly Photo[] };
+  state: InventoryProps & {
+    diary: Diary;
+    maps?: Maps;
+    photos: readonly Photo[];
+    volcanoSeen?: true;
+  };
   pad: boolean;
   onClose: () => void;
   onDeletePhoto: (id: number) => void;
@@ -53,7 +58,7 @@ export function Backpack({
         </ul>
         <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
         <MapNotes maps={state.maps ?? {}} />
-        <NatureNotes />
+        <NatureNotes volcano={state.volcanoSeen === true} />
         <Album photos={state.photos} onDelete={onDeletePhoto} />
         <h3>{t('ui.bag.keys')}</h3>
         <p className="bag-keys">
@@ -109,8 +114,9 @@ const NATURE = [
   'standingStones',
 ] as const;
 
-function NatureNotes() {
+function NatureNotes({ volcano }: { volcano: boolean }) {
   const { t } = useText();
+  const notes = volcano ? (['volcano', ...NATURE] as const) : NATURE;
   return (
     <details className="diary nature">
       <summary>
@@ -118,7 +124,7 @@ function NatureNotes() {
       </summary>
       <p className="nature-intro">{t('ui.nature.intro')}</p>
       <dl className="nature-notes">
-        {NATURE.map((id) => (
+        {notes.map((id) => (
           <div key={id} data-note={id}>
             <dt>{t(`nature.${id}.title`)}</dt>
             <dd className="nature-text">{t(`nature.${id}.text`)}</dd>
