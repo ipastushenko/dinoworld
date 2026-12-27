@@ -158,3 +158,48 @@ export function startGpuCheck(): GpuState {
   });
   return state;
 }
+
+/** How long the early check watches a tiny drawing canvas while the game starts. */
+const EARLY_MS = 2500;
+
+/**
+ * The early check, on the start screen: a tiny canvas (4×4, almost see-through) is drawn every
+ * frame for a couple of seconds. When the browser shows those frames only every 33 ms, it has
+ * lost its graphics card, and the note and "Fast" come at once instead of a few seconds into the
+ * world. When it finds nothing, the check in the world (GpuWatch) still runs.
+ */
+export function startEarlyFrameCheck(): void {
+  if (typeof document === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+  startGpuCheck();
+  if (state.checked || state.fakeCapped || state.kind === 'none') return;
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 4;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText =
+    'position:fixed;left:0;top:0;width:4px;height:4px;opacity:0.01;pointer-events:none;z-index:-1';
+  const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+  if (!gl) return;
+  document.body.appendChild(canvas);
+  const gaps: number[] = [];
+  const work: number[] = [];
+  let last = 0;
+  const t0 = performance.now();
+  const tick = (now: number) => {
+    const begin = performance.now();
+    gl.clearColor(Math.random(), 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    work.push(performance.now() - begin);
+    if (last > 0) gaps.push(now - last);
+    last = now;
+    if (now - t0 < EARLY_MS) {
+      requestAnimationFrame(tick);
+      return;
+    }
+    canvas.remove();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // Found capped: done. Not found: the world checks again with the real frames.
+    if (!state.checked && looksCapped(gaps, work)) setGpuState({ capped: true, checked: true });
+  };
+  requestAnimationFrame(tick);
+}

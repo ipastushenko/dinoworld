@@ -365,14 +365,29 @@ function Roof({ b }: { b: Building }) {
   useFrame((_, dt) => {
     fadeRoof(material, ref.current, frameState.insideBuilding === b.id ? 0 : 1, dt);
   });
-  return <mesh ref={ref} geometry={geometry} material={material} castShadow receiveShadow />;
+  return (
+    <mesh
+      ref={ref}
+      geometry={geometry}
+      material={material}
+      castShadow
+      receiveShadow
+      matrixAutoUpdate={false}
+    />
+  );
 }
 
 export function BuildingView({ b }: { b: Building }) {
   const walls = useMemo(() => mergeParts(wallParts(b)), [b]);
   return (
     <group>
-      <mesh geometry={walls} material={wallMaterial} castShadow receiveShadow />
+      <mesh
+        geometry={walls}
+        material={wallMaterial}
+        castShadow
+        receiveShadow
+        matrixAutoUpdate={false}
+      />
       {hasRoof(b) && <Roof b={b} />}
     </group>
   );

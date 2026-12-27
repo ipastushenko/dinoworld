@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { BufferGeometry, InstancedMesh, Material } from 'three';
 import { Object3D } from 'three';
 
+import { INSTANCED_DEPTH } from './instancedDepth';
 import type { Placement } from './placement';
 
 const dummy = new Object3D();
@@ -43,6 +44,9 @@ export function Instances({
       args={[geometry, material, items.length]}
       castShadow={castShadow}
       receiveShadow={receiveShadow}
+      customDepthMaterial={INSTANCED_DEPTH}
+      // The copies stand still: their own matrices hold the places, the mesh itself never moves.
+      matrixAutoUpdate={false}
     />
   );
 }

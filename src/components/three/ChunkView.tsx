@@ -53,7 +53,9 @@ interface StaticProps {
 
 const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
   const geometry = useMemo(() => terrainGeometry(world, chunk), [world, chunk]);
-  return <mesh geometry={geometry} material={terrainMaterial} receiveShadow />;
+  return (
+    <mesh geometry={geometry} material={terrainMaterial} receiveShadow matrixAutoUpdate={false} />
+  );
 });
 
 /** Crown colours of each biome (pines and leafy trees). */
