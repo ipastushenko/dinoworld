@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -16,6 +16,7 @@ import type { MuseumPlan } from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import type { SimInput } from '@/game/world3d/sim';
+import { debugApi } from '@/hooks/debugApi';
 
 import { Hero } from './Hero';
 import { MuseumEffects } from './MuseumEffects';
@@ -96,6 +97,28 @@ function dustGeometry(plan: MuseumPlan, count: number): BufferGeometry {
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('seed', new Float32BufferAttribute(seed, 1));
   return g;
+}
+
+/** For the speed checks: draw calls, triangles and shaders of the museum's last frame. */
+function MuseumProbe() {
+  const get = useThree((st) => st.get);
+  const last = useRef({ calls: 0, triangles: 0 });
+  useEffect(() => {
+    // Count every pass of a frame (shadows, effects), not only the last one.
+    const { info } = get().gl;
+    info.autoReset = false;
+    debugApi.museumGfx = () => ({ ...last.current, programs: get().gl.info.programs?.length ?? 0 });
+    return () => {
+      info.autoReset = true;
+      delete debugApi.museumGfx;
+    };
+  }, [get]);
+  useFrame(() => {
+    const { info } = get().gl;
+    last.current = { calls: info.render.calls, triangles: info.render.triangles };
+    info.reset();
+  });
+  return null;
 }
 
 /** Moves a shader's clock on (the beams and the dust drift). */
@@ -300,6 +323,7 @@ export function MuseumScene({
       ))}
       <mesh geometry={shafts} material={mats.shaft} renderOrder={3} frustumCulled={false} />
       {high && <points geometry={dust} material={mats.dust} frustumCulled={false} />}
+      <MuseumProbe />
       <group ref={hero}>
         <Hero outfit={outfit} />
       </group>
