@@ -38,19 +38,21 @@ void main() {
  * Post-processing: soft bloom (glowing eggs, fire, fireflies), filmic tone mapping and
  * multisampled anti-aliasing. It takes over rendering of the scene.
  */
-export function Effects() {
+export function Effects({ msaa = 4, bloom = true }: { msaa?: number; bloom?: boolean }) {
   const { gl, scene, camera, size } = useThree();
   const composer = useMemo(() => {
-    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: msaa });
     const c = new EffectComposer(gl, target);
     c.addPass(new RenderPass(scene, camera));
-    c.addPass(new UnrealBloomPass(new Vector2(256, 256), 0.7, 0.35, 1.6));
+    const glow = new UnrealBloomPass(new Vector2(256, 256), 0.7, 0.35, 1.6);
+    glow.enabled = bloom;
+    c.addPass(glow);
     const haze = new ShaderPass(HAZE);
     haze.enabled = false;
     c.addPass(haze);
     c.addPass(new OutputPass());
     return { c, haze };
-  }, [gl, scene, camera]);
+  }, [gl, scene, camera, msaa, bloom]);
   const heat = useRef(0);
 
   useEffect(() => {

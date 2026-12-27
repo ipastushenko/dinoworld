@@ -1,0 +1,127 @@
+/**
+ * A bench for measuring what the drawing costs (tests and the dev build only): switches that
+ * turn one thing off or down at a time (`__dino.setGfx({...})`), and a probe that reads the
+ * time of each frame on the processor and, when the browser allows it, on the graphics card
+ * (`__dino.gfxStats()`). Nothing here changes the game unless a test switches it.
+ */
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import type { DirectionalLight, WebGLRenderer } from 'three';
+
+import { debugApi } from '@/hooks/debugApi';
+
+import { useGfx, type GfxGroup } from './gfxSwitches';
+
+interface TimerExt {
+  TIME_ELAPSED_EXT: number;
+  GPU_DISJOINT_EXT: number;
+}
+
+interface Reading {
+  frames: number;
+  cpu: number;
+  gpu: number;
+  gpuFrames: number;
+  renders: number;
+}
+
+const ZERO: Reading = { frames: 0, cpu: 0, gpu: 0, gpuFrames: 0, renders: 0 };
+
+/**
+ * Measures every frame: the processor's time from the first per-frame update to the end of
+ * the last draw call, and the graphics card's time of all draw calls (timer queries).
+ */
+export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
+  const get = useThree((st) => st.get);
+  const gfx = useGfx();
+  const acc = useRef<Reading>({ ...ZERO });
+  const frameStart = useRef(0);
+  const lastRenderEnd = useRef(0);
+  const frameNo = useRef(0);
+
+  // Wrap the renderer's draw: count the calls, time them on the graphics card.
+  useEffect(() => {
+    const renderer = get().gl as WebGLRenderer & { __gfxWrapped?: boolean };
+    if (renderer.__gfxWrapped) return;
+    const context = renderer.getContext() as WebGL2RenderingContext;
+    const ext = context.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
+    const pending: WebGLQuery[] = [];
+    const original = renderer.render.bind(renderer);
+    renderer.__gfxWrapped = true;
+    renderer.render = (s, c) => {
+      const query = ext ? context.createQuery() : null;
+      if (query && ext) context.beginQuery(ext.TIME_ELAPSED_EXT, query);
+      original(s, c);
+      if (query && ext) {
+        context.endQuery(ext.TIME_ELAPSED_EXT);
+        pending.push(query);
+      }
+      lastRenderEnd.current = performance.now();
+      acc.current.renders++;
+    };
+    const poll = window.setInterval(() => {
+      if (!ext) return;
+      const disjoint = context.getParameter(ext.GPU_DISJOINT_EXT) as boolean;
+      while (pending.length > 0) {
+        const q = pending[0];
+        if (!q || !(context.getQueryParameter(q, context.QUERY_RESULT_AVAILABLE) as boolean)) break;
+        pending.shift();
+        const ns = context.getQueryParameter(q, context.QUERY_RESULT) as number;
+        context.deleteQuery(q);
+        if (!disjoint) acc.current.gpu += ns / 1e6;
+      }
+    }, 50);
+    debugApi.gfxTimer = () => ext !== null;
+    return () => {
+      window.clearInterval(poll);
+    };
+  }, [get]);
+
+  // The first update of each frame: the processor's clock starts.
+  useFrame(() => {
+    const a = acc.current;
+    if (frameStart.current > 0 && lastRenderEnd.current > frameStart.current) {
+      a.cpu += lastRenderEnd.current - frameStart.current;
+      a.frames++;
+    }
+    frameStart.current = performance.now();
+    frameNo.current++;
+    // Shadows drawn only every N frames.
+    const light = sun();
+    if (light) {
+      const every = gfx.shadowEvery ?? 1;
+      light.shadow.autoUpdate = every <= 1;
+      if (every > 1 && frameNo.current % every === 0) light.shadow.needsUpdate = true;
+      light.castShadow = gfx.shadows !== false;
+    }
+    // Hidden groups (looked at again now and then: new chunks come in).
+    if (frameNo.current % 15 === 0) {
+      const hide: GfxGroup[] = [
+        ...(gfx.hide ?? []),
+        ...(gfx.grass === false ? ['grass' as const] : []),
+      ];
+      get().scene.traverse((o) => {
+        if (o.name.startsWith('gfx-')) o.visible = !hide.includes(o.name.slice(4) as GfxGroup);
+      });
+    }
+  }, -1000);
+
+  useEffect(() => {
+    debugApi.gfxStats = () => {
+      const a = acc.current;
+      const out = {
+        frames: a.frames,
+        cpuMs: a.frames ? a.cpu / a.frames : 0,
+        // Timer results come a few frames late: averaged over the frames counted so far.
+        gpuMs: a.frames ? a.gpu / a.frames : 0,
+        rendersPerFrame: a.frames ? a.renders / a.frames : 0,
+        /** Pixels actually drawn (the canvas's own size). */
+        width: get().gl.domElement.width,
+        height: get().gl.domElement.height,
+      };
+      acc.current = { ...ZERO };
+      return out;
+    };
+  }, [get]);
+  return null;
+}
