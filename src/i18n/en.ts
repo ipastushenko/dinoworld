@@ -80,6 +80,7 @@ export const EN_TEXT = {
   'msg.fly.down': '🌿 Landed softly. {@FWD} — back into the sky.',
   'msg.fly.nets':
     '🕸️ The poachers stretched nets over the Dark Town! Your flyer turns away and lands. Walk in on foot.',
+  'msg.fly.water': '🏝️ You cannot land on water — fly on to the shore.',
   'msg.fly.landFirst': '🌤️ Land first ({@E}): darts, clouds and nets do not work from the sky.',
   'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur of a rare colour is inside! 🌟',
   'msg.egg.found': 'You found an egg 🥚! It is in the nest already.',

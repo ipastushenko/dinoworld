@@ -54,6 +54,7 @@ import {
   createSim,
   FLY_ALT,
   heroAlt,
+  surfaceAt,
   isAirborne,
   eggHeat,
   interactionLabel,
@@ -442,8 +443,9 @@ function GameLoop({
 
     const land = world.height(hero.x, hero.z);
     const alt = heroAlt(hero);
-    // Absolute height of the flyer, eased so that the ground below can change quickly.
-    const wantY = land + alt;
+    // Absolute height of the flyer (over the ground or a lake's water), eased so that the
+    // ground below can change quickly.
+    const wantY = surfaceAt(world, hero) + alt;
     flyY.current = alt === 0 ? land : flyY.current + (wantY - flyY.current) * Math.min(1, dt * 5);
     const groundY = alt === 0 ? land : flyY.current;
     const flying = alt > 0.2;

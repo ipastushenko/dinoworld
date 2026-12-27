@@ -139,6 +139,8 @@ export type SimEvent =
   | { type: 'tookOff' }
   | { type: 'landed' }
   | { type: 'flyNets' }
+  /** Tried to land over a lake: the flyer keeps low over the water. */
+  | { type: 'flyWater' }
   | { type: 'landFirst' }
   | { type: 'nightfall' }
   | { type: 'glowAppeared' }
@@ -576,7 +578,15 @@ export const LAND_AFTER = 2;
 /** Higher than this, the hero is in the air: walls and trees are below. */
 export const AIRBORNE = 1.5;
 
+/** Over a lake the flyer cannot land: it keeps this high over the water. */
+export const OVER_WATER = AIRBORNE + 1.5;
+
+/** The height of a flyer over what is below: the ground, or the water of a lake. */
 export const heroAlt = (hero: Hero) => hero.alt ?? 0;
+/** What a flyer flies over: the ground, or the lake's surface where the ground is deeper. */
+export const surfaceAt = (world: World, p: Vec2) => Math.max(world.height(p.x, p.z), WATER_LEVEL);
+/** Water below: no landing here. */
+export const overWater = (world: World, p: Vec2) => world.height(p.x, p.z) < WATER_LEVEL - 0.2;
 export const isAirborne = (hero: Hero) => heroAlt(hero) > AIRBORNE;
 
 /** The poachers stretched nets over the Dark Town: no flying over it. */
@@ -613,19 +623,22 @@ function fly(
   const alt = heroAlt(hero);
   const flyer = isFlyer(gear.mount);
   if (!flyer && alt === 0) return { alt: 0, idle: 0 };
-  let idle = input.forward > 0 ? 0 : (hero.idle ?? 0) + dt;
+  const before = hero.idle ?? 0;
+  let idle = input.forward > 0 ? 0 : before + dt;
   if (input.interact && alt > 0) idle = LAND_AFTER;
   if (!flyer) idle = LAND_AFTER;
-  const target =
+  let target =
     idle >= LAND_AFTER || (alt === 0 && input.forward <= 0) ? 0 : input.run ? FLY_HIGH : FLY_ALT;
-  // Never sink into the water: the flyer keeps above the lake while landing too.
-  const next =
+  // The height is over the water's surface, so a lake never comes up to meet the flyer. Over
+  // a lake it does not land: it keeps low and says to fly to the shore.
+  if (flyer && alt > 0 && target === 0 && overWater(world, hero)) {
+    target = OVER_WATER;
+    if ((input.interact && alt > 0) || before < LAND_AFTER) events.push({ type: 'flyWater' });
+  }
+  const out =
     target > alt
       ? Math.min(target, alt + CLIMB_SPEED * dt)
       : Math.max(target, alt - SINK_SPEED * dt);
-  const ground = world.height(hero.x, hero.z);
-  const floor = ground < WATER_LEVEL ? WATER_LEVEL - ground + 0.5 : 0;
-  const out = Math.max(next, target === 0 ? Math.min(floor, alt) : floor);
   if (alt === 0 && out > 0) events.push({ type: 'tookOff' });
   if (alt > 0 && out === 0) events.push({ type: 'landed' });
   return { alt: out, idle: out === 0 ? 0 : idle };

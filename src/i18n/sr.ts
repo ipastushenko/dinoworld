@@ -74,6 +74,7 @@ export const sr: Dict = {
     'msg.fly.down': '🌿 Meko smo sleteli. {@FWD} — ponovo u nebo.',
     'msg.fly.nets':
       '🕸️ Krivolovci su razapeli mreže iznad Mračnog grada! Letač je skrenuo i sleteo. Idi tamo peške.',
+    'msg.fly.water': '🏝️ Na vodu se ne može sleteti — leti do obale.',
     'msg.fly.landFirst': '🌤️ Prvo sleti ({@E}): sa neba strelice, oblaci i mreže ne rade.',
     'msg.egg.glow': '✨ Uhvatio si svetleće jaje! Unutra je redak dinosaurus retke boje! 🌟',
     'msg.egg.found': 'Našao si jaje 🥚! Već je u gnezdu.',
