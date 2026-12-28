@@ -2,7 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import {
   BufferGeometry,
+  DoubleSide,
   Float32BufferAttribute,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   type DirectionalLight,
   type Group,
@@ -19,6 +21,8 @@ import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
 import { Hero } from './Hero';
+import { mergeParts } from './mergeParts';
+import { decayGeometry, dirtyZones, flicker, growthGeometry, webGeometry } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
 import {
   bronzeMaterial,
@@ -26,14 +30,25 @@ import {
   chalkMaterial,
   dustMaterial,
   floorMaterial,
+  flameMaterial,
   glassMaterial,
-  lampMaterial,
+  growthMaterial,
   shaftMaterial,
   stoneMaterial,
+  TORCH_GLOW,
+  torchUniforms,
+  webMaterial,
   windowMaterial,
   woodMaterial,
 } from './museumMaterials';
-import { lampsOf, museumGeometry, rubbleGeometry, toolsGeometry, windowsOf } from './museumShapes';
+import {
+  museumGeometry,
+  outsideGeometry,
+  rubbleGeometry,
+  toolsGeometry,
+  torchesOf,
+  windowsOf,
+} from './museumShapes';
 import { cameraBack, solidsOf, walk, type Walker } from './museumWalk';
 import { hallBones } from './skeletonShapes';
 
@@ -165,10 +180,12 @@ export function MuseumScene({
       floor: floorMaterial(),
       bronze: bronzeMaterial(),
       wood: woodMaterial(),
-      rope: new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }),
       decor: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
+      outside: new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }),
       glass: glassMaterial(),
-      lamp: lampMaterial(),
+      flame: flameMaterial(),
+      web: webMaterial(),
+      growth: growthMaterial(),
       window: windowMaterial(),
       chalk: chalkMaterial(),
       bone: boneMaterial(),
@@ -178,11 +195,36 @@ export function MuseumScene({
     [],
   );
   const geo = useMemo(() => museumGeometry(plan), [plan]);
+  const outside = useMemo(() => outsideGeometry(plan), [plan]);
   const closed = useMemo(
     () => plan.halls.map((h) => h.id).filter((id) => !open.includes(id)),
     [plan, open],
   );
-  const rubble = useMemo(() => rubbleGeometry(plan, closed), [plan, closed]);
+  // What a repair cleans away: cobwebs, dust, fallen stones, broken rails.
+  const dirty = useMemo(() => dirtyZones(plan, open), [plan, open]);
+  const decay = useMemo(() => decayGeometry(plan, dirty), [plan, dirty]);
+  const worn = useMemo(() => mergeParts(decay.decor), [decay]);
+  const rubble = useMemo(() => rubbleGeometry(plan, closed, decay.stone), [plan, closed, decay]);
+  const webs = useMemo(() => webGeometry(plan, dirty, placed), [plan, dirty, placed]);
+  const growth = useMemo(() => growthGeometry(plan, high), [plan, high]);
+  useEffect(
+    () => () => {
+      worn.dispose();
+    },
+    [worn],
+  );
+  useEffect(
+    () => () => {
+      rubble.dispose();
+    },
+    [rubble],
+  );
+  useEffect(
+    () => () => {
+      webs.dispose();
+    },
+    [webs],
+  );
   const tools = useMemo(() => toolsGeometry(), []);
   const skeletons = useMemo(
     () =>
@@ -193,13 +235,18 @@ export function MuseumScene({
   );
   const shafts = useMemo(() => shaftGeometry(plan), [plan]);
   const dust = useMemo(() => dustGeometry(plan, ultra ? 2400 : 1200), [plan, ultra]);
-  const lamps = useMemo(() => lampsOf(plan), [plan]);
-  const solids = useMemo(() => solidsOf(plan, closed, toolsTaken), [plan, closed, toolsTaken]);
+  const torches = useMemo(() => torchesOf(plan), [plan]);
+  const solids = useMemo(
+    () => solidsOf(plan, closed, toolsTaken, decay.heaps),
+    [plan, closed, toolsTaken, decay],
+  );
 
   const hero = useRef<Group>(null);
   const sun = useRef<DirectionalLight>(null);
   const warm = useRef<(PointLight | null)[]>([]);
   const nextLamps = useRef(0);
+  /** The torches nearest the hero (their numbers), for the real lights and the shaders' glow. */
+  const nearTorches = useRef<number[]>([]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -239,17 +286,34 @@ export function MuseumScene({
       s.target.position.set(w.x, 0, w.z);
       s.target.updateMatrixWorld();
     }
-    // The warm lamps nearest the hero really light the room around them.
+    // The torches nearest the hero really light the room round them; a few more glow on
+    // the stone and the floor in the shaders. All of them flicker.
     if (t > nextLamps.current) {
       nextLamps.current = t + 0.4;
-      const near = [...lamps]
-        .sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))
-        .slice(0, warm.current.length);
-      near.forEach((l, i) => {
-        warm.current[i]?.position.copy(l);
+      nearTorches.current = torches
+        .map((l, i) => ({ i, d: Math.hypot(l.x - w.x, l.z - w.z) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, TORCH_GLOW)
+        .map((n) => n.i);
+      const spots = torchUniforms.uTorch.value;
+      spots.forEach((v, k) => {
+        const l = torches[nearTorches.current[k] ?? -1];
+        if (l) v.set(l.x + l.ox * 0.3, l.y + 0.3, l.z + l.oz * 0.3);
+        else v.set(1e4, 0, 1e4);
       });
     }
+    nearTorches.current.forEach((n, k) => {
+      const f = flicker(t, n * 1.37);
+      torchUniforms.uTorchK.value[k] = f;
+      const light = warm.current[k];
+      const l = torches[n];
+      if (light && l) {
+        light.position.set(l.x + l.ox * 0.25, l.y + 0.35, l.z + l.oz * 0.25);
+        light.intensity = 13 * f;
+      }
+    });
     setTime(mats.shaft, t);
+    setTime(mats.flame, t);
     setTime(mats.dust, t);
   });
 
@@ -257,13 +321,13 @@ export function MuseumScene({
   return (
     <>
       <color attach="background" args={['#1d1a17']} />
-      <fog attach="fog" args={['#2a241e', 45, 170]} />
-      <hemisphereLight args={['#fff1dc', '#5a4a3a', 0.85]} />
-      <ambientLight intensity={0.18} color="#ffe8c8" />
+      <fog attach="fog" args={['#221d18', 40, 160]} />
+      <hemisphereLight args={['#f6e6cc', '#4a3c2e', 0.68]} />
+      <ambientLight intensity={0.14} color="#ffe0b8" />
       <directionalLight
         ref={sun}
         color="#fff0d6"
-        intensity={1.7}
+        intensity={1.5}
         castShadow={high}
         shadow-mapSize-width={ultra ? 4096 : 2048}
         shadow-mapSize-height={ultra ? 4096 : 2048}
@@ -283,8 +347,8 @@ export function MuseumScene({
           ref={(l) => {
             warm.current[i] = l;
           }}
-          color="#ffc978"
-          intensity={14}
+          color="#ff9f52"
+          intensity={13}
           distance={16}
           decay={2}
         />
@@ -294,10 +358,13 @@ export function MuseumScene({
       <mesh geometry={geo.ceiling} material={mats.ceiling} receiveShadow />
       <mesh geometry={geo.bronze} material={mats.bronze} castShadow={high} />
       <mesh geometry={geo.wood} material={mats.wood} castShadow={high} receiveShadow />
-      <mesh geometry={geo.rope} material={mats.rope} />
       <mesh geometry={geo.decor} material={mats.decor} castShadow={high} receiveShadow />
+      <mesh geometry={worn} material={mats.decor} castShadow={high} receiveShadow />
+      <mesh geometry={growth} material={mats.growth} castShadow={ultra} receiveShadow />
       <mesh geometry={geo.glass} material={mats.glass} />
-      <mesh geometry={geo.glow} material={mats.lamp} />
+      <mesh geometry={outside} material={mats.outside} />
+      <mesh geometry={geo.flames} material={mats.flame} renderOrder={4} frustumCulled={false} />
+      <mesh geometry={webs} material={mats.web} renderOrder={1} frustumCulled={false} />
       <mesh geometry={geo.windows} material={mats.window} />
       <mesh geometry={rubble} material={mats.stone} castShadow={high} receiveShadow />
       {!toolsTaken && (

@@ -62,11 +62,14 @@ async function fetchTools(page: Page) {
   await expect(page.locator('.museum-view')).toBeVisible();
   await expect.poll(async () => (await game(page)).arch.museum.inside).toBe(true);
   await expect
-    .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'))
+    .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'), {
+      timeout: 15_000,
+    })
     .toBe(true);
   const { plan } = await museum(page);
   await museumTo(page, plan.tools.x + 1, plan.tools.z);
-  await expect(page.locator('.museum-prompt')).toBeVisible();
+  // The skeletons of the museum are built on the way in: slower while other tests run.
+  await expect(page.locator('.museum-prompt')).toBeVisible({ timeout: 15_000 });
   await shot(page, 'museum-tools');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await game(page)).arch.tools).toBe(true);
@@ -220,7 +223,7 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
   });
   if (!stand) throw new Error('no T-rex pedestal');
   await museumTo(page, stand.x, stand.z - 3.5);
-  await expect(page.locator('.museum-plaque')).toBeVisible();
+  await expect(page.locator('.museum-plaque')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('KeyE');
   const board = page.locator('.skeleton-board');
   await expect(board).toBeVisible();

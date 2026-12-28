@@ -6,6 +6,9 @@ describe('morning mist', () => {
   it('lies thick at dawn and is gone by noon and at night', () => {
     expect(mistAt(6)).toBe(1);
     expect(mistAt(12)).toBe(0);
+    // The game starts at eight: by then it is thin, and gone by nine.
+    expect(mistAt(8)).toBeLessThanOrEqual(0.5);
+    expect(mistAt(9)).toBe(0);
     expect(mistAt(23)).toBe(0);
     expect(mistAt(2)).toBe(0);
   });

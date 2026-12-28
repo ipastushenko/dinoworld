@@ -81,6 +81,20 @@ describe('flying on a pterosaur', () => {
     expect(shot.events.some((e) => e.type === 'dartFired')).toBe(false);
   });
 
+  it('picks up nothing by itself in the air: the berries wait until the hero lands', () => {
+    const spot = world
+      .chunksNear(start.hero, 120)
+      .flatMap((c) => c.food)
+      .find((f) => !overWater(world, f));
+    expect(spot).toBeTruthy();
+    if (!spot) return;
+    const at = { ...start.hero, x: spot.x, z: spot.z };
+    const flying = run({ ...start, hero: { ...at, alt: FLY_ALT } }, {}, 0.1);
+    expect(flying.events.some((e) => e.type === 'food')).toBe(false);
+    const walking = run({ ...start, hero: { ...at, alt: 0 } }, {}, 0.1, NO_GEAR);
+    expect(walking.events.some((e) => e.type === 'food')).toBe(true);
+  });
+
   it('turns away from the nets over the Dark Town', () => {
     const { dark } = world.landmarks;
     const r = dark.half * 1.6 + 16;

@@ -264,8 +264,8 @@ export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
         </mesh>
       </group>
       <Pack id={outfit.pack} />
-      {/* Sleep-dart gun held in front */}
-      <group position={[0.32, 1.12, 0.25]}>
+      {/* The sleep-dart gun: on the back, in the hands when hunting (moved by name "gun"). */}
+      <group name="gun" position={[0.32, 1.12, 0.25]}>
         <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
           <cylinderGeometry args={[0.06, 0.06, 0.75, 8]} />
           <meshStandardMaterial color="#5a6470" metalness={0.5} roughness={0.4} />

@@ -12,7 +12,56 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   ShaderMaterial,
+  Vector3,
 } from 'three';
+
+/** How many torches near the hero light the stone and the floor (the shaders' own glow). */
+export const TORCH_GLOW = 12;
+
+/**
+ * Shared by the stone and the floor: the torches nearest the hero (far away when unused),
+ * each one's flicker, and the time.
+ */
+export const torchUniforms = {
+  uTorch: { value: Array.from({ length: TORCH_GLOW }, () => new Vector3(1e4, 0, 1e4)) },
+  uTorchK: { value: new Array<number>(TORCH_GLOW).fill(0) },
+};
+
+/** The warm light of the torches on a surface, and their soot on the stone above them. */
+const TORCH = /* glsl */ `
+uniform vec3 uTorch[${TORCH_GLOW}];
+uniform float uTorchK[${TORCH_GLOW}];
+vec3 torchGlow(vec3 p) {
+  float g = 0.0;
+  for (int i = 0; i < ${TORCH_GLOW}; i++) {
+    vec3 d = p - uTorch[i];
+    float d2 = dot(d, d);
+    g += uTorchK[i] * 0.9 / (1.0 + d2 * 0.5) * (1.0 - smoothstep(30.0, 64.0, d2));
+  }
+  return vec3(1.0, 0.52, 0.2) * g;
+}
+float torchSoot(vec3 p) {
+  float s = 0.0;
+  for (int i = 0; i < ${TORCH_GLOW}; i++) {
+    vec3 d = p - uTorch[i];
+    float side = length(d.xz);
+    s = max(s, smoothstep(0.75, 0.15, side) * smoothstep(-0.1, 0.4, d.y) * smoothstep(2.8, 0.5, d.y));
+  }
+  return s;
+}
+`;
+
+/** Adds the torches' glow to a material (after its own colour is known). */
+function withTorches(shader: { uniforms: Record<string, unknown>; fragmentShader: string }) {
+  Object.assign(shader.uniforms, torchUniforms);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', `#include <common>\n${TORCH}`)
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * torchGlow(vWorldPos);`,
+    );
+}
 
 /** Value noise and its sum over a few scales, in world space. */
 const NOISE = /* glsl */ `
@@ -80,6 +129,7 @@ export function stoneMaterial(bump = 1): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     withWorld(shader);
+    withTorches(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <color_fragment>',
@@ -102,7 +152,16 @@ diffuseColor.rgb *= 0.86 + blockTone + grain * 0.22 + big * 0.12;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45, joint * 0.85);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.78, chip);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.38, 0.22), moss * 0.55);
-float stoneH = (grain * 0.6 - joint * 1.4 - chip * 0.8) * ${bump.toFixed(2)};`,
+// Old age: dark damp streaks running down, thin cracks, green in the damp, soot over torches.
+float damp = smoothstep(0.58, 0.8, mNoise(vec3(face.x * 2.2, vWorldPos.y * 0.18, face.x * 0.7))) * (1.0 - wn.y);
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.7, 0.6), damp * 0.6);
+float crackN = abs(mFbm(vWorldPos * 0.9 + 11.0) - 0.5);
+float crack = (1.0 - smoothstep(0.0, 0.012, crackN)) * smoothstep(0.5, 0.7, mFbm(vWorldPos * 0.25 + 5.0));
+diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35, crack * 0.8);
+float highMoss = smoothstep(0.62, 0.8, big) * smoothstep(0.55, 0.75, mFbm(vWorldPos * 1.3 + 2.0)) * (1.0 - wn.y);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.37, 0.2), highMoss * 0.45);
+diffuseColor.rgb *= 1.0 - torchSoot(vWorldPos) * 0.62 * (1.0 - wn.y);
+float stoneH = (grain * 0.6 - joint * 1.4 - chip * 0.8 - crack * 0.6) * ${bump.toFixed(2)};`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -115,13 +174,16 @@ normal = mBump(-vViewPosition, normal, stoneH * 0.02);`,
 }
 
 /**
- * The floor: tiles of cream and rose marble in a chequer with dark joints, veins running
- * through them, a band of dark stone along every 6th row, and paths polished by visitors.
+ * The floor: old tiles of cream and rose marble in a chequer, gone dull and grey with age:
+ * dark dirty joints, veins, a band of dark stone along every 6th row, tiles sunk and tilted
+ * a little, cracked and chipped at the corners, grime in patches; paths still smoother
+ * where people walked.
  */
 export function floorMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.42, metalness: 0 });
+  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0 });
   m.onBeforeCompile = (shader) => {
     withWorld(shader);
+    withTorches(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <color_fragment>',
@@ -130,24 +192,35 @@ vec2 p = vWorldPos.xz / 2.0;
 vec2 id = floor(p);
 vec2 f = fract(p);
 float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 2.0;
-float joint = 1.0 - smoothstep(0.01, 0.035, edge);
+float joint = 1.0 - smoothstep(0.015, 0.05, edge);
 float check = mod(id.x + id.y, 2.0);
 float band = step(mod(id.y, 6.0), 0.5);
-vec3 cream = vec3(0.86, 0.81, 0.71);
-vec3 rose = vec3(0.66, 0.47, 0.40);
-vec3 dark = vec3(0.24, 0.22, 0.21);
+vec3 cream = vec3(0.74, 0.69, 0.6);
+vec3 rose = vec3(0.56, 0.42, 0.36);
+vec3 dark = vec3(0.22, 0.2, 0.19);
 vec3 tile = mix(cream, rose, check);
 tile = mix(tile, dark, band);
 float n = mFbm(vec3(vWorldPos.xz * 0.9, id.x * 7.0 + id.y));
 float vein = abs(sin((vWorldPos.x + vWorldPos.z * 0.6) * 2.2 + n * 9.0));
 vein = 1.0 - smoothstep(0.0, 0.06, vein);
-tile *= 0.92 + n * 0.16;
+tile *= 0.88 + n * 0.18 + (mHash(vec3(id, 5.0)) - 0.5) * 0.12;
 tile = mix(tile, tile * 0.62, vein * 0.5);
-tile = mix(tile, dark * 0.7, joint);
+// A chipped corner on some tiles, a crack across others.
+vec2 c = abs(f - 0.5);
+float chipOn = step(0.72, mHash(vec3(id, 9.0)));
+float chip = chipOn * smoothstep(0.62, 0.66, c.x + c.y + (mNoise(vec3(vWorldPos.xz * 9.0, 1.0)) - 0.5) * 0.1);
+float crackOn = step(0.68, mHash(vec3(id, 13.0)));
+float crack = crackOn * (1.0 - smoothstep(0.0, 0.02, abs(f.y - 0.5 - (f.x - 0.5) * (mHash(vec3(id, 2.0)) - 0.5) * 1.6 - (mNoise(vec3(vWorldPos.xz * 4.0, 3.0)) - 0.5) * 0.25)));
+float grime = smoothstep(0.42, 0.72, mFbm(vec3(vWorldPos.xz * 0.22, 7.0)));
+tile = mix(tile, tile * vec3(0.62, 0.6, 0.55), grime * 0.7);
+tile = mix(tile, dark * 0.45, max(joint, chip) * 0.92);
+tile = mix(tile, dark * 0.4, crack * 0.85);
 diffuseColor.rgb *= tile;
 float wear = mFbm(vec3(vWorldPos.xz * 0.15, 2.0));
-float floorRough = mix(0.5, 0.18, smoothstep(0.45, 0.7, wear)) + joint * 0.4;
-float floorH = -joint;`,
+float floorRough = mix(0.72, 0.4, smoothstep(0.5, 0.75, wear)) + grime * 0.15 + joint * 0.3;
+// Each tile sunk and tilted a little its own way.
+vec2 slope = vec2(mHash(vec3(id, 21.0)), mHash(vec3(id, 22.0))) - 0.5;
+float floorH = -max(joint, chip) * 1.2 - crack + dot(f - 0.5, slope) * 1.6;`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -226,14 +299,105 @@ export const chalkMaterial = () =>
     emissiveIntensity: 0.22,
   });
 
-/** Warm lamps: bright enough to glow. */
-export const lampMaterial = () =>
-  new MeshStandardMaterial({
-    color: '#fff1c8',
-    emissive: new Color('#ffcf7a'),
-    emissiveIntensity: 3.2,
-    roughness: 0.4,
+/**
+ * Torch flames: crossed sheets with a living flame drawn on them, swaying and flickering,
+ * white-yellow in the middle and orange to red at the edges (bright enough for the glow).
+ */
+export function flameMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    side: DoubleSide,
+    vertexShader: /* glsl */ `
+uniform float uTime;
+attribute float seed;
+varying vec2 vUv;
+varying float vSeed;
+void main() {
+  vUv = uv;
+  vSeed = seed;
+  vec3 p = position;
+  float sway = uv.y * uv.y;
+  p.x += sin(uTime * 3.1 + seed) * 0.05 * sway;
+  p.z += cos(uTime * 2.7 + seed * 1.7) * 0.05 * sway;
+  p.y += sin(uTime * 7.0 + seed) * 0.03 * uv.y;
+  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uTime;
+varying vec2 vUv;
+varying float vSeed;
+${NOISE}
+void main() {
+  float y = vUv.y;
+  float n = mFbm(vec3(vUv.x * 3.0, y * 2.5 - uTime * 2.6, vSeed + uTime * 0.6));
+  float x = (vUv.x - 0.5) * 2.0 + (n - 0.5) * 0.7 * y;
+  float width = pow(max(0.0, 1.0 - y), 0.7) * smoothstep(0.0, 0.18, y) * 0.75;
+  float body = 1.0 - smoothstep(width * 0.5, width, abs(x));
+  body *= 1.0 - smoothstep(0.55, 1.0, y + (n - 0.5) * 0.4);
+  float core = (1.0 - smoothstep(0.0, width * 0.55, abs(x))) * (1.0 - smoothstep(0.1, 0.55, y));
+  float k = 0.86 + 0.09 * sin(uTime * 9.1 + vSeed) + 0.05 * sin(uTime * 23.7 + vSeed * 3.1);
+  vec3 col = mix(vec3(0.9, 0.25, 0.05), vec3(1.0, 0.62, 0.18), body);
+  col = mix(col, vec3(1.0, 0.92, 0.6), core);
+  gl_FragColor = vec4(col * body * k * 1.9, 1.0);
+}`,
   });
+}
+
+/**
+ * Cobwebs on flat triangles: threads running out from the hub and a spiral round it, thin
+ * and pale grey, sagging and broken here and there; dust caught on them.
+ */
+export function webMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: DoubleSide,
+    vertexShader: /* glsl */ `
+attribute float seed;
+varying vec2 vUv;
+varying float vSeed;
+varying float vFar;
+void main() {
+  vUv = uv;
+  vSeed = seed;
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vFar = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`,
+    fragmentShader: /* glsl */ `
+varying vec2 vUv;
+varying float vSeed;
+varying float vFar;
+${NOISE}
+void main() {
+  float r = length(vUv);
+  float a = atan(vUv.y, vUv.x) / 6.2831853 + 0.5;
+  float spokes = 11.0 + floor(vSeed * 6.0);
+  // Thread width in metres, a little wider far away so it does not flicker.
+  float w = 0.006 + vFar * 0.0009;
+  float sa = fract(a * spokes + mNoise(vec3(r * 3.0, vSeed * 9.0, 0.0)) * 0.15);
+  float radial = 1.0 - smoothstep(w, w * 2.0, min(sa, 1.0 - sa) * 6.2831853 * r / spokes);
+  float gap = 0.09 + vSeed * 0.05;
+  float sag = sin(a * spokes * 6.2831853) * 0.012;
+  float sr = fract((r + sag) / gap + a * 0.8);
+  float spiral = 1.0 - smoothstep(w, w * 2.0, min(sr, 1.0 - sr) * gap);
+  spiral *= smoothstep(0.06, 0.12, r);
+  float broken = step(0.3, mNoise(vec3(vUv * 7.0, vSeed * 13.0)));
+  float web = max(radial, spiral * broken);
+  float dust = smoothstep(0.62, 0.8, mFbm(vec3(vUv * 6.0, vSeed * 5.0))) * 0.25;
+  float alpha = (web * 0.55 + dust * 0.4) * smoothstep(0.0, 0.2, 1.0 - r * 0.3);
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(vec3(0.72, 0.7, 0.66), alpha);
+}`,
+  });
+}
+
+/** Leaves, stems and roots: their own colours, seen from both sides. */
+export const growthMaterial = () =>
+  new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
 
 /** The high windows: the bright sky behind old glass. */
 export const windowMaterial = () =>
