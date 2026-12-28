@@ -1,3 +1,4 @@
+import { buildCanopy } from './canopy';
 import { buildMasks, type MaskRegion } from './maskBuild';
 import { KINDS, placePlants } from './placement';
 import { buildNode, type NodeId } from './terrainBuild';
@@ -22,10 +23,12 @@ scope.onmessage = (e) => {
     scope.postMessage({ kind: 'node', data }, [data.positions.buffer, data.normals.buffer]);
   } else if (job.kind === 'plants') {
     const data = placePlants();
-    scope.postMessage(
-      { kind: 'plants', data },
-      KINDS.map((k) => data[k].buffer),
-    );
+    const canopy = buildCanopy(data.tree);
+    scope.postMessage({ kind: 'plants', data, canopy }, [
+      ...KINDS.map((k) => data[k].buffer),
+      canopy.data.buffer,
+      canopy.shafts.buffer,
+    ]);
   } else {
     const data = buildMasks(job.region);
     scope.postMessage({ kind: 'masks', data }, [data.ground.buffer, data.water.buffer]);

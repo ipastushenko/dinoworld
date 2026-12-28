@@ -5,6 +5,7 @@ import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
+import { Grade } from './Grade';
 import { masksState } from './groundMaterial';
 import {
   changeVersion,
@@ -175,6 +176,7 @@ export function JunglePage() {
         <Plants />
         <ViewRig />
         <Probe />
+        {quality !== 'low' && <Grade samples={quality === 'ultra' ? 4 : 2} />}
       </Canvas>
 
       <div className="jungle-bar">

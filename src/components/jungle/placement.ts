@@ -33,6 +33,11 @@ export const STRIDE = 6;
 
 export type PlantSet = Record<Kind, Float32Array>;
 
+/** Tree sizes from height and size: trunk radius, crown width, crown middle above the foot. */
+export const trunkRadius = (h: number, s: number): number => (0.26 + h * 0.012) * s;
+export const crownWidth = (h: number, s: number): number => (6 + h * 0.4) * s;
+export const crownMid = (h: number): number => h * 0.68;
+
 /** How much ground a plant covers (radius, metres at size 1), for the "free ground" rule. */
 export const FOOTPRINT: Record<Kind, number> = {
   tree: 0.6,

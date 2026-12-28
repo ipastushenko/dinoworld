@@ -1,6 +1,7 @@
 import { DoubleSide, FrontSide, MeshLambertMaterial, Vector4, type IUniform } from 'three';
 
 import { shared } from './groundMaterial';
+import { patchLight } from './jungleLight';
 
 /**
  * The plants' material: the scene's light (Lambert; toon steps come in stage 4), colours from
@@ -28,6 +29,8 @@ export interface PlantLook {
   /** Per-tree crown colours. */
   crown?: boolean;
   doubleSide?: boolean;
+  /** In the crowns' shade (default: everything but crowns). */
+  canopy?: boolean;
   /** Leaves part before the eye (one walks through them), metres. */
   push?: number;
 }
@@ -83,6 +86,7 @@ export function plantMaterial(o: PlantLook): PlantMaterial {
         `#include <common>
 uniform float uTime;
 uniform vec4 uPlantLook;
+varying vec3 vJWorld;
 float plantHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 ${o.crown ? CROWN_GLSL : ''}`,
       )
@@ -107,9 +111,11 @@ ${o.crown ? CROWN_GLSL : ''}`,
   plantW.z += cos(plantPh * 0.83 + 2.0) * 0.6 * plantSway;
   plantW.y += sin(uTime * 4.3 + dot(plantW.xz, vec2(1.7, 2.3))) * ${f(o.flutter ?? 0)} * min(plantH, 1.0);
   ${crown}
+  vJWorld = plantW.xyz;
   vec4 mvPosition = viewMatrix * plantW;
   gl_Position = projectionMatrix * mvPosition;`,
       );
+    patchLight(shader, { ownWorld: true, canopy: o.canopy ?? !o.crown });
   };
   m.customProgramCacheKey = () => `jungle-plant-${o.key}`;
   return { material: m, look };

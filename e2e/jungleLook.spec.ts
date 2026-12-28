@@ -40,7 +40,7 @@ const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx
 
 const SPOTS: Spot[] = [
   { name: '01-path', x: -4, z: 58, yaw: toward(-4, 58, 8, 0), pitch: -0.04 },
-  { name: '02-clearing', x: 22, z: 12, yaw: toward(22, 12, -12, -10), pitch: 0.12 },
+  { name: '02-clearing', x: 13, z: 7, yaw: toward(13, 7, -12, -10), pitch: 0.1 },
   { name: '03-water', x: -12, z: 44, yaw: toward(-12, 44, -26, 30), pitch: -0.12 },
   {
     name: '04-height-18',

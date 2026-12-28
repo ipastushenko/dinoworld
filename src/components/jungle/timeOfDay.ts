@@ -22,6 +22,18 @@ interface Look {
   /** How bright the sun's disc is on the sky. */
   disc: number;
   water: string;
+  /** Ambient light under the crowns (multiplies the sky light): the green gloom. */
+  gloom: string;
+  /** Sun rays in the haze under the crowns, 0..1. */
+  shafts: number;
+  /** Low haze near water and in hollows, 0..1. */
+  lowFog: number;
+  /** 0 by day, 1 at night (fireflies instead of pollen; butterflies sleep). */
+  night: number;
+  /** Final grade: saturation, colour of the light, lift of the shadows. */
+  saturation: number;
+  tint: string;
+  lift: string;
 }
 
 const LOOKS: Record<TimeName, Look> = {
@@ -39,6 +51,13 @@ const LOOKS: Record<TimeName, Look> = {
     glow: 0.35,
     disc: 1,
     water: '#2f7f86',
+    gloom: '#33573a',
+    shafts: 0.55,
+    lowFog: 0.35,
+    night: 0,
+    saturation: 1.12,
+    tint: '#fffaf0',
+    lift: '#0a1410',
   },
   sunset: {
     elevation: 0.12,
@@ -54,6 +73,13 @@ const LOOKS: Record<TimeName, Look> = {
     glow: 1,
     disc: 1,
     water: '#3b5778',
+    gloom: '#6a4f5a',
+    shafts: 0.8,
+    lowFog: 0.5,
+    night: 0,
+    saturation: 1.08,
+    tint: '#fff0e0',
+    lift: '#160c18',
   },
   night: {
     elevation: 0.75,
@@ -69,6 +95,13 @@ const LOOKS: Record<TimeName, Look> = {
     glow: 0.25,
     disc: 0.6,
     water: '#14253f',
+    gloom: '#4a5f8a',
+    shafts: 0.12,
+    lowFog: 0.55,
+    night: 1,
+    saturation: 0.95,
+    tint: '#e8f0ff',
+    lift: '#0a1226',
   },
 };
 
@@ -86,6 +119,13 @@ export interface LiveLook {
   glow: number;
   disc: number;
   water: Color;
+  gloom: Color;
+  shafts: number;
+  lowFog: number;
+  night: number;
+  saturation: number;
+  tint: Color;
+  lift: Color;
 }
 
 export const newLiveLook = (): LiveLook => ({
@@ -101,6 +141,13 @@ export const newLiveLook = (): LiveLook => ({
   glow: 0,
   disc: 1,
   water: new Color(),
+  gloom: new Color(),
+  shafts: 0,
+  lowFog: 0,
+  night: 0,
+  saturation: 1,
+  tint: new Color(),
+  lift: new Color(),
 });
 
 const ca = new Color();
@@ -134,6 +181,13 @@ export function blendLook(from: TimeName, to: TimeName, t: number, out: LiveLook
   out.glow = a.glow + (b.glow - a.glow) * s;
   out.disc = a.disc + (b.disc - a.disc) * s;
   mixColor(out.water, a.water, b.water, s);
+  mixColor(out.gloom, a.gloom, b.gloom, s);
+  out.shafts = a.shafts + (b.shafts - a.shafts) * s;
+  out.lowFog = a.lowFog + (b.lowFog - a.lowFog) * s;
+  out.night = a.night + (b.night - a.night) * s;
+  out.saturation = a.saturation + (b.saturation - a.saturation) * s;
+  mixColor(out.tint, a.tint, b.tint, s);
+  mixColor(out.lift, a.lift, b.lift, s);
   return out;
 }
 

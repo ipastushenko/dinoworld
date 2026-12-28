@@ -2,6 +2,8 @@ import { Color } from 'three';
 
 import { shared } from './groundMaterial';
 import type { GroundTextures } from './groundTextures';
+import { light as sceneLight } from './jungleLight';
+import { state } from './jungleState';
 import { live } from './timeOfDay';
 
 const SHALLOW = new Color('#46c2b0');
@@ -25,5 +27,8 @@ export const updateShared = {
     shared.uSkyHorizon.value.copy(live.skyHorizon);
     shared.uSun.value.copy(live.sun).multiplyScalar(Math.min(1, live.sunIntensity));
     shared.uSunDir.value.copy(live.sunDir);
+    sceneLight.uSunDir.value.copy(live.sunDir);
+    sceneLight.uGloom.value.copy(live.gloom);
+    sceneLight.uLowFog.value = live.lowFog * (1 - 0.7 * state.view.air);
   },
 };

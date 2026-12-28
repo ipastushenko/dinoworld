@@ -11,6 +11,7 @@ import {
   type Texture,
 } from 'three';
 
+import { patchLight } from './jungleLight';
 import { DEPTH_RANGE, NEAR_MASK, PLOT_MASK, type MaskData, type MaskRegion } from './maskBuild';
 
 const blank = () => {
@@ -147,7 +148,7 @@ vec3 groundColor(vec2 xz, vec3 n) {
 `;
 
 /**
- * The ground's material: the scene's usual light (Lambert; the toon steps come in stage 4) with
+ * The ground's material: the scene's usual light (cartoon steps and the crowns' shade: jungleLight.ts) with
  * the colour from groundColor. One material for every land piece; nothing changes per frame
  * but shared uniforms.
  */
@@ -173,6 +174,7 @@ export function groundMaterial(): MeshLambertMaterial {
         '#include <color_fragment>',
         'diffuseColor.rgb = groundColor(vWorld.xz, normalize(vWNormal));',
       );
+    patchLight(shader, { canopy: true });
   };
   m.customProgramCacheKey = () => 'jungle-ground';
   return m;

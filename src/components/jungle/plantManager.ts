@@ -9,9 +9,12 @@ import {
   type Camera,
 } from 'three';
 
+import type { CanopyData } from './canopy';
 import { frameQueue } from './frameQueue';
 import { GIANT_TREE, PLOT } from './jungleLayout';
-import { STRIDE, type Kind, type PlantSet } from './placement';
+import { setCanopy } from './jungleLight';
+import { Life } from './life';
+import { crownMid, crownWidth, STRIDE, trunkRadius, type Kind, type PlantSet } from './placement';
 import { plantMaterial, type PlantLook, type PlantMaterial } from './plantMaterial';
 import {
   bananaGeometry,
@@ -128,11 +131,6 @@ const plain: Matrixer = (out, at, a, i) => {
     s,
   );
 };
-
-const trunkRadius = (h: number, s: number) => (0.26 + h * 0.012) * s;
-const crownWidth = (h: number, s: number) => (6 + h * 0.4) * s;
-/** Crown middle above the foot, metres. */
-const crownMid = (h: number) => h * 0.68;
 
 const trunk: Matrixer = (out, at, a, i) => {
   const h = a[i + 5] ?? 20;
@@ -554,16 +552,22 @@ export const plantsState = { ready: false };
 export class PlantHolder {
   readonly group = new Group();
   private manager: PlantManager | null = null;
+  private life: Life | null = null;
 
   load(): () => void {
     plantsState.ready = false;
     const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<{ kind: 'plants'; data: PlantSet }>) => {
-      const data = e.data.data;
+    w.onmessage = (e: MessageEvent<{ kind: 'plants'; data: PlantSet; canopy: CanopyData }>) => {
+      const { data, canopy } = e.data;
       w.terminate();
+      frameQueue.push(() => {
+        setCanopy(canopy.data);
+      });
       frameQueue.push(() => {
         this.manager = new PlantManager(data);
         this.group.add(this.manager.group);
+        this.life = new Life(data, canopy.shafts);
+        this.group.add(this.life.group);
         plantsState.ready = true;
       });
     };
@@ -576,10 +580,16 @@ export class PlantHolder {
         this.manager.dispose();
         this.manager = null;
       }
+      if (this.life) {
+        this.group.remove(this.life.group);
+        this.life.dispose();
+        this.life = null;
+      }
     };
   }
 
   update(camera: Camera, air: number, dt: number): void {
     this.manager?.update(camera, air, dt);
+    this.life?.update(camera, air);
   }
 }

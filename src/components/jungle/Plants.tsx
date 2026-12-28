@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { MeshLambertMaterial } from 'three';
 
 import { giantTree } from './giantTree';
+import { patchLight } from './jungleLight';
 import { state } from './jungleState';
 import { PlantHolder } from './plantManager';
 import { plantMaterial } from './plantMaterial';
@@ -25,11 +26,24 @@ export function Plants() {
 
 function GiantTree() {
   const parts = useMemo(() => giantTree(), []);
-  const bark = useMemo(() => new MeshLambertMaterial({ vertexColors: true }), []);
+  const bark = useMemo(() => {
+    const m = new MeshLambertMaterial({ vertexColors: true });
+    m.onBeforeCompile = (shader) => {
+      patchLight(shader, { canopy: true });
+    };
+    m.customProgramCacheKey = () => 'jungle-giant-bark';
+    return m;
+  }, []);
   const leaves = useMemo(
     () =>
-      plantMaterial({ key: 'giant', wind: 0.35, windHeight: 50, flutter: 0.04, doubleSide: true })
-        .material,
+      plantMaterial({
+        key: 'giant',
+        canopy: false,
+        wind: 0.35,
+        windHeight: 50,
+        flutter: 0.04,
+        doubleSide: true,
+      }).material,
     [],
   );
   useEffect(
