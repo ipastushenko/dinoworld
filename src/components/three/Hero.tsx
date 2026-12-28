@@ -253,7 +253,7 @@ export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
           <meshStandardMaterial color={SKIN} />
         </mesh>
       </group>
-      <group name="armR" position={[0.38, 1.45, 0]} rotation={[-0.9, 0, 0]}>
+      <group name="armR" position={[0.38, 1.45, 0]}>
         <mesh position={[0, -0.28, 0]} castShadow>
           <boxGeometry args={[0.16, 0.6, 0.18]} />
           <meshStandardMaterial color={outfit.jacket} flatShading />
@@ -264,8 +264,9 @@ export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
         </mesh>
       </group>
       <Pack id={outfit.pack} />
-      {/* The sleep-dart gun: on the back, in the hands when hunting (moved by name "gun"). */}
-      <group name="gun" position={[0.32, 1.12, 0.25]}>
+      {/* The sleep-dart gun: on the back (empty hands, also in the museum and the pictures),
+          in the hands when hunting (moved by name "gun"). */}
+      <group name="gun" position={[0.02, 1.22, -0.36]} rotation={[-Math.PI / 2, 0, 0.75, 'ZYX']}>
         <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
           <cylinderGeometry args={[0.06, 0.06, 0.75, 8]} />
           <meshStandardMaterial color="#5a6470" metalness={0.5} roughness={0.4} />

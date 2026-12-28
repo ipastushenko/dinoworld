@@ -212,6 +212,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
             <span>{plaque.bones}</span>
           </div>
         )}
+        {!stand && <p className="museum-keys">{t('museum.keys')}</p>}
         {prompt && !stand && (
           <div className="hud-prompt museum-prompt">
             <KeyText text={prompt} />

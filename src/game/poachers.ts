@@ -1,4 +1,4 @@
-import { digDone } from '@/game/arch';
+import { digDone, digProgress } from '@/game/arch';
 import { DARK_STARS, happiness, refreshFarm } from '@/game/farm/farm';
 import { hasRole } from '@/game/farm/jobs';
 import { openedFlask } from '@/game/lostLabs';
@@ -236,7 +236,12 @@ export function fieldMove(state: GameState, index: number): GameState {
   const puzzle = puzzleMove(field.puzzle, index);
   if (puzzle === field.puzzle) return state;
   const next: GameState = { ...state, field: { ...field, puzzle } };
-  if (!puzzle.solved) return next;
+  if (!puzzle.solved) {
+    const was = field.puzzle.board;
+    return was.kind === 'dig' && puzzle.board.kind === 'dig'
+      ? digProgress(next, was, puzzle.board)
+      : next;
+  }
   const { goal } = field;
   if (goal.kind === 'camp') return freeCamp(next, goal.camp);
   if (goal.kind === 'dig')

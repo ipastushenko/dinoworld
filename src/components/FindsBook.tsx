@@ -1,4 +1,4 @@
-import { AMBERS, boneId, BONE_PARTS, FOSSILS, ITEMS, type FindId } from '@/game/finds';
+import { AMBERS, boneId, BONE_PARTS, findNameKey, FOSSILS, ITEMS, type FindId } from '@/game/finds';
 import { EVERY_SPECIES } from '@/game/species';
 import type { GameState } from '@/game/types';
 import { useText } from '@/i18n/lang';
@@ -45,6 +45,11 @@ export function FindsBook({ state }: { state: GameState }) {
                     {BONE_PARTS.map((p) => (found[boneId(s, p)] ? '🦴' : '▫️')).join('')}
                   </span>
                   <span>{t('ui.finds.bones', { n, m })}</span>
+                  <span className="finds-parts">
+                    {BONE_PARTS.filter((p) => found[boneId(s, p)])
+                      .map((p) => t(findNameKey(boneId(s, p)) as TextKey))
+                      .join(', ')}
+                  </span>
                   {known && n === BONE_PARTS.length && (
                     <em>{t(`skeleton.fact.${s}` as TextKey)}</em>
                   )}

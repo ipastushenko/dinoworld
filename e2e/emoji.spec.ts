@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openGame, shot, SHOTS } from './helpers';
 
 test(
-  'our emoji font draws 🪙 🪵 🪤 🪺 🪖 🦤 on any computer',
+  'our emoji font draws 🪙 🪵 🪤 🪺 🪖 🦤 🦫 🪏 🪨 🪶 🪰 on any computer',
   { tag: '@critical' },
   async ({ page }) => {
     test.setTimeout(240_000);
@@ -22,6 +22,11 @@ test(
         '\u{1FABA}',
         '\u{1FA96}',
         '\u{1F9A4}',
+        '\u{1F9AB}',
+        '\u{1FA8F}',
+        '\u{1FAA8}',
+        '\u{1FAB6}',
+        '\u{1FAB0}',
         '🇬🇧',
         '🇷🇺',
         '🇷🇸',
@@ -31,11 +36,12 @@ test(
     await expect(page.locator('.hud-top')).toContainText('🪙');
     await shot(page, 'emoji-01-inventory');
 
-    // The pachycephalosaurus' 🪖 and the gallimimus' 🦤 are drawn, not empty boxes.
+    // The pachycephalosaurus' 🪖, the gallimimus' 🦤, the beaver and the dig's shovel, rock,
+    // feather and fly are drawn, not empty boxes.
     await page.evaluate(() => {
       const big = document.createElement('div');
       big.id = 'emoji-sample';
-      big.textContent = '🪖 🦤 🪙 🪵 🪤 🪺';
+      big.textContent = '🪖 🦤 🪙 🪵 🪤 🪺 🦫 🪏 🪨 🪶 🪰';
       Object.assign(big.style, {
         position: 'fixed',
         top: '40%',

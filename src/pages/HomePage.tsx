@@ -297,7 +297,8 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(outside && !overlay, build !== null, setBuild);
   useRideKey(outside && build === null && !overlay, dispatch);
-  const camera = useCameraControls(outside && !overlay);
+  // In the museum too: the same views and looking around as in the valley.
+  const camera = useCameraControls(inForest && !overlay);
   useMapKey(outside && !overlay && build === null, setBigMap);
   // J opens the journal (the backpack, the books, the Dinopedia...), on the farm too.
   useMapKey(!overlay && build === null, setBag, 'KeyJ');
@@ -663,10 +664,10 @@ export function HomePage() {
         </div>
       )}
       {photo.flash > 0 && <div key={photo.flash} className="photo-flash" aria-hidden="true" />}
-      {inForest && !overlay && camera.view.mode === 'first' && (
+      {outside && !overlay && camera.view.mode === 'first' && (
         <div className="crosshair" aria-hidden="true" />
       )}
-      {outside && camera.hint && (
+      {inForest && camera.hint && (
         <p className="camera-hint" data-mode={camera.view.mode}>
           {t(CAMERA_NAME[camera.view.mode])}
         </p>

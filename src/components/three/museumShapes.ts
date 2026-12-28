@@ -45,8 +45,8 @@ const STONE_WARM = '#d8c8a8';
 const PEDESTAL = '#bdb19c';
 const RUBBLE = '#9d917c';
 
-/** The ceiling height over a point of the plan (the gallery has its own). */
-function heightAt(plan: MuseumPlan, x: number, z: number): number {
+/** The ceiling height over a point of the plan (the gallery has its own; 0 in a wall). */
+export function heightAt(plan: MuseumPlan, x: number, z: number): number {
   const g = plan.gallery;
   if (x >= g.minX && x <= g.maxX && z >= g.minZ && z <= g.maxZ) return GALLERY_WALL;
   for (const h of plan.halls)

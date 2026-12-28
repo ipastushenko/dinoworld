@@ -5,7 +5,9 @@
  */
 import type { HallId } from '@/game/museum';
 import type { MuseumPlan } from '@/game/museumLayout';
+import { EYE_HEIGHT, viewSpot, type CameraView } from '@/game/world3d/camera';
 import type { Circle, Rect, Vec2 } from '@/game/world3d/geometry';
+import { lookElevation, tiltSpot, type Look } from '@/game/world3d/lookAround';
 import type { SimInput } from '@/game/world3d/sim';
 
 /** Where the hero is in the museum (kept between frames, read by the page for prompts). */
@@ -156,15 +158,90 @@ export function walk(
   return { x: at.x, z: at.z, angle, stride: w.stride + Math.abs(speed) * dt };
 }
 
-/** The camera behind the hero, closer when a wall stands in the way. */
-export function cameraBack(w: Walker, rects: readonly Rect[]): number {
-  for (let d = 6.5; d > 1.6; d -= 0.25) {
+/**
+ * The camera behind the hero (or behind the way it is turned, `angle`), at most `most` metres
+ * back, closer when a wall stands in the way.
+ */
+export function cameraBack(w: Walker, rects: readonly Rect[], angle = w.angle, most = 6.5): number {
+  // Right at a wall it comes up close behind the head rather than into the stone.
+  for (let d = most; d > 0.4; d -= 0.2) {
     let clear = true;
     for (let t = 0.3; t <= 1 && clear; t += 0.1) {
-      const p = { x: w.x - Math.sin(w.angle) * d * t, z: w.z - Math.cos(w.angle) * d * t };
+      const p = { x: w.x - Math.sin(angle) * d * t, z: w.z - Math.cos(angle) * d * t };
       if (rects.some((r) => inside(p, r, 0.35))) clear = false;
     }
     if (clear) return d;
   }
-  return 1.6;
+  return 0.4;
+}
+
+const HEAD = 1.6;
+/** Room left between the camera and the ceiling. */
+const UNDER_CEILING = 0.8;
+
+export interface MuseumCam {
+  x: number;
+  y: number;
+  z: number;
+  /** Where it looks. */
+  at: { x: number; y: number; z: number };
+  /** Through the hero's eyes (the hero is not drawn). */
+  first: boolean;
+}
+
+/**
+ * Where the museum's camera wants to be: the same views as in the valley (V: behind, close,
+ * high, through the eyes; the wheel nearer or farther) and the same looking around (turned
+ * round the hero, tilted up to the ceiling), but on the museum's scale. It never stands in a
+ * wall (it comes closer) or above the ceiling over it (`ceiling`: its height at a point, 0 in
+ * a wall).
+ */
+export function museumCamera(
+  w: Walker,
+  view: CameraView,
+  l: Pick<Look, 'yaw' | 'pitch'>,
+  walls: readonly Rect[],
+  ceiling: (x: number, z: number) => number,
+): MuseumCam {
+  const dir = w.angle + l.yaw;
+  const fx = Math.sin(dir);
+  const fz = Math.cos(dir);
+  if (view.mode === 'first') {
+    const y = EYE_HEIGHT;
+    const e = lookElevation(-0.06, l.pitch);
+    return {
+      x: w.x + fx * 0.25,
+      y,
+      z: w.z + fz * 0.25,
+      at: {
+        x: w.x + fx * Math.cos(e) * 10,
+        y: y + Math.sin(e) * 10,
+        z: w.z + fz * Math.cos(e) * 10,
+      },
+      first: true,
+    };
+  }
+  // The valley's views, a little nearer and lower: the halls are big but not the open land.
+  const base = viewSpot(view);
+  const spot = tiltSpot(
+    { distance: base.distance * 0.8, height: HEAD + (base.height - HEAD) * 0.45 },
+    l.pitch,
+  );
+  const d = cameraBack(w, walls, dir, Math.max(0.4, spot.distance));
+  const x = w.x - fx * d;
+  const z = w.z - fz * d;
+  const roof = Math.min(ceiling(x, z) || 4.5, ceiling(w.x, w.z) || 4.5);
+  const y = Math.max(0.5, Math.min(spot.height, roof - UNDER_CEILING));
+  const at = { x: w.x + fx * 2, y: 1.7, z: w.z + fz * 2 };
+  if (l.pitch !== 0) {
+    // Tilted: the same way round, higher or lower above the horizon.
+    const dx = at.x - x;
+    const dz = at.z - z;
+    const flat = Math.hypot(dx, dz) || 1;
+    const e = lookElevation(Math.atan2(at.y - y, flat), l.pitch);
+    at.x = x + (dx / flat) * Math.cos(e) * 10;
+    at.y = y + Math.sin(e) * 10;
+    at.z = z + (dz / flat) * Math.cos(e) * 10;
+  }
+  return { x, y, z, at, first: false };
 }

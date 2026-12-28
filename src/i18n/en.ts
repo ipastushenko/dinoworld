@@ -668,6 +668,8 @@ export const EN_TEXT = {
   'prompt.museum.tools': '{@E} — take the old shovel and brush 🪏🖌️',
   'prompt.museum.repair':
     '🧱 The {hall} is closed by fallen stones. {@E} — clear them away: 🪙 {coins}, 🪵 {planks}, 🔩 {metal}',
+  'museum.keys':
+    'WASD — walk · Shift — run · E — action · V — camera · the wheel — nearer or farther · 🖱️ drag the mouse — look around and up at the ceiling',
   'museum.gallery': 'The great gallery',
   'museum.plaque.unknown': '❓ An animal you have not met yet',
   'museum.plaque.bones': '🦴 Bones on the skeleton: {n} of 5',
@@ -718,7 +720,16 @@ export const EN_TEXT = {
   'ui.dig.openCell': 'Open ground; finds next to it: {n}',
   'ui.dig.hard': '🪨 A rock! The brush can’t move it: only the shovel can.',
   'ui.dig.broke': '💥 Oh no! The shovel hit a find and broke it.',
-  'ui.dig.out': '✨ A whole find is out of the ground!',
+  'ui.dig.out': '✨ Dug out whole: {name}! It is already in your collection.',
+  'ui.dig.hidden': '🔎 Finds hidden in the ground: {n}',
+  'ui.dig.hiddenMore': '🔎 Still hidden in the ground: {n}. Keep digging!',
+  'ui.dig.allOut': '✨ Everything is found!',
+  'ui.dig.dugOut': '✨ Dug out:',
+  'find.ofSpecies': '{species}: {what}',
+  'msg.dig.out':
+    '✨ Dug out whole: {what}! It is already in your collection: the journal 📔, the Finds tab. Still hidden in the ground: {left}. Keep digging!',
+  'msg.dig.outBone':
+    '✨ Dug out whole: {what}! It is already in your collection: the journal 📔, the Finds tab; put bones on the pedestals in the museum. Still hidden in the ground: {left}. Keep digging!',
   'ui.dig.found': '✨ Found and taken to the collection:',
   'ui.dig.brokenList': '💥 Broken by the shovel (lost):',
   'ui.dig.leftList': '⛰️ Left in the ground (no strength left):',
@@ -729,9 +740,9 @@ export const EN_TEXT = {
   'msg.dig.open2': '⛏️ A bigger dig with rocks: two finds lie here.',
   'msg.dig.open3': '⛏️ A big dig far from home: three finds lie here, maybe even amber!',
   'msg.dig.found':
-    '✨ The dig is done! Finds in the collection: {n}. A new dig site is on the map.',
+    '✨ The dig is done! Into the collection: {finds:list}. Look at them in the journal 📔, the Finds tab. A new dig site is on the map.',
   'msg.dig.foundBroke':
-    '✨ The dig is done! Finds in the collection: {n}, broken: {broken}. A new dig site is on the map.',
+    '✨ The dig is done! Into the collection: {finds:list}; broken: {broken}. Look at them in the journal 📔, the Finds tab. A new dig site is on the map.',
   'msg.dig.broke':
     '💥 The dig is over, and the shovel broke what lay here (broken: {broken}). Next time, the brush near the numbers! A new dig site is on the map.',
   'msg.dig.empty':

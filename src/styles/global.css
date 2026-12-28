@@ -1,14 +1,15 @@
 /*
  * Emoji that older computers do not have yet (🪙 coin, 🪵 planks, 🪤 trap, 🪺 nest, 🪖 the
- * pachycephalosaurus' helmet, 🦤 dodo) and the flags, from Noto Color Emoji (SIL Open Font License,
- * see src/assets/fonts/OFL.txt). Only these letters use it.
+ * pachycephalosaurus' helmet, 🦤 dodo, 🦫 beaver, 🪏 shovel, 🪨 rock, 🪶 feather, 🪰 fly) and the
+ * flags, from Noto Color Emoji (SIL Open Font License, see src/assets/fonts/OFL.txt). Only these
+ * letters use it. Rebuilt by scripts/emoji-font.sh; tests/emojiFont.test.ts keeps the list whole.
  */
 @font-face {
   font-family: 'Dino Emoji';
   src: url('../assets/fonts/dino-emoji.woff2') format('woff2');
   unicode-range:
-    U+1FA99, U+1FAA4, U+1FAB5, U+1FABA, U+1FA96, U+1F9A4, U+1F1E7, U+1F1EC, U+1F1F7, U+1F1F8,
-    U+1F1FA;
+    U+1FA99, U+1FAA4, U+1FAB5, U+1FABA, U+1FA96, U+1F9A4, U+1FA8F, U+1FAA8, U+1FAB6, U+1FAB0,
+    U+1F9AB, U+1F1E7, U+1F1EC, U+1F1F7, U+1F1F8, U+1F1FA;
   font-display: swap;
 }
 
@@ -2979,6 +2980,38 @@ button.inventory:focus-visible {
   font-weight: 700;
 }
 
+.dig-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+  align-items: center;
+  margin: 0.4rem 0;
+  padding: 0.45rem 0.7rem;
+  border-left: 4px solid #c8902e;
+  border-radius: 8px;
+  background: #fbefd6;
+  color: #4a3417;
+}
+
+.dig-dots {
+  display: inline-flex;
+  gap: 0.25rem;
+  font-size: 1.15rem;
+}
+
+.dig-dots .out {
+  color: #2f8a3a;
+}
+
+.dig-dots .hidden {
+  color: #8a6a3a;
+}
+
+.dig-dug {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+}
+
 .dig-bar {
   display: inline-block;
   width: 160px;
@@ -3100,6 +3133,21 @@ button.inventory:focus-visible {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+.museum-keys {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  max-width: min(92vw, 1100px);
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  background: rgba(40, 30, 20, 0.6);
+  color: #f3e6c8;
+  font-size: 0.85rem;
+  text-align: center;
 }
 
 .museum-hall {
@@ -3315,6 +3363,11 @@ button.inventory:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 0.5rem;
+}
+
+.finds-parts {
+  font-weight: 700;
+  color: #6b4a1e;
 }
 
 .finds-skeletons li,
