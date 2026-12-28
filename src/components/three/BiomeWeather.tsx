@@ -32,6 +32,12 @@ function weatherFog(): number {
   return 1 + (k - 1) * w.strength;
 }
 
+/**
+ * By day the air is clearer: the fog thins to this share, so it hides only the far edge of the
+ * land (where the land ends, it still hides about 85%). At night it stays as it was.
+ */
+const DAY_CLEAR = 0.75;
+
 /** How thick and what colour the air is in each biome (1 = the usual fog). */
 const AIR: Partial<Record<Biome, { fog: number; tint: string; mix: number }>> = {
   swamp: { fog: 1.9, tint: '#a9bf9a', mix: 0.45 },
@@ -117,7 +123,8 @@ export function BiomeWeather({
     s.fall += (target.current.fall - s.fall) * k;
     tint.lerp(want, k);
     if (scene.fog instanceof FogExp2) {
-      scene.fog.density = baseFog * s.fog * weatherFog();
+      const clear = 1 - (1 - DAY_CLEAR) * frameState.daylight;
+      scene.fog.density = baseFog * clear * s.fog * weatherFog();
       scene.fog.color.lerp(tint, s.mix);
     }
 

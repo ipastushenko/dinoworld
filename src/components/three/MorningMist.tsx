@@ -40,7 +40,10 @@ void main() {
   float edge = 1.0 - smoothstep(${(SIZE * 0.3).toFixed(1)}, ${(SIZE * 0.5).toFixed(1)}, distance(vWorld.xz, uCenter.xz));
   // Thinner right at the eye, so the mist does not blind the camera.
   float near = smoothstep(2.0, 14.0, distance(vWorld, cameraPosition));
-  float a = uMist * smoothstep(0.3, 0.75, cloud) * edge * near * 0.22;
+  // Seen along the layer (from inside the mist) it would pile up into a white veil over the
+  // whole view: it thins out there and shows as patches in the hollows seen from above.
+  float steep = smoothstep(0.04, 0.3, abs(normalize(vWorld - cameraPosition).y));
+  float a = uMist * smoothstep(0.3, 0.75, cloud) * edge * near * steep * 0.16;
   if (a < 0.004) discard;
   gl_FragColor = vec4(0.9, 0.93, 0.96, a);
 }`;
