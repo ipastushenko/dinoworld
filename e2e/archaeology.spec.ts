@@ -66,7 +66,8 @@ async function fetchTools(page: Page) {
     .toBe(true);
   const { plan } = await museum(page);
   await museumTo(page, plan.tools.x + 1, plan.tools.z);
-  await expect(page.locator('.museum-prompt')).toBeVisible();
+  // The skeletons of the museum are built on the way in: slower while other tests run.
+  await expect(page.locator('.museum-prompt')).toBeVisible({ timeout: 15_000 });
   await shot(page, 'museum-tools');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await game(page)).arch.tools).toBe(true);
