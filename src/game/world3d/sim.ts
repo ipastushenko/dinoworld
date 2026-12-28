@@ -578,7 +578,10 @@ function updateTimers(
     };
   }
 
-  for (const chunk of world.chunksNear(sim.hero, PICKUP_DISTANCE)) {
+  // Up in the air nothing is picked up by itself: berries, meat and the glowing egg wait on
+  // the ground until the hero lands.
+  const inAir = isAirborne(sim.hero);
+  for (const chunk of inAir ? [] : world.chunksNear(sim.hero, PICKUP_DISTANCE)) {
     for (const spot of chunk.food) {
       if (isFull(next.food, spot.id, sim.time) && dist(spot, sim.hero) < PICKUP_DISTANCE) {
         events.push({ type: 'food', kind: spot.kind });
@@ -588,7 +591,7 @@ function updateTimers(
   }
 
   if (next.glow) {
-    if (dist(next.glow, next.hero) < PICKUP_DISTANCE + 0.3) {
+    if (!inAir && dist(next.glow, next.hero) < PICKUP_DISTANCE + 0.3) {
       events.push({ type: 'egg', rare: true });
       next = { ...next, glow: null, nextGlowAt: nextGlow(next.time, rng) };
     } else if (next.glow.until <= next.time) {
