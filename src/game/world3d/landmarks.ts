@@ -181,7 +181,11 @@ function museumSite(home: City, farm: FarmPlot, camps: Camp[], segments: Segment
       w: MUSEUM_W,
       d: MUSEUM_D,
       face,
-      door: { x: x + face.x * (front + 3), z: z + face.z * (front + 3) },
+      // In the doorway on the portico (museumFront.ts: museumDoor).
+      door: {
+        x: x + face.x * (front - 4 + 1.6),
+        z: z + face.z * (front - 4 + 1.6),
+      },
       rect: { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz },
     };
   };

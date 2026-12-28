@@ -246,6 +246,7 @@ test.describe('the look of the world (pictures)', () => {
     const shots: [string, string][] = [
       ['entrance', 'at=entrance'],
       ['gallery', 'at=gallery'],
+      ['gallery-repaired', 'at=gallery&open'],
       ['far', 'at=far'],
       ['predators-closed', 'at=predators'],
       ['predators', 'at=predators&open'],

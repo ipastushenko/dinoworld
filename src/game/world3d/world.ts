@@ -32,6 +32,7 @@ import {
   type Landmarks,
   type Segment,
 } from '@/game/world3d/landmarks';
+import { museumSolids } from '@/game/world3d/museumFront';
 import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
 import type { Volcano } from '@/game/world3d/volcanoes';
@@ -190,13 +191,14 @@ export function createWorld(seed: number): World {
     return out;
   };
 
-  const landmarkCircles: Circle[] = landmarks.camps.map((c) => ({
-    x: c.x,
-    z: c.z,
-    r: CAMP_RADIUS,
-  }));
+  // The museum's front: its steps and portico are walked on, its walls and columns are not.
+  const museumFront = museumSolids(landmarks.museum);
+  const landmarkCircles: Circle[] = [
+    ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: CAMP_RADIUS })),
+    ...museumFront.circles,
+  ];
   const camp = campLayout(landmarks.home);
-  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect, landmarks.museum.rect];
+  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect, ...museumFront.rects];
 
   const solidsNear = (p: Vec2, r: number) => {
     const circles: Circle[] = [];

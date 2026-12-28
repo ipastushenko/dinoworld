@@ -3,8 +3,9 @@
  * geometries, one per material: walls with pilasters, a skirting and a cornice; doorways
  * with arches, a keystone and a picture in relief over the dinosaur halls; fluted columns
  * with capitals along the gallery and its barrel vault with ribs and round windows;
- * coffered ceilings; balconies with balusters; pedestals with plaques and velvet ropes on
- * posts; benches, plants in pots and the showcases.
+ * coffered ceilings; balconies with balusters; pedestals with plaques; torches on the walls;
+ * old rugs and wooden props; benches, plants in pots and the showcases. (The vines, the
+ * cobwebs, the dust and the wooden rails are in museumDecay.ts.)
  */
 import {
   BufferGeometry,
@@ -13,7 +14,6 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
   Shape,
-  SphereGeometry,
   TorusGeometry,
   TubeGeometry,
   Curve,
@@ -28,6 +28,7 @@ import type { Rect } from '@/game/world3d/geometry';
 
 import { dinoGeometry } from './dinoShapes';
 import { mergeParts, type Part } from './mergeParts';
+import { carpets, flameGeometry, props, torchHolder, type Torch } from './museumDecay';
 
 /** Doorways: width, where the arch starts and the height of its top. */
 export const DOOR = 7;
@@ -361,8 +362,8 @@ function hallCeilings(plan: MuseumPlan, ceiling: Part[]) {
   }
 }
 
-/** A pedestal: plinth, block and top slab; a plaque in front; posts and ropes round it. */
-function pedestal(p: Pedestal, stone: Part[], bronze: Part[], rope: Part[]) {
+/** A pedestal: plinth, block and top slab; a plaque in front. */
+function pedestal(p: Pedestal, stone: Part[], bronze: Part[]) {
   const { x, z, len, wide } = p;
   stone.push(
     { size: [len + 0.4, 0.3, wide + 0.4], position: [x, 0.15, z], color: STONE_DARK },
@@ -376,64 +377,6 @@ function pedestal(p: Pedestal, stone: Part[], bronze: Part[], rope: Part[]) {
     rotation: [-0.25, 0, 0],
     color: '#a7753e',
   });
-  const ox = len / 2 + 0.9;
-  const oz = wide / 2 + 0.9;
-  const corners: [number, number][] = [];
-  const along = Math.max(1, Math.ceil((2 * ox) / 4));
-  for (let i = 0; i <= along; i++) corners.push([-ox + (2 * ox * i) / along, -oz]);
-  corners.push([ox, oz]);
-  for (let i = along - 1; i >= 0; i--) corners.push([-ox + (2 * ox * i) / along, oz]);
-  const posts = corners;
-  for (const [cx, cz] of posts) {
-    bronze.push(
-      {
-        geometry: cylinder(0.035, 0.035, 0.95, 10),
-        position: [x + cx, 0.5, z + cz],
-        color: '#a7753e',
-      },
-      {
-        geometry: cylinder(0.16, 0.2, 0.06, 16),
-        position: [x + cx, 0.03, z + cz],
-        color: '#a7753e',
-      },
-      {
-        geometry: once('knob', () => new SphereGeometry(0.06, 10, 8)),
-        position: [x + cx, 1.0, z + cz],
-        color: '#c2924e',
-      },
-    );
-  }
-  // Velvet ropes sagging between the posts, all the way round.
-  const ring = [...posts, posts[0] ?? [-ox, -oz]];
-  for (let i = 0; i + 1 < ring.length; i++) {
-    const [ax, az] = ring[i] ?? [0, 0];
-    const [bx, bz] = ring[i + 1] ?? [0, 0];
-    if (Math.hypot(bx - ax, bz - az) < 0.01) continue;
-    const curve = new SagCurve(
-      new Vector3(x + ax, 0.92, z + az),
-      new Vector3(x + bx, 0.92, z + bz),
-      0.14,
-    );
-    rope.push({
-      geometry: new TubeGeometry(curve, 10, 0.028, 5, false),
-      position: [0, 0, 0],
-      color: '#7a1f24',
-    });
-  }
-}
-
-/** A rope hanging between two posts. */
-class SagCurve extends Curve<Vector3> {
-  constructor(
-    private readonly a: Vector3,
-    private readonly b: Vector3,
-    private readonly sag: number,
-  ) {
-    super();
-  }
-  override getPoint(t: number, target = new Vector3()) {
-    return target.lerpVectors(this.a, this.b, t).setY(this.a.y - this.sag * Math.sin(Math.PI * t));
-  }
 }
 
 /** A plant in a big clay pot: broad leaves fanning out. */
@@ -612,42 +555,29 @@ function windows(plan: MuseumPlan, stone: Part[], glow: Part[]) {
   }
 }
 
-/** Lamps: bronze sconces by every doorway and along the walls. */
-export function lampsOf(plan: MuseumPlan): Vector3[] {
-  const out: Vector3[] = [];
+/** Torches: on both sides of every doorway (on the gallery side and inside) and in the entrance. */
+export function torchesOf(plan: MuseumPlan): Torch[] {
+  const out: Torch[] = [];
+  const off = 0.6 + 0.55;
   for (const h of plan.halls) {
     if (h.side === 0) continue;
-    for (const s of [-1, 1]) {
-      out.push(new Vector3(h.door.x - h.side * 0.75, 3.2, h.door.z + s * (DOOR / 2 + 1.4)));
-      out.push(new Vector3(h.door.x + h.side * 0.75, 3.2, h.door.z + s * (DOOR / 2 + 1.4)));
-    }
+    for (const s of [-1, 1])
+      for (const o of [-1, 1])
+        out.push({
+          x: h.door.x + o * off,
+          y: 3.2,
+          z: h.door.z + s * (DOOR / 2 + 1.4),
+          ox: o,
+          oz: 0,
+        });
   }
   const e = plan.halls[0];
   if (e)
     for (const x of [-10, 10]) {
-      out.push(new Vector3(x, 3.4, e.rect.minZ + 0.8));
-      out.push(new Vector3(x, 3.4, -0.8));
+      out.push({ x, y: 3.4, z: e.rect.minZ + 0.55, ox: 0, oz: 1 });
+      out.push({ x, y: 3.4, z: -0.55, ox: 0, oz: -1 });
     }
   return out;
-}
-
-function lamps(plan: MuseumPlan, bronze: Part[], glow: Part[]) {
-  const bulb = once('bulb', () => new SphereGeometry(0.2, 14, 10));
-  for (const l of lampsOf(plan)) {
-    bronze.push(
-      {
-        geometry: cylinder(0.12, 0.2, 0.25, 12),
-        position: [l.x, l.y - 0.32, l.z],
-        color: '#a7753e',
-      },
-      {
-        geometry: cylinder(0.26, 0.14, 0.12, 14),
-        position: [l.x, l.y - 0.14, l.z],
-        color: '#a7753e',
-      },
-    );
-    glow.push({ geometry: bulb, position: [l.x, l.y + 0.05, l.z], color: '#ffffff' });
-  }
 }
 
 export interface MuseumGeometry {
@@ -655,10 +585,9 @@ export interface MuseumGeometry {
   ceiling: BufferGeometry;
   bronze: BufferGeometry;
   wood: BufferGeometry;
-  rope: BufferGeometry;
   decor: BufferGeometry;
   glass: BufferGeometry;
-  glow: BufferGeometry;
+  flames: BufferGeometry;
   windows: BufferGeometry;
   floor: BufferGeometry;
 }
@@ -669,18 +598,19 @@ export function museumGeometry(plan: MuseumPlan): MuseumGeometry {
   const ceiling: Part[] = [];
   const bronze: Part[] = [];
   const wood: Part[] = [];
-  const rope: Part[] = [];
   const decor: Part[] = [];
   const glass: Part[] = [];
-  const glow: Part[] = [];
   const win: Part[] = [];
   walls(plan, stone);
   gallery(plan, stone, ceiling, bronze);
   hallCeilings(plan, ceiling);
   windows(plan, stone, win);
-  lamps(plan, bronze, glow);
+  const torches = torchesOf(plan);
+  for (const t of torches) torchHolder(t, decor);
+  carpets(plan, decor);
+  props(plan, decor);
   for (const h of plan.halls) {
-    for (const p of h.pedestals) pedestal(p, stone, bronze, rope);
+    for (const p of h.pedestals) pedestal(p, stone, bronze);
     for (const c of h.showcases) showcase(c, wood, glass, decor);
     if (h.side !== 0) relief(stone, h);
     // Plants in the corners of every hall.
@@ -718,18 +648,24 @@ export function museumGeometry(plan: MuseumPlan): MuseumGeometry {
     ceiling: mergeParts(ceiling),
     bronze: mergeParts(bronze),
     wood: mergeParts(wood),
-    rope: mergeParts(rope),
     decor: mergeParts(decor),
     glass: mergeParts(glass),
-    glow: mergeParts(glow),
+    flames: flameGeometry(torches),
     windows: mergeParts(win),
     floor: mergeParts(floorParts),
   };
 }
 
-/** The fallen stones closing the halls not repaired yet, with planks across and a sign. */
-export function rubbleGeometry(plan: MuseumPlan, closed: readonly HallId[]): BufferGeometry {
-  const parts: Part[] = [];
+/**
+ * The fallen stones closing the halls not repaired yet, with planks across and a sign (and
+ * `more` stones: those lying about in the halls not cleaned yet).
+ */
+export function rubbleGeometry(
+  plan: MuseumPlan,
+  closed: readonly HallId[],
+  more: readonly Part[] = [],
+): BufferGeometry {
+  const parts: Part[] = [...more];
   for (const id of closed) {
     const r = plan.rubble[id];
     const hall = plan.halls.find((h) => h.id === id);
@@ -819,7 +755,9 @@ export function quad(w: number, d: number): BufferGeometry {
 /**
  * The museum as the valley sees it: a stone podium with steps, a portico of eight columns
  * (one broken, its drums lying on the steps), a pediment with a crack, the walls behind with
- * half the roof fallen in, a dark doorway and moss. Built facing +z; the caller turns it.
+ * half the roof fallen in and a doorway (the lit hall behind it, the torches and the ivy are
+ * drawn by MuseumFacade).
+ * Built facing +z; the caller turns it.
  */
 export function facadeGeometry(w: number, d: number): BufferGeometry {
   return once(`facade${w}/${d}`, () => {
@@ -848,11 +786,6 @@ export function facadeGeometry(w: number, d: number): BufferGeometry {
       size: [door, h - 7, 1],
       position: [0, 0.8 + 7 + (h - 7) / 2, wallZ],
       color: STONE,
-    });
-    parts.push({
-      size: [door - 0.2, 7, 0.4],
-      position: [0, 0.8 + 3.5, wallZ - 0.6],
-      color: '#1b1612',
     });
     parts.push({
       geometry: archRing(door / 2, 0.45, 1.4),
@@ -966,12 +899,198 @@ export function facadeGeometry(w: number, d: number): BufferGeometry {
         color: i % 3 ? RUBBLE : STONE_DARK,
       });
     }
-    for (let i = 0; i < 10; i++)
-      parts.push({
-        size: [1.2 + (i % 3), 0.9 + (i % 2), 0.08],
-        position: [-w / 2 + 3 + i * (w / 10), 1.4 + (i % 3) * 1.6, wallZ + 0.55],
-        color: i % 2 ? '#5f7a3a' : '#4d6a30',
-      });
     return mergeParts(parts);
   });
+}
+
+/**
+ * What is seen through the museum's front door: a hall going in, lit warm by torches deeper
+ * inside, darker near the door, an old rug on its floor and an arch at its end. Unlit colours
+ * (it glows the same by day and by night), built facing +z like the facade.
+ */
+export function vestibuleGeometry(d: number): BufferGeometry {
+  return once(`vestibule${d}`, () => {
+    const wallZ = d / 2 - 4;
+    const z0 = wallZ - 0.45;
+    const z1 = wallZ - 10;
+    const x = 2.45;
+    const y0 = 0.8;
+    const y1 = 0.8 + 7.6;
+    const near: [number, number, number] = [0.16, 0.11, 0.08];
+    const far: [number, number, number] = [0.85, 0.55, 0.3];
+    const pos: number[] = [];
+    const col: number[] = [];
+    const tone = (z: number, k = 1): [number, number, number] => {
+      const t = Math.min(1, Math.max(0, (z0 - z) / (z0 - z1))) ** 0.8;
+      return [0, 1, 2].map((i) => ((near[i] ?? 0) + ((far[i] ?? 0) - (near[i] ?? 0)) * t) * k) as [
+        number,
+        number,
+        number,
+      ];
+    };
+    const quad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      e: [number, number, number],
+      k = 1,
+    ) => {
+      for (const p of [a, b, c, a, c, e]) {
+        pos.push(...p);
+        col.push(...tone(p[2], k));
+      }
+    };
+    // Floor, ceiling, the two sides and the end wall (all facing in).
+    quad([-x, y0, z0], [x, y0, z0], [x, y0, z1], [-x, y0, z1], 0.9);
+    quad([-x, y1, z1], [x, y1, z1], [x, y1, z0], [-x, y1, z0], 0.55);
+    quad([-x, y0, z1], [-x, y1, z1], [-x, y1, z0], [-x, y0, z0], 0.8);
+    quad([x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], 0.8);
+    quad([-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1], 1.1);
+    // The rug: a red strip down the middle with a gold edge.
+    const rug = (half: number, y: number, k: number, c: [number, number, number]) => {
+      for (const p of [
+        [-half, y, z0 - 0.2],
+        [half, y, z0 - 0.2],
+        [half, y, z1 + 0.6],
+        [-half, y, z0 - 0.2],
+        [half, y, z1 + 0.6],
+        [-half, y, z1 + 0.6],
+      ] as [number, number, number][]) {
+        pos.push(...p);
+        const t = tone(p[2], k);
+        col.push(t[0] * c[0], t[1] * c[1], t[2] * c[2]);
+      }
+    };
+    rug(1.1, y0 + 0.02, 1.2, [1.0, 0.75, 0.35]);
+    rug(0.9, y0 + 0.03, 1.1, [0.8, 0.25, 0.2]);
+    // A darker arch on the end wall: the way on into the halls.
+    const n = 12;
+    const ax = 1.5;
+    const ay = y0 + 3.2;
+    const az = z1 + 0.02;
+    const dark: [number, number, number] = [0.35, 0.2, 0.12];
+    const archPts: [number, number][] = [
+      [-ax, y0],
+      ...Array.from({ length: n + 1 }, (_, i): [number, number] => {
+        const a = Math.PI - (i / n) * Math.PI;
+        return [Math.cos(a) * ax, ay + Math.sin(a) * ax];
+      }),
+      [ax, y0],
+    ];
+    for (let i = 0; i + 1 < archPts.length; i++) {
+      const [px, py] = archPts[i] ?? [0, 0];
+      const [qx, qy] = archPts[i + 1] ?? [0, 0];
+      for (const p of [
+        [0, y0, az],
+        [qx, qy, az],
+        [px, py, az],
+      ] as [number, number, number][]) {
+        pos.push(...p);
+        col.push(...dark);
+      }
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new Float32BufferAttribute(col, 3));
+    return g;
+  });
+}
+
+/** The two torches burning on both sides of the museum's front door (facing +z). */
+export function frontTorches(d: number): Torch[] {
+  const wallZ = d / 2 - 4;
+  return [-1, 1].map((s) => ({ x: s * 3.7, y: 0.8 + 3.1, z: wallZ + 0.5 + 0.55, ox: 0, oz: 1 }));
+}
+
+/** The iron and wood of the front torches. */
+export function frontTorchGeometry(d: number): BufferGeometry {
+  return once(`frontTorches${d}`, () => {
+    const parts: Part[] = [];
+    for (const t of frontTorches(d)) torchHolder(t, parts);
+    return mergeParts(parts);
+  });
+}
+
+/**
+ * The valley seen through the entrance door from inside: the sunny stone of the portico, the
+ * steps going down, the green valley and the sky (unlit colours, bright: it is day outside).
+ */
+export function outsideGeometry(plan: MuseumPlan): BufferGeometry {
+  const e = plan.halls[0];
+  const z0 = (e?.rect.minZ ?? -22) - 1.2;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const quad = (pts: [number, number, number][], cs: [number, number, number][]) => {
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      pos.push(...(pts[i] ?? [0, 0, 0]));
+      col.push(...(cs[i] ?? [1, 1, 1]));
+    }
+  };
+  const stone: [number, number, number] = [1.05, 0.95, 0.78];
+  const grass: [number, number, number] = [0.55, 0.78, 0.42];
+  const far: [number, number, number] = [0.72, 0.85, 0.75];
+  const sky: [number, number, number] = [0.62, 0.8, 1.05];
+  const high: [number, number, number] = [0.45, 0.65, 1.0];
+  const zb = z0 - 26;
+  // The portico floor, the steps (three bands), the grass, then the sky standing behind.
+  quad(
+    [
+      [-12, 0, z0],
+      [-12, 0, z0 - 4],
+      [12, 0, z0 - 4],
+      [12, 0, z0],
+    ],
+    [stone, stone, stone, stone],
+  );
+  for (let i = 0; i < 3; i++) {
+    const y = -0.27 * (i + 1);
+    const z = z0 - 4 - i * 0.7;
+    const k = i % 2 ? 0.88 : 1;
+    const c: [number, number, number] = [stone[0] * k, stone[1] * k, stone[2] * k];
+    quad(
+      [
+        [-12, y + 0.27, z],
+        [-12, y, z],
+        [12, y, z],
+        [12, y + 0.27, z],
+      ],
+      [
+        [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7],
+        [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7],
+        [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7],
+        [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7],
+      ],
+    );
+    quad(
+      [
+        [-12, y, z],
+        [-12, y, z - 0.7],
+        [12, y, z - 0.7],
+        [12, y, z],
+      ],
+      [c, c, c, c],
+    );
+  }
+  quad(
+    [
+      [-40, -0.81, z0 - 6.1],
+      [-40, -0.81, zb],
+      [40, -0.81, zb],
+      [40, -0.81, z0 - 6.1],
+    ],
+    [grass, far, far, grass],
+  );
+  quad(
+    [
+      [-40, -1, zb],
+      [-40, 30, zb],
+      [40, 30, zb],
+      [40, -1, zb],
+    ],
+    [sky, high, high, sky],
+  );
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
+  return g;
 }

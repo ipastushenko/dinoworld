@@ -53,6 +53,7 @@ import {
   type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import { look, lookElevation, settleLook, tiltSpot } from '@/game/world3d/lookAround';
+import { museumLift } from '@/game/world3d/museumFront';
 import {
   createSim,
   FLY_ALT,
@@ -530,7 +531,8 @@ function GameLoop({
     }
     noteChunks(next.filter((s) => s.shown).length, inView.filter((s) => s.shown).length);
 
-    const land = world.height(hero.x, hero.z);
+    // On the museum's steps and portico the hero stands on the stone, not the ground.
+    const land = world.height(hero.x, hero.z) + museumLift(world.landmarks.museum, hero);
     const alt = heroAlt(hero);
     // Absolute height of the flyer (over the ground or a lake's water), eased so that the
     // ground below can change quickly.

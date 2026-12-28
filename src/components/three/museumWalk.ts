@@ -1,6 +1,7 @@
 /**
  * Walking in the museum: the hero goes round walls, closed doorways, pedestals (with their
- * ropes), showcases and columns; the camera stays behind, closer when a wall is in the way.
+ * rails), showcases, columns, benches, plants in pots, the wooden props and the heaps of
+ * fallen stones; the camera stays behind, closer when a wall is in the way.
  */
 import type { HallId } from '@/game/museum';
 import type { MuseumPlan } from '@/game/museumLayout';
@@ -20,11 +21,12 @@ const SPEED = 5.2;
 const TURN = 2.6;
 const RADIUS = 0.45;
 
-/** The solid things the hero walks round: walls, closed doorways, pedestals and showcases. */
+/** The solid things the hero walks round (`more`: the fallen stones lying about just now). */
 export function solidsOf(
   plan: MuseumPlan,
   closed: readonly HallId[],
   toolsTaken: boolean,
+  more: readonly Circle[] = [],
 ): { rects: Rect[]; circles: Circle[] } {
   const rects: Rect[] = [...plan.walls];
   for (const id of closed) {
@@ -43,9 +45,27 @@ export function solidsOf(
       rects.push({ minX: c.x - 0.9, maxX: c.x + 0.9, minZ: c.z - 0.6, maxZ: c.z + 0.6 });
   }
   const e = plan.halls[0];
-  const circles: Circle[] = [];
+  const circles: Circle[] = [...more];
+  // Plants in pots in the far corners of every hall.
+  for (const h of plan.halls) {
+    circles.push({ x: h.rect.minX + 2, z: h.rect.maxZ - 2, r: 0.65 });
+    circles.push({ x: h.rect.maxX - 2, z: h.rect.maxZ - 2, r: 0.65 });
+  }
   if (e) {
     circles.push({ x: 0, z: e.rect.minZ + 11, r: 2.4 });
+    // The two benches.
+    for (const x of [-6, 6])
+      rects.push({ minX: x - 0.35, maxX: x + 0.35, minZ: -11.3, maxZ: -8.7 });
+    // The props against the side walls.
+    for (const x of [-1, 1]) {
+      const wx = x * (e.rect.maxX - 0.2);
+      rects.push({
+        minX: Math.min(wx, wx - x * 2.2),
+        maxX: Math.max(wx, wx - x * 2.2),
+        minZ: -12.25,
+        maxZ: -11.75,
+      });
+    }
     for (const x of [-11, 11]) for (const z of [-16, -6]) circles.push({ x, z, r: 0.95 });
     if (!toolsTaken)
       rects.push({
@@ -56,6 +76,25 @@ export function solidsOf(
       });
   }
   const g = plan.gallery;
+  // Benches down the middle of the gallery and plants on both sides of them.
+  for (let z = 10; z < g.maxZ - 6; z += 20) {
+    rects.push({ minX: -0.35, maxX: 0.35, minZ: z - 1.3, maxZ: z + 1.3 });
+    for (const x of [-3.2, 3.2]) circles.push({ x, z: z + 10, r: 0.65 });
+  }
+  // The wooden props: the post at the wall and the brace's foot out from it.
+  const doors = plan.halls.filter((h) => h.side !== 0);
+  for (const s of [-1, 1])
+    for (let z = 10; z < g.maxZ - 4; z += 24) {
+      if (doors.some((h) => h.side === s && Math.abs(h.door.z - z) < 7 / 2 + 2)) continue;
+      const wx = s * (g.maxX - 0.2);
+      const foot = wx - s * 2.4;
+      rects.push({
+        minX: Math.min(wx, foot),
+        maxX: Math.max(wx, foot),
+        minZ: z - 0.3,
+        maxZ: z + 0.3,
+      });
+    }
   for (let z = 6; z < g.maxZ - 3; z += 8)
     for (const s of [-1, 1]) {
       const doors = plan.halls.filter((h) => h.side !== 0).map((h) => h.door.z);
