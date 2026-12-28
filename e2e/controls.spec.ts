@@ -237,6 +237,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     '🖱️ vuci mišem',
     'P',
     'M',
+    'J',
   ];
   const PAD_TESTED = [
     '🎮 Stick',
@@ -249,6 +250,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     '↓',
     'Y',
     'Start',
+    'Back',
     'R3',
     'right stick',
     'правый стик',
@@ -278,6 +280,13 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     await setPad(page, []);
   }
   await setLanguage(page, 'English');
+  await page.locator('.world-canvas canvas').click();
+
+  // J opens the journal, Escape closes it.
+  await page.keyboard.press('KeyJ');
+  await expect(page.locator('.journal')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.journal')).toBeHidden();
   await page.locator('.world-canvas canvas').click();
 
   // ---------- The forest: walking ----------

@@ -8,6 +8,7 @@
  * It plays like a sensible child: hunt what the farm lacks, build what the next star needs,
  * pick up darts and materials when short, go to town to buy, claim and work, free camps.
  */
+import { sitesWanted } from '@/game/arch';
 import { canBuddy } from '@/game/buddy';
 import { HOME_PRICE_FACTOR, shopPrice, type ShopItemId } from '@/game/city';
 import { pageWaits, pagesFound } from '@/game/diary';
@@ -26,9 +27,11 @@ import {
   type FarmStats,
 } from '@/game/farm/farm';
 import { cellGap, cellsOf, isInside, worldRect, type Rot, type Spot } from '@/game/farm/layout';
+import { boneOf } from '@/game/finds';
 import { farmPlotOf, gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
 import { CROSS_COINS, crossProblem, hasLab, studyable } from '@/game/lab';
 import { openedCount } from '@/game/lostLabs';
+import { bonesToPlace, HALL_COST, hallOf, type HallId } from '@/game/museum';
 import { isAdult } from '@/game/nest';
 import { HATS, ownsWear, PACKS } from '@/game/outfit';
 import { DARK_CAMP, FOREST_CAMPS, guardedCamps } from '@/game/poachers';
@@ -81,7 +84,9 @@ const THINK = {
   wires: { easy: 60, hard: 120 },
   dna: { easy: 90, hard: 150 },
   /** The mystery places' puzzles. */
-  place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30 } as Record<string, number>,
+  place: { riddle: 30, stars: 60, bones: 60, oddEgg: 30, dig: 90 } as Record<string, number>,
+  /** A walk through the museum's halls (and the tools from the table). */
+  museum: 120,
 };
 
 export interface Milestone {
@@ -147,6 +152,10 @@ const GRAND: FarmKind[] = ['statue', 'arch', 'dinoFountain'];
 const TRAIL_REACH = 20;
 /** A mystery place this near the robot's way is worth a visit. */
 const PLACE_DETOUR = 100;
+/** This many bones in the bag are worth a trip to the museum. */
+const MUSEUM_BONES = 1;
+/** How far the robot walks for its first digs. */
+const DIG_TRIP = 700;
 /** A lost lab this near the robot's way is worth a visit. */
 const LAB_DETOUR = 80;
 /** A diary page this close is picked up on the way (no detour for it). */
@@ -321,6 +330,23 @@ export class Bot {
     if (action.type === 'note' && action.message.key === 'msg.fainted') {
       this.count('fainted');
       this.trouble('got scared and fainted');
+      if (process.env.BOT_DEBUG)
+        console.log(
+          `fainted at ${Math.round(this.played)} task ${this.task?.kind ?? '-'} near`,
+          JSON.stringify(
+            this.sim.hunt.wild
+              .filter((d) => d.guard !== undefined && d.guard === DARK_CAMP)
+              .map((d) => [
+                d.species,
+                d.mode,
+                sizeOf(d).toFixed(2),
+                Math.round(d.x),
+                Math.round(d.z),
+              ]),
+          ),
+          'darts',
+          this.state.darts,
+        );
       // Scared at a camp: a child would leave it for later.
       if (this.task?.kind === 'camp') {
         this.campPause = this.played + 900;
@@ -444,6 +470,7 @@ export class Bot {
       labs: s.flasks,
       diary: s.diary,
       places: s.solvedPlaces,
+      digs: s.arch.sites,
     };
   }
 
@@ -496,6 +523,9 @@ export class Bot {
 
   /** One turn of play: the finale, a puzzle out in the world, the camp, or a step outside. */
   private turn() {
+    // The page opens new dig sites as old ones are done; the robot has no page.
+    if (this.state.arch.sites.length < sitesWanted(this.state.arch))
+      this.dispatch({ type: 'fillDigs', spots: this.world.digSpots() });
     const s = this.state;
     if (s.newKinds.length > 0) {
       // A new kind's big card: a look, and on.
@@ -503,6 +533,8 @@ export class Bot {
     } else if (s.poachers.finale) {
       this.report.finished = true;
       this.dispatch({ type: 'closeFinale' });
+    } else if (s.arch.museum.inside) {
+      this.museumVisit();
     } else if (s.field) {
       this.solveField();
     } else if (s.screen === 'city') {
@@ -579,6 +611,16 @@ export class Bot {
           console.log('  farm walls near hero', JSON.stringify(rects));
           console.log('  world solids near hero', JSON.stringify(this.world.solidsNear(h2, 3)));
           console.log('  route', JSON.stringify(this.route?.points.slice(0, 6)));
+          console.log(
+            '  wild near hero',
+            JSON.stringify(
+              this.sim.hunt.wild
+                .filter((d) => dist(d, h2) < 30)
+                .map((d) => [d.species, d.mode, Math.round(dist(d, h2))]),
+            ),
+            'message',
+            this.state.message?.key,
+          );
         }
         this.count(`gave up ${this.task.kind}`);
         if (this.task.kind === 'build') this.buildPause = this.played + 600;
@@ -760,6 +802,12 @@ export class Bot {
     // A mystery place on the way whose puzzle is not solved yet.
     const place = this.placeTask();
     if (place) return place;
+    // Bones in the bag: to the museum, to put them on the skeletons.
+    if (this.museumWorth() && (this.given.get('museum') ?? 0) <= this.played)
+      return this.museumTask();
+    // A dig site on the way: dig it out.
+    const dig = this.digTask();
+    if (dig) return dig;
     // Tracks right here: see whose they are (a child would).
     const trail = this.trailTask();
     if (trail) return trail;
@@ -1053,6 +1101,7 @@ export class Bot {
       .mysteries()
       .filter(
         (m) =>
+          m.kind !== 'bones' &&
           !s.solvedPlaces[placeKey(m.id, m.kind, night)] &&
           dist(m, hero) < PLACE_DETOUR &&
           (this.given.get(`place:${m.id}`) ?? 0) <= this.played,
@@ -1070,6 +1119,102 @@ export class Bot {
         return true;
       },
     });
+  }
+
+  /**
+   * A dig site near the way: walk up, press E, and the dig opens (solved like a place). The
+   * first two digs are worth a trip of their own (a child wants to try the new thing).
+   */
+  private digTask(): Task | null {
+    const hero = this.sim.hero;
+    const reach = this.state.arch.digs < 2 ? DIG_TRIP : PLACE_DETOUR;
+    const site = this.state.arch.sites
+      .filter((d) => dist(d, hero) < reach && (this.given.get(`dig:${d.id}`) ?? 0) <= this.played)
+      .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    if (!site) return null;
+    // No shovel and brush yet: first to the old museum for them.
+    if (!this.state.arch.tools) return this.museumTask();
+    return this.newTask('dig site', {
+      target: () => site,
+      near: 1.5,
+      limit: 180,
+      arrived: () => {
+        if (dist(this.sim.hero, site) > 2.5) return false;
+        this.given.set(`dig:${site.id}`, this.played + 90);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** To the museum door and in (E). */
+  private museumTask(): Task {
+    const door = this.world.landmarks.museum.door;
+    return this.newTask('museum', {
+      target: () => door,
+      near: 1.5,
+      limit: 240,
+      arrived: () => {
+        if (dist(this.sim.hero, door) > 3) return false;
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** The hall to repair now (the one with most bones waiting), if there is plenty to pay. */
+  private hallToRepair(): HallId | null {
+    const s = this.state;
+    const waiting = new Map<HallId, number>();
+    for (const id of bonesToPlace(s.arch)) {
+      const b = boneOf(id);
+      if (b) waiting.set(hallOf(b.species), (waiting.get(hallOf(b.species)) ?? 0) + 1);
+    }
+    const hall = [...waiting.entries()]
+      .filter(([h]) => h !== 'entrance' && !s.arch.museum.open.includes(h))
+      .sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (!hall || hall === 'entrance') return null;
+    const c = HALL_COST[hall];
+    return s.coins >= c.coins + SPARE_COINS && s.planks >= c.planks && s.metal >= c.metal
+      ? hall
+      : null;
+  }
+
+  /** Enough bones for an open hall, or a hall to repair for them. */
+  private museumWorth(): boolean {
+    const a = this.state.arch;
+    const ready = bonesToPlace(a).filter((id) => {
+      const b = boneOf(id);
+      return b !== null && a.museum.open.includes(hallOf(b.species));
+    });
+    return ready.length >= MUSEUM_BONES || this.hallToRepair() !== null;
+  }
+
+  /**
+   * Inside the museum: a walk round the halls, the tools from the table, a hall repaired when
+   * there is plenty to pay with (the one with most bones waiting), the bones put on, and out.
+   */
+  private museumVisit() {
+    this.given.set('museum', this.played + 1200);
+    if (!this.state.arch.tools) {
+      this.dispatch({ type: 'takeTools' });
+      this.count('took the tools in the museum');
+    }
+    const repair = this.hallToRepair();
+    if (repair) {
+      this.dispatch({ type: 'repairHall', hall: repair });
+      this.count(`repaired hall ${repair}`);
+    }
+    for (const id of bonesToPlace(this.state.arch)) {
+      const b = boneOf(id);
+      if (!b || !this.state.arch.museum.open.includes(hallOf(b.species))) continue;
+      this.dispatch({ type: 'placeBone', id });
+      this.think(10);
+      this.count('bones put on skeletons');
+    }
+    this.count('museum visits');
+    this.think(THINK.museum);
+    this.dispatch({ type: 'leaveMuseum' });
   }
 
   /** The 🐾 sign of tracks a few steps away, not studied yet: press E there. */
@@ -1659,7 +1804,7 @@ export class Bot {
       ...HATS.map((w) => ({ part: 'hat' as const, ...w })),
       ...PACKS.map((w) => ({ part: 'pack' as const, ...w })),
     ]
-      .filter((w) => !ownsWear(this.state.outfit, w.part, w.id))
+      .filter((w) => !w.reward && !ownsWear(this.state.outfit, w.part, w.id))
       .sort((a, b) => a.price - b.price)[0];
     if (!wanted || this.state.coins - wanted.price < keep + SPARE_COINS) return;
     this.dispatch({ type: 'wear', part: wanted.part, id: wanted.id });
@@ -1733,6 +1878,7 @@ export class Bot {
     const field = this.state.field;
     if (!field) return;
     const kind = field.puzzle.board.kind;
+    const finds = Object.keys(this.state.arch.found).length;
     this.solve(
       () => this.state.field?.puzzle.board ?? null,
       (index) => {
@@ -1742,6 +1888,8 @@ export class Bot {
     const level = field.puzzle.difficulty;
     this.think(THINK.place[kind] ?? (kind === 'wires' ? THINK.wires[level] : THINK.lock[level]));
     this.count(`field ${kind}`);
+    if (kind === 'dig')
+      this.count('finds dug out', Object.keys(this.state.arch.found).length - finds);
     if (this.state.field && !this.state.field.puzzle.solved) {
       // Still closed: a puzzle the robot cannot solve. Never come back to that flask.
       const goal = field.goal;
@@ -1750,6 +1898,7 @@ export class Bot {
         this.count(`robot could not open a flask (${kind})`);
       }
       if (goal.kind === 'place') this.count(`robot could not solve a place (${kind})`);
+      if (goal.kind === 'dig') this.count('robot could not finish a dig');
     }
     if (this.state.field) this.dispatch({ type: 'closeField' });
   }

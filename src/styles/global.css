@@ -2440,38 +2440,6 @@ button.inventory:focus-visible {
   cursor: default;
 }
 
-.bones-grid {
-  --p-cell: 92px;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 12px;
-  background: #6d5a42;
-}
-
-.bone-piece {
-  overflow: hidden;
-  background: #8a7457;
-  border-color: #5a4934;
-}
-
-.bone-piece span {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: grayscale(0.85) sepia(0.35) brightness(1.15) contrast(1.1);
-  transition: transform 0.18s ease-out;
-}
-
-.bones-grid.whole {
-  gap: 0;
-  background: #8a7457;
-}
-
-.bones-grid.whole .bone-piece {
-  border-color: transparent;
-  border-radius: 0;
-}
-
 .odd-egg-board {
   display: flex;
   flex-direction: column;
@@ -2515,7 +2483,6 @@ button.inventory:focus-visible {
   cursor: default;
 }
 
-.field-puzzle .bones-grid,
 .field-puzzle .stars-sky,
 .field-puzzle .odd-eggs {
   margin: 0 auto;
@@ -2875,4 +2842,504 @@ button.inventory:focus-visible {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;
   line-height: 1.55;
+}
+
+/* The journal: one window, its tabs on top; the page below scrolls. */
+.journal {
+  max-width: 760px;
+  width: min(760px, calc(100vw - 2rem));
+}
+
+.journal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.journal-head h2 {
+  margin: 0;
+}
+
+.journal-tabs {
+  flex-wrap: wrap;
+}
+
+.journal-tabs button[aria-pressed='true'] {
+  background: #ffe9a8;
+  border-color: #b98a2e;
+  color: #3a2a10;
+  font-weight: 700;
+}
+
+.journal-keys {
+  margin: 0.4rem 0 0.6rem;
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
+
+.journal-page {
+  max-height: calc(100vh - 14rem);
+  overflow-y: auto;
+}
+
+/* The top right: the farm's stars and the clock side by side. */
+.hud-status {
+  display: flex;
+  gap: 0.4rem;
+  align-self: flex-end;
+  align-items: center;
+}
+
+.hud-status .clock,
+.hud-status .farm-stars {
+  align-self: auto;
+}
+
+/* The egg detector in one row: its words, then the thermometer. */
+.hud-right .heat {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.35rem 0.7rem;
+}
+
+.hud-right .heat .heat-bar {
+  flex: 0 0 4rem;
+  margin: 0;
+}
+
+.inv-journal {
+  padding-left: 0.5rem;
+  border-left: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* The legend of the big map: each line switches its signs on and off. */
+.legend-toggle {
+  padding: 0.1rem 0.4rem;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.legend-toggle[aria-pressed='false'] {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.legend-toggle:hover,
+.legend-toggle:focus-visible {
+  border-color: #b98a2e;
+}
+
+.legend-toggle[aria-pressed='true'] {
+  color: inherit;
+  background: #eef6e4;
+  border-color: #b7d6a2;
+}
+
+/* The dig: earth, rock, finds and the tools. */
+.dig {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.dig-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dig-tool[aria-pressed='true'] {
+  background: #f2c14e;
+  color: #3a2a10;
+  outline: 3px solid #8a5a1a;
+}
+
+.dig-strength {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  font-weight: 700;
+}
+
+.dig-bar {
+  display: inline-block;
+  width: 160px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #e9dcc0;
+}
+
+.dig-bar > span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c77d2e, #f2c14e);
+  transition: width 0.2s;
+}
+
+.dig-tip {
+  max-width: 34rem;
+}
+
+.dig-grid {
+  --p-cell: 54px;
+  gap: 4px;
+}
+
+.dig-cell {
+  font-size: 1.4rem;
+  color: #f6ead0;
+  border: none;
+  letter-spacing: -2px;
+}
+
+.dig-earth.dig-l1 {
+  background: #b98a55;
+}
+
+.dig-earth.dig-l2 {
+  background: #8f6539;
+}
+
+.dig-earth.dig-l3 {
+  background: #6b4826;
+}
+
+.dig-rock {
+  background: #7d7b78;
+}
+
+.dig-peeked {
+  box-shadow: inset 0 0 0 3px #9fd0ff;
+}
+
+.dig-open {
+  background: #eedcb6;
+  color: #5a3c1c;
+}
+
+.dig-open.dig-n2,
+.dig-open.dig-n3 {
+  color: #b5541c;
+}
+
+.dig-open.dig-n4,
+.dig-open.dig-n5,
+.dig-open.dig-n6,
+.dig-open.dig-n7,
+.dig-open.dig-n8 {
+  color: #a01c1c;
+}
+
+.dig-find {
+  background: #fff4d6;
+  box-shadow: inset 0 0 0 3px #d9a441;
+}
+
+.dig-find.dig-broken {
+  background: #d9c3b0;
+  box-shadow: inset 0 0 0 3px #a04a3a;
+}
+
+.dig-last {
+  outline: 3px solid #fff;
+}
+
+.dig-last-text {
+  font-weight: 700;
+}
+
+.dig-last-text.dig-broke {
+  color: #a01c1c;
+}
+
+.dig-result h4 {
+  margin: 0.4rem 0 0.2rem;
+}
+
+.dig-result ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.dig-lost {
+  opacity: 0.75;
+}
+
+/* The museum: its own scene over the valley, the hall's name and the plaque on top. */
+.museum-view {
+  position: absolute;
+  inset: 0;
+  background: #1d1a17;
+}
+
+.museum-canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.museum-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.museum-hall {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  background: rgba(40, 30, 20, 0.72);
+  color: #f3e6c8;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.museum-plaque {
+  position: absolute;
+  bottom: 150px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-items: center;
+  min-width: 18rem;
+  padding: 0.6rem 1.2rem;
+  border: 2px solid #c99b55;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #8a5d2c, #6b4420);
+  color: #fbeccb;
+  font-family: Georgia, 'Times New Roman', serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.museum-plaque strong {
+  font-size: 1.15rem;
+}
+
+.museum-prompt {
+  pointer-events: none;
+}
+
+/* The museum: putting a skeleton together at its pedestal. */
+.skeleton-board {
+  position: absolute;
+  inset: 4vh 50% auto auto;
+  transform: translateX(50%);
+  width: min(920px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 1rem 1.4rem 1.2rem;
+  border-radius: 16px;
+  background: #2b241dee;
+  color: #f4ead6;
+  box-shadow: 0 12px 40px #0008;
+  z-index: 30;
+  pointer-events: auto;
+}
+
+.skeleton-board h2 {
+  margin: 0 0 0.2rem;
+}
+
+.skeleton-board h3 {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 1rem;
+}
+
+.skeleton-count {
+  margin: 0 0 0.5rem;
+  opacity: 0.85;
+}
+
+.skeleton-outline {
+  display: block;
+  width: 100%;
+  height: min(36vh, 320px);
+  background: radial-gradient(ellipse at center, #3d342a 0%, #231d17 100%);
+  border-radius: 12px;
+}
+
+.skeleton-part line {
+  stroke: #e9eef0;
+  stroke-opacity: 0.35;
+  stroke-linecap: round;
+  cursor: pointer;
+}
+
+.skeleton-part:hover line,
+.skeleton-part.chosen line {
+  stroke: #ffe28a;
+  stroke-opacity: 0.75;
+}
+
+.skeleton-part.in line {
+  stroke: #e9dfc6;
+  stroke-opacity: 1;
+}
+
+.skeleton-places,
+.skeleton-bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.skeleton-board .skeleton-place,
+.skeleton-board .skeleton-bone {
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  border: 2px dashed #e9eef066;
+  background: #ffffff10;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.skeleton-board .skeleton-bone {
+  border-style: solid;
+  border-color: #e9dfc699;
+  background: #e9dfc622;
+  cursor: grab;
+}
+
+.skeleton-board .skeleton-place.chosen,
+.skeleton-board .skeleton-bone.chosen,
+.skeleton-board .skeleton-place:focus,
+.skeleton-board .skeleton-bone:focus,
+.skeleton-board .skeleton-place:hover,
+.skeleton-board .skeleton-bone:hover {
+  border-color: #ffe28a;
+  background: #ffe28a33;
+  color: #fff6dc;
+}
+
+.skeleton-board .skeleton-place.in {
+  border-style: solid;
+  border-color: #9ccf7a;
+  opacity: 0.8;
+  cursor: default;
+}
+
+.skeleton-note {
+  margin: 0.7rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  background: #ffffff14;
+  font-weight: 600;
+}
+
+.skeleton-note.right,
+.skeleton-note.whole {
+  background: #9ccf7a33;
+}
+
+.skeleton-howto,
+.skeleton-keys,
+.skeleton-empty {
+  margin: 0.5rem 0 0;
+  opacity: 0.85;
+}
+
+.skeleton-keys {
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.skeleton-close {
+  margin-top: 0.8rem;
+  padding: 0.45rem 1rem;
+  border-radius: 10px;
+  border: none;
+  background: #f4ead6;
+  color: #2b241d;
+  font: inherit;
+  cursor: pointer;
+}
+
+.museum-plaque em {
+  max-width: 420px;
+  text-align: center;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+/* The journal's Finds tab. */
+.finds-book {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.finds-intro {
+  margin: 0;
+}
+
+.finds-group h3 {
+  margin: 0 0 0.4rem;
+}
+
+.finds-group h3 small {
+  font-weight: normal;
+  opacity: 0.7;
+}
+
+.finds-skeletons,
+.finds-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.5rem;
+}
+
+.finds-skeletons li,
+.finds-cards li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: #f6efe0;
+  border: 1px solid #e0d2b4;
+}
+
+.finds-cards li p {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.finds-not-yet {
+  margin: 0.3rem 0 0;
+  opacity: 0.65;
+}
+
+.finds-bones {
+  letter-spacing: 0.15rem;
+}
+
+.skeleton-fact,
+.museum-plaque small {
+  margin: 0 0 0.5rem;
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.museum-plaque small {
+  max-width: 460px;
+  margin: 0;
+  text-align: center;
 }

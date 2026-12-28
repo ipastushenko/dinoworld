@@ -47,6 +47,10 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.buddy.friends', { species: event.species });
     case 'trail':
       return { type: 'studyTrail', species: event.species, at: event.to };
+    case 'dig':
+      return { type: 'openDig', id: event.id };
+    case 'museum':
+      return { type: 'enterMuseum' };
     case 'place':
       return {
         type: 'visitPlace',

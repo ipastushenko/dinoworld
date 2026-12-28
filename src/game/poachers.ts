@@ -1,3 +1,4 @@
+import { digDone } from '@/game/arch';
 import { DARK_STARS, happiness, refreshFarm } from '@/game/farm/farm';
 import { hasRole } from '@/game/farm/jobs';
 import { openedFlask } from '@/game/lostLabs';
@@ -66,7 +67,9 @@ export type FieldGoal =
   | { kind: 'gate' }
   | { kind: 'door' }
   /** The puzzle of a mystery place (see places.ts); `id` is its key. */
-  | { kind: 'place'; id: string };
+  | { kind: 'place'; id: string }
+  /** A dig (see arch.ts); `id` is the site's. */
+  | { kind: 'dig'; id: number };
 
 export interface FieldPuzzle {
   goal: FieldGoal;
@@ -236,6 +239,8 @@ export function fieldMove(state: GameState, index: number): GameState {
   if (!puzzle.solved) return next;
   const { goal } = field;
   if (goal.kind === 'camp') return freeCamp(next, goal.camp);
+  if (goal.kind === 'dig')
+    return puzzle.board.kind === 'dig' ? digDone(next, goal.id, puzzle.board) : next;
   if (goal.kind === 'place') {
     const rng = createRng(next.seed);
     return { ...placeSolved(next, goal.id, puzzle.board, rng), seed: rng.seed };

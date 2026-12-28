@@ -111,6 +111,66 @@ test.describe('frames per second in heavy places', () => {
     await skipTime(page, 13 * 25);
     await scene('farm at night', farm.x, farm.z - 10, 0);
 
+    // The museum, its own scene: every hall repaired and every skeleton whole (the most it
+    // will ever draw), at the entrance and in the big hall of the hunters.
+    await page.evaluate(() => {
+      const st = (window.__dino?.state as () => { arch: { museum: object } })();
+      const found: Record<string, true> = {};
+      for (const s of window.__dino?.speciesIds as string[])
+        for (const p of ['skull', 'spine', 'ribs', 'limbs', 'tail']) found[`bone:${s}:${p}`] = true;
+      (window.__dino?.give as (p: object) => void)({
+        arch: {
+          ...st.arch,
+          tools: true,
+          found,
+          museum: { ...st.arch.museum, open: window.__dino?.hallIds, placed: found },
+        },
+      });
+    });
+    const door = (lm.museum as { door: { x: number; z: number } }).door;
+    await teleport(page, door.x, door.z, 0, 500);
+    await page.keyboard.press('KeyE');
+    await page.locator('.museum-view').waitFor();
+    await page.waitForFunction(() => typeof window.__dino?.museumGfx === 'function');
+    const museumScene = async (name: string, x: number, z: number, angle: number) => {
+      await page.evaluate(
+        ([px, pz, a]) => {
+          (window.__dino?.museumTo as (x: number, z: number, a: number) => void)(px, pz, a);
+        },
+        [x, z, angle] as const,
+      );
+      const arrive = await measure(page, 3000);
+      const stay = await measure(page, 4000);
+      const g = await page.evaluate(() =>
+        (
+          window.__dino?.museumGfx as () => { calls: number; triangles: number; programs: number }
+        )(),
+      );
+      readings.push({ scene: `${name} (arriving)`, ...arrive, ...g });
+      readings.push({ scene: name, ...stay, ...g });
+      console.log(name, arrive, stay, g);
+    };
+    const plan = await page.evaluate(
+      () =>
+        (
+          window.__dino?.museum as () => {
+            plan: {
+              start: { x: number; z: number };
+              halls: { id: string; door: { x: number; z: number }; side: number }[];
+            };
+          }
+        )().plan,
+    );
+    await museumScene('museum, entrance', plan.start.x, plan.start.z + 2, 0);
+    const hunters = plan.halls.find((h) => h.id === 'predators');
+    if (hunters)
+      await museumScene(
+        'museum, big hall',
+        hunters.door.x + hunters.side * 5,
+        hunters.door.z,
+        hunters.side > 0 ? Math.PI / 2 : -Math.PI / 2,
+      );
+
     const rows = readings.map(
       (r) =>
         `| ${r.scene} | ${r.fps.toFixed(1)} | ${r.worst.toFixed(0)} | ${r.long} | ${r.calls} | ${r.triangles} | ${r.programs} |`,

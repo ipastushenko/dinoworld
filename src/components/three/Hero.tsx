@@ -70,6 +70,24 @@ function Hat({ id }: { id: HatId }) {
           ))}
         </group>
       );
+    case 'digger':
+      // The archaeologist's helmet: a pale dome with a wide brim and a brown band.
+      return (
+        <group>
+          <mesh position={[0, 1.99, 0]} castShadow>
+            <cylinderGeometry args={[0.5, 0.5, 0.04, 24]} />
+            <meshStandardMaterial color="#e6dab4" roughness={0.8} />
+          </mesh>
+          <mesh position={[0, 2.0, 0]} castShadow>
+            <sphereGeometry args={[0.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#efe4c2" roughness={0.75} />
+          </mesh>
+          <mesh position={[0, 2.05, 0]}>
+            <cylinderGeometry args={[0.305, 0.305, 0.07, 18, 1, true]} />
+            <meshStandardMaterial color="#6b4a2a" side={2} />
+          </mesh>
+        </group>
+      );
     case 'crown':
       return (
         <group>

@@ -1,79 +1,45 @@
-import { useEffect, useState } from 'react';
-
 import { bagItems, type InventoryProps } from '@/game/bag';
 import { DIARY_PAGES, pagesFound, pageText, pageTitle, type Diary } from '@/game/diary';
 import { MAP_NOTES, mapsRead, noteText, noteTitle, type Maps } from '@/game/maps';
-import type { Photo } from '@/game/photos';
 import { useText } from '@/i18n/lang';
 
-import { Album } from './Album';
 import { KeyLine } from './KeyText';
 
-/** What the explorer carries, each thing with what it is for, and every button of the game. */
-export function Backpack({
-  state,
-  pad,
-  onClose,
-  onDeletePhoto,
-}: {
-  state: InventoryProps & {
-    diary: Diary;
-    maps?: Maps;
-    photos: readonly Photo[];
-    volcanoSeen?: true;
-  };
-  pad: boolean;
-  onClose: () => void;
-  onDeletePhoto: (id: number) => void;
-}) {
+/** What the explorer carries, each thing with what it is for. */
+export function BagList({ state }: { state: InventoryProps }) {
   const { t } = useText();
-  const [reading, setReading] = useState<number | null>(null);
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape') return;
-      if (reading !== null) setReading(null);
-      else onClose();
-    };
-    window.addEventListener('keydown', down);
-    return () => {
-      window.removeEventListener('keydown', down);
-    };
-  }, [onClose, reading]);
   return (
-    <div className="overlay backpack-overlay">
-      <div className="panel backpack" role="dialog" aria-label={t('ui.bag')}>
-        <h2>{t('ui.bag')}</h2>
-        <ul className="bag-list">
-          {bagItems(state).map((x) => (
-            <li key={x.id} data-item={x.id} className={x.n > 0 ? '' : 'bag-none'}>
-              <span className="bag-emoji">{x.emoji}</span>
-              <span className="bag-text">
-                <strong>
-                  {t(x.name)}: {x.n}
-                </strong>
-                <span>{t(x.about)}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <DiaryBook diary={state.diary} reading={reading} onRead={setReading} />
-        <MapNotes maps={state.maps ?? {}} />
-        <NatureNotes volcano={state.volcanoSeen === true} />
-        <Album photos={state.photos} onDelete={onDeletePhoto} />
-        <h3>{t('ui.bag.keys')}</h3>
-        <p className="bag-keys">
-          <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />
-        </p>
-        <button type="button" className="bag-close" onClick={onClose}>
-          {t('ui.bag.close')}
-        </button>
-      </div>
-    </div>
+    <ul className="bag-list">
+      {bagItems(state).map((x) => (
+        <li key={x.id} data-item={x.id} className={x.n > 0 ? '' : 'bag-none'}>
+          <span className="bag-emoji">{x.emoji}</span>
+          <span className="bag-text">
+            <strong>
+              {t(x.name)}: {x.n}
+            </strong>
+            <span>{t(x.about)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Every button of the game. */
+export function GameKeys({ pad }: { pad: boolean }) {
+  const { t } = useText();
+  return (
+    <>
+      <h3>{t('ui.bag.keys')}</h3>
+      <p className="bag-keys">
+        <KeyLine text={t(pad ? 'ui.help.pad' : 'ui.help.keys')} />
+      </p>
+    </>
   );
 }
 
 /** Tom's maps: the notes read so far, each one opens like Mira's plant notes. */
-function MapNotes({ maps }: { maps: Maps }) {
+export function MapNotes({ maps }: { maps: Maps }) {
   const { t } = useText();
   const read = Array.from({ length: MAP_NOTES }, (_, i) => i + 1).filter((n) => maps[n]);
   return (
@@ -114,7 +80,7 @@ const NATURE = [
   'standingStones',
 ] as const;
 
-function NatureNotes({ volcano }: { volcano: boolean }) {
+export function NatureNotes({ volcano }: { volcano: boolean }) {
   const { t } = useText();
   const notes = volcano ? (['volcano', ...NATURE] as const) : NATURE;
   return (
@@ -136,7 +102,7 @@ function NatureNotes({ volcano }: { volcano: boolean }) {
 }
 
 /** The diary of the lost expedition: the pages found, and the one being read. */
-function DiaryBook({
+export function DiaryBook({
   diary,
   reading,
   onRead,

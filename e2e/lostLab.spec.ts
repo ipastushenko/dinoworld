@@ -68,8 +68,11 @@ test(
     console.log(all.map((l) => `${l.lab.biome}:${l.lab.puzzle}`).join(' '));
     expect(all.length).toBeGreaterThanOrEqual(3);
     // The nearest lab whose puzzle is solved by clicks alone (the DNA one needs "Check"
-    // presses; it has its own test in lab.spec).
-    const first = all.find((l) => l.lab.puzzle !== 'dna' && l.flask && l.door);
+    // presses; it has its own test in lab.spec) and that the test's solver can work out (a hard
+    // sliding puzzle has too many states to search them all).
+    const first = all.find(
+      (l) => l.lab.puzzle !== 'dna' && l.lab.puzzle !== 'slide' && l.flask && l.door,
+    );
     if (!first?.flask || !first.door) throw new Error('no lab');
     const { lab, flask, door } = first;
 

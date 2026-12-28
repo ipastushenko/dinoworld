@@ -313,8 +313,12 @@ export function landmarkZones(landmarks: Landmarks): Circle[] {
     { x: landmarks.farm.x, z: landmarks.farm.z, r: FARM_HALF_MAX * 1.45 + 3 },
     { x: landmarks.dark.x, z: landmarks.dark.z, r: landmarks.dark.half * 1.6 + 6 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 14 })),
+    { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH + 6 },
   ];
 }
+
+/** The museum's flat ground reaches this far from its middle. */
+export const MUSEUM_REACH = 26;
 
 function buildingWalls(b: Omit<Building, 'walls' | 'floor' | 'rect'>): Rect[] {
   const minX = b.x - b.w / 2;

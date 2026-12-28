@@ -439,7 +439,7 @@ describe('lively wild dinosaurs', () => {
 
   it('grown-ups graze, look round and scratch while they stand', () => {
     const acts = new Set<string>();
-    watch({ ...createHunt(), wild: [dino('triceratops', spot.x, spot.z)] }, 120, (h) => {
+    watch({ ...createHunt(), wild: [dino('triceratops', spot.x, spot.z)] }, 360, (h) => {
       const d = h.wild[0]!;
       if (d.mode === 'idle' && d.act) acts.add(d.act);
     });

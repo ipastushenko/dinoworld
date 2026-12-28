@@ -1,6 +1,14 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ACESFilmicToneMapping } from 'three';
 
+import type { DigSite } from '@/game/arch';
+import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
+import { HALLS } from '@/game/museum';
+import { museumPlan } from '@/game/museumLayout';
+import { createOutfit } from '@/game/outfit';
+import type { Quality } from '@/game/quality';
+import { EVERY_SPECIES } from '@/game/species';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { createWorld } from '@/game/world3d/world';
 
@@ -8,6 +16,7 @@ import { RoomPreview } from './Buildings';
 import { ChunkGround } from './ChunkView';
 import { CrateModel } from './Crates';
 import type { CrateKind } from './crateShapes';
+import { DigSites } from './DigSites';
 import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
 import {
   floraMediumMaterial,
@@ -16,8 +25,11 @@ import {
   floraTreeMaterial,
 } from './flora/materials';
 import { frameState } from './frameState';
+import { MuseumScene } from './MuseumScene';
+import type { Walker } from './museumWalk';
 import { sharedUniforms } from './seeThrough';
 import { bushMaterial } from './shapes';
+import { skeletonSize } from './skeletonShapes';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
 
@@ -47,6 +59,8 @@ export function GalleryPage() {
   if (asked === 'crates') return <CrateGallery />;
   if (asked === 'rooms') return <RoomGallery />;
   if (asked === 'volcano') return <VolcanoGallery />;
+  if (asked === 'digs') return <DigGallery />;
+  if (asked === 'museum') return <MuseumGallery />;
   return <FloraGallery asked={asked} />;
 }
 
@@ -244,4 +258,116 @@ function WorldClock() {
     frameState.time += Math.min(dt, 0.1);
   });
   return null;
+}
+
+/** ?gallery=digs: three dig sites, easy, middle and hard, on flat ground. */
+function DigGallery() {
+  const flat = useMemo(() => ({ ...createWorld(7919), height: () => 0 }), []);
+  const sites: DigSite[] = ([1, 2, 3] as const).map((tier, i) => ({
+    id: i + 1,
+    spot: `g${i}`,
+    x: (i - 1) * 7,
+    z: 0,
+    biome: 'meadow',
+    tier,
+    finds: [],
+    seed: i,
+  }));
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
+      <Canvas camera={{ position: [3, 7, 12], fov: 45 }} gl={{ preserveDrawingBuffer: true }}>
+        <LookAt x={0} y={0} z={0} />
+        <ambientLight intensity={0.9} />
+        <hemisphereLight args={['#dfefff', '#6a7a4a', 0.8]} />
+        <directionalLight position={[10, 20, 8]} intensity={2.2} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+          <planeGeometry args={[60, 30]} />
+          <meshStandardMaterial color="#7fa556" />
+        </mesh>
+        <DigSites world={flat} sites={sites} />
+      </Canvas>
+    </div>
+  );
+}
+
+const STILL = {
+  forward: 0,
+  turn: 0,
+  run: false,
+  interact: false,
+  fire: false,
+  cloud: false,
+  trap: false,
+};
+
+/**
+ * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, gallery,
+ * far, or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
+ */
+function MuseumGallery() {
+  const params = new URLSearchParams(location.search);
+  const plan = museumPlan(skeletonSize);
+  const at = params.get('at') ?? 'entrance';
+  const quality = (params.get('quality') ?? 'ultra') as Quality;
+  const open = params.has('open') ? [...HALLS] : ['entrance' as const];
+  const hall = plan.halls.find((h) => h.id === at);
+  const spot: Walker = (() => {
+    if (at === 'gallery') return { x: 0, z: 4, angle: 0, stride: 0 };
+    if (at === 'far') return { x: 0, z: plan.gallery.maxZ - 6, angle: Math.PI, stride: 0 };
+    // A closed hall is seen from the gallery (its fallen stones), an open one from inside.
+    if (hall && hall.side !== 0 && !params.has('open'))
+      return {
+        x: hall.door.x - hall.side * 6,
+        z: hall.door.z - 2,
+        angle: hall.side > 0 ? Math.PI / 2 - 0.25 : -Math.PI / 2 + 0.25,
+        stride: 0,
+      };
+    if (hall && hall.side !== 0)
+      return {
+        x: hall.door.x + hall.side * 4,
+        z: hall.door.z - 3,
+        angle: hall.side > 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35,
+        stride: 0,
+      };
+    return { ...plan.start, stride: 0 };
+  })();
+  const walkerRef = useRef<Walker>(spot);
+  // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after
+  // kind with 0, 1, … 5 bones put on), to see bones and chalk side by side.
+  const bones = params.get('bones') ?? 'mix';
+  const placed = useMemo(() => {
+    const out: Partial<Record<FindId, true>> = {};
+    if (bones === 'none') return out;
+    EVERY_SPECIES.forEach((sp, i) => {
+      const n = bones === 'all' ? BONE_PARTS.length : i % (BONE_PARTS.length + 1);
+      for (const part of BONE_PARTS.slice(0, n)) out[boneId(sp, part)] = true;
+    });
+    return out;
+  }, [bones]);
+  return (
+    <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
+      <Canvas
+        shadows="soft"
+        camera={{ fov: 58, near: 0.1, far: 400 }}
+        gl={{
+          preserveDrawingBuffer: true,
+          toneMapping: ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+      >
+        <MuseumScene
+          plan={plan}
+          open={open}
+          placed={placed}
+          toolsTaken={false}
+          quality={quality}
+          outfit={createOutfit()}
+          walkerRef={walkerRef}
+          readInput={() => STILL}
+          active={false}
+          onStep={() => undefined}
+        />
+      </Canvas>
+    </div>
+  );
 }

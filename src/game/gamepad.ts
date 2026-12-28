@@ -54,6 +54,8 @@ export type PadCommand =
   | { type: 'click' }
   | { type: 'back' }
   | { type: 'bag' }
+  /** Bumpers in a window with tabs (the journal). */
+  | { type: 'tab'; step: 1 | -1 }
   | { type: 'camera' }
   | { type: 'photo' }
   | { type: 'photoOff' }
@@ -133,6 +135,8 @@ export function readPad(pad: PadLike, memory: PadMemory, mode: PadMode, dt: numb
     }
     if (tap(PAD.A)) commands.push({ type: 'click' });
     if (tap(PAD.B) || tap(PAD.BACK)) commands.push({ type: 'back' });
+    if (tap(PAD.LB)) commands.push({ type: 'tab', step: -1 });
+    if (tap(PAD.RB)) commands.push({ type: 'tab', step: 1 });
     // The map button closes the big map too, as it opened it.
     if (tap(PAD.L3)) commands.push({ type: 'mapClose' });
   } else {

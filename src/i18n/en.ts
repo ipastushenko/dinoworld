@@ -380,8 +380,6 @@ export const EN_TEXT = {
     '🗿 Letters are carved on the stones. It is a riddle about a dinosaur! Who is it?',
   'msg.open.stars':
     '✨ At night the stones point to the stars. Draw the dinosaur that hides in the sky!',
-  'msg.open.bones':
-    '🦴 The bones lie all mixed up. Turn the pieces so the skeleton is whole again!',
   'msg.open.nest': '🪺 The eggs in the old nests are all alike… but one is not! Find it.',
   'msg.solved.riddle':
     '🗿 Right, it is {species:emoji} {species}! The stones show the way to its home: look for 🎯 on the compass. +{coins} 🪙',
@@ -389,8 +387,6 @@ export const EN_TEXT = {
     '🗿 Right, it is {species:emoji} {species}! It is in your Dinopedia already. +{coins} 🪙',
   'msg.solved.stars':
     '✨ The stars light up: it is {species:emoji} {species}! And something glows in the grass by the stones… a rare egg 🥚✨! It is in the nest.',
-  'msg.solved.bones':
-    '🦴 The skeleton is whole: it was {species:emoji} {species}! It is marked in the Dinopedia. Under the bones you found +{coins} 🪙 and +{metal} 🔩.',
   'msg.solved.nest':
     '🪺 Sharp eyes! Under the odd egg lay a real one, still warm 🥚. It is in the nest now.',
   'msg.solved.stash':
@@ -400,15 +396,388 @@ export const EN_TEXT = {
     '🗿 The stones are quiet now. But at night, when the stars come out, they will show you something else…',
   'ui.field.place.stones': '🗿 The riddle of the old stones',
   'ui.field.place.stars': '✨ The stars over the stones',
-  'ui.field.place.bones': '🦴 The giant bones',
+  'prompt.dig': '{@E} — dig here ⛏️',
+  'ui.journal.tab.finds': '🦴 Finds',
+  'ui.finds.intro':
+    'Everything you dug out, with its story. Broken finds are not here: the shovel took them.',
+  'ui.finds.none':
+    'Nothing yet. Every dig site ⛏️ hides something: bones, fossils, amber or a lost thing of the expedition.',
+  'ui.finds.skeletons': '🦴 Skeletons',
+  'ui.finds.fossils': '🐚 Fossils',
+  'ui.finds.amber': '🟠 Amber',
+  'ui.finds.items': '🧭 The expedition’s lost things',
+  'ui.finds.count': '{n} of {all}',
+  'ui.finds.bones': 'Bones found: {n} of 5 · on the skeleton in the museum: {m}',
+  'ui.finds.unknown': 'An animal you have not met yet',
+  'ui.finds.notYet': '❔ Still hidden in the ground: {n}',
+  'skeleton.fact.trex':
+    'Its skull alone is as long as a grown-up is tall, and its teeth were as long as bananas.',
+  'skeleton.fact.longneck':
+    'Its neck bones are hollow inside, full of air pockets like a sponge: light, but strong.',
+  'skeleton.fact.raptor':
+    'Look at the second toe: it carries a big curved claw that was held up off the ground while it ran.',
+  'skeleton.fact.triceratops':
+    'Its skull with the frill is one of the biggest skulls of any land animal ever, longer than a sofa.',
+  'skeleton.fact.ptero':
+    'Its whole wing hangs on one very long finger: the fourth finger of its hand.',
+  'skeleton.fact.ankylo':
+    'Its tail club is made of bones grown together, and the end of its tail was stiff like a stick.',
+  'skeleton.fact.spino':
+    'The tall spines on its back are bones as long as a grown-up: they held up its great sail.',
+  'skeleton.fact.iguanodon':
+    'Its thumb ends in a sharp spike. The first scientists thought the spike was a horn on its nose!',
+  'skeleton.fact.gallimimus':
+    'Its bones are light and its legs long, like an ostrich’s: one of the fastest runners of its time.',
+  'skeleton.fact.maiasaura':
+    'Whole nests of its eggs and babies were found together: its name means "good mother lizard".',
+  'skeleton.fact.stegosaurus':
+    'Its plates were not joined to the backbone: they sat in its thick skin.',
+  'skeleton.fact.allosaurus':
+    'Its skull was light, with big holes between the bones, and it could open its jaws very wide.',
+  'skeleton.fact.microraptor':
+    'It had long feathers on its legs as well as its arms: four wings for gliding between trees.',
+  'skeleton.fact.pachy': 'The top of its skull is a dome of solid bone as thick as a big book.',
+  'skeleton.fact.deinonychus':
+    'Its name means "terrible claw": the claw on its foot was as long as a child’s hand.',
+  'skeleton.fact.troodon':
+    'For its size it had one of the biggest brains of all dinosaurs, and large eyes for seeing at dusk.',
+  'skeleton.fact.quetzal':
+    'Standing on the ground it was as tall as a giraffe, and its wings were as wide as a small plane.',
+  'skeleton.fact.rhampho':
+    'It had a long tail with a little diamond-shaped vane at the end, like a kite.',
+  'skeleton.fact.styraco':
+    'Six long spikes grow from the edge of its frill, and one big horn from its nose.',
+  'skeleton.fact.plesio':
+    'Its four flippers are made of many little finger bones, like a hand inside a paddle.',
+  'skeleton.fact.mosa':
+    'It had a second row of teeth on the roof of its mouth to hold slippery prey.',
+  'skeleton.fact.ichthyo':
+    'Its eyes were as big as plates, held by a ring of bones, for seeing deep in the dark sea.',
+  'skeleton.fact.protocera':
+    'Its skull has a parrot-like beak and a small frill, but no real horns.',
+  'skeleton.fact.oviraptor':
+    'One skeleton was found sitting on a nest with its arms spread over the eggs, keeping them warm.',
+  'skeleton.fact.carno':
+    'Two thick horns stick out above its eyes, and its arms are even tinier than a T-rex’s.',
+  'skeleton.fact.argentino':
+    'One of its backbones is taller than a grown-up. It may have been the heaviest animal that ever walked.',
+  'skeleton.fact.paraso':
+    'Its long crest is a hollow tube of bone, and air from its nose went through it like a trumpet.',
+  'skeleton.fact.baryonyx':
+    'Its jaws are long and narrow like a crocodile’s, and fish scales were found in its stomach.',
+  'skeleton.fact.edmonto':
+    'It had hundreds of small teeth packed together like a grater for grinding tough plants.',
+  'skeleton.fact.diplodocus': 'Its tail has about 80 bones and gets as thin as a whip at the end.',
+  'skeleton.fact.compy':
+    'Its whole skeleton would fit on a big plate: it was about the size of a chicken.',
+  'skeleton.fact.dilopho':
+    'Two thin bony crests stand side by side on its head, like two halves of a fan.',
+  'skeleton.fact.cryolopho':
+    'Its crest goes across its head, not along it, like a comb, and it lived in Antarctica.',
+  'skeleton.fact.leaellyna':
+    'It had very big eyes for long polar nights, when the sun did not rise for weeks.',
+  'skeleton.fact.edmontonia':
+    'Big bony spikes stick forward from its shoulders, and its back is covered with bony plates.',
+  'skeleton.fact.therizino':
+    'Its hand claws were as long as a baseball bat, but it was a peaceful plant-eater.',
+  'skeleton.fact.giganoto':
+    'Its skull is even longer than a T-rex’s, but narrower, with teeth like knife blades.',
+  'skeleton.fact.deinosuchus': 'A crocodile whose skull alone was as long as a grown-up is tall.',
+  'skeleton.fact.archelon':
+    'The biggest sea turtle ever: its shell was as long as a car, made of ribs grown wide.',
+  'skeleton.fact.repenomamus':
+    'A furry animal as big as a badger. One was found with a baby dinosaur in its tummy!',
+  'skeleton.fact.koolasuchus':
+    'A giant amphibian with a flat wide skull, like a huge salamander lying on the bottom.',
+  'skeleton.fact.beelzebufo':
+    'A frog as big as a beach ball, with a wide bony head and a huge mouth.',
+  'skeleton.fact.estesia':
+    'A lizard with grooved teeth: maybe a little venom ran along them, like in some lizards today.',
+  'skeleton.fact.tyrannotitan':
+    'A giant meat-eater from South America with huge shoulders and short, strong arms.',
+  'skeleton.fact.amargasaurus':
+    'Two rows of long spines grow from its neck bones, like a fence along its neck.',
+  'skeleton.fact.kentrosaurus':
+    'Plates on the front of its back turn into sharp spikes towards the tail.',
+  'skeleton.fact.nigersaurus':
+    'Its mouth is wide and straight like a vacuum cleaner, with hundreds of tiny teeth.',
+  'skeleton.fact.utahraptor': 'The biggest raptor: its foot claw was as long as a ruler.',
+  'skeleton.fact.ceratosaurus':
+    'A short horn sits on its nose, and a row of small bony plates ran down its back.',
+  'skeleton.fact.megalosaurus':
+    'The very first dinosaur ever given a name, almost 200 years ago, from a piece of its jaw.',
+  'skeleton.fact.corythosaurus':
+    'Its crest is shaped like a round helmet, hollow inside for making loud calls.',
+  'skeleton.fact.lambeosaurus':
+    'Its crest looks like a hatchet: one part points forward, one part back.',
+  'skeleton.fact.chasmosaurus': 'Its frill is huge but has two big windows in it, so it was light.',
+  'skeleton.fact.psittacosaurus':
+    'It had a beak like a parrot, and swallowed little stones to grind food in its tummy.',
+  'skeleton.fact.hypsilophodon':
+    'A small, fast runner with a stiff tail that helped it turn sharply.',
+  'skeleton.fact.yutyrannus': 'A big cousin of the T-rex that was covered in long fluffy feathers.',
+  'skeleton.fact.suchomimus':
+    'Its jaws had about a hundred hooked teeth for catching fish, and its thumb a big claw.',
+  'skeleton.fact.ouranosaurus':
+    'Tall spines on its back held up a hump or a sail, maybe to store food for dry times.',
+  'skeleton.fact.sauropelta':
+    'Long spikes guarded its neck and shoulders, like a collar of thorns.',
+  'skeleton.fact.euoplocephalus': 'Even its eyelids had little bony shields on them!',
+  'skeleton.fact.brachiosaurus':
+    'Its front legs are longer than its back legs, so its back slopes down like a giraffe’s.',
+  'skeleton.fact.apatosaurus': 'Its neck bones are wide and heavy, and its neck was very strong.',
+  'skeleton.fact.camarasaurus':
+    'Its skull is short and boxy with big holes for its nose, and spoon-shaped teeth.',
+  'skeleton.fact.saltasaurus': 'A longneck with armour: thousands of small bony bumps in its skin.',
+  'skeleton.fact.coelophysis':
+    'Its bones are hollow like a bird’s; hundreds of its skeletons were found in one place.',
+  'skeleton.fact.herrerasaurus':
+    'One of the very first dinosaurs: its skeleton is older than almost all the others.',
+  'skeleton.fact.eoraptor':
+    'An early little dinosaur with two kinds of teeth: for meat and for plants.',
+  'skeleton.fact.dakotaraptor': 'Bumps on its arm bones show where big wing feathers grew.',
+  'skeleton.fact.albertosaurus':
+    'Lighter than a T-rex and with longer legs, so it could run faster.',
+  'skeleton.fact.daspletosaurus':
+    'Its face had rough bumps and its jaws many big teeth: a close cousin of the T-rex.',
+  'skeleton.fact.tarbosaurus': 'The T-rex of Asia: its arms were the tiniest of all its family.',
+  'skeleton.fact.majungasaurus':
+    'A single small horn-bump sits on top of its head, and its skull is short and thick.',
+  'skeleton.fact.concavenator':
+    'Two tall bones on its back, just before the hips, made a strange little hump.',
+  'skeleton.fact.shunosaurus': 'A longneck with a little bony club at the end of its tail.',
+  'skeleton.fact.mamenchisaurus':
+    'Its neck was half as long as its whole body: one of the longest necks ever.',
+  'skeleton.fact.centrosaurus':
+    'One big horn on its nose, and two hooks curling forward from the top of its frill.',
+  'skeleton.fact.pentaceratops':
+    'Its frill is so long that its skull is one of the longest of any land animal.',
+  'skeleton.fact.einiosaurus': 'Its nose horn curls down and forward, like a bottle opener.',
+  'skeleton.fact.minmi':
+    'A small armoured dinosaur from Australia with bony plates even on its belly.',
+  'skeleton.fact.gastonia':
+    'Spikes stick out from its sides all the way to the tail, like a walking cactus.',
+  'skeleton.fact.tenontosaurus':
+    'Its very long tail was held stiff by bony rods along the backbone.',
+  'skeleton.fact.muttaburrasaurus':
+    'Its snout had a big hollow bump on top, maybe for loud honking calls.',
+  'skeleton.fact.pteranodon':
+    'It had no teeth at all, and a long bony crest pointing backwards from its head.',
+  'skeleton.fact.tapejara': 'Its crest was taller than its head, like a big sail on its nose.',
+  'skeleton.fact.dsungaripterus':
+    'Its jaws curve up at the tip like tweezers, for picking shellfish from the rocks.',
+  'skeleton.fact.tupandactylus': 'Its crest was a huge thin sail of skin held up by a bony rod.',
+  'skeleton.fact.nyctosaurus': 'Its crest looks like a giant antler, longer than its whole body.',
+  'skeleton.fact.anhanguera':
+    'Rounded crests on the tips of its jaws helped it cut through water when it caught fish.',
+  'skeleton.fact.elasmosaurus': 'Its neck has about 70 bones: more than any other animal’s neck.',
+  'skeleton.fact.liopleurodon':
+    'A short neck and a huge head with long, strong jaws: a hunter of the sea.',
+  'skeleton.fact.tylosaurus': 'Its snout ends in a hard bony point, good for ramming.',
+  'skeleton.fact.kronosaurus':
+    'Its skull was about as long as a grown-up is tall, with teeth like bananas.',
+  'skeleton.fact.dakosaurus':
+    'A sea crocodile with flippers and a tail fin, and big teeth like a T-rex’s.',
+  'skeleton.fact.sarcosuchus': 'It was as long as a bus, and its snout ends in a big round bump.',
+  'skeleton.fact.simosuchus':
+    'A small crocodile with a short pug nose and leaf-shaped teeth for plants.',
+  'skeleton.fact.didelphodon':
+    'A little mammal with a very strong bite, able to crack snail shells.',
+  'skeleton.fact.castorocauda': 'A swimming furry animal with a flat tail like a beaver’s.',
+  'skeleton.fact.protostega':
+    'Its shell was not solid: there were big gaps between its ribs, so it was light for swimming.',
+  'skeleton.fact.metoposaurus':
+    'Its eyes sit far forward on a flat head, which is as wide as a car tyre.',
+  'skeleton.fact.palaeosaniwa':
+    'A giant lizard, a cousin of today’s monitor lizards, with a long strong tail.',
+  'find.fossil.ammonite.story':
+    'An ammonite lived in the sea in a coiled shell, like a snail with tentacles. As it grew, it built new rooms in its shell and lived in the last one. Some ammonites were as big as a car wheel!',
+  'find.fossil.fern.story':
+    'Ferns grew everywhere long before flowers appeared, and many plant-eaters loved to munch them. A leaf fell into soft mud, the mud turned to stone, and the leaf left its picture there.',
+  'find.fossil.footprint.story':
+    'A dinosaur walked over wet sand by a lake. The sand dried, new layers covered it, and the footprint stayed for millions of years. From a footprint scientists can tell how fast its owner walked.',
+  'find.fossil.egg.story':
+    'This egg never hatched: it turned to stone. Some dinosaur eggs are round like balls, others long like loaves of bread. Inside some stone eggs scientists have even found tiny baby bones.',
+  'find.fossil.tooth.story':
+    'A big pointed tooth with tiny notches on its edge, like a bread knife. Meat-eaters lost teeth all their lives, and a new one always grew in its place. That is why their teeth are such a common find.',
+  'find.fossil.shell.story':
+    'A sea shell high up on dry land? Yes: long ago a warm shallow sea covered this valley. When the sea went away, its shells stayed in the stone.',
+  'find.fossil.coprolite.story':
+    'Yes, this is stone poo! It is called a coprolite. It is very useful: inside it scientists find bits of bones and plants and learn what a dinosaur had for dinner. And do not worry, it no longer smells.',
+  'find.fossil.feather.story':
+    'A feather pressed into stone. Many small dinosaurs had feathers, and birds are the grandchildren of dinosaurs. So a sparrow on a roof is a very small cousin of the T-rex!',
+  'find.fossil.fish.story':
+    'A whole fish in stone, with every fin and every thin bone. It sank to the quiet bottom of a lake, and fine mud covered it so gently that nothing broke.',
+  'find.fossil.dragonfly.story':
+    'Long before the dinosaurs there were dragonflies with wings as wide as a seagull’s. This one is smaller, but you can still see the fine net of veins on its wings.',
+  'find.fossil.seaUrchin.story':
+    'A sea urchin lost its spines, but its round shell with five rows of dots stayed. Long ago people found such stones and called them fairy loaves.',
+  'find.fossil.pinecone.story':
+    'A pine cone from a tree that grew when dinosaurs walked here. Tall trees with cones were the food of the long-necked giants, who could reach their tops.',
+  'find.amber.mosquito.story':
+    'Amber is old tree resin that turned hard and clear like honey-coloured glass. A mosquito landed on a sticky drop and stayed inside it for millions of years.',
+  'find.amber.feather.story':
+    'A tiny feather in amber, still soft-looking and with its colour. Scientists once found the whole feathered tail of a little dinosaur in a piece of amber like this.',
+  'find.amber.ant.story':
+    'An ant that walked along a tree trunk a hundred million years ago. Ants were already busy then, just like today, and they look almost the same.',
+  'find.amber.spider.story':
+    'A little spider caught in resin, with all its eight legs. Spiders were spinning webs between the ferns while dinosaurs walked below.',
+  'find.amber.flower.story':
+    'One of the first flowers on Earth! Flowers appeared in the time of the dinosaurs, and slowly the green world became colourful.',
+  'find.amber.beetle.story':
+    'A beetle with a shiny back. Beetles are among the most numerous animals on Earth, and they have been crawling around since long before the dinosaurs.',
+  'find.item.compass.story':
+    'Professor Lina Vale’s brass compass, with her initials L. V. on the lid. In the diary Sam wrote that Lina lost it on the very first day, while running after a little raptor to see where its nest was.',
+  'find.item.spectacles.story':
+    'Round spectacles with one cracked glass. They are Mira’s: she bent down to look at a strange flower, and a curious longneck sniffed her hat. Mira jumped, and the spectacles flew into the grass.',
+  'find.item.watch.story':
+    'Bo’s pocket watch. Bo always said: "Dinner is at seven, dinosaurs or no dinosaurs!" The watch stopped at five past seven. Did dinner happen that day? The diary does not say.',
+  'find.item.notebook.story':
+    'A small notebook full of numbers: how tall each dinosaur was, how far it walked, how many eggs were in its nest. On the last page Lina wrote: "We must count everything before anyone believes us."',
+  'find.item.lantern.story':
+    'The camp lantern that hung by the tents every night. Sam wrote that its light was the only thing that kept the curious little dinosaurs from stealing Bo’s pancakes.',
+  'find.item.mapTube.story':
+    'A leather tube for Tom’s maps. Inside is a rolled-up sketch: the valley with a big question mark far in the north, and the words "Something big lives here. Go back with more darts."',
+  'find.item.whistle.story':
+    'A brass whistle on a string. The expedition used it to call each other in the tall ferns: one whistle meant "come here", two meant "look, a new dinosaur!", three meant "run!".',
+  'find.item.photo.story':
+    'An old photograph of five smiling people by a dusty truck: Lina, Tom, Mira, Bo and Sam, on the day they arrived. Behind them, very small, a long neck peeks out of the trees.',
+  'find.item.key.story':
+    'A heavy old key with a dinosaur head on its handle. Lina had it made for the lab’s big cupboard, where the most precious flasks were kept. The lock was never found.',
+  'find.item.letter.story':
+    'A sealed letter that Sam never sent home: "Dear Mum, I am well. I eat a lot. Today a dinosaur ate my hat. Please do not tell Grandma, she will worry. Love, Sam."',
+  'prompt.museum.stand': '{@E} — put bones on this skeleton 🦴',
+  'museum.board.title': '🦴 The skeleton of {name}',
+  'museum.board.unknown': 'an unknown animal',
+  'museum.board.count': 'Bones in place: {n} of 5',
+  'museum.board.howto':
+    'Drag a bone from your bag onto its place in the chalk outline. Or click a bone, then its place.',
+  'museum.board.keys': '← → choose a bone · ↑ ↓ choose a place · E put it · Esc walk away',
+  'museum.board.bag': 'Bones of this hall in your bag',
+  'museum.board.empty': 'No bones of this hall in your bag yet. Dig them out at the dig sites ⛏️',
+  'museum.board.places': 'Places on the skeleton',
+  'museum.board.right': '✨ The bone is in its place!',
+  'museum.board.whole':
+    '🎉 The skeleton is whole! The chalk outline is gone: now it is a real skeleton.',
+  'museum.board.otherKind':
+    'Hmm, this bone is from another animal: {name}. Its skeleton stands on another pedestal.',
+  'museum.board.otherPlace': 'Not here: this is the {part}. Look for its place in the outline.',
+  'museum.board.pick': 'First choose a bone from the bag.',
+  'museum.board.close': '🚶 Walk away',
+  'prompt.museum.exit': '{@E} — go out into the valley',
+  'prompt.museum.tools': '{@E} — take the old shovel and brush 🪏🖌️',
+  'prompt.museum.repair':
+    '🧱 The {hall} is closed by fallen stones. {@E} — clear them away: 🪙 {coins}, 🪵 {planks}, 🔩 {metal}',
+  'museum.gallery': 'The great gallery',
+  'museum.plaque.unknown': '❓ An animal you have not met yet',
+  'museum.plaque.bones': '🦴 Bones on the skeleton: {n} of 5',
+  'prompt.museum': '{@E} — go into the old museum 🏛️',
+  'museum.hall.entrance': 'Entrance hall',
+  'museum.hall.predators': 'Hall of the Hunters',
+  'museum.hall.longnecks': 'Hall of the Long Necks',
+  'museum.hall.horned': 'Hall of Horns and Armour',
+  'museum.hall.duckbills': 'Hall of the Duck-bills and Plant-eaters',
+  'museum.hall.small': 'Hall of the Small and Feathered',
+  'museum.hall.sky': 'Hall of the Sky',
+  'museum.hall.sea': 'Hall of the Sea',
+  'museum.hall.neighbours': 'Hall of the Neighbours',
+  'museum.hall.fossils': 'Hall of Fossils and Amber',
+  'museum.hall.expedition': 'Hall of the Old Expedition',
+  'museum.reward.hat': 'the archaeologist’s helmet',
+  'museum.reward.goldBrush': 'the golden brush (more strength in every dig)',
+  'museum.reward.rareEgg': 'a rare egg (it is in the nest already)',
+  'museum.reward.bag': 'the finds bag (one more dig site on the map)',
+  'museum.reward.lantern': 'the lantern (digs at night are bright)',
+  'museum.reward.medal': 'the hall’s medal (in the trophies)',
+  'msg.museum.noPay':
+    '🧱 To clear the stones away you need 🪙 {coins}, 🪵 {planks} and 🔩 {metal}.',
+  'msg.museum.repaired': '🏛️ The stones are cleared away: the {hall} is open!',
+  'msg.museum.tools':
+    '🖌️🪏 You took the old brush and shovel! Now you can dig at the ⛏️ dig sites.',
+  'msg.museum.lens':
+    '🔍 Three whole skeletons! The museum gives you a magnifier: once per dig it shows what lies under a cell.',
+  'msg.museum.reward': '🏆 The {hall} is complete! Your reward: {what}.',
+  'msg.shop.wideBrush': '🖌️ A wide brush! Every dig now has more strength.',
+  'msg.shop.strongShovel': '🪏 A strong shovel! It moves a rock in one stroke.',
+  'msg.shop.toolHave': 'You have this one already.',
+  'msg.shop.toolLocked': 'First find the old tools in the museum near the farm.',
+  'ui.shop.toolHave': 'you have it',
+  'ui.shop.toolLocked': 'first find the old tools in the museum',
+  'ui.outfit.hat.digger': 'Archaeologist’s helmet',
+  'ui.field.dig': '⛏️ A dig',
+  'ui.bigMap.dig': 'A dig site: something old lies under the ground',
+  'ui.dig.brush': 'Brush',
+  'ui.dig.shovel': 'Shovel',
+  'ui.dig.lens': 'Magnifier',
+  'ui.dig.strength': '💪 Strength: {n} of {max}',
+  'ui.dig.tip':
+    'The brush (1) takes one layer and never breaks anything. The shovel (2) takes two layers at once and moves rocks, but breaks a find it hits! An open cell shows how many find cells are next to it.',
+  'ui.dig.rockCell': 'A rock (only the shovel moves it)',
+  'ui.dig.earthCell': 'Earth: {n} layers',
+  'ui.dig.brokenCell': 'A broken find',
+  'ui.dig.openCell': 'Open ground; finds next to it: {n}',
+  'ui.dig.hard': '🪨 A rock! The brush can’t move it: only the shovel can.',
+  'ui.dig.broke': '💥 Oh no! The shovel hit a find and broke it.',
+  'ui.dig.out': '✨ A whole find is out of the ground!',
+  'ui.dig.found': '✨ Found and taken to the collection:',
+  'ui.dig.brokenList': '💥 Broken by the shovel (lost):',
+  'ui.dig.leftList': '⛰️ Left in the ground (no strength left):',
+  'msg.dig.noTools':
+    '⛏️ You need a shovel and a brush to dig. They are in the old museum near the farm!',
+  'msg.dig.again': '⛏️ The dig is just as you left it. Go on!',
+  'msg.dig.open1': '⛏️ A small dig: one find lies here. Brush carefully!',
+  'msg.dig.open2': '⛏️ A bigger dig with rocks: two finds lie here.',
+  'msg.dig.open3': '⛏️ A big dig far from home: three finds lie here, maybe even amber!',
+  'msg.dig.found':
+    '✨ The dig is done! Finds in the collection: {n}. A new dig site is on the map.',
+  'msg.dig.foundBroke':
+    '✨ The dig is done! Finds in the collection: {n}, broken: {broken}. A new dig site is on the map.',
+  'msg.dig.broke':
+    '💥 The dig is over, and the shovel broke what lay here (broken: {broken}). Next time, the brush near the numbers! A new dig site is on the map.',
+  'msg.dig.empty':
+    '⛰️ Out of strength: the finds stay in the ground. A new dig site is on the map.',
+  'find.bone.skull': 'skull',
+  'find.bone.spine': 'neck and backbone',
+  'find.bone.ribs': 'ribs',
+  'find.bone.legs': 'leg bones',
+  'find.bone.wings': 'wing bones',
+  'find.bone.flippers': 'flipper bones',
+  'find.bone.tail': 'tail',
+  'find.fossil.ammonite.name': 'Ammonite',
+  'find.fossil.fern.name': 'Fern leaf in stone',
+  'find.fossil.footprint.name': 'Dinosaur footprint',
+  'find.fossil.egg.name': 'Stone egg',
+  'find.fossil.tooth.name': 'Big tooth',
+  'find.fossil.shell.name': 'Ancient shell',
+  'find.fossil.coprolite.name': 'Coprolite (stone poo!)',
+  'find.fossil.feather.name': 'Feather in stone',
+  'find.fossil.fish.name': 'Stone fish',
+  'find.fossil.dragonfly.name': 'Giant dragonfly in stone',
+  'find.fossil.seaUrchin.name': 'Sea urchin',
+  'find.fossil.pinecone.name': 'Stone pine cone',
+  'find.amber.mosquito.name': 'Amber with a mosquito',
+  'find.amber.feather.name': 'Amber with a little feather',
+  'find.amber.ant.name': 'Amber with an ant',
+  'find.amber.spider.name': 'Amber with a spider',
+  'find.amber.flower.name': 'Amber with a flower',
+  'find.amber.beetle.name': 'Amber with a beetle',
+  'find.item.compass.name': 'Old brass compass',
+  'find.item.spectacles.name': 'Round spectacles',
+  'find.item.watch.name': 'Pocket watch',
+  'find.item.notebook.name': 'Field notebook',
+  'find.item.lantern.name': 'Camp lantern',
+  'find.item.mapTube.name': 'Map tube',
+  'find.item.whistle.name': 'Brass whistle',
+  'find.item.photo.name': 'Old photograph',
+  'find.item.key.name': 'Old key',
+  'find.item.letter.name': 'Sealed letter',
   'ui.field.place.nest': '🪺 The old nests',
   'ui.oddEgg.round': 'Round {n} of {all}',
   'ui.oddEgg.egg': 'egg {n}',
   'ui.stars.guess': 'Who hides in the stars? Draw and see!',
   'ui.stars.who': 'In the stars: {species:emoji} {species}!',
   'ui.stars.star': 'star {n}',
-  'ui.bones.piece': 'piece {n}',
-  'ui.pedia.skeleton': '🦴 You put its skeleton together at the giant bones.',
+  'ui.pedia.skeleton': '🦴 Its whole skeleton stands in the museum: you put it together.',
   'ui.pedia.seen': '📷 Seen and photographed, not caught yet.',
   'ui.photo.hint':
     '📷 P — take the photo · Esc — put the camera away. Put a dinosaur in the middle!',
@@ -431,9 +800,11 @@ export const EN_TEXT = {
   'ui.bigMap.markHint':
     'Pick a sign, then click the map to put it there. It shows on the compass too. Click your sign on the map to take it away. Drag the map to look around.',
   'ui.bigMap.legend': 'What the signs mean',
+  'ui.bigMap.filterHint': 'Click a sign to hide it on the map or show it again.',
   'ui.bigMap.you': 'You',
   'ui.bigMap.home': 'The explorers’ camp',
   'ui.bigMap.farm': 'Your farm',
+  'ui.bigMap.museum': 'The old museum',
   'ui.bigMap.dark': 'The poachers’ Dark Town',
   'ui.bigMap.camp': 'A poachers’ camp',
   'ui.bigMap.ruin': 'Old ruins',
@@ -703,6 +1074,15 @@ export const EN_TEXT = {
   'ui.bag.adults': 'Grown-up dinosaurs in pens count for the farm stars.',
   'ui.bag.keys': '⌨️ Buttons',
   'ui.bag.close': '✕ Close',
+  'ui.journal': '📔 Journal',
+  'ui.journal.tab.bag': '🎒 Backpack',
+  'ui.journal.tab.books': '📚 Books',
+  'ui.journal.tab.pedia': '📖 Dinopedia',
+  'ui.journal.tab.photos': '📷 Photos',
+  'ui.journal.tab.trophies': '🏆 Trophies',
+  'ui.journal.keys': 'Q / E — turn the tabs · J — close',
+  'ui.journal.keys.pad': 'LB / RB — turn the tabs · B — close',
+  'ui.journal.open': 'Open the journal: the backpack, the books, photos and trophies (J)',
   'ui.settings': '⚙️ Settings',
   'ui.settings.open': 'Settings: language, graphics, sound and a new game',
   'ui.quality': 'Graphics',
@@ -761,9 +1141,9 @@ export const EN_TEXT = {
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
   'ui.pad.badge': 'Gamepad connected',
   'ui.help.keys':
-    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera · 🖱️ drag the mouse — look around and up at the sky · P — photo · M — map',
+    'WASD — walk · Shift — run · Space — dart · F — cloud · T — net · E — action · B — build · R — ride · V — camera · 🖱️ drag the mouse — look around and up at the sky · P — photo · M — map · J — journal',
   'ui.help.pad':
-    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera · right stick — look around, LT + right stick — nearer/farther · LB — photo · L3 — map',
+    '🎮 Stick — walk · LT — run · RT — dart · A — action · X — cloud · ↓ — net · Y — ride · Start — build · R3 — camera · right stick — look around, LT + right stick — nearer/farther · LB — photo · L3 — map · Back — journal',
   'ui.camera.normal': '🎥 View: behind the hero (V — change, wheel — nearer or farther)',
   'ui.camera.close': '🎥 View: close up (V — change, wheel — nearer or farther)',
   'ui.camera.high': '🎥 View: from above, like a bird (V — change, wheel — nearer or farther)',
@@ -1826,6 +2206,14 @@ export const en: Dict = {
       name: 'More land',
       about: 'the farm grows by one row of cells on every side — room for new pens',
     },
+    strongShovel: {
+      name: 'Strong shovel',
+      about: 'moves a rock in one stroke',
+    },
+    wideBrush: {
+      name: 'Wide brush',
+      about: 'more strength in every dig',
+    },
   },
   puzzle: {
     dna: {
@@ -1851,9 +2239,9 @@ export const en: Dict = {
       name: 'Star dinosaur',
       goal: 'Press a star, then the next one along the pale line, until the whole dinosaur shines.',
     },
-    bones: {
-      name: 'Skeleton',
-      goal: 'Press a piece to turn it. Put all the pieces straight and the skeleton is whole.',
+    dig: {
+      name: 'Dig',
+      goal: 'Dig the finds out of the ground: the brush near the numbers, the shovel where nothing lies.',
     },
     oddEgg: {
       name: 'Odd egg',

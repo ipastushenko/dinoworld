@@ -1,6 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Backpack } from '@/components/Backpack';
 import { BigMap } from '@/components/BigMap';
 import { BuildBar } from '@/components/BuildBar';
 import { CityView } from '@/components/CityView';
@@ -10,8 +9,10 @@ import { Finale } from '@/components/Finale';
 import { GpuNote } from '@/components/GpuNote';
 import { Hud } from '@/components/Hud';
 import { Inventory } from '@/components/Inventory';
+import { Journal } from '@/components/Journal';
 import { KeyText } from '@/components/KeyText';
 import { LogPanel } from '@/components/LogPanel';
+import { MuseumView } from '@/components/MuseumView';
 import { Navigator } from '@/components/Navigator';
 import { NewKindCard } from '@/components/NewKind';
 import { PadBadge, PadNote } from '@/components/PadNote';
@@ -24,6 +25,7 @@ import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
 import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
+import { sitesWanted } from '@/game/arch';
 import {
   openBuild,
   pickIndex,
@@ -40,9 +42,11 @@ import { farmLink } from '@/game/farm/farm';
 import type { GameAction } from '@/game/game';
 import type { PadCommand, PadMode } from '@/game/gamepad';
 import { nextGoal, seekSpecies } from '@/game/guide';
+import { stepTab, type JournalTab } from '@/game/journal';
 import { isAdult } from '@/game/nest';
 import { actionFor } from '@/game/simActions';
 import { LEGEND } from '@/game/species';
+import type { Species } from '@/game/types';
 import type { CameraMode } from '@/game/world3d/camera';
 import { cycleCamera, zoomCamera } from '@/game/world3d/cameraView';
 import type { Vec2 } from '@/game/world3d/geometry';
@@ -153,11 +157,11 @@ function useAutoCloseField(solved: boolean, dispatch: (action: GameAction) => vo
 }
 
 /** R climbs on a farm dinosaur and off again (not while building). */
-function useMapKey(enabled: boolean, open: (v: boolean) => void) {
+function useMapKey(enabled: boolean, open: (v: boolean) => void, code = 'KeyM') {
   useEffect(() => {
     if (!enabled) return;
     const down = (e: KeyboardEvent) => {
-      if (e.repeat || e.code !== 'KeyM') return;
+      if (e.repeat || e.code !== code) return;
       e.preventDefault();
       open(true);
     };
@@ -165,7 +169,7 @@ function useMapKey(enabled: boolean, open: (v: boolean) => void) {
     return () => {
       window.removeEventListener('keydown', down);
     };
-  }, [enabled, open]);
+  }, [enabled, open, code]);
 }
 
 function useRideKey(enabled: boolean, dispatch: (action: GameAction) => void) {
@@ -188,6 +192,9 @@ export function HomePage() {
   const [hud, setHud] = useState<HudInfo>(NO_HUD);
   const [build, setBuild] = useState<BuildMode | null>(null);
   const [bag, setBag] = useState(false);
+  // In the museum: the pedestal whose skeleton is being put together.
+  const [stand, setStand] = useState<Species | null>(null);
+  const [journalTab, setJournalTab] = useState<JournalTab>('bag');
   const [bigMap, setBigMap] = useState(false);
   const closeMap = useCallback(() => {
     setBigMap(false);
@@ -199,6 +206,9 @@ export function HomePage() {
   const grow = state.farm.grow;
   const plot = useMemo(() => grownPlot(world.landmarks.farm, grow), [world, grow]);
   const inForest = state.screen === 'forest';
+  // In the museum the valley waits (not drawn), and its keys and signs are put away.
+  const inMuseum = inForest && state.arch.museum.inside;
+  const outside = inForest && !inMuseum;
   const goal = useMemo(() => nextGoal(state), [state]);
   // The kind the stones told about comes first, until it is in the Dinopedia.
   const seek = useMemo(
@@ -277,14 +287,27 @@ export function HomePage() {
   // A puzzle out in the world (a cage, a safe), a new kind's card or the trophy screen covers
   // the forest.
   const overlay =
-    bag || bigMap || state.field !== null || finale || state.farmMenu !== null || kindCard;
+    bag ||
+    bigMap ||
+    state.field !== null ||
+    finale ||
+    state.farmMenu !== null ||
+    kindCard ||
+    (inMuseum && stand !== null);
   // Their keys stay with them: B and R do nothing behind a cage's lock.
-  useBuildKeys(inForest && !overlay, build !== null, setBuild);
-  useRideKey(inForest && build === null && !overlay, dispatch);
-  const camera = useCameraControls(inForest && !overlay);
-  useMapKey(inForest && !overlay && build === null, setBigMap);
+  useBuildKeys(outside && !overlay, build !== null, setBuild);
+  useRideKey(outside && build === null && !overlay, dispatch);
+  const camera = useCameraControls(outside && !overlay);
+  useMapKey(outside && !overlay && build === null, setBigMap);
+  // J opens the journal (the backpack, the books, the Dinopedia...), on the farm too.
+  useMapKey(!overlay && build === null, setBag, 'KeyJ');
   useExplore(inForest, world, simRef, state, dispatch);
-  const photo = usePhotoMode(inForest && !overlay && build === null, dispatch);
+  // Dig sites: a new one opens as soon as one is finished (spots are worked out once).
+  const digsOpen = state.arch.sites.length;
+  useEffect(() => {
+    if (digsOpen < sitesWanted(state.arch)) dispatch({ type: 'fillDigs', spots: world.digSpots() });
+  }, [digsOpen, state.arch, world, dispatch]);
+  const photo = usePhotoMode(outside && !overlay && build === null, dispatch);
   const photoPress = useRef(photo);
   useEffect(() => {
     photoPress.current = photo;
@@ -305,6 +328,10 @@ export function HomePage() {
   useEffect(() => {
     menuOpen.current = state.farmMenu !== null;
   }, [state.farmMenu]);
+  const standOpen = useRef(false);
+  useEffect(() => {
+    standOpen.current = stand !== null;
+  }, [stand]);
   const bagOpen = useRef(false);
   useEffect(() => {
     bagOpen.current = bag;
@@ -367,6 +394,9 @@ export function HomePage() {
         case 'bag':
           setBag(true);
           break;
+        case 'tab':
+          if (bagOpen.current) setJournalTab((tab) => stepTab(tab, c.step));
+          break;
         case 'photo':
           photoPress.current.press();
           break;
@@ -382,6 +412,10 @@ export function HomePage() {
         case 'back':
           if (bagOpen.current) {
             setBag(false);
+            break;
+          }
+          if (standOpen.current) {
+            setStand(null);
             break;
           }
           if (mapOpen.current) {
@@ -529,18 +563,37 @@ export function HomePage() {
         simRef={simRef}
         initialSim={initialSim}
         getGear={getGear}
-        active={inForest && !overlay}
+        active={outside && !overlay}
+        paused={inMuseum}
         onEvents={onEvents}
         onHud={setHud}
         farm={farmScene}
         camps={campScene}
+        digs={state.arch.sites}
         farmRef={farmRef}
         build={inForest ? build : null}
         onBuildPress={onBuildPress}
         readPad={pad.read}
         onPhoto={photo.onPhoto}
       />
-      {inForest && <ScreenFeel />}
+      {outside && <ScreenFeel />}
+      {inMuseum && (
+        <MuseumView
+          state={state}
+          dispatch={dispatch}
+          readPad={pad.read}
+          active={!overlay}
+          stand={stand}
+          onStand={setStand}
+          onLeave={(seconds) => {
+            const sim = simRef.current;
+            // The valley's time went on while the hero was inside.
+            if (sim) simRef.current = { ...sim, time: sim.time + seconds };
+            setStand(null);
+            dispatch({ type: 'leaveMuseum' });
+          }}
+        />
+      )}
 
       <div className="hud-top">
         <h1>DinoWorld</h1>
@@ -554,9 +607,11 @@ export function HomePage() {
         <Settings onNewGame={newGame} />
       </div>
       {bag && (
-        <Backpack
+        <Journal
           state={state}
           pad={pad.connected}
+          tab={journalTab}
+          onTab={setJournalTab}
           onClose={closeBag}
           onDeletePhoto={(id) => {
             dispatch({ type: 'deletePhoto', id });
@@ -576,6 +631,7 @@ export function HomePage() {
           flasks={state.flasks}
           diary={state.diary}
           places={state.solvedPlaces}
+          digs={state.arch.sites}
           track={state.track}
           sniff={state.sniff}
           onAddMark={(at, icon) => {
@@ -610,13 +666,13 @@ export function HomePage() {
       {inForest && !overlay && camera.view.mode === 'first' && (
         <div className="crosshair" aria-hidden="true" />
       )}
-      {inForest && camera.hint && (
+      {outside && camera.hint && (
         <p className="camera-hint" data-mode={camera.view.mode}>
           {t(CAMERA_NAME[camera.view.mode])}
         </p>
       )}
 
-      {inForest && (
+      {outside && (
         <>
           <Hud
             hud={hud}
@@ -662,6 +718,7 @@ export function HomePage() {
             flasks={state.flasks}
             diary={state.diary}
             places={state.solvedPlaces}
+            digs={state.arch.sites}
             track={state.track}
             sniff={state.sniff}
             marks={state.marks}

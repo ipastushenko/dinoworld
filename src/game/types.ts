@@ -1,3 +1,4 @@
+import type { Arch } from '@/game/arch';
 import type { CollectionId } from '@/game/collections';
 import type { MapMark, MapSeen } from '@/game/explore';
 import type { FarmKind } from '@/game/farm/catalog';
@@ -265,6 +266,8 @@ export interface GameState {
   solvedPlaces: Record<string, true>;
   /** Skeletons put together at the giant bones (a 🦴 mark in the Dinopedia). */
   skeletons: Partial<Record<Species, true>>;
+  /** Archaeology: the open dig sites and the finds collected (see arch.ts). */
+  arch: Arch;
   /** A kind the stones told about: a 🎯 sign on the compass until it is in the Dinopedia. */
   hint: Species | null;
   /** The herd some studied tracks lead to: a 🎯 on the compass until one of that kind is caught. */

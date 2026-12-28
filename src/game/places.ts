@@ -1,12 +1,11 @@
 /**
  * Puzzles at the mystery places: the old stones tell a riddle by day and show a dinosaur in
- * the stars at night, the giant bones are a skeleton to put together, the old nests hide the
+ * the stars at night, the giant bones are only to look at (the digs took their place), the old nests hide the
  * egg that is not like the others, and the lost expedition's camp keeps a stash. Each one is
  * done once.
  */
 import { addEgg } from '@/game/nest';
 import type { PuzzleBoard } from '@/game/puzzles';
-import { newBones } from '@/game/puzzles/bones';
 import { newOddEgg } from '@/game/puzzles/oddEgg';
 import { newRiddle } from '@/game/puzzles/riddle';
 import { newStars, STAR_SPECIES } from '@/game/puzzles/stars';
@@ -26,21 +25,7 @@ export interface PlaceVisit {
 }
 
 export const RIDDLE_COINS = 8;
-export const BONES_COINS = 10;
-export const BONES_METAL = 2;
 export const STASH_PLANKS = 3;
-
-/** Big skeletons the giant bones can belong to. */
-const BONES_SPECIES: readonly Species[] = [
-  'trex',
-  'longneck',
-  'triceratops',
-  'stegosaurus',
-  'spino',
-  'ankylo',
-  'allosaurus',
-  'iguanodon',
-];
 
 /** A number from the place's id: the same place always holds the same thing. */
 function hashOf(id: string): number {
@@ -63,7 +48,6 @@ export function riddleKind(state: GameState, rng: Rng): Species {
   return fresh[0] ?? WILD[randomInt(rng, WILD.length)] ?? 'longneck';
 }
 
-export const bonesKind = (id: string) => fromHash(BONES_SPECIES, id, 'trex');
 export const starsKind = (id: string) => fromHash(STAR_SPECIES, id, 'longneck');
 
 /** E at a mystery place: its puzzle opens; the camp gives its stash. */
@@ -100,7 +84,8 @@ export function visitPlace(state: GameState, place: PlaceVisit, rng: Rng): GameS
         ? open(newStars(starsKind(place.id), 3, rng), 'msg.open.stars')
         : open(newRiddle(riddleKind(state, rng), WILD, rng), 'msg.open.riddle');
     case 'bones':
-      return open(newBones(bonesKind(place.id), 3, rng), 'msg.open.bones');
+      // The giant bones are only to look at now: the digs took their place.
+      return state;
     case 'nest':
       return open(newOddEgg(Math.floor(rng.next() * 2 ** 31)), 'msg.open.nest');
   }
@@ -131,18 +116,6 @@ export function placeSolved(
       return {
         ...addEgg(done, rng, true),
         message: msg('msg.solved.stars', { species: board.species }),
-      };
-    case 'bones':
-      return {
-        ...done,
-        coins: done.coins + BONES_COINS,
-        metal: done.metal + BONES_METAL,
-        skeletons: { ...done.skeletons, [board.species]: true },
-        message: msg('msg.solved.bones', {
-          species: board.species,
-          coins: BONES_COINS,
-          metal: BONES_METAL,
-        }),
       };
     default:
       return { ...addEgg(done, rng, false), message: msg('msg.solved.nest') };

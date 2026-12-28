@@ -48,13 +48,16 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
     <>
       <div className="hud-right">
         <GraphicsInfo />
-        <div className="clock">
-          {night ? '🌙' : '☀️'} {clockLabel(hud.hour)}
-          {hud.weather && WEATHER_ICON[hud.weather] ? ` ${WEATHER_ICON[hud.weather]}` : ''}
-        </div>
-        <div className="farm-stars" title={t('ui.hud.stars')}>
-          {t('ui.hud.farm')} {'⭐'.repeat(stars)}
-          {'☆'.repeat(Math.max(0, MAX_STARS - stars))}
+        {/* The time, the weather and the farm's stars share one row. */}
+        <div className="hud-status">
+          <div className="farm-stars" title={t('ui.hud.stars')}>
+            {t('ui.hud.farm')} {'⭐'.repeat(stars)}
+            {'☆'.repeat(Math.max(0, MAX_STARS - stars))}
+          </div>
+          <div className="clock">
+            {night ? '🌙' : '☀️'} {clockLabel(hud.hour)}
+            {hud.weather && WEATHER_ICON[hud.weather] ? ` ${WEATHER_ICON[hud.weather]}` : ''}
+          </div>
         </div>
         <div className="goal-line">
           <KeyText text={rt(msg('goal.next', { goal }))} />
@@ -68,7 +71,7 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
         {raid && <div className="raid">{t('ui.hud.raid')}</div>}
         {riding && <div className="riding">{t('ui.hud.riding', { species: riding })}</div>}
         <div className={`heat heat-${hud.heat}`}>
-          {t('ui.hud.detector', { heat: t(HEAT_KEY[hud.heat]) })}
+          <span>{t('ui.hud.detector', { heat: t(HEAT_KEY[hud.heat]) })}</span>
           <div className="heat-bar" aria-hidden="true">
             {[1, 2, 3].map((n) => (
               <span key={n} className={n <= HEAT_LEVEL[hud.heat] ? 'on' : ''} />

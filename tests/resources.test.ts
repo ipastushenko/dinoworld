@@ -104,10 +104,17 @@ describe('spending takes exactly the price, never more, never below zero', () =>
       metal: { metal: 3 },
       rareEgg: {},
       land: {},
+      wideBrush: {},
+      strongShovel: {},
     };
     for (const item of SHOP_ITEMS) {
       const start = rich();
-      const city = { ...start, screen: 'city' as const, farm: { ...start.farm, stars: 2 } };
+      const city = {
+        ...start,
+        screen: 'city' as const,
+        farm: { ...start.farm, stars: 2 },
+        arch: { ...start.arch, tools: true },
+      };
       const price = shopPrice(city, item.id, HOME_PRICE_FACTOR) ?? 0;
       const after = gameReducer(city, { type: 'buy', item: item.id });
       expect(delta(city, after)).toEqual({ coins: -price, ...gives[item.id] });

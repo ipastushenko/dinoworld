@@ -6,7 +6,8 @@ import type { GameState } from '@/game/types';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg } from '@/i18n/msg';
 
-export type ShopItemId = 'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'rareEgg' | 'land';
+export type ShopItemId =
+  'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'rareEgg' | 'land' | 'wideBrush' | 'strongShovel';
 
 export interface ShopItem {
   id: ShopItemId;
@@ -22,6 +23,8 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'metal', emoji: '🔩', price: 10 },
   { id: 'rareEgg', emoji: '🥚', price: 60 },
   { id: 'land', emoji: '🗺️', price: 150 },
+  { id: 'wideBrush', emoji: '🖌️', price: 80 },
+  { id: 'strongShovel', emoji: '🪏', price: 120 },
 ];
 
 /** Metal gets dearer: +2 coins every 3 packs bought, up to this much. */
@@ -42,6 +45,9 @@ export function shopPrice(state: GameState, id: ShopItemId, factor: number): num
     const bought = state.tally.metal ?? 0;
     return Math.min(METAL_MAX_PRICE, priceOf(item, factor) + 2 * Math.floor(bought / 3));
   }
+  // The better tools are sold once, after the old ones are found in the museum.
+  if (id === 'wideBrush' || id === 'strongShovel')
+    return state.arch.tools && !state.arch[id] ? priceOf(item, factor) : null;
   if (id === 'land') {
     if (state.farm.grow >= FARM_GROW_MAX || state.farm.stars < LAND_STARS) return null;
     return priceOf(item, factor) + LAND_STEP * state.farm.grow;
@@ -59,6 +65,8 @@ export function priceOf(item: ShopItem, factor: number): number {
 
 export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng): GameState {
   const price = shopPrice(state, id, factor);
+  if (price === null && (id === 'wideBrush' || id === 'strongShovel'))
+    return { ...state, message: msg(state.arch[id] ? 'msg.shop.toolHave' : 'msg.shop.toolLocked') };
   if (price === null) {
     return {
       ...state,
@@ -81,6 +89,8 @@ export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng):
     return { ...paid, metal: paid.metal + 3, tally, message };
   }
   if (id === 'land') return { ...growFarm(paid, paid.farm.grow + 1), message };
+  if (id === 'wideBrush' || id === 'strongShovel')
+    return { ...paid, arch: { ...paid.arch, [id]: true }, message };
   return { ...addEgg(paid, rng, true), message };
 }
 

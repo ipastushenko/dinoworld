@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 
 import type { ActivePuzzle } from '@/game/puzzles';
-import type { BonesPuzzle } from '@/game/puzzles/bones';
 import { EGG_COLORS, type OddEgg, type OddEggPuzzle } from '@/game/puzzles/oddEgg';
 import type { RiddlePuzzle } from '@/game/puzzles/riddle';
 import { STARS_H, STARS_W, type StarsPuzzle } from '@/game/puzzles/stars';
@@ -103,55 +102,6 @@ export function StarsCells({ board, solved, onMove }: CellsProps<StarsPuzzle>) {
   );
 }
 
-/** A piece of the bones board in pixels (as --p-cell in .bones-grid). */
-const PIECE = 92;
-/** The part of the picture the skeleton fills (the rest is empty sky around it). */
-const CROP = { from: 0.12, span: 0.72 };
-
-/**
- * The giant bones: tiles of the skeleton's picture, each turned. The picture lies on layers of
- * rock, light above and dark below, so even a piece without bones shows which way is up.
- */
-export function BonesCells({ board, solved, onMove }: CellsProps<BonesPuzzle>) {
-  const { t } = useText();
-  const { size } = board;
-  const src = `${import.meta.env.BASE_URL}dinos/${board.species}.png`;
-  const whole = size * PIECE;
-  const pic = whole / CROP.span;
-  return (
-    <div
-      className={`p-grid bones-grid${solved ? ' whole' : ''}`}
-      style={{ gridTemplateColumns: `repeat(${size}, var(--p-cell))` }}
-    >
-      {board.turns.map((turn, i) => {
-        const x = (i % size) * PIECE;
-        const y = Math.floor(i / size) * PIECE;
-        const piece: CSSProperties = {
-          backgroundImage: `url(${src}), repeating-linear-gradient(180deg, transparent 0 15px, rgba(70, 45, 20, 0.22) 15px 18px), linear-gradient(180deg, #d9c29a, #6b5238)`,
-          backgroundSize: `${pic}px ${pic}px, ${whole}px ${whole}px, ${whole}px ${whole}px`,
-          backgroundPosition: `${-(CROP.from * pic + x)}px ${-(CROP.from * pic + y)}px, ${-x}px ${-y}px, ${-x}px ${-y}px`,
-          backgroundRepeat: 'no-repeat',
-          transform: `rotate(${turn * 90}deg)`,
-        };
-        return (
-          <button
-            key={i}
-            type="button"
-            className="p-cell bone-piece"
-            aria-label={t('ui.bones.piece', { n: i + 1 })}
-            disabled={solved}
-            onClick={() => {
-              onMove(i);
-            }}
-          >
-            <span style={piece} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function eggStyle(egg: OddEgg): CSSProperties {
   const color = EGG_COLORS[egg.color] ?? '#eee';
   const pattern =
@@ -202,7 +152,6 @@ export function PlaceCells({
   const { board, solved } = puzzle;
   if (board.kind === 'riddle') return <RiddleCells board={board} solved={solved} onMove={onMove} />;
   if (board.kind === 'stars') return <StarsCells board={board} solved={solved} onMove={onMove} />;
-  if (board.kind === 'bones') return <BonesCells board={board} solved={solved} onMove={onMove} />;
   if (board.kind === 'oddEgg') return <OddEggCells board={board} solved={solved} onMove={onMove} />;
   return null;
 }

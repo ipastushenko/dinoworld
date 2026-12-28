@@ -7,6 +7,7 @@ import { LOCK_ERASE, LOCK_SYMBOLS, type LockClue, type LockPuzzle } from '@/game
 import { E, N, poweredTiles, S, W, type WiresPuzzle } from '@/game/puzzles/wires';
 import { useText } from '@/i18n/lang';
 
+import { DigCells } from './DigCells';
 import { PlaceCells } from './PlacePuzzles';
 
 interface PuzzleBoardProps {
@@ -301,12 +302,8 @@ export function PuzzleCells({
   if (board.kind === 'lock') return <LockCells board={board} onMove={onMove} />;
   if (board.kind === 'dna')
     return <DnaCells board={board} solved={puzzle.solved} onMove={onMove} />;
-  if (
-    board.kind === 'riddle' ||
-    board.kind === 'stars' ||
-    board.kind === 'bones' ||
-    board.kind === 'oddEgg'
-  )
+  if (board.kind === 'dig') return <DigCells board={board} onMove={onMove} />;
+  if (board.kind === 'riddle' || board.kind === 'stars' || board.kind === 'oddEgg')
     return <PlaceCells puzzle={puzzle} onMove={onMove} />;
   let size: number;
   let cells: { label: string; className: string; aria: string }[];

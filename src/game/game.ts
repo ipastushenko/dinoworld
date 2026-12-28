@@ -1,3 +1,4 @@
+import { createArch, fillDigs, leaveDig, openDig } from '@/game/arch';
 import { buddySniff, feedBuddy, toggleBuddy } from '@/game/buddy';
 import { buy, HOME_PRICE_FACTOR, puzzleReward, type ShopItemId } from '@/game/city';
 import { claimCollections } from '@/game/collections';
@@ -24,9 +25,18 @@ import {
   operateBuilding,
 } from '@/game/farm/farm';
 import type { Rot } from '@/game/farm/layout';
+import type { FindId } from '@/game/finds';
 import { closeStudy, createLab, cross, startStudy, studyMove } from '@/game/lab';
 import { openFlask, type FlaskInfo } from '@/game/lostLabs';
 import { readMap } from '@/game/maps';
+import {
+  enterMuseum,
+  leaveMuseum,
+  placeBone,
+  repairHall,
+  takeTools,
+  type HallId,
+} from '@/game/museum';
 import {
   addEgg,
   feastDino,
@@ -61,6 +71,7 @@ import { claimQuest, countTally, emptyTally, fillQuests } from '@/game/quests';
 import { createRng, type Rng } from '@/game/rng';
 import { MEALS_TO_GROW } from '@/game/species';
 import type { CityTab, Dino, DinoColor, FarmMenu, GameState, NewKind, Species } from '@/game/types';
+import type { DigSpot } from '@/game/world3d/digSpots';
 import type { Vec2 } from '@/game/world3d/geometry';
 import { CLOUD_DARTS, type Mount } from '@/game/world3d/hunt';
 import { createLandmarks, grownPlot, type FarmPlot } from '@/game/world3d/landmarks';
@@ -120,6 +131,14 @@ export type GameAction =
   | { type: 'studyTrail'; species: Species; at: { x: number; z: number } }
   /** E at a mystery place: its puzzle opens (or the camp's stash). */
   | { type: 'visitPlace'; place: PlaceVisit }
+  /** Dig sites open where the game finds room (spots from the world: see digSpots.ts). */
+  | { type: 'fillDigs'; spots: readonly DigSpot[] }
+  | { type: 'openDig'; id: number }
+  | { type: 'enterMuseum' }
+  | { type: 'leaveMuseum' }
+  | { type: 'repairHall'; hall: HallId }
+  | { type: 'takeTools' }
+  | { type: 'placeBone'; id: FindId }
   | { type: 'volcanoSeen' }
   | { type: 'pickPage'; id: string }
   | { type: 'readMap'; id: string }
@@ -200,6 +219,7 @@ export function newGame(seed: number): GameState {
     flasks: {},
     diary: {},
     maps: {},
+    arch: createArch(),
     collections: [],
     ...newParts(),
     screen: 'forest',
@@ -578,7 +598,22 @@ function reduce(state: GameState, action: GameAction): GameState {
     case 'fieldMove':
       return inForest ? fieldMove(state, action.index) : state;
     case 'closeField':
-      return state.field ? { ...state, field: null } : state;
+      return state.field ? { ...leaveDig(state), field: null } : state;
+    case 'fillDigs':
+      return fillDigs(state, action.spots);
+    case 'enterMuseum':
+      return enterMuseum(state);
+    case 'leaveMuseum':
+      return leaveMuseum(state);
+    case 'repairHall':
+      return repairHall(state, action.hall);
+    case 'takeTools':
+      return takeTools(state);
+    case 'placeBone':
+      return placeBone(state, action.id);
+    case 'openDig':
+      if (!inForest || state.field) return state;
+      return openDig(state, action.id);
     case 'nightfall':
       return withRng(state, (rng) => nightFalls(state, rng));
     case 'raidStopped':

@@ -8,6 +8,7 @@ import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import { dist, type Vec2 } from '@/game/world3d/geometry';
+import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
@@ -57,6 +58,8 @@ interface Found {
   sniff: (Vec2 & { what: SniffWhat }) | null;
   /** Own marks from the big map. */
   marks: readonly MapMark[];
+  /** Open dig sites: always shown. */
+  digs: readonly DigPoint[];
 }
 
 function markers(
@@ -84,9 +87,10 @@ function markers(
     if (found.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
     else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪' });
   }
-  // Mystery places show up when the hero is near.
+  for (const d of found.digs) list.push({ at: d, icon: '⛏️' });
+  // Mystery places show up when the hero is near (the giant bones are only to look at).
   for (const m of world.mysteries()) {
-    if (dist(m, sim.hero) >= MYSTERY_SEEN) continue;
+    if (dist(m, sim.hero) >= MYSTERY_SEEN || m.kind === 'bones') continue;
     const done =
       found.places[placeKey(m.id, m.kind, false)] === true &&
       (m.kind !== 'stones' || found.places[placeKey(m.id, m.kind, true)] === true);
@@ -315,6 +319,8 @@ interface NavigatorProps {
   sniff: (Vec2 & { what: SniffWhat }) | null;
   /** Own marks from the big map. */
   marks: readonly MapMark[];
+  /** Open dig sites. */
+  digs: readonly DigPoint[];
 }
 
 export function Navigator({
@@ -329,6 +335,7 @@ export function Navigator({
   track,
   sniff,
   marks,
+  digs,
 }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
   const compassRef = useRef<HTMLCanvasElement>(null);
@@ -349,7 +356,7 @@ export function Navigator({
         terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
       }
       const { t } = textFor(getLang());
-      const found = { flasks, diary, places, track, sniff, marks };
+      const found = { flasks, diary, places, track, sniff, marks, digs };
       if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek, found);
       if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek, found);
     };
@@ -358,7 +365,7 @@ export function Navigator({
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track, sniff, marks]);
+  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track, sniff, marks, digs]);
 
   const { t } = useText();
   return (

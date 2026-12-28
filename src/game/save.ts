@@ -1,3 +1,4 @@
+import { archFromSkeletons, createArch } from '@/game/arch';
 import { cleanCollections } from '@/game/collections';
 import { createFarm } from '@/game/farm/farm';
 import { newParts, START_COINS, START_PLANKS } from '@/game/game';
@@ -25,7 +26,7 @@ export const OLD_SAVE_KEYS = [
  * The shape of the land the save was made in. 2: the biomes grew twice as big (v12), so the
  * same world seed makes different land; the hero of an older save starts again at the camp.
  */
-export const LAND_VERSION = 2;
+export const LAND_VERSION = 3;
 
 export interface SaveData {
   version: number;
@@ -160,6 +161,24 @@ export function decodeSave(text: string | null): SaveData | null {
         outfit: cleanOutfit(data.game.outfit),
         collections: cleanCollections(data.game.collections),
       };
+    // Saves from before archaeology: each skeleton of the giant bones gives its skull.
+    if (isObject(data.game) && !isObject(data.game.arch))
+      data.game = {
+        ...data.game,
+        arch: archFromSkeletons(isObject(data.game.skeletons) ? data.game.skeletons : {}),
+      };
+    // Saves from before the museum get its closed halls and the new tool flags.
+    if (isObject(data.game) && isObject(data.game.arch) && !isObject(data.game.arch.museum))
+      data.game = { ...data.game, arch: { ...createArch(), ...data.game.arch } };
+    // The giant bones' tile puzzle is gone (the digs took its place): an open one just closes.
+    if (
+      isObject(data.game) &&
+      isObject(data.game.field) &&
+      isObject(data.game.field.puzzle) &&
+      isObject(data.game.field.puzzle.board) &&
+      data.game.field.puzzle.board.kind === 'bones'
+    )
+      data.game = { ...data.game, field: null };
     // Saves from before a newer part of the game get its empty start.
     if (isObject(data.game)) {
       const fresh = newParts();

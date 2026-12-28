@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { gameReducer, mountOf, newGame, type GameAction } from '@/game/game';
+import { HALLS } from '@/game/museum';
 import { guardedCamps } from '@/game/poachers';
 import { rescueFromOldLand, rescueHero } from '@/game/rescue';
 import { clearSave, loadSave, writeSave } from '@/game/save';
+import { EVERY_SPECIES } from '@/game/species';
 import type { GameState } from '@/game/types';
 import type { Gear } from '@/game/world3d/hunt';
 import type { SimState } from '@/game/world3d/sim';
@@ -91,6 +93,9 @@ export function useDinoGame() {
     debugApi.dispatch = dispatch;
     debugApi.save = save;
     /** Gives coins, materials and so on at once (tests only). */
+    // Checks fill the museum: every kind and every hall.
+    debugApi.speciesIds = EVERY_SPECIES;
+    debugApi.hallIds = HALLS;
     debugApi.give = (patch: Partial<GameState>) => {
       const next = { ...stateRef.current, ...patch };
       stateRef.current = next;
@@ -110,6 +115,7 @@ export function useDinoGame() {
       labs: s.flasks,
       diary: s.diary,
       places: s.solvedPlaces,
+      digs: s.arch.sites,
     };
   }, []);
 

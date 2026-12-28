@@ -15,10 +15,12 @@ import {
   type MapSeen,
   type MarkIcon,
 } from '@/game/explore';
+import { loadHidden, saveHidden, toggleGroup, type MapGroup } from '@/game/mapFilter';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import type { Vec2 } from '@/game/world3d/geometry';
+import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
@@ -75,25 +77,28 @@ function paintLand(world: World): HTMLCanvasElement {
   return canvas;
 }
 
-/** The signs the big map can show, with their names for the legend. */
-const LEGEND: readonly [string, TextKey][] = [
-  ['🔺', 'ui.bigMap.you'],
-  ['🏕️', 'ui.bigMap.home'],
-  ['🌾', 'ui.bigMap.farm'],
-  ['🏯', 'ui.bigMap.dark'],
-  ['⛺', 'ui.bigMap.camp'],
-  ['🏚️', 'ui.bigMap.ruin'],
-  ['🧪', 'ui.bigMap.lab'],
-  ['🗿🦴🪺🎒', 'ui.bigMap.mystery'],
-  ['📖', 'ui.bigMap.page'],
-  ['🎯', 'ui.bigMap.goal'],
-  ['📍⭐❤️', 'ui.bigMap.mark'],
-  ['✓', 'ui.bigMap.done'],
+/** The signs the big map can show, with their names for the legend and their group. */
+const LEGEND: readonly [string, TextKey, MapGroup | null][] = [
+  ['🔺', 'ui.bigMap.you', null],
+  ['🏕️', 'ui.bigMap.home', 'home'],
+  ['🌾', 'ui.bigMap.farm', 'farm'],
+  ['🏛️', 'ui.bigMap.museum', 'museum'],
+  ['🏯', 'ui.bigMap.dark', 'dark'],
+  ['⛺', 'ui.bigMap.camp', 'camp'],
+  ['🏚️', 'ui.bigMap.ruin', 'ruin'],
+  ['🧪', 'ui.bigMap.lab', 'lab'],
+  ['🗿🦴🪺🎒', 'ui.bigMap.mystery', 'mystery'],
+  ['⛏️', 'ui.bigMap.dig', 'dig'],
+  ['📖', 'ui.bigMap.page', 'page'],
+  ['🎯', 'ui.bigMap.goal', 'goal'],
+  ['📍⭐❤️', 'ui.bigMap.mark', 'mark'],
+  ['✓', 'ui.bigMap.done', null],
 ];
 
 interface Sign {
   at: Vec2;
   icon: string;
+  group: MapGroup;
   done?: boolean;
   goal?: boolean;
   /** Own marks can be taken away by a click. */
@@ -112,6 +117,8 @@ export interface BigMapProps {
   flasks: Readonly<Record<string, true>>;
   diary: Diary;
   places: Readonly<Record<string, true>>;
+  /** Open dig sites: always on the map, so the way there is known. */
+  digs: readonly DigPoint[];
   track: (Vec2 & { species: Species }) | null;
   sniff: (Vec2 & { what: SniffWhat }) | null;
   onAddMark: (at: Vec2, icon: MarkIcon) => void;
@@ -122,39 +129,50 @@ export interface BigMapProps {
 function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
   const { world, explored } = p;
   const seen = (at: Vec2) => isExplored(explored, at.x, at.z);
-  const { home, dark, camps, farm } = world.landmarks;
+  const { home, dark, camps, farm, museum } = world.landmarks;
   const list: Sign[] = [
-    { at: home, icon: '🏕️' },
-    { at: farm, icon: '🌾' },
-    { at: dark, icon: '🏯' },
+    { at: home, icon: '🏕️', group: 'home' },
+    { at: farm, icon: '🌾', group: 'farm' },
+    { at: museum.door, icon: '🏛️', group: 'museum' },
+    { at: dark, icon: '🏯', group: 'dark' },
   ];
   for (const c of camps) {
-    if (p.stolen.includes(c.id)) list.push({ at: c, icon: '⛺🦖', goal: true });
-    else if (p.freed.includes(c.id)) list.push({ at: c, icon: '⛺', done: true });
-    else if (seen(c)) list.push({ at: c, icon: '⛺' });
+    if (p.stolen.includes(c.id)) list.push({ at: c, icon: '⛺🦖', goal: true, group: 'camp' });
+    else if (p.freed.includes(c.id)) list.push({ at: c, icon: '⛺', done: true, group: 'camp' });
+    else if (seen(c)) list.push({ at: c, icon: '⛺', group: 'camp' });
   }
-  for (const s of Object.values(p.mapSeen)) if (s.kind === 'ruin') list.push({ at: s, icon: '🏚️' });
+  for (const s of Object.values(p.mapSeen))
+    if (s.kind === 'ruin') list.push({ at: s, icon: '🏚️', group: 'ruin' });
   for (const [id, s] of Object.entries(p.mapSeen))
-    if (s.kind === 'page' && pageWaits(p.diary, id)) list.push({ at: s, icon: '📖' });
+    if (s.kind === 'page' && pageWaits(p.diary, id))
+      list.push({ at: s, icon: '📖', group: 'page' });
   for (const lab of world.labs()) {
-    if (p.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
-    else if (seen(lab)) list.push({ at: lab, icon: '🧪' });
+    if (p.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true, group: 'lab' });
+    else if (seen(lab)) list.push({ at: lab, icon: '🧪', group: 'lab' });
   }
+  for (const d of p.digs) list.push({ at: d, icon: '⛏️', group: 'dig' });
   for (const m of world.mysteries()) {
-    if (!seen(m)) continue;
+    // The giant bones are only to look at now; digs open there.
+    if (!seen(m) || m.kind === 'bones') continue;
     const done =
       p.places[placeKey(m.id, m.kind, false)] === true &&
       (m.kind !== 'stones' || p.places[placeKey(m.id, m.kind, true)] === true);
-    list.push({ at: m, icon: MYSTERY_ICON[m.kind], done });
+    list.push({ at: m, icon: MYSTERY_ICON[m.kind], done, group: 'mystery' });
   }
-  if (p.sniff) list.push({ at: p.sniff, icon: `🐾${SNIFF_ICON[p.sniff.what]}`, goal: true });
+  if (p.sniff)
+    list.push({ at: p.sniff, icon: `🐾${SNIFF_ICON[p.sniff.what]}`, goal: true, group: 'goal' });
   if (p.track)
-    list.push({ at: p.track, icon: `🎯🐾${SPECIES[p.track.species].emoji}`, goal: true });
+    list.push({
+      at: p.track,
+      icon: `🎯🐾${SPECIES[p.track.species].emoji}`,
+      goal: true,
+      group: 'goal',
+    });
   if (p.seek) {
     const at = nearestSpotFor(world.seed, p.seek, hero);
-    if (at) list.push({ at, icon: `🎯${SPECIES[p.seek].emoji}`, goal: true });
+    if (at) list.push({ at, icon: `🎯${SPECIES[p.seek].emoji}`, goal: true, group: 'goal' });
   }
-  for (const m of p.marks) list.push({ at: m, icon: m.icon, mark: m.id });
+  for (const m of p.marks) list.push({ at: m, icon: m.icon, mark: m.id, group: 'mark' });
   return list;
 }
 
@@ -167,6 +185,7 @@ export function BigMap(props: BigMapProps) {
   /** Where the map looks; null: at the hero. */
   const [center, setCenter] = useState<Vec2 | null>(null);
   const [icon, setIcon] = useState<MarkIcon | null>(null);
+  const [hidden, setHidden] = useState<MapGroup[]>(() => loadHidden(window.localStorage));
   const drag = useRef<{ x: number; y: number; moved: boolean; from: Vec2 } | null>(null);
   const mpp = ZOOMS[zoom] ?? 4;
   const half = MAP_PX / 2;
@@ -219,7 +238,7 @@ export function BigMap(props: BigMapProps) {
           }
         }
       // Signs.
-      const list = signsFor(props, sim.hero);
+      const list = signsFor(props, sim.hero).filter((x) => !hidden.includes(x.group));
       signs.current = list;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -264,7 +283,7 @@ export function BigMap(props: BigMapProps) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, explored, toScreen, mpp, half, props, t]);
+  }, [world, simRef, explored, toScreen, mpp, half, props, t, hidden]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -387,10 +406,29 @@ export function BigMap(props: BigMapProps) {
               ))}
             </div>
             <h3>{t('ui.bigMap.legend')}</h3>
+            <p className="big-map-hint">{t('ui.bigMap.filterHint')}</p>
             <ul className="big-map-legend">
-              {LEGEND.map(([sign, key]) => (
+              {LEGEND.map(([sign, key, group]) => (
                 <li key={key}>
-                  <span className="legend-sign">{sign}</span> {t(key)}
+                  {group ? (
+                    <button
+                      type="button"
+                      className="legend-toggle"
+                      data-group={group}
+                      aria-pressed={!hidden.includes(group)}
+                      onClick={() => {
+                        const next = toggleGroup(hidden, group);
+                        setHidden(next);
+                        saveHidden(window.localStorage, next);
+                      }}
+                    >
+                      <span className="legend-sign">{sign}</span> {t(key)}
+                    </button>
+                  ) : (
+                    <>
+                      <span className="legend-sign">{sign}</span> {t(key)}
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

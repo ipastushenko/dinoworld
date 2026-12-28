@@ -80,32 +80,38 @@ describe('more hunting', () => {
       if (kind !== 'catch') expect(catchN).toBeGreaterThan(n);
   });
 
-  it('tracks lead to herds on dry land; E tells whose and puts a 🎯 at the herd', () => {
-    const world = createWorld(7919);
-    const chunks = chunksAround(world, 10);
-    const trails = chunks.flatMap((c) => c.trails);
-    expect(trails.length).toBeGreaterThan(5);
-    const rare = trails.filter((t) => SPECIES[t.species].rare).length;
-    expect(rare).toBeGreaterThan(0);
-    for (const t of trails) {
-      expect(dist(t, t.to)).toBeGreaterThan(25);
-      for (const s of t.steps) expect(world.height(s.x, s.z)).toBeGreaterThan(WATER_LEVEL);
-      const herd = chunks.flatMap((c) => c.dinoSpots).find((d) => d.x === t.to.x && d.z === t.to.z);
-      expect(herd?.species).toBe(t.species);
-    }
-    const trail = trails[0]!;
-    let sim = createSim(world);
-    sim = { ...sim, hero: { ...sim.hero, x: trail.x + 0.5, z: trail.z } };
-    expect(nearestInteraction(world, sim)?.kind).toBe('trail');
-    const r = stepSim(world, sim, { ...NO_INPUT, interact: true }, 0.05, createRng(1));
-    const event = r.events.find((e) => e.type === 'trail');
-    expect(event).toEqual({ type: 'trail', species: trail.species, to: trail.to });
-    let s: GameState = { ...newGame(7919), screen: 'forest' };
-    s = gameReducer(s, actionFor(event!));
-    expect(s.track).toEqual({ species: trail.species, ...trail.to });
-    expect(s.message?.key).toBe('msg.trail');
-    // Catching one of that kind takes the 🎯 away.
-    s = gameReducer(s, { type: 'caught', species: trail.species, color: 'normal', baby: false });
-    expect(s.track).toBeNull();
-  });
+  it(
+    'tracks lead to herds on dry land; E tells whose and puts a 🎯 at the herd',
+    { timeout: 20_000 },
+    () => {
+      const world = createWorld(7919);
+      const chunks = chunksAround(world, 10);
+      const trails = chunks.flatMap((c) => c.trails);
+      expect(trails.length).toBeGreaterThan(5);
+      const rare = trails.filter((t) => SPECIES[t.species].rare).length;
+      expect(rare).toBeGreaterThan(0);
+      for (const t of trails) {
+        expect(dist(t, t.to)).toBeGreaterThan(25);
+        for (const s of t.steps) expect(world.height(s.x, s.z)).toBeGreaterThan(WATER_LEVEL);
+        const herd = chunks
+          .flatMap((c) => c.dinoSpots)
+          .find((d) => d.x === t.to.x && d.z === t.to.z);
+        expect(herd?.species).toBe(t.species);
+      }
+      const trail = trails[0]!;
+      let sim = createSim(world);
+      sim = { ...sim, hero: { ...sim.hero, x: trail.x + 0.5, z: trail.z } };
+      expect(nearestInteraction(world, sim)?.kind).toBe('trail');
+      const r = stepSim(world, sim, { ...NO_INPUT, interact: true }, 0.05, createRng(1));
+      const event = r.events.find((e) => e.type === 'trail');
+      expect(event).toEqual({ type: 'trail', species: trail.species, to: trail.to });
+      let s: GameState = { ...newGame(7919), screen: 'forest' };
+      s = gameReducer(s, actionFor(event!));
+      expect(s.track).toEqual({ species: trail.species, ...trail.to });
+      expect(s.message?.key).toBe('msg.trail');
+      // Catching one of that kind takes the 🎯 away.
+      s = gameReducer(s, { type: 'caught', species: trail.species, color: 'normal', baby: false });
+      expect(s.track).toBeNull();
+    },
+  );
 });

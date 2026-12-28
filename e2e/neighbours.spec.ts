@@ -55,7 +55,7 @@ test('neighbours of the dinosaurs: in the valley and in the Dinopedia', async ({
     (window.__dino?.give as (p: unknown) => void)({ dinopedia: pedia });
     (window.__dino?.dispatch as (a: unknown) => void)({ type: 'enterCity' });
   }, NEIGHBOURS);
-  await page.getByRole('button', { name: /Dinopedia/ }).click();
+  await page.locator('.tents button', { hasText: 'Dinopedia' }).click();
   await expect(page.locator('.pedia .not-dino')).toHaveCount(NEIGHBOURS.length + 2);
   await expect(page.locator('.pedia')).toContainText('Neighbours of the dinosaurs');
   await expect(page.locator('.pedia')).toContainText('Archelon');

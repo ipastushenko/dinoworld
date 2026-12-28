@@ -7,11 +7,13 @@ import {
   generateChunk,
   generateFeatures,
   landmarkZones,
+  MUSEUM_REACH,
   type Building,
   type ChunkData,
   type ChunkFeatures,
   type WorldContext,
 } from '@/game/world3d/chunk';
+import { digSpotsOf, type DigSpot } from '@/game/world3d/digSpots';
 import {
   dist,
   distToSegment,
@@ -58,6 +60,8 @@ export interface World {
   labs: () => LabSite[];
   /** The mystery places of this world (bones, stones, camps, nests). */
   mysteries: () => MysterySite[];
+  /** Where digs can open (worked out once, on first use). */
+  digSpots: () => DigSpot[];
   /** Bridges where the roads cross rivers (worked out once, on first use). */
   bridges: () => Bridge[];
   /** Volcano mountains in a square of half side `r` around a point. */
@@ -107,6 +111,7 @@ export function createWorld(seed: number): World {
     // The yard before the Dark Town gate, where the chief's guards stand: dry and even.
     { x: landmarks.dark.gate.x - 24, z: landmarks.dark.gate.z, r: 26, level: 0 },
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
+    { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH, level: 0 },
   ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
 
   const featureCache = new Map<string, ChunkFeatures>();
@@ -191,7 +196,7 @@ export function createWorld(seed: number): World {
     r: CAMP_RADIUS,
   }));
   const camp = campLayout(landmarks.home);
-  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect];
+  const landmarkRects: Rect[] = [...camp.rects, landmarks.dark.rect, landmarks.museum.rect];
 
   const solidsNear = (p: Vec2, r: number) => {
     const circles: Circle[] = [];
@@ -241,6 +246,17 @@ export function createWorld(seed: number): World {
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
     mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
+    digSpots: () => {
+      const zones = landmarkZones(landmarks);
+      return digSpotsOf(
+        seed,
+        noise,
+        landmarks,
+        zones,
+        mysterySites(seed, noise, landmarks, zones),
+        labSites(seed, noise, landmarks, zones),
+      );
+    },
     bridges: () => (bridges ??= findBridges(noise, landmarks)),
     volcanoes: noise.volcanoes,
     roadDistance,
