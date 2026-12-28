@@ -12,7 +12,9 @@ import {
 } from 'react';
 import {
   Color,
+  Euler,
   FogExp2,
+  Quaternion,
   Vector3,
   type AmbientLight,
   type DirectionalLight,
@@ -215,6 +217,15 @@ const SUN_DAY = new Color('#fff1d6');
 const SUN_LOW = new Color('#ffb070');
 const MOON = new Color('#9fb4ff');
 const RAIN_GREY = new Color('#7a838c');
+/** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
+const GUN_HANDS = new Vector3(0.32, 1.12, 0.25);
+const GUN_HANDS_TURN = new Quaternion();
+const GUN_BACK = new Vector3(0.02, 1.22, -0.36);
+const GUN_BACK_TURN = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0.75, 'ZYX'));
+/** An awake wild dinosaur this close: the gun comes out. */
+const GUN_NEAR = 16;
+/** Seconds without hunting before the gun goes back. */
+const GUN_KEEP = 4;
 const FOG_GREY = new Color('#d4d9dc');
 const FLASH = new Color('#eef2ff');
 const tmpColor = new Color();
@@ -294,6 +305,9 @@ function GameLoop({
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
   const crouchAt = useRef(-10);
+  /** When the hero last hunted, and how far the gun is out (0 on the back, 1 in the hands). */
+  const gunAt = useRef(-100);
+  const gunT = useRef(0);
   const mountRef = useRef<Group>(null);
   const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
   // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
@@ -542,6 +556,27 @@ function GameLoop({
       if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
       const armL = g.getObjectByName('armL');
       if (armL) armL.rotation.x = seat > 0 ? -0.6 : -swing * 0.8;
+      // The dart gun comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
+      // awake wild one close by; a few seconds after that it goes back over the shoulder.
+      const now = state.clock.elapsedTime;
+      const hunting =
+        frameState.target !== null ||
+        sim.hunt.shots.length > 0 ||
+        sim.hunt.clouds.length > 0 ||
+        sim.hunt.wild.some(
+          (d) => d.mode !== 'sleep' && Math.hypot(d.x - hero.x, d.z - hero.z) < GUN_NEAR,
+        );
+      if (hunting) gunAt.current = now;
+      const gunWant = now - gunAt.current < GUN_KEEP ? 1 : 0;
+      gunT.current += (gunWant - gunT.current) * Math.min(1, dt * 6);
+      const t = gunT.current;
+      const armR = g.getObjectByName('armR');
+      if (armR) armR.rotation.x = (seat > 0 ? -0.6 : swing * 0.8) * (1 - t) - 0.9 * t;
+      const gun = g.getObjectByName('gun');
+      if (gun) {
+        gun.position.lerpVectors(GUN_BACK, GUN_HANDS, t);
+        gun.quaternion.slerpQuaternions(GUN_BACK_TURN, GUN_HANDS_TURN, t);
+      }
       // Crouching for a moment to pick up a caught dinosaur.
       const since = state.clock.elapsedTime - crouchAt.current;
       const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
