@@ -14,7 +14,7 @@ const GalleryPage = lazy(() =>
 
 export function App() {
   // The jungle showcase (new graphics), a separate scene loaded only by its own link.
-  if (import.meta.env.DEV && new URLSearchParams(location.search).get('scene') === 'jungle') {
+  if (new URLSearchParams(location.search).get('scene') === 'jungle') {
     return (
       <Suspense>
         <JunglePage />
