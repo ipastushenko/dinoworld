@@ -277,12 +277,13 @@ function butterflies(): Mesh {
       );
     }
   };
-  add(CLEARING.x, CLEARING.z, 18, CLEARING.r * 1.4, 1);
-  add(POND.x, POND.z, 10, POND.r * 2.4, 2);
-  add(GIANT_TREE.x + 10, GIANT_TREE.z - 6, 6, 10, 3);
-  add(-4, 45, 6, 10, 4);
-  add(30, -30, 6, 12, 5);
-  add(-60, 60, 6, 14, 6);
+  // Half as many as at first (the family found them too many): a few here and there.
+  add(CLEARING.x, CLEARING.z, 8, CLEARING.r * 1.4, 1);
+  add(POND.x, POND.z, 5, POND.r * 2.4, 2);
+  add(GIANT_TREE.x + 10, GIANT_TREE.z - 6, 3, 10, 3);
+  add(-4, 45, 3, 10, 4);
+  add(30, -30, 3, 12, 5);
+  add(-60, 60, 3, 14, 6);
   const g = instanced(wingGeometry(), 'aHome', new Float32Array(homes), 4);
   return mesh(g, material(FLY_VERT, FLY_FRAG, { fog: true }), 3);
 }
@@ -423,6 +424,9 @@ void main() {
   vec3 p = c + (right * position.x + up * position.y) * size * 2.0;
   float d = distance(cameraPosition, c);
   vGlow *= 1.0 - smoothstep(12.0, 17.0, d);
+  // Only some of them show (the family found the glints too many): a quarter of the pollen
+  // by day, a third of the fireflies at night.
+  vGlow *= step(fract(aMote.x * 7.31 + aMote.z * 3.17), mix(0.25, 0.33, uNight));
   vUv = position.xy * 2.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;

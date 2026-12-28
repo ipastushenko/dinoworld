@@ -405,8 +405,10 @@ export class PlantManager {
         );
       });
     };
+    // Trees with few leaves (palms, tree ferns) only stir a little: a thin trunk swaying a
+    // lot looked wrong to the family.
     two('palm', 'tall', 12, 450, -0.55, palmGeometry, {
-      wind: 0.5,
+      wind: 0.1,
       windHeight: 10,
       flutter: 0.05,
       doubleSide: true,
@@ -415,7 +417,7 @@ export class PlantManager {
     two('ear', 'under', 3, 85, -0.5, earGeometry, LEAVES);
     two('treeFern', 'under', 5, 115, -0.5, treeFernGeometry, {
       ...LEAVES,
-      wind: 0.2,
+      wind: 0.05,
       windHeight: 4,
     });
     two('fern', 'cover', 1.5, 60, -0.45, fernGeometry, { ...LEAVES, wind: 0.08, windHeight: 1 });

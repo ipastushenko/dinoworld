@@ -47,7 +47,7 @@ export const MOTIONS: Record<SpeciesId, readonly Motion[]> = {
 export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: number }> = {
   trex: { dist: 17, circle: 9, patch: 16 },
   diplodocus: { dist: 34, circle: 15, patch: 24 },
-  ptero: { dist: 2.0, circle: 0.8, patch: 2.2 },
+  ptero: { dist: 3.0, circle: 1.2, patch: 3.3 },
 };
 
 const GRASS = new Color('#5e8f3a');
@@ -194,8 +194,8 @@ export class Show {
     this.creature.rig.heading = Math.PI;
     if (id === 'ptero') {
       const spots: [number, number][] = [
-        [circle + 0.45, 0.55],
-        [circle - 0.35, -0.6],
+        [circle + 0.68, 0.82],
+        [circle - 0.52, -0.9],
       ];
       this.flock = spots.map(
         ([x, z], i) =>
@@ -209,11 +209,11 @@ export class Show {
       for (const f of this.flock) this.root.add(f.group);
       // One circle each, wider or narrower, all turning together.
       this.flights = [
-        [1.8, 1.0, 0],
-        [2.25, 1.25, 2],
-        [1.4, 0.8, 4],
+        [2.7, 1.5, 0],
+        [3.4, 1.9, 2],
+        [2.1, 1.2, 4],
       ].map(
-        ([radius = 1.8, height = 1, seed = 0]) =>
+        ([radius = 2.7, height = 1.5, seed = 0]) =>
           new Flight({ cx: 0, cz: 0, radius, height, speed: radius * 1.1, dir: 1, angle: 0, seed }),
       );
     }

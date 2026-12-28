@@ -293,7 +293,7 @@ export class Herd {
     const sa = Math.sin(ARCH.yaw);
     const stand = asset.desc.joints[0]?.at[1] ?? 0.3;
     for (let k = 0; k < 4; k++) {
-      const along = (k - 1.5) * 1.3;
+      const along = (k - 1.5) * 1.9;
       const depth = (k % 2 ? 0.6 : -0.6) * 1.5;
       const x = ARCH.x + along * ca + depth * sa;
       const z = ARCH.z - along * sa + depth * ca;

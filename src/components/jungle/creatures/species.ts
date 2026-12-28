@@ -5,7 +5,7 @@
  * the joints become the bones the motion engine moves (motion.ts).
  *
  * Sizes follow the game's species: the T-rex ~12 m long, the diplodocus ~25 m, the pterodactyl
- * ~1.3 m across the wings. Proportions are cartoon: a bigger head and eyes, strong legs.
+ * ~2.1 m across the wings. Proportions are cartoon: a bigger head and eyes, strong legs.
  */
 
 export type V3 = readonly [number, number, number];
@@ -1061,10 +1061,69 @@ function ptero(): CreatureDesc {
   };
 }
 
+/** The same animal k times bigger: every length grows, angles and timings stay. */
+function grown(d: CreatureDesc, k: number): CreatureDesc {
+  const v = (a: V3): V3 => [a[0] * k, a[1] * k, a[2] * k];
+  const pt = (q: TubePoint): TubePoint => ({ ...q, at: v(q.at), r: q.r * k });
+  const g = d.gait;
+  return {
+    ...d,
+    cell: d.cell * k,
+    curvRef: d.curvRef * k,
+    thickRef: d.thickRef * k,
+    scaleBig: d.scaleBig * k,
+    scaleSmall: d.scaleSmall * k,
+    joints: d.joints.map((j) => ({ ...j, at: v(j.at) })),
+    shapes: d.shapes.map((sh): Shape => {
+      if (sh.kind === 'tube') return { ...sh, pts: sh.pts.map(pt), blend: sh.blend * k };
+      if (sh.kind === 'sheet') {
+        return {
+          ...sh,
+          tri: [pt(sh.tri[0]), pt(sh.tri[1]), pt(sh.tri[2])],
+          half: sh.half * k,
+          blend: sh.blend * k,
+        };
+      }
+      return { ...sh, at: v(sh.at), half: v(sh.half), blend: sh.blend * k };
+    }),
+    eyes: d.eyes.map((e) => ({ ...e, at: v(e.at), r: e.r * k })),
+    teeth: d.teeth.map((t) => ({
+      ...t,
+      y: t.y * k,
+      z0: t.z0 * k,
+      z1: t.z1 * k,
+      length: t.length * k,
+      radius: t.radius * k,
+    })),
+    claws: d.claws.map((c) => ({ ...c, from: v(c.from), to: v(c.to), r: c.r * k })),
+    gait: {
+      ...g,
+      legs: g.legs.map((l) => ({
+        ...l,
+        printSize: l.printSize * k,
+        ...(l.stand
+          ? { stand: { foot: v(l.stand.foot), ankle: v(l.stand.ankle), toe: v(l.stand.toe) } }
+          : {}),
+      })),
+      stride: g.stride * k,
+      speed: g.speed * k,
+      lift: g.lift * k,
+      bob: g.bob * k,
+      crouch: g.crouch * k,
+    },
+    colorings: d.colorings.map((c) => ({
+      ...c,
+      size: c.size * k,
+    })) as unknown as CreatureDesc['colorings'],
+  };
+}
+
 export const SPECIES: Record<SpeciesId, CreatureDesc> = {
   trex: trex(),
   diplodocus: diplodocus(),
-  ptero: ptero(),
+  // Half as big again as first drawn (the family's choice): ~2.1 m across the wings, easier
+  // to see on the arch and in the sky.
+  ptero: grown(ptero(), 1.5),
 };
 
 /** A short fingerprint of what the baked body depends on: a stale bake is easy to spot. */

@@ -85,7 +85,7 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
     for (const species of ONLY) {
       await page.goto(`/?scene=jungle&creature=${species}`);
       await ready(page);
-      const dist = { trex: 17, diplodocus: 34, ptero: 2 }[species] ?? 17;
+      const dist = { trex: 17, diplodocus: 34, ptero: 3 }[species] ?? 17;
       for (const i of [0, 1, 2]) {
         await set(page, { coloring: i, motion: 'stand' });
         await orbit(page, 0.9, 0.18, dist);
@@ -167,7 +167,7 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
       const page = await ctx.newPage();
       await page.goto(`/?scene=jungle&creature=${species}`);
       await ready(page);
-      const dist = { trex: 17, diplodocus: 34, ptero: 2 }[species] ?? 17;
+      const dist = { trex: 17, diplodocus: 34, ptero: 3 }[species] ?? 17;
       // Walking past, low; then the roar, face on.
       await set(page, { coloring: 0, motion: 'walk' });
       await orbit(page, 1.7, 0.1, dist * 1.1);
