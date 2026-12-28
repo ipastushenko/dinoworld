@@ -9,8 +9,10 @@ import { patchLight } from './jungleLight';
  * frame:
  * - wind: the higher a point above the plant's foot, the more it sways; every plant has its own
  *   phase (a hash of where it stands); leaves flutter a little on top;
- * - range: small plants shrink to nothing near the end of their range and when taking off, so
- *   nothing pops in or out;
+ * - range: plants dissolve in and out near the ends of their range (a stable screen-space dither
+ *   pattern, no transparency), and small ones when taking off — they never grow or shrink, so
+ *   nothing seems to sprout as one walks or flies on. Two forms of one plant (near and far)
+ *   share a band where one dissolves as the other appears, with complementary thresholds;
  * - crowns: each tree gets its own green (yellow-green to deep emerald), a few are in bloom.
  */
 export interface PlantLook {
@@ -24,8 +26,14 @@ export interface PlantLook {
   lift?: number;
   /** Leaf flutter, metres. */
   flutter?: number;
-  /** Shrink near the end of the range (ground cover). */
+  /** Dissolve over the outer 45% of the range (ground cover, undergrowth). */
   shrink?: boolean;
+  /** Dissolve out over this many metres before the end of the range (a form handing over). */
+  fadeOut?: number;
+  /** Dissolve in over this many metres after the start of the range (a form taking over). */
+  fadeIn?: number;
+  /** Half of these plants dissolve already over 45–75% of the range (grass thinning out). */
+  thin?: boolean;
   /** Per-tree crown colours. */
   crown?: boolean;
   doubleSide?: boolean;
@@ -62,9 +70,30 @@ export function plantMaterial(o: PlantLook): PlantMaterial {
   });
   const look: IUniform<Vector4> = { value: new Vector4(0, 1, 0, 0) };
   const f = (n: number) => n.toFixed(3);
-  const shrink = o.shrink
+  // uPlantLook: x the end of the range, y shown (fades on take-off), z the start of the range,
+  // w the flight factor the range was stretched by.
+  const fades = [o.shrink, o.fadeOut, o.fadeIn, o.thin].some(Boolean);
+  const out = o.shrink
+    ? `plantFade.x *= clamp((uPlantLook.x - plantD) / (uPlantLook.x * 0.45), 0.0, 1.0);`
+    : o.fadeOut
+      ? `plantFade.x *= clamp((uPlantLook.x - plantD) / (${f(o.fadeOut)} * uPlantLook.w), 0.0, 1.0);`
+      : '';
+  const inn = o.fadeIn
+    ? `plantFade.y = clamp((plantD - uPlantLook.z) / (${f(o.fadeIn)} * uPlantLook.w), 0.0, 1.0);`
+    : '';
+  const thin = o.thin
+    ? `if (fract(plantSeed * 7.77) > 0.5)
+         plantFade.x *= clamp((uPlantLook.x * 0.75 - plantD) / (uPlantLook.x * 0.3), 0.0, 1.0);`
+    : '';
+  const fade = fades
     ? `float plantD = distance(cameraPosition.xz, plantO.xz);
-       plantShow *= 1.0 - smoothstep(uPlantLook.x * 0.78, uPlantLook.x, plantD);`
+       vec2 plantFade = vec2(plantShow, 1.0);
+       ${out}
+       ${inn}
+       ${thin}
+       vPlantFade = plantFade;
+       // Wholly gone: fold it to a point, so it costs no pixels at all.
+       plantShow = (plantFade.x <= 0.0 || plantFade.y <= 0.0) ? 0.0 : 1.0;`
     : '';
   const push = o.push
     ? `vec3 plantAway = plantW.xyz - cameraPosition;
@@ -87,6 +116,7 @@ export function plantMaterial(o: PlantLook): PlantMaterial {
 uniform float uTime;
 uniform vec4 uPlantLook;
 varying vec3 vJWorld;
+${fades ? 'varying vec2 vPlantFade;' : ''}
 float plantHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 ${o.crown ? CROWN_GLSL : ''}`,
       )
@@ -101,7 +131,7 @@ ${o.crown ? CROWN_GLSL : ''}`,
   vec4 plantW = plantM * vec4(transformed, 1.0);
   float plantSeed = plantHash(floor(plantO.xz * 4.0));
   float plantShow = uPlantLook.y;
-  ${shrink}
+  ${fade}
   plantW.xyz = plantO + (plantW.xyz - plantO) * plantShow;
   ${push}
   float plantH = max(plantW.y - plantO.y + ${f(o.lift ?? 0)}, 0.0) / ${f(o.windHeight)};
@@ -115,6 +145,17 @@ ${o.crown ? CROWN_GLSL : ''}`,
   vec4 mvPosition = viewMatrix * plantW;
   gl_Position = projectionMatrix * mvPosition;`,
       );
+    if (fades) {
+      // Interleaved gradient noise: an even, stable pattern of thresholds over the screen.
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vPlantFade;')
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+  float plantN = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (plantN >= vPlantFade.x || plantN < 1.0 - vPlantFade.y) discard;`,
+        );
+    }
     patchLight(shader, { ownWorld: true, canopy: o.canopy ?? !o.crown });
   };
   m.customProgramCacheKey = () => `jungle-plant-${o.key}`;

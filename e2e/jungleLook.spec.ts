@@ -287,6 +287,39 @@ test.describe('the jungle scene (pictures and speed)', () => {
     expect(errors).toEqual([]);
   });
 
+  // Plants coming into range, walking the path and flying (TRAVEL=1): nothing should grow.
+  test('travel', async ({ browser }) => {
+    test.skip(!process.env.TRAVEL, 'only with TRAVEL=1');
+    test.setTimeout(600_000);
+    const fs = await nodeFs();
+    fs.mkdirSync(DIR, { recursive: true });
+    const size = { width: 1280, height: 720 };
+    const ctx = await browser.newContext({
+      baseURL: test.info().project.use.baseURL ?? '',
+      viewport: size,
+      recordVideo: { dir: `${DIR}/video-tmp`, size },
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/?scene=jungle&quality=${QUALITY}`);
+    await expect.poll(() => api(page), { timeout: 120_000 }).toBe(true);
+    for (const [name, seconds] of [
+      ['walk', 22],
+      ['fly', 30],
+    ] as const) {
+      await page.evaluate((n) => {
+        const j = window.__jungle;
+        j?.setTime('day', true);
+        j?.tour(n);
+      }, name);
+      await page.waitForTimeout(500);
+      await settle(page);
+      await page.waitForTimeout(seconds * 1000);
+      await page.evaluate(() => window.__jungle?.stopTour());
+    }
+    await ctx.close();
+    await page.video()?.saveAs(`${DIR}/travel.webm`);
+  });
+
   test('video', async ({ browser }) => {
     test.skip(!process.env.VIDEO, 'only with VIDEO=1');
     test.setTimeout(600_000);

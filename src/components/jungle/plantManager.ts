@@ -62,6 +62,12 @@ interface Layer {
   look: PlantMaterial['look'];
   near: number;
   far: number;
+  /** The range in full flight (blended in by take-off). */
+  flyNear: number;
+  flyFar: number;
+  /** The range now (set at each gather). */
+  nowNear: number;
+  nowFar: number;
   n: number;
 }
 
@@ -112,6 +118,9 @@ interface LayerSpec {
   look: PlantLook;
   near: number;
   far: number;
+  /** The range in full flight; by default the role's (tall farther, the rest the same). */
+  flyNear?: number;
+  flyFar?: number;
   matrix: Matrixer;
   order: number;
 }
@@ -203,6 +212,10 @@ function buildSource(
       look: pm.look,
       near: spec.near,
       far: spec.far,
+      flyNear: spec.flyNear ?? spec.near * (role === 'tall' ? 1.35 : 1),
+      flyFar: spec.flyFar ?? spec.far * (role === 'tall' ? 1.35 : 1),
+      nowNear: spec.near,
+      nowFar: spec.far,
       n: 0,
     };
   });
@@ -307,7 +320,7 @@ export class PlantManager {
         [
           {
             geometry: trunkGeometry(8),
-            look: { key: 'trunk', wind: 0, windHeight: 1 },
+            look: { key: 'trunk', wind: 0, windHeight: 1, fadeOut: 15 },
             near: 0,
             far: 120,
             matrix: trunk,
@@ -315,7 +328,7 @@ export class PlantManager {
           },
           {
             geometry: crownGeometry(7, 2),
-            look: crownLook('crown-near'),
+            look: { ...crownLook('crown-near'), fadeOut: 15 },
             near: 0,
             far: 120,
             matrix: crown,
@@ -323,24 +336,24 @@ export class PlantManager {
           },
           {
             geometry: trunkGeometry(5),
-            look: { key: 'trunk-mid', wind: 0, windHeight: 1 },
-            near: 120,
+            look: { key: 'trunk-mid', wind: 0, windHeight: 1, fadeIn: 15, fadeOut: 20 },
+            near: 105,
             far: 320,
             matrix: trunk,
             order: -0.3,
           },
           {
             geometry: crownGeometry(4, 1),
-            look: crownLook('crown-mid'),
-            near: 120,
+            look: { ...crownLook('crown-mid'), fadeIn: 15, fadeOut: 20 },
+            near: 105,
             far: 320,
             matrix: crown,
             order: -0.3,
           },
           {
             geometry: crownGeometry(3, 0),
-            look: crownLook('crown-far'),
-            near: 320,
+            look: { ...crownLook('crown-far'), fadeIn: 20 },
+            near: 300,
             far: 900,
             matrix: crown,
             order: -0.2,
@@ -368,6 +381,7 @@ export class PlantManager {
             },
             near: 0,
             far: 110,
+            flyFar: 60,
             matrix: lianaM,
             order: -0.5,
           },
@@ -375,52 +389,81 @@ export class PlantManager {
         g,
       ),
     );
+    /**
+     * Two variants of a kind (each half of the plants one). Undergrowth has a simpler far form
+     * (fewer leaves) beyond `hand` metres; the two forms hand over in an 8 m band. In flight
+     * only the far form is drawn (from `flyHand`), so no ring of plants appears under the view.
+     */
     const two = (
       kind: Kind,
       role: Role,
       top: number,
-      far: number,
+      range: { far: number; hand?: number; flyHand?: number; fadeOut?: number },
       order: number,
-      make: (seed: number) => BufferGeometry,
+      make: (seed: number, lod: number) => BufferGeometry,
       look: Omit<PlantLook, 'key'>,
     ) => {
+      const BAND = 8;
       halves(p[kind]).forEach((part, v) => {
-        this.sources.push(
-          buildSource(
-            part,
-            role,
-            () => top,
-            [
-              {
-                geometry: make(v * 7 + 1),
-                look: { ...look, key: `${kind}-${v}` },
-                near: 0,
-                far,
-                matrix: plain,
-                order,
-              },
-            ],
-            g,
-          ),
-        );
+        const hand = range.hand;
+        const flyHand = range.flyHand ?? 14;
+        const fadeOut = range.fadeOut;
+        const layers: LayerSpec[] =
+          hand === undefined
+            ? [
+                {
+                  geometry: make(v * 7 + 1, 0),
+                  look: { ...look, key: `${kind}-${v}`, ...(fadeOut ? { fadeOut } : {}) },
+                  near: 0,
+                  far: range.far,
+                  matrix: plain,
+                  order,
+                },
+              ]
+            : [
+                {
+                  geometry: make(v * 7 + 1, 0),
+                  look: { ...look, shrink: false, fadeOut: BAND, key: `${kind}-${v}` },
+                  near: 0,
+                  far: hand + BAND,
+                  flyFar: flyHand + BAND,
+                  matrix: plain,
+                  order,
+                },
+                {
+                  geometry: make(v * 7 + 1, 1),
+                  look: { ...look, fadeIn: BAND, key: `${kind}-${v}-far` },
+                  near: hand,
+                  far: range.far,
+                  flyNear: flyHand,
+                  matrix: plain,
+                  order: order + 0.05,
+                },
+              ];
+        this.sources.push(buildSource(part, role, () => top, layers, g));
       });
     };
     // Trees with few leaves (palms, tree ferns) only stir a little: a thin trunk swaying a
     // lot looked wrong to the family.
-    two('palm', 'tall', 12, 450, -0.55, palmGeometry, {
+    two('palm', 'tall', 12, { far: 450, fadeOut: 40 }, -0.55, palmGeometry, {
       wind: 0.1,
       windHeight: 10,
       flutter: 0.05,
       doubleSide: true,
     });
-    two('banana', 'under', 4, 95, -0.5, bananaGeometry, LEAVES);
-    two('ear', 'under', 3, 85, -0.5, earGeometry, LEAVES);
-    two('treeFern', 'under', 5, 115, -0.5, treeFernGeometry, {
+    // The undergrowth reaches into the haze, so it dissolves where the haze is already thick.
+    two('banana', 'under', 4, { far: 140, hand: 55 }, -0.5, bananaGeometry, LEAVES);
+    two('ear', 'under', 3, { far: 130, hand: 50 }, -0.5, earGeometry, LEAVES);
+    two('treeFern', 'under', 5, { far: 170, hand: 60 }, -0.5, treeFernGeometry, {
       ...LEAVES,
       wind: 0.05,
       windHeight: 4,
     });
-    two('fern', 'cover', 1.5, 60, -0.45, fernGeometry, { ...LEAVES, wind: 0.08, windHeight: 1 });
+    two('fern', 'cover', 1.5, { far: 70 }, -0.45, fernGeometry, {
+      ...LEAVES,
+      wind: 0.08,
+      windHeight: 1,
+    });
     this.sources.push(
       buildSource(
         p.grass,
@@ -434,11 +477,12 @@ export class PlantManager {
               wind: 0.08,
               windHeight: 0.5,
               shrink: true,
+              thin: true,
               push: 1.8,
               doubleSide: true,
             },
             near: 0,
-            far: 38,
+            far: 55,
             matrix: plain,
             order: -0.4,
           },
@@ -474,16 +518,19 @@ export class PlantManager {
     const air2 = air * air * (3 - 2 * air);
     let drawn = 0;
     for (const src of this.sources) {
-      const factor =
-        src.role === 'tall' ? 1 + 0.35 * air2 : src.role === 'under' ? 1 - 0.55 * air2 : 1;
+      // Fade widths stretch with the tall things' range in flight.
+      const band = src.role === 'tall' ? 1 + 0.35 * air2 : 1;
       const show = src.role === 'cover' ? 1 - air2 : 1;
       let reach = 0;
       for (const l of src.layers) {
         l.n = 0;
-        l.look.value.set(l.far * factor, show, 0, 0);
-        reach = Math.max(reach, l.far * factor);
+        l.nowNear = l.near + (l.flyNear - l.near) * air2;
+        l.nowFar = l.far + (l.flyFar - l.far) * air2;
+        l.look.value.set(l.nowFar, show, l.nowNear, band);
+        reach = Math.max(reach, l.nowFar);
       }
-      if (show > 0.001) this.walk(src, cx, cz, reach, factor);
+      // A little beyond the range: plants a gather late (fast flight) are still there.
+      if (show > 0.001) this.walk(src, cx, cz, reach + 10);
       for (const l of src.layers) {
         const m = l.mesh;
         m.count = l.n;
@@ -501,7 +548,7 @@ export class PlantManager {
     plantInfo.gatherMax = Math.max(plantInfo.gatherMax, plantInfo.gatherMs);
   }
 
-  private walk(src: Source, cx: number, cz: number, reach: number, factor: number): void {
+  private walk(src: Source, cx: number, cz: number, reach: number): void {
     const t0x = Math.max(0, Math.floor((cx - reach + HALF) / TILE));
     const t1x = Math.min(TILES - 1, Math.floor((cx + reach + HALF) / TILE));
     const t0z = Math.max(0, Math.floor((cz - reach + HALF) / TILE));
@@ -527,8 +574,8 @@ export class PlantManager {
           const dz = (src.zs[j] ?? 0) - cz;
           const d2 = dx * dx + dz * dz;
           for (const l of layers) {
-            const near = l.near * factor;
-            const far = l.far * factor;
+            const near = l.nowNear;
+            const far = l.nowFar;
             if (d2 < near * near || d2 >= far * far) continue;
             l.mesh.instanceMatrix.array.set(l.mats.subarray(j * 16, j * 16 + 16), l.n * 16);
             l.n++;

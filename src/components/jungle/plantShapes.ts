@@ -135,14 +135,15 @@ const LEAF_LIGHT: RGB = [0.42, 0.62, 0.2];
 const STEM: RGB = [0.35, 0.45, 0.18];
 
 /** A banana-like plant: a soft stem and long leaves arching out (2.5–3 m tall). */
-export function bananaGeometry(seed: number): BufferGeometry {
+export function bananaGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
+  const far = lod > 0;
   const h = 2 + hash2(seed, 1) * 0.7;
   b.tube(
     [new Vector3(0, 0, 0), new Vector3(0, h * 0.5, 0), new Vector3(0, h, 0)],
     0.16,
     0.1,
-    6,
+    far ? 3 : 6,
     STEM,
     0.6,
   );
@@ -161,14 +162,16 @@ export function bananaGeometry(seed: number): BufferGeometry {
       oblong,
       LEAF_DARK,
       LEAF_LIGHT,
+      far ? 3 : 8,
     );
   }
   return b.geometry();
 }
 
 /** An "elephant ear": broad heart-shaped leaves on long stalks (1.6–2 m). */
-export function earGeometry(seed: number): BufferGeometry {
+export function earGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
+  const far = lod > 0;
   const n = 6 + Math.floor(hash2(seed, 2) * 3);
   for (let i = 0; i < n; i++) {
     const yaw = (i / n) * Math.PI * 2 + hash2(seed, i + 10) * 0.5;
@@ -179,7 +182,7 @@ export function earGeometry(seed: number): BufferGeometry {
       [new Vector3(0, 0, 0), top.clone().multiplyScalar(0.5), top],
       0.035,
       0.025,
-      4,
+      far ? 3 : 4,
       STEM,
       0.6,
     );
@@ -194,7 +197,7 @@ export function earGeometry(seed: number): BufferGeometry {
       heart,
       [0.14, 0.33, 0.13],
       [0.3, 0.52, 0.18],
-      7,
+      far ? 3 : 7,
     );
   }
   return b.geometry();
@@ -272,7 +275,7 @@ export function fernGeometry(seed: number): BufferGeometry {
 }
 
 /** A tree fern: a thin furry trunk and a crown of long fronds (3–4 m). */
-export function treeFernGeometry(seed: number): BufferGeometry {
+export function treeFernGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
   const h = 2.6 + hash2(seed, 1) * 1.2;
   const lean = (hash2(seed, 3) - 0.5) * 0.5;
@@ -288,7 +291,10 @@ export function treeFernGeometry(seed: number): BufferGeometry {
   const n = 10;
   for (let i = 0; i < n; i++) {
     const yaw = (i / n) * Math.PI * 2 + hash2(seed, i + 10) * 0.4;
-    frond(b, top, yaw, 0.7, 2 + hash2(seed, i) * 0.6, 0.3, 2.2, FERN_DARK, FERN_LIGHT, 16);
+    // The far form: fewer, bigger leaflets along the same fronds.
+    const pairs = lod > 0 ? 6 : 16;
+    const leaflet = lod > 0 ? 0.42 : 0.3;
+    frond(b, top, yaw, 0.7, 2 + hash2(seed, i) * 0.6, leaflet, 2.2, FERN_DARK, FERN_LIGHT, pairs);
   }
   return b.geometry();
 }

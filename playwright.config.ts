@@ -4,7 +4,14 @@ import { defineConfig } from '@playwright/test';
 
 /** A real GPU (WSL2 through Mesa d3d12, see docker-compose.gpu.yml), or software WebGL. */
 const GPU = process.env.E2E_GPU === '1';
-const GPU_ARGS = ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu'];
+const GPU_ARGS = [
+  '--use-gl=angle',
+  '--use-angle=gl-egl',
+  '--ignore-gpu-blocklist',
+  '--enable-gpu',
+  // UNCAPPED=1: frames as fast as they come (no 60 Hz cap), to see the real cost of a frame.
+  ...(process.env.UNCAPPED ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
+];
 const SOFTWARE_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 /**
  * Specs run side by side, each in its own browser. With software WebGL every browser eats
