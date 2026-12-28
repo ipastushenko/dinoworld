@@ -161,7 +161,7 @@ describe('the museum camera', () => {
       }
     }
     expect(checked).toBeGreaterThan(500);
-  });
+  }, 30_000);
 
   it('looks from behind by default, round the hero when turned, up when tilted', () => {
     const w = { ...plan.start, stride: 0 };

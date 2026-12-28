@@ -674,6 +674,16 @@ export const ru: Dict = {
     'museum.keys':
       'WASD — идти · Shift — бежать · E — действие · V — камера · колёсико — ближе или дальше · 🖱️ тяни мышью — осмотреться и взглянуть на потолок',
     'museum.gallery': 'Большая галерея',
+    'jungle.walk': '🚶 Пешком',
+    'jungle.fly': '🦅 В полёте',
+    'jungle.time.day': '☀️ День',
+    'jungle.time.sunset': '🌅 Закат',
+    'jungle.time.night': '🌙 Ночь',
+    'jungle.counter': '📊 Счётчик',
+    'jungle.height': 'Высота: {n} м',
+    'jungle.loading': '🌿 Джунгли растут…',
+    'jungle.keys':
+      'WASD — идти · Shift — быстрее · F — взлететь или сесть · колёсико — высота полёта · T — время суток · 🖱️ тяни мышью — осмотреться',
     'museum.plaque.unknown': '❓ Зверь, которого ты ещё не встречал',
     'museum.plaque.bones': '🦴 Костей на скелете: {n} из 5',
     'prompt.museum': '{@E} — войти в старый музей 🏛️',

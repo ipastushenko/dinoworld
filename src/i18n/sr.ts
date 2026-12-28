@@ -664,6 +664,16 @@ export const sr: Dict = {
     'museum.keys':
       'WASD — hodaj · Shift — trči · E — radnja · V — kamera · točkić — bliže ili dalje · 🖱️ povuci mišem — pogledaj okolo i gore u tavanicu',
     'museum.gallery': 'Velika galerija',
+    'jungle.walk': '🚶 Peške',
+    'jungle.fly': '🦅 U letu',
+    'jungle.time.day': '☀️ Dan',
+    'jungle.time.sunset': '🌅 Zalazak',
+    'jungle.time.night': '🌙 Noć',
+    'jungle.counter': '📊 Brojač',
+    'jungle.height': 'Visina: {n} m',
+    'jungle.loading': '🌿 Džungla raste…',
+    'jungle.keys':
+      'WASD — hodaj · Shift — brže · F — poleti ili sleti · točkić — visina leta · T — doba dana · 🖱️ vuci mišem — razgledaj',
     'museum.plaque.unknown': '❓ Životinja koju još nisi sreo',
     'museum.plaque.bones': '🦴 Kostiju na skeletu: {n} od 5',
     'prompt.museum': '{@E} — uđi u stari muzej 🏛️',

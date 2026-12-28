@@ -671,6 +671,16 @@ export const EN_TEXT = {
   'museum.keys':
     'WASD — walk · Shift — run · E — action · V — camera · the wheel — nearer or farther · 🖱️ drag the mouse — look around and up at the ceiling',
   'museum.gallery': 'The great gallery',
+  'jungle.walk': '🚶 On foot',
+  'jungle.fly': '🦅 Flying',
+  'jungle.time.day': '☀️ Day',
+  'jungle.time.sunset': '🌅 Sunset',
+  'jungle.time.night': '🌙 Night',
+  'jungle.counter': '📊 Counter',
+  'jungle.height': 'Height: {n} m',
+  'jungle.loading': '🌿 The jungle is growing…',
+  'jungle.keys':
+    'WASD — walk · Shift — faster · F — fly or land · the wheel — flight height · T — time of day · 🖱️ drag the mouse — look around',
   'museum.plaque.unknown': '❓ An animal you have not met yet',
   'museum.plaque.bones': '🦴 Bones on the skeleton: {n} of 5',
   'prompt.museum': '{@E} — go into the old museum 🏛️',
