@@ -678,6 +678,8 @@ export const sr: Dict = {
     'jungle.move.stand': '🧍 Stoji',
     'jungle.move.walk': '🐾 Hodaj',
     'jungle.move.eat': '🌿 Jedi lišće',
+    'jungle.move.fly': '🦅 Leti',
+    'jungle.move.preen': '✨ Čisti krila',
     'jungle.move.roar': '📣 Riči',
     'jungle.move.look': '👀 Gledaj me',
     'jungle.coloring': '🎨 Boje {n}',

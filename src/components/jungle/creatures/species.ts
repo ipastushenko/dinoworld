@@ -84,6 +84,24 @@ export interface Leg {
   bend: 1 | -1;
   print: PrintKind;
   printSize: number;
+  /**
+   * Where the foot stands when it is not where the bind pose has it (a pterodactyl's hand: its
+   * arm is spread as a wing in the bind pose). foot: from the pelvis, y its height over the
+   * ground; ankle and toe: offsets from the foot, in the body's frame.
+   */
+  stand?: { foot: V3; ankle: V3; toe: V3 };
+  /** A joint (the wing finger) folded back along the arm while this limb walks. */
+  fold?: string;
+}
+
+/** Flapping wings: the bones that turn, left then right. */
+export interface Wings {
+  shoulders: [string, string];
+  elbows: [string, string];
+  fingers: [string, string];
+  /** The legs, tucked back in flight. */
+  hips: [string, string];
+  knees: [string, string];
 }
 
 export interface Gait {
@@ -109,6 +127,8 @@ export interface Gait {
   heavy: boolean;
   /** How much the tail swishes standing (a long whip swishes more); 0.06 if not given. */
   swish?: number;
+  /** Fliers: the wing bones. */
+  wings?: Wings;
 }
 
 export interface Coloring {
@@ -760,14 +780,31 @@ function diplodocus(): CreatureDesc {
 // ---------- Pterodactyl: small, a long beak with little teeth, skin wings ----------
 
 function ptero(): CreatureDesc {
+  // A cartoon head: drawn at life size around the head joint, then grown.
+  const K = 1.3;
+  const HJ: V3 = [0, 0.49, 0.29];
+  const hs = (x: number, y: number, z: number): V3 => [
+    x * K,
+    HJ[1] + (y - HJ[1]) * K,
+    HJ[2] + (z - HJ[2]) * K,
+  ];
+  const hp = (x: number, y: number, z: number, r: number, bone: string): TubePoint => ({
+    at: hs(x, y, z),
+    r: r * K,
+    bone,
+  });
+  const hy = (y: number) => HJ[1] + (y - HJ[1]) * K;
+  const hz = (z: number) => HJ[2] + (z - HJ[2]) * K;
+  // The wing is spread in the bind pose (its skin is baked flat); on the ground the arm walks
+  // on its little hand and the long wing finger folds back.
   const joints = mirrorJoints([
     { name: 'pelvis', parent: null, at: [0, 0.3, 0] },
     { name: 'spine', parent: 'pelvis', at: [0, 0.33, 0.09] },
     { name: 'chest', parent: 'spine', at: [0, 0.35, 0.17] },
-    { name: 'neck', parent: 'chest', at: [0, 0.4, 0.23] },
-    { name: 'head', parent: 'neck', at: [0, 0.48, 0.28] },
-    { name: 'jaw', parent: 'head', at: [0, 0.465, 0.3] },
-    { name: 'browL', parent: 'head', at: [0.022, 0.5, 0.3] },
+    { name: 'neck', parent: 'chest', at: [0, 0.41, 0.235] },
+    { name: 'head', parent: 'neck', at: HJ },
+    { name: 'jaw', parent: 'head', at: hs(0, 0.475, 0.305) },
+    { name: 'browL', parent: 'head', at: hs(0.022, 0.505, 0.305) },
     { name: 'tail1', parent: 'pelvis', at: [0, 0.29, -0.06] },
     { name: 'tailTip', parent: 'tail1', at: [0, 0.28, -0.12] },
     { name: 'hipL', parent: 'pelvis', at: [0.035, 0.28, 0] },
@@ -776,10 +813,13 @@ function ptero(): CreatureDesc {
     { name: 'footL', parent: 'ankleL', at: [0.05, 0.014, 0.01] },
     { name: 'toeL', parent: 'footL', at: [0.05, 0.008, 0.06] },
     { name: 'shoulderL', parent: 'chest', at: [0.04, 0.36, 0.16] },
-    { name: 'elbowL', parent: 'shoulderL', at: [0.17, 0.38, 0.15] },
-    { name: 'wristL', parent: 'elbowL', at: [0.3, 0.38, 0.14] },
-    { name: 'fingerL', parent: 'wristL', at: [0.34, 0.38, 0.14] },
-    { name: 'fingerTipL', parent: 'fingerL', at: [0.64, 0.36, 0.04] },
+    { name: 'elbowL', parent: 'shoulderL', at: [0.21, 0.38, 0.15] },
+    { name: 'wristL', parent: 'elbowL', at: [0.41, 0.38, 0.14] },
+    // The hand comes first among the wrist's children: the walking limb ends there.
+    { name: 'handL', parent: 'wristL', at: [0.425, 0.376, 0.165] },
+    { name: 'handTipL', parent: 'handL', at: [0.435, 0.372, 0.195] },
+    { name: 'fingerL', parent: 'wristL', at: [0.44, 0.38, 0.13] },
+    { name: 'fingerTipL', parent: 'fingerL', at: [0.72, 0.36, 0.03] },
   ]);
   const shapes = mirrorShapes([
     {
@@ -789,21 +829,22 @@ function ptero(): CreatureDesc {
       pts: [
         p(0, 0.28, -0.12, 0.008, 'tail1'),
         p(0, 0.29, -0.06, 0.02, 'tail1'),
-        p(0, 0.3, 0, 0.045, 'pelvis'),
-        p(0, 0.33, 0.09, 0.055, 'spine'),
-        p(0, 0.35, 0.17, 0.05, 'chest'),
-        p(0, 0.4, 0.23, 0.026, 'neck'),
-        p(0, 0.47, 0.27, 0.03, 'head'),
+        p(0, 0.3, 0, 0.046, 'pelvis'),
+        p(0, 0.33, 0.09, 0.056, 'spine'),
+        p(0, 0.35, 0.17, 0.052, 'chest'),
+        p(0, 0.41, 0.235, 0.028, 'neck'),
+        p(0, 0.48, 0.28, 0.032, 'head'),
       ],
     },
+    // The head: round at the back, a long pointed beak; the jaw under it.
     {
       kind: 'tube',
       blend: 0.015,
       scale: [0.8, 1, 1],
       pts: [
-        p(0, 0.485, 0.28, 0.04, 'head'),
-        p(0, 0.475, 0.34, 0.025, 'head'),
-        p(0, 0.465, 0.42, 0.01, 'head'),
+        hp(0, 0.495, 0.29, 0.04, 'head'),
+        hp(0, 0.485, 0.35, 0.024, 'head'),
+        hp(0, 0.475, 0.43, 0.009, 'head'),
       ],
     },
     {
@@ -811,36 +852,48 @@ function ptero(): CreatureDesc {
       blend: 0.012,
       scale: [0.8, 0.8, 1],
       pts: [
-        p(0, 0.455, 0.29, 0.026, 'jaw'),
-        p(0, 0.452, 0.34, 0.017, 'jaw'),
-        p(0, 0.452, 0.405, 0.008, 'jaw'),
+        hp(0, 0.466, 0.3, 0.025, 'jaw'),
+        hp(0, 0.463, 0.35, 0.016, 'jaw'),
+        hp(0, 0.463, 0.415, 0.007, 'jaw'),
       ],
     },
-    { kind: 'cut', at: [0, 0.464, 0.39], half: [0.1, 0.006, 0.08], pitch: 0, blend: 0.004 },
+    {
+      kind: 'cut',
+      at: hs(0, 0.474, 0.4),
+      half: [0.1, 0.004 * K, 0.08 * K],
+      pitch: 0,
+      blend: 0.004,
+    },
     // A small crest at the back of the head.
     {
       kind: 'tube',
       blend: 0.012,
       region: REGION.crest,
-      pts: [p(0, 0.5, 0.27, 0.02, 'head'), p(0, 0.52, 0.22, 0.008, 'head')],
+      pts: [hp(0, 0.51, 0.28, 0.018, 'head'), hp(0, 0.53, 0.235, 0.007, 'head')],
     },
     {
       kind: 'tube',
       blend: 0.008,
       region: REGION.crest,
-      pts: [p(0.02, 0.505, 0.29, 0.009, 'browL'), p(0.024, 0.502, 0.315, 0.008, 'browL')],
+      pts: [hp(0.02, 0.513, 0.297, 0.008, 'browL'), hp(0.024, 0.511, 0.322, 0.007, 'browL')],
     },
-    // Arms with the long wing finger.
+    // The arm and the long wing finger.
     {
       kind: 'tube',
       blend: 0.015,
       pts: [
-        p(0.04, 0.36, 0.16, 0.02, 'shoulderL'),
-        p(0.17, 0.38, 0.15, 0.014, 'elbowL'),
-        p(0.3, 0.38, 0.14, 0.011, 'wristL'),
-        p(0.34, 0.38, 0.14, 0.009, 'fingerL'),
-        p(0.64, 0.36, 0.04, 0.006, 'fingerL'),
+        p(0.04, 0.36, 0.16, 0.022, 'shoulderL'),
+        p(0.21, 0.38, 0.15, 0.015, 'elbowL'),
+        p(0.41, 0.38, 0.14, 0.012, 'wristL'),
+        p(0.44, 0.38, 0.13, 0.009, 'fingerL'),
+        p(0.72, 0.36, 0.03, 0.005, 'fingerL'),
       ],
+    },
+    // The little hand it walks on.
+    {
+      kind: 'tube',
+      blend: 0.006,
+      pts: [p(0.41, 0.38, 0.14, 0.009, 'handL'), p(0.435, 0.372, 0.195, 0.006, 'handL')],
     },
     // The wing: skin from the arm and finger to the leg.
     {
@@ -850,8 +903,8 @@ function ptero(): CreatureDesc {
       region: REGION.membrane,
       tri: [
         p(0.04, 0.35, 0.13, 0, 'spine'),
-        p(0.3, 0.38, 0.14, 0, 'wristL'),
-        p(0.64, 0.36, 0.04, 0, 'fingerL'),
+        p(0.41, 0.38, 0.14, 0, 'wristL'),
+        p(0.72, 0.36, 0.03, 0, 'fingerL'),
       ],
     },
     {
@@ -861,7 +914,7 @@ function ptero(): CreatureDesc {
       region: REGION.membrane,
       tri: [
         p(0.04, 0.35, 0.13, 0, 'spine'),
-        p(0.64, 0.36, 0.04, 0, 'fingerL'),
+        p(0.72, 0.36, 0.03, 0, 'fingerL'),
         p(0.05, 0.3, -0.03, 0, 'hipL'),
       ],
     },
@@ -869,14 +922,45 @@ function ptero(): CreatureDesc {
       kind: 'tube',
       blend: 0.012,
       pts: [
-        p(0.035, 0.28, 0, 0.018, 'hipL'),
-        p(0.05, 0.18, 0.04, 0.011, 'kneeL'),
-        p(0.05, 0.07, -0.01, 0.008, 'ankleL'),
+        p(0.035, 0.28, 0, 0.019, 'hipL'),
+        p(0.05, 0.18, 0.04, 0.012, 'kneeL'),
+        p(0.05, 0.07, -0.01, 0.009, 'ankleL'),
         p(0.05, 0.016, 0.015, 0.008, 'footL'),
         p(0.05, 0.012, 0.05, 0.007, 'footL'),
       ],
     },
   ]);
+  const hind = (side: 'L' | 'R', phase: number): Leg => ({
+    hip: `hip${side}`,
+    knee: `knee${side}`,
+    ankle: `ankle${side}`,
+    foot: `foot${side}`,
+    toe: `toe${side}`,
+    phase,
+    bend: 1,
+    print: 'pteroFoot',
+    printSize: 0.07,
+  });
+  const front = (side: 'L' | 'R', phase: number): Leg => {
+    const s = side === 'L' ? 1 : -1;
+    return {
+      hip: `shoulder${side}`,
+      knee: `elbow${side}`,
+      ankle: `wrist${side}`,
+      foot: `hand${side}`,
+      toe: `handTip${side}`,
+      phase,
+      bend: -1,
+      print: 'pteroHand',
+      printSize: 0.055,
+      stand: {
+        foot: [0.11 * s, 0.012, 0.23],
+        ankle: [-0.006 * s, 0.03, -0.016],
+        toe: [0.008 * s, -0.004, 0.026],
+      },
+      fold: `finger${side}`,
+    };
+  };
   return {
     id: 'ptero',
     cell: 0.0065,
@@ -886,63 +970,40 @@ function ptero(): CreatureDesc {
     scaleSmall: 0.006,
     joints,
     shapes,
-    eyes: mirrorEyes([{ bone: 'head', at: [0.026, 0.49, 0.305], r: 0.011, dir: [0.8, 0.1, 0.6] }]),
+    eyes: mirrorEyes([{ bone: 'head', at: hs(0.026, 0.5, 0.31), r: 0.016, dir: [0.8, 0.12, 0.6] }]),
     teeth: [
       {
         bone: 'head',
-        y: 0.469,
+        y: hy(0.479),
         dir: 1,
-        z0: 0.34,
-        z1: 0.4,
+        z0: hz(0.35),
+        z1: hz(0.41),
         count: 4,
-        length: 0.006,
-        radius: 0.0025,
+        length: 0.006 * K,
+        radius: 0.0025 * K,
       },
       {
         bone: 'jaw',
-        y: 0.459,
+        y: hy(0.469),
         dir: -1,
-        z0: 0.34,
-        z1: 0.39,
+        z0: hz(0.35),
+        z1: hz(0.4),
         count: 3,
-        length: 0.005,
-        radius: 0.0022,
+        length: 0.005 * K,
+        radius: 0.0022 * K,
       },
     ],
     claws: mirrorClaws([
       { bone: 'footL', from: [0.05, 0.012, 0.05], to: [0.05, 0.004, 0.068], r: 0.004 },
-      { bone: 'wristL', from: [0.31, 0.38, 0.15], to: [0.31, 0.37, 0.175], r: 0.004 },
+      { bone: 'handL', from: [0.435, 0.372, 0.195], to: [0.437, 0.364, 0.212], r: 0.0035 },
     ]),
     gait: {
-      legs: [
-        {
-          hip: 'hipL',
-          knee: 'kneeL',
-          ankle: 'ankleL',
-          foot: 'footL',
-          toe: 'toeL',
-          phase: 0,
-          bend: 1,
-          print: 'pteroFoot',
-          printSize: 0.07,
-        },
-        {
-          hip: 'hipR',
-          knee: 'kneeR',
-          ankle: 'ankleR',
-          foot: 'footR',
-          toe: 'toeR',
-          phase: 0.5,
-          bend: 1,
-          print: 'pteroFoot',
-          printSize: 0.07,
-        },
-      ],
-      stride: 0.22,
-      speed: 0.35,
-      duty: 0.6,
+      legs: [hind('L', 0), front('L', 0.25), hind('R', 0.5), front('R', 0.75)],
+      stride: 0.2,
+      speed: 0.32,
+      duty: 0.65,
       lift: 0.03,
-      bob: 0.008,
+      bob: 0.006,
       sway: 0.05,
       spine: ['pelvis', 'spine', 'chest'],
       neck: ['neck'],
@@ -951,10 +1012,27 @@ function ptero(): CreatureDesc {
       jawOpen: 0.5,
       brows: ['browL', 'browR'],
       tail: ['tail1'],
-      crouch: 0.05,
+      crouch: 0.06,
       heavy: false,
+      wings: {
+        shoulders: ['shoulderL', 'shoulderR'],
+        elbows: ['elbowL', 'elbowR'],
+        fingers: ['fingerL', 'fingerR'],
+        hips: ['hipL', 'hipR'],
+        knees: ['kneeL', 'kneeR'],
+      },
     },
+    // By biome: jungle, dry lands, rocks.
     colorings: [
+      {
+        back: '#3d3a40',
+        belly: '#918b97',
+        pattern: '#2a282c',
+        kind: 0,
+        size: 0.05,
+        accent: '#f2c22e',
+        iris: '#f0c030',
+      },
       {
         back: '#a8825e',
         belly: '#ecdfca',
@@ -972,15 +1050,6 @@ function ptero(): CreatureDesc {
         size: 0.05,
         accent: '#d8dde2',
         iris: '#d09a30',
-      },
-      {
-        back: '#3d3a40',
-        belly: '#918b97',
-        pattern: '#2a282c',
-        kind: 0,
-        size: 0.05,
-        accent: '#f2c22e',
-        iris: '#f0c030',
       },
     ],
   };

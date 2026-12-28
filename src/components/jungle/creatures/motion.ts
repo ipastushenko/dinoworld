@@ -26,6 +26,21 @@ export interface Command {
   crouch: number;
   /** -1 angry (down) .. 1 surprised (up). */
   brow: number;
+  /** Flying: where the body is and how the wings beat (null: on the ground). */
+  air: AirPose | null;
+}
+
+/** A flier's body in the air, set by its flight path each frame. */
+export interface AirPose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  /** The wingbeat's phase (radians) and size (0 gliding .. 1 full beats). */
+  flap: number;
+  amp: number;
 }
 
 export const idleCommand = (): Command => ({
@@ -35,6 +50,7 @@ export const idleCommand = (): Command => ({
   jaw: 0,
   crouch: 0,
   brow: 0,
+  air: null,
 });
 
 export interface StepEvent {
@@ -58,6 +74,11 @@ interface LegState {
   /** Rest offsets in the body frame (from the pelvis, on the ground). */
   restX: number;
   restZ: number;
+  /** The foot's height, and the heel and toe from the foot (body frame). */
+  footY: number;
+  ankleOff: Vector3;
+  toeOff: Vector3;
+  fold: number;
   l1: number;
   l2: number;
   side: number;
@@ -70,6 +91,8 @@ interface LegState {
 }
 
 const UP = new Vector3(0, 1, 0);
+const X_AXIS = new Vector3(1, 0, 0);
+const Z_AXIS = new Vector3(0, 0, 1);
 const ZERO = new Vector3();
 const _q = new Quaternion();
 const _q2 = new Quaternion();
@@ -127,6 +150,14 @@ export class Rig {
   private crouchNow = 0;
   private browNow = 0;
   private nextBlink = 2;
+  /** Blending the whole pose when a flier takes off or lands. */
+  private readonly lastQ: Quaternion[];
+  private readonly fromQ: Quaternion[];
+  private readonly lastRoot = new Vector3();
+  private readonly fromRoot = new Vector3();
+  private blendT = 1;
+  private wasAir = false;
+  private readonly wing: number[][];
 
   constructor(
     d: CreatureDesc,
@@ -170,6 +201,7 @@ export class Rig {
       const foot = jointIndex(d, leg.foot);
       const toe = jointIndex(d, leg.toe);
       const b = (i: number) => this.bind[i] ?? new Vector3();
+      const st = leg.stand;
       const s: LegState = {
         leg,
         hip,
@@ -177,11 +209,15 @@ export class Rig {
         ankle,
         foot,
         toe,
-        restX: b(foot).x - pelvis.x,
-        restZ: b(foot).z - pelvis.z,
+        restX: st ? st.foot[0] : b(foot).x - pelvis.x,
+        restZ: st ? st.foot[2] : b(foot).z - pelvis.z,
+        footY: st ? st.foot[1] : b(foot).y,
+        ankleOff: st ? new Vector3(...st.ankle) : new Vector3().subVectors(b(ankle), b(foot)),
+        toeOff: st ? new Vector3(...st.toe) : new Vector3().subVectors(b(toe), b(foot)),
+        fold: leg.fold ? jointIndex(d, leg.fold) : -1,
         l1: b(hip).distanceTo(b(knee)),
         l2: b(knee).distanceTo(b(ankle)),
-        side: b(foot).x >= 0 ? 1 : -1,
+        side: (st ? st.foot[0] : b(foot).x) >= 0 ? 1 : -1,
         planted: new Vector3(),
         from: new Vector3(),
         pos: new Vector3(),
@@ -192,6 +228,27 @@ export class Rig {
       s.pos.copy(s.planted);
       return s;
     });
+    this.lastQ = d.joints.map(() => new Quaternion());
+    this.fromQ = d.joints.map(() => new Quaternion());
+    const w = g.wings;
+    this.wing = w
+      ? [w.shoulders, w.elbows, w.fingers, w.hips, w.knees].map((pair) =>
+          pair.map((n) => jointIndex(d, n)),
+        )
+      : [];
+  }
+
+  /** Back on the ground after a flight: every foot down where it rests. */
+  land(ground: Ground): void {
+    for (const s of this.legs) {
+      this.restSpot(s, this.x, this.z, this.heading, ground, s.planted);
+      s.pos.copy(s.planted);
+      s.stance = true;
+      s.parked = true;
+    }
+    this.speed = 0;
+    this.turn = 0;
+    this.walking = 0;
   }
 
   /** Where a leg's foot rests for a body at (x, z, heading). */
@@ -217,52 +274,64 @@ export class Rig {
     this.x += sh * this.speed * dt;
     this.z += ch * this.speed * dt;
     this.walking += (Math.min(1, Math.abs(this.speed) / g.speed) - this.walking) * ease(3, dt);
-
-    // ----- the step cycle -----
-    // Standing still, each foot that is down near its rest spot parks; the others finish
-    // their step. When all are parked, the cycle stops.
-    const settle = g.speed * 0.6;
-    const pace = Math.max(Math.abs(this.speed), settle);
-    const moving = Math.abs(this.speed) > 0.05 || Math.abs(this.turn) > 0.05;
-    let allParked = true;
-    for (const s of this.legs) {
-      this.restSpot(s, this.x, this.z, this.heading, ground, _v);
-      const near = _v.distanceTo(s.planted) < g.stride * 0.22;
-      if (moving || !near) s.parked = false;
-      else if (s.stance) s.parked = true;
-      if (!s.parked) allParked = false;
+    // A flier in the air: its path says where it is; no steps.
+    const air = cmd.air;
+    if (air) {
+      this.x = air.x;
+      this.z = air.z;
+      this.heading = air.yaw;
+      this.speed = 0;
+      this.turn = 0;
+      this.walking = 0;
     }
-    if (!allParked) this.phase = (this.phase + (dt * pace) / g.stride) % 1;
-    const cycle = g.stride / pace;
-    for (const s of this.legs) {
-      const lp = (this.phase + s.leg.phase) % 1;
-      const stance = s.parked || lp < g.duty;
-      if (stance && !s.stance) {
-        // The foot comes down: plant it where the swing aimed, and tell the world.
-        s.planted.copy(s.pos);
-        s.planted.y = ground(s.planted.x, s.planted.z);
-        onStep?.({ leg: s.leg, x: s.planted.x, z: s.planted.z, yaw: this.heading, side: s.side });
-      } else if (!stance && s.stance) {
-        s.from.copy(s.planted);
+
+    if (!air) {
+      // ----- the step cycle -----
+      // Standing still, each foot that is down near its rest spot parks; the others finish
+      // their step. When all are parked, the cycle stops.
+      const settle = g.speed * 0.6;
+      const pace = Math.max(Math.abs(this.speed), settle);
+      const moving = Math.abs(this.speed) > 0.05 || Math.abs(this.turn) > 0.05;
+      let allParked = true;
+      for (const s of this.legs) {
+        this.restSpot(s, this.x, this.z, this.heading, ground, _v);
+        const near = _v.distanceTo(s.planted) < g.stride * 0.22;
+        if (moving || !near) s.parked = false;
+        else if (s.stance) s.parked = true;
+        if (!s.parked) allParked = false;
       }
-      s.stance = stance;
-      if (stance) {
-        s.pos.copy(s.planted);
-      } else {
-        const t = (lp - g.duty) / (1 - g.duty);
-        // Aim where the rest spot will be at mid-stance of the next step.
-        const ahead = (1 - t) * (1 - g.duty) * cycle + g.duty * cycle * 0.5;
-        const h = this.heading + this.turn * ahead;
-        this.restSpot(
-          s,
-          this.x + sh * this.speed * ahead,
-          this.z + ch * this.speed * ahead,
-          h,
-          ground,
-          _v,
-        );
-        s.pos.lerpVectors(s.from, _v, smooth(t));
-        s.pos.y = ground(s.pos.x, s.pos.z) + g.lift * Math.sin(Math.PI * t);
+      if (!allParked) this.phase = (this.phase + (dt * pace) / g.stride) % 1;
+      const cycle = g.stride / pace;
+      for (const s of this.legs) {
+        const lp = (this.phase + s.leg.phase) % 1;
+        const stance = s.parked || lp < g.duty;
+        if (stance && !s.stance) {
+          // The foot comes down: plant it where the swing aimed, and tell the world.
+          s.planted.copy(s.pos);
+          s.planted.y = ground(s.planted.x, s.planted.z);
+          onStep?.({ leg: s.leg, x: s.planted.x, z: s.planted.z, yaw: this.heading, side: s.side });
+        } else if (!stance && s.stance) {
+          s.from.copy(s.planted);
+        }
+        s.stance = stance;
+        if (stance) {
+          s.pos.copy(s.planted);
+        } else {
+          const t = (lp - g.duty) / (1 - g.duty);
+          // Aim where the rest spot will be at mid-stance of the next step.
+          const ahead = (1 - t) * (1 - g.duty) * cycle + g.duty * cycle * 0.5;
+          const h = this.heading + this.turn * ahead;
+          this.restSpot(
+            s,
+            this.x + sh * this.speed * ahead,
+            this.z + ch * this.speed * ahead,
+            h,
+            ground,
+            _v,
+          );
+          s.pos.lerpVectors(s.from, _v, smooth(t));
+          s.pos.y = ground(s.pos.x, s.pos.z) + g.lift * Math.sin(Math.PI * t);
+        }
       }
     }
 
@@ -279,10 +348,13 @@ export class Rig {
     const reach = Math.max(1, g.stride * 0.6);
     const ahead = ground(this.x + sh * reach, this.z + ch * reach);
     const behind = ground(this.x - sh * reach, this.z - ch * reach);
-    const pitch = Math.atan2(behind - ahead, 2 * reach) * 0.6 + this.crouchNow * 0.1;
+    const pitch = air
+      ? -air.pitch
+      : Math.atan2(behind - ahead, 2 * reach) * 0.6 + this.crouchNow * 0.1;
     const breath = Math.sin(this.time * 1.8) * 0.012;
-    const pelvisY =
-      Math.max(gy, (ahead + behind) * 0.5) + this.hipHeight + bob - this.crouchNow * g.crouch;
+    const pelvisY = air
+      ? air.y
+      : Math.max(gy, (ahead + behind) * 0.5) + this.hipHeight + bob - this.crouchNow * g.crouch;
     const root = 0;
     const wp0 = this.wp[root] ?? new Vector3();
     const wq0 = this.wq[root] ?? new Quaternion();
@@ -290,7 +362,7 @@ export class Rig {
     wq0.setFromAxisAngle(UP, this.heading);
     _q.setFromAxisAngle(_v.set(1, 0, 0), pitch);
     wq0.multiply(_q);
-    _q.setFromAxisAngle(_v.set(0, 0, 1), -sway * 0.5);
+    _q.setFromAxisAngle(_v.set(0, 0, 1), -sway * 0.5 + (air ? air.roll : 0));
     wq0.multiply(_q);
 
     // Local rotations of everything but the legs.
@@ -383,11 +455,31 @@ export class Rig {
       parentYaw = wrap(parentYaw + local);
     });
 
+    // Wings beat from the shoulder, the finger lagging; the legs trail behind.
+    if (air && this.wing.length === 5) {
+      const beat = air.amp * Math.sin(air.flap);
+      const lag = air.amp * Math.sin(air.flap - 0.9);
+      const [sh2, el, fi, hp, kn] = this.wing;
+      for (let k = 0; k < 2; k++) {
+        const side = k === 0 ? 1 : -1;
+        this.turnBone(sh2?.[k], Z_AXIS, side * (beat * 0.6 + 0.08));
+        this.turnBone(el?.[k], Z_AXIS, -side * beat * 0.2);
+        this.turnBone(fi?.[k], Z_AXIS, side * lag * 0.35);
+        this.turnBone(hp?.[k], X_AXIS, 1.25);
+        this.turnBone(kn?.[k], X_AXIS, -0.4);
+      }
+    }
+
     // World transforms down the tree (joints come parent first).
     this.forward();
 
     // ----- legs by IK -----
-    for (const s of this.legs) this.solveLeg(s, ground);
+    if (!air) {
+      for (const s of this.legs) {
+        this.solveLeg(s, ground);
+        if (s.fold >= 0) this.foldBack(s);
+      }
+    }
 
     // The root bone, relative to the creature's group (placed at the body, no rotation).
     const rootB = this.bones[root];
@@ -398,6 +490,25 @@ export class Rig {
     this.groundY = gy;
     this.bodyX = wp0.x;
     this.bodyZ = wp0.z;
+
+    // Taking off or landing: the whole pose eases from the last one.
+    if (!!air !== this.wasAir) {
+      this.wasAir = !!air;
+      this.blendT = 0;
+      this.fromQ.forEach((q, i) => q.copy(this.lastQ[i] ?? q));
+      this.fromRoot.copy(this.lastRoot);
+    }
+    if (this.blendT < 1) {
+      this.blendT = Math.min(1, this.blendT + dt / 0.35);
+      const t = smooth(this.blendT);
+      this.bones.forEach((b, i) => {
+        _q2.copy(b.quaternion);
+        b.quaternion.slerpQuaternions(this.fromQ[i] ?? _q2, _q2, t);
+      });
+      if (rootB) rootB.position.lerpVectors(this.fromRoot, _v.copy(rootB.position), t);
+    }
+    this.bones.forEach((b, i) => this.lastQ[i]?.copy(b.quaternion));
+    if (rootB) this.lastRoot.copy(rootB.position);
 
     // Blinking now and then (and twice, sometimes).
     this.nextBlink -= dt;
@@ -433,6 +544,30 @@ export class Rig {
     }
   }
 
+  private turnBone(i: number | undefined, axis: Vector3, angle: number): void {
+    const b = i === undefined ? undefined : this.bones[i];
+    if (b) b.quaternion.multiply(_q.setFromAxisAngle(axis, angle));
+  }
+
+  /**
+   * The wing finger folded back along the arm: its tip just over and behind the shoulder, a
+   * little outside the body. The skin hangs between body, wrist and tip, so with the tip by
+   * the shoulder it closes up into a narrow fold along the arm instead of a cape.
+   */
+  private foldBack(s: LegState): void {
+    const wrist = this.wp[s.ankle];
+    const shoulder = this.wp[s.hip];
+    if (!wrist || !shoulder) return;
+    const len = wrist.distanceTo(shoulder);
+    const sin = Math.sin(this.heading);
+    const cos = Math.cos(this.heading);
+    _v3.copy(shoulder);
+    _v3.y += len * 0.12;
+    _v3.x += -sin * len * 0.1 + cos * s.side * len * 0.1;
+    _v3.z += -cos * len * 0.1 - sin * s.side * len * 0.1;
+    this.aim(s.fold, _v3.sub(wrist));
+  }
+
   /** Turns bone i (whose parent's world rotation is known) so it points along `dir`. */
   private aim(i: number, dir: Vector3): void {
     const c = this.child[i] ?? -1;
@@ -455,16 +590,15 @@ export class Rig {
   }
 
   private solveLeg(s: LegState, ground: Ground): void {
-    const b = (i: number) => this.bind[i] ?? ZERO;
     const hq = Math.cos(this.heading);
     const hs = Math.sin(this.heading);
     const rot = (v: Vector3) => v.set(v.x * hq + v.z * hs, v.y, -v.x * hs + v.z * hq);
     _hip.copy(this.wp[s.hip] ?? ZERO);
     // The foot joint over its spot, the toe ahead of it, the heel (ankle) above and behind.
-    _foot.set(s.pos.x, s.pos.y + b(s.foot).y, s.pos.z);
-    rot(_toe.subVectors(b(s.toe), b(s.foot))).add(_foot);
-    if (s.stance) _toe.y = Math.max(_toe.y, ground(_toe.x, _toe.z) + b(s.toe).y);
-    rot(_ankle.subVectors(b(s.ankle), b(s.foot))).add(_foot);
+    _foot.set(s.pos.x, s.pos.y + s.footY, s.pos.z);
+    rot(_toe.copy(s.toeOff)).add(_foot);
+    if (s.stance) _toe.y = Math.max(_toe.y, ground(_toe.x, _toe.z) + s.footY + s.toeOff.y);
+    rot(_ankle.copy(s.ankleOff)).add(_foot);
     // Reach: if the leg can't, the heel comes up toward the hip.
     const reach = (s.l1 + s.l2) * 0.999;
     _v3.subVectors(_ankle, _hip);

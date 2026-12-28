@@ -20,9 +20,10 @@ import { Creature } from './creature';
 import { loadCreature } from './creatureAsset';
 import { creatureLight } from './creatureMaterial';
 import { Dust } from './dust';
+import { Flight } from './flight';
 import { Footprints } from './footprints';
 import { leafBranch } from './leafBranch';
-import { idleCommand, type Command } from './motion';
+import { idleCommand, type Command, type StepEvent } from './motion';
 import type { SpeciesId } from './species';
 
 /**
@@ -32,12 +33,15 @@ import type { SpeciesId } from './species';
  * colouring can be switched between its three.
  */
 
-export type Motion = 'stand' | 'walk' | 'eat' | 'roar' | 'look';
-/** What each animal can show: the long-necked one also eats leaves from a branch. */
+export type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look';
+/**
+ * What each animal can show: the long-necked one also eats leaves from a branch; the
+ * pterodactyls fly (all three of the flock) and preen their wings.
+ */
 export const MOTIONS: Record<SpeciesId, readonly Motion[]> = {
   trex: ['stand', 'walk', 'roar', 'look'],
   diplodocus: ['stand', 'walk', 'eat', 'roar', 'look'],
-  ptero: ['stand', 'walk', 'roar', 'look'],
+  ptero: ['stand', 'walk', 'fly', 'preen', 'roar', 'look'],
 };
 
 /** Per species: how far the camera stands, the walking circle, how big the patch is. */
@@ -81,6 +85,13 @@ export class Show {
   readonly dust = new Dust();
   private branch: Mesh | null = null;
   private readonly headRest = new Vector3();
+  /** Pterodactyls come as a flock of three (the others in the other two colourings). */
+  private flock: Creature[] = [];
+  private flights: Flight[] = [];
+  private readonly followCmd: Command = idleCommand();
+  private readonly wingAt = new Vector3();
+  private readonly bodyAt = new Vector3();
+  private readonly flockLook = [new Vector3(), new Vector3()];
   creature: Creature | null = null;
   species: SpeciesId = 'trex';
   motion: Motion = 'stand';
@@ -165,6 +176,12 @@ export class Show {
       this.root.remove(this.creature.group);
       this.creature.dispose();
     }
+    for (const f of this.flock) {
+      this.root.remove(f.group);
+      f.dispose();
+    }
+    this.flock = [];
+    this.flights = [];
     // The ptero lives at its own small scale; the land's bumps follow the animal's size.
     this.scale = VIEW[id].patch / 16;
     this.buildGround();
@@ -177,6 +194,31 @@ export class Show {
     this.creature.rig.x = circle;
     this.creature.rig.z = 0;
     this.creature.rig.heading = Math.PI;
+    if (id === 'ptero') {
+      const spots: [number, number][] = [
+        [circle + 0.45, 0.55],
+        [circle - 0.35, -0.6],
+      ];
+      this.flock = spots.map(
+        ([x, z], i) =>
+          new Creature(
+            asset,
+            (coloring + 1 + i) % 3,
+            { x, z, heading: Math.PI - 0.3 },
+            this.ground,
+          ),
+      );
+      for (const f of this.flock) this.root.add(f.group);
+      // One circle each, wider or narrower, all turning together.
+      this.flights = [
+        [1.8, 1.0, 0],
+        [2.25, 1.25, 2],
+        [1.4, 0.8, 4],
+      ].map(
+        ([radius = 1.8, height = 1, seed = 0]) =>
+          new Flight({ cx: 0, cz: 0, radius, height, speed: radius * 1.1, dir: 1, angle: 0, seed }),
+      );
+    }
     this.setMotion(this.motion);
   }
 
@@ -184,6 +226,16 @@ export class Show {
     if (m !== this.motion) this.motionStart = this.time;
     this.motion = MOTIONS[this.species].includes(m) ? m : 'stand';
     this.placeBranch();
+    // The flock takes off together, and lands together when asked for anything else.
+    const all = this.members();
+    this.flights.forEach((f, i) => {
+      const r = all[i]?.rig;
+      if (!r) return;
+      if (this.motion === 'fly') f.takeOff(r.x, 0, r.z, r.heading);
+      else f.land();
+    });
+    if (this.motion === 'fly')
+      this.orbit.dist = Math.max(this.orbit.dist, VIEW[this.species].dist * 2.4);
   }
 
   /** The branch hangs up ahead of the head, out of reach until the neck stretches. */
@@ -233,6 +285,27 @@ export class Show {
   setColoring(i: number): void {
     this.coloring = i;
     this.creature?.setColoring(i);
+    this.flock.forEach((f, k) => {
+      f.setColoring((i + 1 + k) % 3);
+    });
+  }
+
+  private members(): Creature[] {
+    return this.creature ? [this.creature, ...this.flock] : [];
+  }
+
+  /**
+   * Where to preen: the middle of the folded forearm on one side (within the neck's reach),
+   * swapping sides every few seconds.
+   */
+  private wingPoint(c: Creature, t: number, out: Vector3): Vector3 {
+    const d = c.asset.desc;
+    const side = Math.floor(t / 3.5) % 2 === 0 ? 'L' : 'R';
+    const el = d.joints.findIndex((j) => j.name === `elbow${side}`);
+    const wr = d.joints.findIndex((j) => j.name === `wrist${side}`);
+    c.rig.jointWorld(el, out);
+    c.rig.jointWorld(wr, this.wingAt);
+    return out.lerp(this.wingAt, 0.6);
   }
 
   /** The point the camera circles: the animal's chest. */
@@ -308,6 +381,8 @@ export class Show {
       cmd.look = glance ? this.lookAt.copy(camera.position) : this.lookAt.copy(this.headRest);
       cmd.brow = glance ? 0.5 : 0;
       cmd.jaw = 0.18 + 0.18 * Math.sin(this.time * 6.5);
+    } else if (this.motion === 'preen') {
+      this.preen(cmd, c, this.time - this.motionStart, this.lookAt);
     } else if (this.motion === 'roar') {
       // Crouch and frown, then the roar with the mouth wide open, then rest; again.
       const t = (this.time - this.motionStart) % 5;
@@ -324,13 +399,49 @@ export class Show {
         cmd.brow = -1;
       }
     }
-    c.update(dt, cmd, this.ground, camera, (e) => {
+    const onStep = (e: StepEvent) => {
       this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
       // Heavy feet throw up dust, or mud where it is wet.
       if (g.heavy) {
         const wet = this.wetAt(e.x, e.z) > 0.5;
         this.dust.add(e.x, this.ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
       }
+    };
+    this.members().forEach((m, i) => {
+      let k = cmd;
+      if (i > 0) {
+        // The rest of the flock does what the leader does (walking side by side on their own
+        // circles, squawking, looking), and preens its own wings.
+        k = this.followCmd;
+        Object.assign(k, cmd);
+        if (this.motion === 'preen') {
+          this.preen(
+            k,
+            m,
+            this.time - this.motionStart + i * 1.3,
+            this.flockLook[i - 1] ?? this.bodyAt,
+          );
+        }
+      }
+      const f = this.flights[i];
+      if (f) {
+        if (f.update(dt, this.ground, m.rig.jointWorld(0, this.bodyAt).y)) m.rig.land(this.ground);
+        if (f.state !== 'ground') {
+          k.speed = 0;
+          k.turn = 0;
+          k.crouch = Math.max(k.crouch, f.crouch);
+          k.air = f.flying ? f.pose : null;
+        }
+      }
+      m.update(dt, k, this.ground, camera, onStep);
     });
+  }
+
+  /** Sitting low, the head turned to a wing, nibbling it clean. */
+  private preen(k: Command, c: Creature, t: number, out: Vector3): void {
+    k.look = this.wingPoint(c, t, out);
+    k.crouch = 0.6;
+    const nibble = Math.sin(t * 2.2) > 0 ? 1 : 0;
+    k.jaw = nibble * (0.25 + 0.25 * Math.sin(t * 14));
   }
 }

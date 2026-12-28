@@ -22,7 +22,7 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
 const DIR = `notes/jungle/${process.env.JUNGLE_ROUND ?? 'dev'}/creatures`;
 const ONLY = (process.env.CREATURES ?? 'trex,diplodocus,ptero').split(',');
 
-type Motion = 'stand' | 'walk' | 'eat' | 'roar' | 'look';
+type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look';
 
 const set = (page: Page, o: { coloring?: number; motion?: Motion }) =>
   page.evaluate((a) => window.__creature?.set(a), o);
@@ -107,6 +107,22 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
         await orbit(page, 1.25, 0.12, dist * 0.85);
         await shot(page, `${species}-eat`, 3500);
       }
+      if (species === 'ptero') {
+        // The flock: preening on the ground, then up in the air, gliding, and landing again.
+        await set(page, { motion: 'preen' });
+        await orbit(page, 0.7, 0.15, dist * 0.7);
+        await shot(page, `${species}-preen`, 2500);
+        await set(page, { motion: 'fly' });
+        await orbit(page, 0.9, 0.12, dist * 1.2);
+        await shot(page, `${species}-takeoff`, 700);
+        await orbit(page, 0.9, 0.25, dist * 2.6);
+        await shot(page, `${species}-fly`, 5000);
+        await orbit(page, 2.2, -0.05, dist * 1.4);
+        await shot(page, `${species}-fly-low`, 1500);
+        await orbit(page, 0.9, 0.2, dist * 1.6);
+        await set(page, { motion: 'stand' });
+        await shot(page, `${species}-landed`, 4500);
+      }
       await set(page, { motion: 'walk' });
       await orbit(page, 2.4, 0.45, dist * 1.3);
       await page.waitForTimeout(2000);
@@ -162,6 +178,16 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
         await set(page, { motion: 'eat' });
         await orbit(page, 1.25, 0.12, dist * 0.85);
         await page.waitForTimeout(9000);
+      }
+      if (species === 'ptero') {
+        await set(page, { motion: 'preen' });
+        await orbit(page, 0.7, 0.15, dist * 0.8);
+        await page.waitForTimeout(6000);
+        await set(page, { motion: 'fly' });
+        await orbit(page, 0.9, 0.2, dist * 2.6);
+        await page.waitForTimeout(12000);
+        await set(page, { motion: 'stand' });
+        await page.waitForTimeout(5000);
       }
       await set(page, { motion: 'roar' });
       await orbit(page, 0.5, 0.1, dist * 0.8);
