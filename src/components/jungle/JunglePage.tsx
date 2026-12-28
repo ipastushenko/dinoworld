@@ -6,6 +6,8 @@ import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
 import { CreaturePage } from './creatures/CreaturePage';
+import { Dinosaurs } from './creatures/Dinosaurs';
+import { herdRef, herdState } from './creatures/herd';
 import { SPECIES_IDS, type SpeciesId } from './creatures/species';
 import { Grade } from './Grade';
 import { masksState } from './groundMaterial';
@@ -49,6 +51,10 @@ interface JungleApi {
   startRecording: () => void;
   stopRecording: () => Recorded;
   info: () => Record<string, number | string | boolean>;
+  /** Where each dinosaur is (name, place, heading, what it is doing). */
+  dinos: () => { name: string; x: number; y: number; z: number; heading: number; state: string }[];
+  perchFlock: () => void;
+  pauseDinos: (on: boolean) => void;
 }
 declare global {
   interface Window {
@@ -74,7 +80,8 @@ function Probe() {
       !compiling.current &&
       terrainInfo.shown > 0 &&
       masksState.ready &&
-      plantsState.ready
+      plantsState.ready &&
+      herdState.ready
     ) {
       compiling.current = true;
       // Every shader is built before the first look, so nothing stutters later.
@@ -148,6 +155,11 @@ function JungleScene() {
       stopTour,
       startRecording,
       stopRecording,
+      dinos: () => herdRef.current?.where() ?? [],
+      perchFlock: () => herdRef.current?.perchNow(),
+      pauseDinos: (on) => {
+        if (herdRef.current) herdRef.current.paused = on;
+      },
       info: () => ({
         calls: counter.calls,
         triangles: counter.triangles,
@@ -185,6 +197,7 @@ function JungleScene() {
         <Water />
         <Landmarks />
         <Plants />
+        <Dinosaurs />
         <ViewRig />
         <Probe />
         {quality !== 'low' && <Grade samples={quality === 'ultra' ? 4 : 2} />}

@@ -282,9 +282,9 @@ function trex(): CreatureDesc {
     { name: 'ankleL', parent: 'kneeL', at: [0.74, 0.72, -0.15] },
     { name: 'footL', parent: 'ankleL', at: [0.74, 0.2, 0.3] },
     { name: 'toeL', parent: 'footL', at: [0.74, 0.12, 1.0] },
-    { name: 'shoulderL', parent: 'chest', at: [0.5, 2.75, 2.35] },
-    { name: 'elbowL', parent: 'shoulderL', at: [0.6, 2.38, 2.55] },
-    { name: 'handL', parent: 'elbowL', at: [0.58, 2.2, 2.92] },
+    { name: 'shoulderL', parent: 'chest', at: [0.55, 2.75, 2.4] },
+    { name: 'elbowL', parent: 'shoulderL', at: [0.74, 2.42, 2.78] },
+    { name: 'handL', parent: 'elbowL', at: [0.68, 2.27, 3.2] },
   ]);
   const foot = toes('footL', [0.74, 0.19, 0.32], 0.72, 0.16, 0.4, 0.24);
   const shapes = mirrorShapes([
@@ -355,25 +355,31 @@ function trex(): CreatureDesc {
       ],
     },
     ...foot.shapes,
-    // Little arms with two fingers.
+    // Little arms (short, but sturdy, cartoon-style), a small palm and two fingers spread
+    // well apart, so they read as fingers and not as one flat blade.
     {
       kind: 'tube',
       blend: 0.1,
       pts: [
-        p(0.48, 2.8, 2.3, 0.17, 'shoulderL'),
-        p(0.6, 2.38, 2.55, 0.12, 'elbowL'),
-        p(0.58, 2.2, 2.92, 0.09, 'handL'),
+        p(0.52, 2.78, 2.38, 0.2, 'shoulderL'),
+        p(0.74, 2.42, 2.78, 0.15, 'elbowL'),
+        p(0.68, 2.27, 3.2, 0.13, 'handL'),
       ],
     },
     {
       kind: 'tube',
-      blend: 0.04,
-      pts: [p(0.58, 2.2, 2.92, 0.075, 'handL'), p(0.63, 2.08, 3.14, 0.06, 'handL')],
+      blend: 0.05,
+      pts: [p(0.68, 2.27, 3.2, 0.12, 'handL'), p(0.69, 2.2, 3.33, 0.11, 'handL')],
     },
     {
       kind: 'tube',
-      blend: 0.04,
-      pts: [p(0.58, 2.2, 2.92, 0.075, 'handL'), p(0.52, 2.08, 3.14, 0.06, 'handL')],
+      blend: 0.025,
+      pts: [p(0.76, 2.19, 3.36, 0.075, 'handL'), p(0.81, 2.1, 3.54, 0.06, 'handL')],
+    },
+    {
+      kind: 'tube',
+      blend: 0.025,
+      pts: [p(0.61, 2.19, 3.36, 0.075, 'handL'), p(0.56, 2.1, 3.54, 0.06, 'handL')],
     },
   ]);
   return {
@@ -410,8 +416,8 @@ function trex(): CreatureDesc {
     ],
     claws: mirrorClaws([
       ...foot.claws,
-      { bone: 'handL', from: [0.63, 2.08, 3.14], to: [0.65, 1.98, 3.28], r: 0.04 },
-      { bone: 'handL', from: [0.52, 2.08, 3.14], to: [0.5, 1.98, 3.28], r: 0.04 },
+      { bone: 'handL', from: [0.81, 2.1, 3.54], to: [0.83, 1.99, 3.67], r: 0.05 },
+      { bone: 'handL', from: [0.56, 2.1, 3.54], to: [0.54, 1.99, 3.67], r: 0.05 },
     ]),
     gait: {
       legs: [

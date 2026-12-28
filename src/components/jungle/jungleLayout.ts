@@ -127,6 +127,47 @@ export const STREAM = polyline(STREAM_POINTS, 2);
 export const RIVER = polyline(RIVER_POINTS, 6);
 
 /**
+ * The dinosaurs' trails: the green T-rex along the stream's bank down to the pond, the
+ * long-neck on the pond's south side between two feeding trees, the grey-orange T-rex across
+ * the volcano's dry slope. No tree grows on them (an animal 12 m long keeps them open).
+ */
+export const REX_TRAIL = polyline(
+  [
+    [-89, -76],
+    [-66, -53],
+    [-51, -25],
+    [-43, -3],
+    [-33, 11],
+    [-25, 19],
+  ],
+  2,
+);
+export const DIPLO_TRAIL = polyline(
+  [
+    [-58, 50],
+    [-44, 54],
+    [-28, 54],
+  ],
+  2,
+);
+export const LAVA_TRAIL = polyline(
+  [
+    [-189, -279],
+    [-207, -244],
+    [-234, -215],
+    [-267, -194],
+    [-304, -182],
+  ],
+  3,
+);
+/** Each trail with how far on either side it is kept free of trees. */
+export const TRAILS: readonly { line: Polyline; half: number }[] = [
+  { line: REX_TRAIL, half: 5 },
+  { line: DIPLO_TRAIL, half: 9 },
+  { line: LAVA_TRAIL, half: 6 },
+];
+
+/**
  * The distance from a point to the line, or `far` when it is farther than that (the quick
  * answer for most of the land).
  */

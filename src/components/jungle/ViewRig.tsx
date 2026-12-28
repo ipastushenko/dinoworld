@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 
+import { hitsBody } from './creatures/bodies';
 import { heightAt, PLOT, WATER_Y } from './jungleLayout';
 import { changed, setMode, setTime, state, type Mode } from './jungleState';
 import { TIMES } from './timeOfDay';
@@ -35,10 +36,13 @@ function flightCanopy(x: number, z: number, fx: number, fz: number): number {
   );
 }
 
-/** May the eye go there? Inside the plot, and on foot not into deep water or through trunks. */
+/**
+ * May the eye go there? Inside the plot, and on foot not into deep water, through trunks or
+ * through a dinosaur.
+ */
 function canGo(x: number, z: number, onFoot: boolean): boolean {
   if (Math.abs(x) > PLOT || Math.abs(z) > PLOT) return false;
-  return !onFoot || (heightAt(x, z) > WATER_Y - 0.6 && !hitsTrunk(x, z));
+  return !onFoot || (heightAt(x, z) > WATER_Y - 0.6 && !hitsTrunk(x, z) && !hitsBody(x, z));
 }
 
 const pressed = (keys: Set<string>, code: string) => (keys.has(code) ? 1 : 0);

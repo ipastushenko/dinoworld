@@ -1,4 +1,4 @@
-import { Group, Mesh, Skeleton, SkinnedMesh, type Camera } from 'three';
+import { Group, Mesh, Skeleton, SkinnedMesh, Vector3, type Bone, type Camera } from 'three';
 
 import type { CreatureAsset } from './creatureAsset';
 import { makeBones } from './creatureAsset';
@@ -10,6 +10,8 @@ import {
   type Skin,
 } from './creatureMaterial';
 import { Rig, type Command, type Ground, type StepEvent } from './motion';
+
+const _body = new Vector3();
 
 /** How far (in body lengths) the near body is shown; beyond it, the far one. */
 const NEAR_LENGTHS = 4.5;
@@ -30,6 +32,10 @@ export class Creature {
   private readonly skin: Skin;
   private readonly eyeLook: EyeLook;
   private readonly length: number;
+  private readonly root: Bone;
+  /** The root bone's resting height and the bounds' centre height, at rest. */
+  private readonly restY: number;
+  private readonly sphereY: number;
   coloring: number;
 
   constructor(
@@ -63,6 +69,9 @@ export class Creature {
       if (s) m.boundingSphere = s.clone();
       this.group.add(m);
     }
+    this.root = root;
+    this.restY = root.position.y;
+    this.sphereY = asset.near.boundingSphere?.center.y ?? 0;
     this.eyes = new Mesh(asset.eyes, this.eyeLook.material);
     const head = bones.find((b) => b.name === 'head');
     head?.add(this.eyes);
@@ -89,7 +98,14 @@ export class Creature {
   ): void {
     this.rig.update(dt, cmd, ground, onStep);
     this.group.position.set(this.rig.bodyX, this.rig.groundY, this.rig.bodyZ);
-    const far = camera.position.distanceTo(this.group.position) > this.length * NEAR_LENGTHS;
+    // A flier's body is lifted by its root bone, far above the group on the ground: the
+    // bounds go up with it, or the camera would not draw it against the sky.
+    const lift = this.root.position.y - this.restY;
+    for (const m of [this.near, this.far, this.ivory]) {
+      if (m.boundingSphere) m.boundingSphere.center.y = this.sphereY + lift;
+    }
+    _body.copy(this.group.position).y += lift;
+    const far = camera.position.distanceTo(_body) > this.length * NEAR_LENGTHS;
     this.near.visible = !far;
     this.far.visible = far;
     const u = this.eyeLook.uniforms;

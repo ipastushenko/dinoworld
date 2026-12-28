@@ -14,11 +14,10 @@ import {
 
 import { patchLight } from '../jungleLight';
 import { state } from '../jungleState';
-import { live } from '../timeOfDay';
 
 import { Creature } from './creature';
 import { loadCreature } from './creatureAsset';
-import { creatureLight } from './creatureMaterial';
+import { syncCreatureLight } from './creatureMaterial';
 import { Dust } from './dust';
 import { Flight } from './flight';
 import { Footprints } from './footprints';
@@ -54,7 +53,6 @@ export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: numb
 const GRASS = new Color('#5e8f3a');
 const EARTH = new Color('#9b7a52');
 const MUD = new Color('#5a4630');
-const MOON_RIM = new Color(0.45, 0.55, 0.95);
 
 function polarGrid(radius: number, rings: number, sides: number): BufferGeometry {
   const pos: number[] = [];
@@ -326,14 +324,7 @@ export class Show {
 
   /** Each frame: the animal, the light on it, the camera round it, shaders for a new one. */
   frame(dt: number, camera: Camera, gl: WebGLRenderer, scene: Scene): void {
-    creatureLight.uSunColor.value
-      .copy(live.sun)
-      .multiplyScalar(Math.min(1.2, live.sunIntensity / 2));
-    // A rim of sky light keeps the animal readable, at night too (moonlight).
-    creatureLight.uRimColor.value
-      .copy(live.skyTop)
-      .lerp(live.skyHorizon, 0.5)
-      .lerp(MOON_RIM, live.night * 0.8);
+    syncCreatureLight();
     this.update(dt, camera);
     const f = this.focus(this.focusAt);
     const o = this.orbit;

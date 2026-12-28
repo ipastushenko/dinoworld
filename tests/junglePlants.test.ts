@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { distanceTo, heightAt, PATH, PATH_HALF, WATER_Y } from '@/components/jungle/jungleLayout';
+import {
+  distanceTo,
+  heightAt,
+  PATH,
+  PATH_HALF,
+  TRAILS,
+  WATER_Y,
+} from '@/components/jungle/jungleLayout';
 import { FOOTPRINT, KINDS, placePlants, STRIDE } from '@/components/jungle/placement';
 
 describe('jungle plants', () => {
@@ -25,6 +32,17 @@ describe('jungle plants', () => {
         const z = a[i + 2]!;
         expect(heightAt(x, z)).toBeGreaterThan(WATER_Y + 0.2);
         expect(distanceTo(PATH, x, z, 10)).toBeGreaterThan(PATH_HALF);
+      }
+    }
+  });
+
+  it("leave the dinosaurs' trails open", () => {
+    for (const k of KINDS) {
+      const a = plants[k];
+      for (let i = 0; i < a.length; i += STRIDE) {
+        for (const t of TRAILS) {
+          expect(distanceTo(t.line, a[i]!, a[i + 2]!, t.half + 1)).toBeGreaterThanOrEqual(t.half);
+        }
       }
     }
   });

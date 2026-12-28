@@ -20,7 +20,7 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
  * the measuring.
  */
 const DIR = `notes/jungle/${process.env.JUNGLE_ROUND ?? 'dev'}`;
-const ONLY = process.env.JUNGLE_ONLY ?? '';
+const ONLY = new RegExp(process.env.JUNGLE_ONLY ?? '');
 const QUALITY = process.env.JUNGLE_QUALITY ?? 'ultra';
 
 interface Spot {
@@ -93,6 +93,97 @@ const SPOTS: Spot[] = [
     flyHeight: 18,
   },
 ];
+
+/**
+ * Pictures of the dinosaurs where they are just then: the eye `dist` metres off, at `az`
+ * round from the animal's front (0 face on), `up` metres over its ground, looking at a point
+ * `aim` metres over its ground.
+ */
+interface DinoShot {
+  name: string;
+  dino: string;
+  dist: number;
+  az: number;
+  up: number;
+  aim: number;
+  wait?: number;
+  time?: 'day' | 'sunset' | 'night';
+  perch?: boolean;
+  /** Let the animals move while the picture is set up (a roar, a take-off). */
+  live?: boolean;
+}
+
+const DINO_SHOTS: DinoShot[] = [
+  // Along the trails (kept free of plants), so nothing stands between.
+  { name: '14-rex-stream', dino: 'rex-stream', dist: 24, az: 0.25, up: 3, aim: 3 },
+  {
+    name: '15-rex-roar',
+    dino: 'rex-stream',
+    dist: 15,
+    az: 0,
+    up: 2.5,
+    aim: 4,
+    wait: 2600,
+    live: true,
+  },
+  { name: '16-diplodocus', dino: 'diplodocus', dist: 38, az: 1.1, up: 3, aim: 6 },
+  { name: '17-rex-volcano', dino: 'rex-volcano', dist: 15, az: 0, up: 3, aim: 4 },
+  { name: '18-pteros-sky', dino: 'ptero-0', dist: 5, az: Math.PI + 0.4, up: -2.5, aim: 0 },
+  { name: '19-prints-above', dino: 'rex-stream', dist: 16, az: Math.PI, up: 16, aim: 0 },
+  { name: '20-pteros-arch', dino: 'ptero-1', dist: 7, az: 0.6, up: 1.5, aim: 0.3, perch: true },
+  {
+    name: '21-pteros-takeoff',
+    dino: 'ptero-1',
+    dist: 14,
+    az: 0.6,
+    up: 2,
+    aim: 2,
+    wait: 1200,
+    live: true,
+  },
+  {
+    name: '22-diplodocus-sunset',
+    dino: 'diplodocus',
+    dist: 45,
+    az: -1.2,
+    up: 4,
+    aim: 7,
+    time: 'sunset',
+  },
+  { name: '23-rex-night', dino: 'rex-stream', dist: 22, az: 0.3, up: 3, aim: 3, time: 'night' },
+];
+
+async function shootDino(page: Page, s: DinoShot) {
+  if (s.perch) {
+    await page.evaluate(() => window.__jungle?.perchFlock());
+    // The rig stands on its seat at its next frame.
+    await page.waitForTimeout(500);
+  }
+  await page.evaluate((on) => window.__jungle?.pauseDinos(on), !s.live);
+  await page.evaluate((shot) => {
+    const j = window.__jungle;
+    const d = j?.dinos().find((a) => a.name === shot.dino);
+    if (!j || !d) return;
+    const a = d.heading + shot.az;
+    const x = d.x + Math.sin(a) * shot.dist;
+    const z = d.z + Math.cos(a) * shot.dist;
+    j.setTime(shot.time ?? 'day', true);
+    j.setView({
+      x,
+      z,
+      y: d.y + shot.up,
+      yaw: Math.atan2(-(d.x - x), -(d.z - z)),
+      pitch: Math.atan2(shot.aim - shot.up, shot.dist),
+      mode: 'free',
+      air: 0,
+    });
+  }, s);
+  await page.waitForTimeout(800);
+  await settle(page);
+  await page.waitForTimeout(s.wait ?? 1200);
+  await page.screenshot({ path: `${DIR}/${s.name}.png` });
+  await page.evaluate(() => window.__jungle?.pauseDinos(false));
+}
 
 interface Recorded {
   frames: number;
@@ -170,7 +261,9 @@ test.describe('the jungle scene (pictures and speed)', () => {
     await page.goto(`/?scene=jungle&quality=${QUALITY}${process.env.JUNGLE_URL ?? ''}`);
     await expect.poll(() => api(page), { timeout: 120_000 }).toBe(true);
 
-    for (const s of SPOTS) if (!ONLY || s.name.includes(ONLY)) await shoot(page, s);
+    for (const s of SPOTS) if (ONLY.test(s.name)) await shoot(page, s);
+    for (const s of DINO_SHOTS) if (ONLY.test(s.name)) await shootDino(page, s);
+    console.log(JSON.stringify(await page.evaluate(() => window.__jungle?.dinos())));
 
     if (process.env.JUNGLE_PERF !== '0') {
       const walk = await measureTour(page, 'walk', 30);
@@ -192,5 +285,113 @@ test.describe('the jungle scene (pictures and speed)', () => {
       console.log(report);
     }
     expect(errors).toEqual([]);
+  });
+
+  test('video', async ({ browser }) => {
+    test.skip(!process.env.VIDEO, 'only with VIDEO=1');
+    test.setTimeout(600_000);
+    const fs = await nodeFs();
+    fs.mkdirSync(DIR, { recursive: true });
+    const size = { width: 1280, height: 720 };
+    const ctx = await browser.newContext({
+      baseURL: test.info().project.use.baseURL ?? '',
+      viewport: size,
+      recordVideo: { dir: `${DIR}/video-tmp`, size },
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/?scene=jungle&quality=${QUALITY}`);
+    await expect.poll(() => api(page), { timeout: 120_000 }).toBe(true);
+    const at = async (s: DinoShot, seconds: number) => {
+      await page.evaluate((shot) => {
+        const j = window.__jungle;
+        const d = j?.dinos().find((a) => a.name === shot.dino);
+        if (!j || !d) return;
+        const a = d.heading + shot.az;
+        const x = d.x + Math.sin(a) * shot.dist;
+        const z = d.z + Math.cos(a) * shot.dist;
+        j.setTime(shot.time ?? 'day', true);
+        j.setView({
+          x,
+          z,
+          y: d.y + shot.up,
+          yaw: Math.atan2(-(d.x - x), -(d.z - z)),
+          pitch: Math.atan2(shot.aim - shot.up, shot.dist),
+          mode: 'free',
+          air: 0,
+        });
+      }, s);
+      await settle(page);
+      await page.waitForTimeout(seconds * 1000);
+    };
+    // The long-neck eating or walking by the pond; the T-rex coming along the stream and
+    // roaring; the grey-orange one on the volcano.
+    await at({ name: 'v1', dino: 'diplodocus', dist: 36, az: 1.2, up: 3, aim: 6 }, 8);
+    await at({ name: 'v2', dino: 'rex-stream', dist: 30, az: 0.1, up: 2.5, aim: 3 }, 3);
+    await at({ name: 'v3', dino: 'rex-stream', dist: 16, az: 0, up: 2.5, aim: 4 }, 7);
+    await at({ name: 'v4', dino: 'rex-volcano', dist: 24, az: 0.3, up: 5, aim: 4 }, 6);
+    // The flock circling: the camera flies along behind one of them.
+    await page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const j = window.__jungle;
+          if (!j) {
+            done();
+            return;
+          }
+          const start = performance.now();
+          let px = 0;
+          let pz = 0;
+          let dir = 0;
+          const tick = () => {
+            const d = j.dinos().find((a) => a.name === 'ptero-0');
+            if (!d || performance.now() - start > 8000) {
+              done();
+              return;
+            }
+            if (px || pz) {
+              const want = Math.atan2(d.x - px, d.z - pz);
+              dir += Math.atan2(Math.sin(want - dir), Math.cos(want - dir)) * 0.08;
+            } else dir = d.heading;
+            px = d.x;
+            pz = d.z;
+            // Behind and a bit to the side and above, looking at it.
+            const a = dir + Math.PI - 0.5;
+            const x = d.x + Math.sin(a) * 9;
+            const z = d.z + Math.cos(a) * 9;
+            j.setView({
+              x,
+              z,
+              y: d.y + 2.5,
+              yaw: Math.atan2(-(d.x - x), -(d.z - z)),
+              pitch: Math.atan2(-2.5, 9),
+              mode: 'free',
+              air: 0,
+            });
+            requestAnimationFrame(tick);
+          };
+          tick();
+        }),
+    );
+    // Crowns in the wind from above.
+    await page.evaluate(() => {
+      window.__jungle?.setView({
+        x: 0,
+        z: 120,
+        y: 30,
+        yaw: 2.6,
+        pitch: -0.35,
+        mode: 'free',
+        air: 0,
+      });
+    });
+    await settle(page);
+    await page.waitForTimeout(6000);
+    // The flock on the arch, and coming near: they take off.
+    await page.evaluate(() => window.__jungle?.perchFlock());
+    await page.waitForTimeout(400);
+    await at({ name: 'v5', dino: 'ptero-1', dist: 30, az: 0.6, up: 1.5, aim: 0.5 }, 3);
+    await at({ name: 'v6', dino: 'ptero-1', dist: 16, az: 0.6, up: 2, aim: 1 }, 6);
+    await ctx.close();
+    await page.video()?.saveAs(`${DIR}/jungle.webm`);
   });
 });

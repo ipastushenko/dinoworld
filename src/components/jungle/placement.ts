@@ -1,5 +1,6 @@
 import {
   CLEARING,
+  distanceTo,
   forestAt,
   GIANT_TREE,
   heightAt,
@@ -13,6 +14,7 @@ import {
   sample,
   STREAM,
   STREAM_HALF,
+  TRAILS,
   WATER_Y,
   type Ground,
   type Polyline,
@@ -79,6 +81,7 @@ export function canGrow(x: number, z: number, out: Ground, pathGap = 0.6, waterG
   const gx = x - GIANT_TREE.x;
   const gz = z - GIANT_TREE.z;
   if (gx * gx + gz * gz < 7 * 7) return false;
+  for (const t of TRAILS) if (distanceTo(t.line, x, z, t.half) < t.half) return false;
   return slope(x, z) < 0.45;
 }
 

@@ -8,6 +8,7 @@ import {
 } from 'three';
 
 import { patchLight } from '../jungleLight';
+import { live } from '../timeOfDay';
 
 import type { Coloring, CreatureDesc } from './species';
 
@@ -28,6 +29,18 @@ export const creatureLight = {
   uSunColor: { value: new Color(1, 1, 1) },
   uRimColor: { value: new Color(0.6, 0.75, 0.9) },
 } satisfies Record<string, IUniform>;
+
+const MOON_RIM = new Color(0.45, 0.55, 0.95);
+
+/** Each frame: the sun on the animals, and a rim of sky light (moonlight at night). */
+export function syncCreatureLight(): void {
+  creatureLight.uSunColor.value.copy(live.sun).multiplyScalar(Math.min(1.2, live.sunIntensity / 2));
+  // The rim keeps an animal readable against the land, at night too.
+  creatureLight.uRimColor.value
+    .copy(live.skyTop)
+    .lerp(live.skyHorizon, 0.5)
+    .lerp(MOON_RIM, live.night * 0.8);
+}
 
 const SKIN_PARS_VERT = /* glsl */ `
 attribute vec4 aSkin;

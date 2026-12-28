@@ -289,11 +289,13 @@ export class PlantManager {
 
     const g = this.group;
     const treeTop = (a: Float32Array, i: number) => (a[i + 5] ?? 20) * 1.15;
+    // The crown's origin is its middle, so the sway is counted from 6 m below it: the bottom
+    // (on the trunk, which stands still) barely moves, the top sways about half a metre.
     const crownLook = (key: string): PlantLook => ({
       key,
-      wind: 0.5,
-      windHeight: 1,
-      lift: 0,
+      wind: 0.12,
+      windHeight: 6,
+      lift: 6,
       flutter: 0.04,
       crown: true,
     });

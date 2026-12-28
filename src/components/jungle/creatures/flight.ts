@@ -51,6 +51,8 @@ export class Flight {
   private roll = 0;
   private pitch = 0;
   private amp = 0;
+  /** How long this climb or descent takes (longer for far places). */
+  private span = 1;
 
   constructor(readonly plan: FlightPlan) {}
 
@@ -67,16 +69,34 @@ export class Flight {
     this.t = 0;
   }
 
-  /** Come down to where it took off. */
-  land(): void {
+  /** Come down where it took off, or at `at` (the body's height there: a perch). */
+  land(at?: Vector3): void {
     if (this.state === 'crouch') {
       this.state = 'ground';
       this.crouch = 0;
     } else if (this.state === 'climb' || this.state === 'cruise') {
+      if (at) this.home.copy(at);
       this.state = 'descend';
       this.t = 0;
       this.from.copy(this.at);
+      this.span = Math.max(DESCEND, this.from.distanceTo(this.home) / this.plan.speed);
     }
+  }
+
+  /** Already up in the circle (a flock seen circling when the scene opens). */
+  cruiseNow(ground: Ground, angle: number): void {
+    this.state = 'cruise';
+    this.t = 0;
+    this.amp = 0.5;
+    this.angle = angle;
+    this.circle(ground, this.at);
+    this.prev.copy(this.at);
+    this.yaw = this.plan.dir > 0 ? -angle : Math.PI - angle;
+  }
+
+  /** Where it is (in the air), or was last. */
+  get where(): Vector3 {
+    return this.at;
   }
 
   /** The circle point for the current angle (body height over the ground included). */
@@ -109,26 +129,29 @@ export class Flight {
       this.yaw = this.homeYaw;
       // Join the circle where it is nearest, ahead along the way it flies.
       this.angle = Math.atan2(this.home.z - p.cz, this.home.x - p.cx) + p.dir * 0.9;
+      this.circle(ground, this.from);
+      this.span = Math.max(CLIMB, this.home.distanceTo(this.from) / p.speed);
     }
     this.angle += (p.dir * p.speed * dt) / p.radius;
     this.prev.copy(this.at);
     if (this.state === 'climb') {
       // A jump up first, then into the circle.
-      const k = smooth(this.t / CLIMB);
+      const k = smooth(this.t / this.span);
       this.circle(ground, this.at);
-      const jump = Math.min(1, this.t / 0.5);
+      // The jump: up off the feet at once, fading as the path takes over.
+      const jump = Math.min(1, this.t / 0.5) * (1 - k) * p.height * 0.35;
       this.at.x = this.home.x + (this.at.x - this.home.x) * k;
       this.at.z = this.home.z + (this.at.z - this.home.z) * k;
-      this.at.y = this.home.y + (this.at.y - this.home.y) * Math.max(k, jump * 0.35);
-      if (this.t >= CLIMB) this.state = 'cruise';
+      this.at.y = this.home.y + (this.at.y - this.home.y) * k + jump;
+      if (this.t >= this.span) this.state = 'cruise';
     } else if (this.state === 'cruise') {
       this.circle(ground, this.at);
     } else {
       // Gliding home; the last metres level out over the ground (a flare).
-      const k = smooth(this.t / DESCEND);
+      const k = smooth(this.t / this.span);
       this.at.lerpVectors(this.from, this.home, k);
       this.at.y += Math.sin(Math.PI * k) * p.height * 0.25;
-      if (this.t >= DESCEND) {
+      if (this.t >= this.span) {
         this.state = 'ground';
         this.amp = 0;
         return true;
@@ -150,7 +173,7 @@ export class Flight {
       this.roll += (Math.max(-0.45, Math.min(0.45, -bank)) - this.roll) * ease;
       this.pitch += (Math.max(-0.5, Math.min(0.5, Math.atan2(dy, h) * 0.8)) - this.pitch) * ease;
     }
-    const flare = this.state === 'descend' && this.t > DESCEND - 0.8;
+    const flare = this.state === 'descend' && this.t > this.span - 0.8;
     if (flare) this.pitch += (0.6 - this.pitch) * ease;
     // Beats: hard when climbing or landing; in the circle, flap and glide by turns.
     const cruiseBeat = Math.sin(this.t * 0.9 + p.seed) > -0.1 ? 0.75 : 0.06;
