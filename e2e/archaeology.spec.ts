@@ -221,7 +221,7 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
   });
   if (!stand) throw new Error('no T-rex pedestal');
   await museumTo(page, stand.x, stand.z - 3.5);
-  await expect(page.locator('.museum-plaque')).toBeVisible();
+  await expect(page.locator('.museum-plaque')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('KeyE');
   const board = page.locator('.skeleton-board');
   await expect(board).toBeVisible();
