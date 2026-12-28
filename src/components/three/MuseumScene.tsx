@@ -6,6 +6,7 @@ import {
   Float32BufferAttribute,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Vector3,
   type DirectionalLight,
   type Group,
   type PointLight,
@@ -17,6 +18,8 @@ import type { HallId } from '@/game/museum';
 import type { MuseumPlan } from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
+import { cameraView } from '@/game/world3d/cameraView';
+import { look, settleLook } from '@/game/world3d/lookAround';
 import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
@@ -42,6 +45,7 @@ import {
   woodMaterial,
 } from './museumMaterials';
 import {
+  heightAt,
   museumGeometry,
   outsideGeometry,
   rubbleGeometry,
@@ -49,7 +53,7 @@ import {
   torchesOf,
   windowsOf,
 } from './museumShapes';
-import { cameraBack, solidsOf, walk, type Walker } from './museumWalk';
+import { museumCamera, solidsOf, walk, type Walker } from './museumWalk';
 import { hallBones } from './skeletonShapes';
 
 /** Beams of light from the windows down to the floor: two crossed sheets each. */
@@ -137,6 +141,11 @@ function MuseumProbe() {
 }
 
 /** Moves a shader's clock on (the beams and the dust drift). */
+/** No looking around (the gallery pages, a window open over the museum). */
+const STILL = { yaw: 0, pitch: 0 };
+/** Scratch for the camera's easing. */
+const camWant = new Vector3();
+
 function setTime(m: ShaderMaterial, t: number) {
   setUniform(m, 'uTime', t);
 }
@@ -251,6 +260,10 @@ export function MuseumScene({
   const nextLamps = useRef(0);
   /** The torches nearest the hero (their numbers), for the real lights and the shaders' glow. */
   const nearTorches = useRef<number[]>([]);
+  const camPos = useRef(new Vector3());
+  const camAt = useRef(new Vector3());
+  const snap = useRef(true);
+  const ceiling = useMemo(() => (x: number, z: number) => heightAt(plan, x, z), [plan]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
@@ -280,9 +293,23 @@ export function MuseumScene({
       if (legL) legL.rotation.x = swing;
       if (legR) legR.rotation.x = -swing;
     }
-    const back = cameraBack(w, plan.walls);
-    camera.position.set(w.x - Math.sin(w.angle) * back, 3.1, w.z - Math.cos(w.angle) * back);
-    camera.lookAt(w.x + Math.sin(w.angle) * 2, 1.7, w.z + Math.cos(w.angle) * 2);
+    // The camera: the valley's views and looking around (mouse, right stick, V, the wheel);
+    // walking brings it back behind the hero. It follows smoothly, but never through a wall.
+    const moving = Math.abs(input.forward) > 0.01 || Math.abs(input.turn) > 0.01;
+    if (active) settleLook(look, dt, moving, input.run);
+    const cam = museumCamera(w, cameraView, active ? look : STILL, plan.walls, ceiling);
+    if (h) h.visible = !cam.first;
+    const ease = snap.current ? 1 : 1 - Math.exp(-dt * (cam.first ? 20 : 8));
+    snap.current = false;
+    camPos.current.lerp(camWant.set(cam.x, cam.y, cam.z), ease);
+    camAt.current.lerp(camWant.set(cam.at.x, cam.at.y, cam.at.z), ease);
+    camera.position.copy(camPos.current);
+    camera.lookAt(camAt.current);
+    // Tests: where the museum's camera stands and how far up it looks.
+    debugApi.museumCamera ??= () => {
+      const d = camera.getWorldDirection(new Vector3());
+      return { x: camera.position.x, y: camera.position.y, z: camera.position.z, up: d.y };
+    };
     // The sun's shadows follow the hero (a small map, sharp where it matters).
     const s = sun.current;
     if (s) {

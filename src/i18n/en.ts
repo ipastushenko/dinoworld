@@ -668,6 +668,8 @@ export const EN_TEXT = {
   'prompt.museum.tools': '{@E} — take the old shovel and brush 🪏🖌️',
   'prompt.museum.repair':
     '🧱 The {hall} is closed by fallen stones. {@E} — clear them away: 🪙 {coins}, 🪵 {planks}, 🔩 {metal}',
+  'museum.keys':
+    'WASD — walk · Shift — run · E — action · V — camera · the wheel — nearer or farther · 🖱️ drag the mouse — look around and up at the ceiling',
   'museum.gallery': 'The great gallery',
   'museum.plaque.unknown': '❓ An animal you have not met yet',
   'museum.plaque.bones': '🦴 Bones on the skeleton: {n} of 5',

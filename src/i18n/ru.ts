@@ -671,6 +671,8 @@ export const ru: Dict = {
     'prompt.museum.tools': '{@E} — взять старую лопату и кисточку 🪏🖌️',
     'prompt.museum.repair':
       '🧱 {hall} закрыт завалом. {@E} — разобрать завал: 🪙 {coins}, 🪵 {planks}, 🔩 {metal}',
+    'museum.keys':
+      'WASD — идти · Shift — бежать · E — действие · V — камера · колёсико — ближе или дальше · 🖱️ тяни мышью — осмотреться и взглянуть на потолок',
     'museum.gallery': 'Большая галерея',
     'museum.plaque.unknown': '❓ Зверь, которого ты ещё не встречал',
     'museum.plaque.bones': '🦴 Костей на скелете: {n} из 5',

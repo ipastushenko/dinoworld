@@ -6,8 +6,8 @@ import {
   growthGeometry,
   webGeometry,
 } from '@/components/three/museumDecay';
-import { torchesOf } from '@/components/three/museumShapes';
-import { solidsOf, walk } from '@/components/three/museumWalk';
+import { heightAt, torchesOf } from '@/components/three/museumShapes';
+import { museumCamera, solidsOf, walk } from '@/components/three/museumWalk';
 import { BONE_PARTS, boneId, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
 import { museumPlan } from '@/game/museumLayout';
@@ -131,5 +131,54 @@ describe('the museum front in the valley', () => {
     expect(solid(toWorld(m, { x: m.w * 0.45, z: 10 }))).toBe(true);
     const column = -m.w / 2 + 2.5 + ((m.w - 5) * 4) / 7;
     expect(solid(toWorld(m, { x: column, z: m.d / 2 - 1.6 }))).toBe(true);
+  });
+});
+
+describe('the museum camera', () => {
+  const ceiling = (x: number, z: number) => heightAt(plan, x, z);
+  const inWall = (x: number, z: number) =>
+    plan.walls.some((r) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+
+  it('turned round the hero and tilted, it stays out of the walls and under the ceiling', () => {
+    const modes = ['normal', 'close', 'high', 'first'] as const;
+    let checked = 0;
+    for (let x = plan.gallery.minX + 1; x < plan.gallery.maxX; x += 3.1) {
+      for (let z = plan.gallery.minZ + 1; z < plan.gallery.maxZ; z += 4.3) {
+        for (let yaw = -3; yaw <= 3; yaw += 0.75) {
+          for (const mode of modes) {
+            for (const pitch of [-0.4, 0, 0.6, 1.3]) {
+              const w = { x, z, angle: 0.4, stride: 0 };
+              const c = museumCamera(w, { mode, zoom: 1.8 }, { yaw, pitch }, plan.walls, ceiling);
+              expect(inWall(c.x, c.z)).toBe(false);
+              const roof = ceiling(c.x, c.z) || 4.5;
+              expect(c.y).toBeLessThan(roof);
+              expect(c.y).toBeGreaterThan(0.4);
+              expect([c.x, c.y, c.z, c.at.x, c.at.y, c.at.z].every(Number.isFinite)).toBe(true);
+              checked++;
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  it('looks from behind by default, round the hero when turned, up when tilted', () => {
+    const w = { ...plan.start, stride: 0 };
+    const view = { mode: 'normal' as const, zoom: 1 };
+    const behind = museumCamera(w, view, { yaw: 0, pitch: 0 }, plan.walls, ceiling);
+    const turned = museumCamera(w, view, { yaw: Math.PI / 2, pitch: 0 }, plan.walls, ceiling);
+    const up = museumCamera(w, view, { yaw: 0, pitch: 1 }, plan.walls, ceiling);
+    expect(Math.hypot(turned.x - behind.x, turned.z - behind.z)).toBeGreaterThan(1);
+    expect(up.at.y - up.y).toBeGreaterThan(behind.at.y - behind.y + 2);
+    const eyes = museumCamera(
+      w,
+      { mode: 'first', zoom: 1 },
+      { yaw: 0, pitch: 0 },
+      plan.walls,
+      ceiling,
+    );
+    expect(eyes.first).toBe(true);
+    expect(Math.hypot(eyes.x - w.x, eyes.z - w.z)).toBeLessThan(0.5);
   });
 });

@@ -661,6 +661,8 @@ export const sr: Dict = {
     'prompt.museum.tools': '{@E} — uzmi staru lopatu i četkicu 🪏🖌️',
     'prompt.museum.repair':
       '🧱 {hall} je zatvorena odronom. {@E} — raščisti kamenje: 🪙 {coins}, 🪵 {planks}, 🔩 {metal}',
+    'museum.keys':
+      'WASD — hodaj · Shift — trči · E — radnja · V — kamera · točkić — bliže ili dalje · 🖱️ povuci mišem — pogledaj okolo i gore u tavanicu',
     'museum.gallery': 'Velika galerija',
     'museum.plaque.unknown': '❓ Životinja koju još nisi sreo',
     'museum.plaque.bones': '🦴 Kostiju na skeletu: {n} od 5',

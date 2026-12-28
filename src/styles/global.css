@@ -3135,6 +3135,21 @@ button.inventory:focus-visible {
   pointer-events: none;
 }
 
+.museum-keys {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  max-width: min(92vw, 1100px);
+  margin: 0;
+  padding: 0.3rem 0.9rem;
+  transform: translateX(-50%);
+  border-radius: 10px;
+  background: rgba(40, 30, 20, 0.6);
+  color: #f3e6c8;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .museum-hall {
   position: absolute;
   top: 70px;

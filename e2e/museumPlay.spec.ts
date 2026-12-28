@@ -34,6 +34,14 @@ const museumTo = (page: Page, x: number, z: number, angle: number) =>
     [x, z, angle] as const,
   );
 
+interface Cam {
+  x: number;
+  y: number;
+  z: number;
+  up: number;
+}
+const cam = (page: Page) => page.evaluate(() => (window.__dino?.museumCamera as () => Cam)());
+
 async function hold(page: Page, key: string, ms: number) {
   await page.keyboard.down(key);
   await page.waitForTimeout(ms);
@@ -118,6 +126,65 @@ test.describe('the museum, played', () => {
     await hold(page, 'ArrowUp', 1500);
     expect((await walker(page)).z).toBeLessThan(8.7);
     await page.screenshot({ path: `${DIR}/8-gallery-bench.png` });
+
+    // The camera, as in the valley: dragging the mouse turns it round the hero and up to
+    // the ceiling, the wheel brings it nearer, V goes through the hero's eyes, and walking
+    // brings it back behind the back.
+    await museumTo(page, 0, 14, 0);
+    await page.waitForTimeout(800);
+    const behind = await cam(page);
+    const box = page.locator('.museum-canvas');
+    const area = await box.boundingBox();
+    if (!area) throw new Error('no museum canvas');
+    const cx = area.x + area.width / 2;
+    const cy = area.y + area.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(cx + 260, cy, { steps: 8 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(800);
+    const turned = await cam(page);
+    expect(Math.hypot(turned.x - behind.x, turned.z - behind.z)).toBeGreaterThan(1.5);
+    await page.screenshot({ path: `${DIR}/10-camera-turned.png` });
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(cx, cy - 170, { steps: 8 });
+    await page.mouse.up({ button: 'right' });
+    await page.waitForTimeout(800);
+    const up = await cam(page);
+    expect(up.up).toBeGreaterThan(behind.up + 0.3);
+    await page.screenshot({ path: `${DIR}/11-camera-up.png` });
+    // Walking: the view slides back behind the hero.
+    await hold(page, 'ArrowUp', 900);
+    await page.waitForTimeout(800);
+    const back = await cam(page);
+    expect(back.up).toBeLessThan(up.up - 0.2);
+    // The wheel: nearer.
+    await museumTo(page, 0, 14, 0);
+    await page.waitForTimeout(800);
+    const far = await cam(page);
+    await page.mouse.move(cx, cy);
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(900);
+    const near = await cam(page);
+    expect(Math.hypot(near.x, near.z - 14)).toBeLessThan(Math.hypot(far.x, far.z - 14) - 0.5);
+    await page.screenshot({ path: `${DIR}/12-camera-near.png` });
+    // V until the view through the eyes: the camera at the hero's head.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('v');
+      await page.waitForTimeout(500);
+      const now = await cam(page);
+      if (Math.hypot(now.x, now.z - 14) < 0.6) break;
+    }
+    const eyes = await cam(page);
+    expect(Math.hypot(eyes.x, eyes.z - 14)).toBeLessThan(0.6);
+    await page.screenshot({ path: `${DIR}/13-camera-eyes.png` });
+    // Back to the usual view for the rest.
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('v');
+      await page.waitForTimeout(300);
+      if (Math.hypot((await cam(page)).x, (await cam(page)).z - 14) > 2) break;
+    }
 
     // Down the gallery past the vines and the torches.
     await museumTo(page, 0, 24, 0);
