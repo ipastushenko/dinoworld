@@ -12,7 +12,7 @@ describe('jungle plants', () => {
     const counts = Object.fromEntries(KINDS.map((k) => [k, plants[k].length / STRIDE]));
     console.log('plants', JSON.stringify(counts), `${ms.toFixed(0)} ms`);
     expect(counts.tree).toBeGreaterThan(2000);
-    expect(counts.tree).toBeLessThan(25000);
+    expect(counts.tree).toBeLessThan(32000);
     expect(counts.palm).toBeGreaterThan(60);
     expect(counts.grass).toBeGreaterThan(100);
   });

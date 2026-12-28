@@ -117,7 +117,7 @@ varying vec2 vUv;
 varying float vFade;
 void main() {
   float across = 1.0 - pow(abs(vUv.x * 2.0 - 1.0), 1.6);
-  float along = smoothstep(0.0, 0.2, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+  float along = smoothstep(0.05, 0.4, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
   float a = across * along * vFade * uShafts * 0.32;
   gl_FragColor = vec4(uSunColor * a, 1.0);
 }`;
@@ -136,10 +136,10 @@ function shafts(data: Float32Array): Mesh {
 
 const FLY_VERT = /* glsl */ `
 attribute vec4 aHome; // x, y, z, seed
-attribute vec3 aWing; // side, along, out
+attribute vec4 aWing; // side (or across), u (out from the body), v (back to front), part
 uniform float uTime;
 uniform float uDay;
-varying vec3 vWing;
+varying vec4 vWing;
 varying float vSeed;
 #include <fog_pars_vertex>
 void main() {
@@ -149,9 +149,24 @@ void main() {
   vec3 off = vec3(sin(t) * R, sin(t * 1.9 + s * 3.0) * 0.45, sin(t * 0.73 + 1.3) * R);
   vec3 vel = vec3(cos(t) * R, 0.0, cos(t * 0.73 + 1.3) * R * 0.73);
   float yaw = atan(vel.x, vel.z);
-  float flap = sin(uTime * (15.0 + s * 6.0) + s * 20.0) * 1.15 + 0.25;
-  float span = 0.3 * uDay;
-  vec3 v = vec3(aWing.x * aWing.z * cos(flap) * span, aWing.z * sin(flap) * span, aWing.y * span);
+  float beat = uTime * (14.0 + s * 6.0) + s * 20.0;
+  float span = 0.17 * uDay;
+  vec3 v;
+  if (aWing.w < 1.5) {
+    // Wings: the fore pair bigger and forward, the hind pair a beat behind.
+    bool fore = aWing.w < 0.5;
+    float flap = sin(beat - (fore ? 0.0 : 0.35)) * 1.15 + 0.25;
+    float x = aWing.y * (fore ? 1.0 : 0.8);
+    float z = fore ? -0.05 + aWing.z * 0.9 : -0.6 + aWing.z * 0.72;
+    v = vec3(aWing.x * x * cos(flap), x * sin(flap), z);
+  } else {
+    // The body: a thin cross of two strips, head forward.
+    float w = 0.07 * (1.0 - 0.5 * abs(aWing.z * 2.0 - 1.2));
+    vec3 across = aWing.w < 2.5 ? vec3(aWing.x * w, 0.0, 0.0) : vec3(0.0, aWing.x * w, 0.0);
+    v = across + vec3(0.0, 0.0, -0.75 + aWing.z * 1.1);
+  }
+  v.y += sin(beat) * 0.06;
+  v *= span;
   float c = cos(yaw);
   float sn = sin(yaw);
   v = vec3(v.x * c + v.z * sn, v.y, -v.x * sn + v.z * c);
@@ -168,45 +183,82 @@ void main() {
 
 const FLY_FRAG = /* glsl */ `
 uniform float uLightLevel;
-varying vec3 vWing;
+varying vec4 vWing;
 varying float vSeed;
 #include <fog_pars_fragment>
 void main() {
-  vec3 col = vSeed < 0.3 ? vec3(1.0, 0.45, 0.05)
-           : vSeed < 0.55 ? vec3(0.1, 0.45, 1.0)
-           : vSeed < 0.8 ? vec3(1.0, 0.85, 0.1)
-           : vec3(0.95, 0.95, 0.9);
-  // Round wings with a dark edge and pale spots.
-  vec2 w = vec2(vWing.z, vWing.y * 1.4);
-  float r = length(w - vec2(0.5, 0.0));
-  if (r > 0.62) discard;
-  float edge = smoothstep(0.45, 0.55, r);
-  float spot = step(length(w - vec2(0.7, 0.2)), 0.08);
-  col = mix(col, vec3(0.08, 0.05, 0.05), edge);
-  col = mix(col, vec3(1.0), spot * edge);
+  vec3 dark = vec3(0.07, 0.05, 0.05);
+  vec3 col;
+  if (vWing.w > 1.5) {
+    // Body: dark, rounded at both ends.
+    float along = vWing.z;
+    if (abs(vWing.x) > 1.0 - pow(abs(along * 2.0 - 1.0), 6.0)) discard;
+    col = vec3(0.16, 0.11, 0.08);
+  } else {
+    vec3 base = vSeed < 0.3 ? vec3(1.0, 0.48, 0.05)
+              : vSeed < 0.55 ? vec3(0.12, 0.5, 1.0)
+              : vSeed < 0.8 ? vec3(1.0, 0.85, 0.12)
+              : vec3(0.97, 0.96, 0.92);
+    vec2 p = vWing.yz;
+    bool fore = vWing.w < 0.5;
+    vec2 c = fore ? vec2(0.48, 0.58) : vec2(0.42, 0.45);
+    vec2 r = fore ? vec2(0.52, 0.44) : vec2(0.45, 0.48);
+    float d = length((p - c) / r);
+    if (d > 1.0) discard;
+    col = mix(base * 0.55, base, smoothstep(0.0, 0.3, p.x));
+    // Veins.
+    float a = atan(p.y - 0.5, p.x);
+    col *= 0.85 + 0.15 * smoothstep(0.0, 0.08, abs(fract(a * 2.2) - 0.5));
+    // A dark border with white dots on it.
+    float band = smoothstep(0.72, 0.78, d);
+    col = mix(col, dark, band);
+    float dots = step(abs(fract(a * 3.0) - 0.5), 0.13) * step(0.8, d) * step(d, 0.93);
+    col = mix(col, vec3(1.0), dots * (fore ? 1.0 : 0.6));
+    // An eye on the hind wings.
+    if (!fore) {
+      float e = length(p - vec2(0.55, 0.42));
+      col = mix(col, dark, step(e, 0.13));
+      col = mix(col, vec3(1.0, 0.85, 0.2), step(e, 0.09));
+      col = mix(col, dark, step(e, 0.045));
+    }
+  }
   gl_FragColor = vec4(col * uLightLevel, 1.0);
   #include <fog_fragment>
 }`;
 
 function wingGeometry(): BufferGeometry {
-  // Two wings, each a fan of 4 triangles round the body.
-  const pos: number[] = [];
+  // Per side a fore and a hind wing (quads u × v), and a body of two crossed strips.
   const wing: number[] = [];
   const idx: number[] = [];
+  const quad = (corners: number[][]) => {
+    const base = wing.length / 4;
+    for (const c of corners) wing.push(...c);
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+  };
   for (const side of [-1, 1]) {
-    const base = pos.length / 3;
-    pos.push(0, 0, 0);
-    wing.push(side, 0, 0);
-    for (let k = 0; k <= 4; k++) {
-      const a = -1 + (k / 4) * 2;
-      pos.push(0, 0, 0);
-      wing.push(side, a * 0.6, 1);
+    for (const part of [0, 1]) {
+      quad([
+        [side, 0, 0, part],
+        [side, 1, 0, part],
+        [side, 0, 1, part],
+        [side, 1, 1, part],
+      ]);
     }
-    for (let k = 0; k < 4; k++) idx.push(base, base + 1 + k, base + 2 + k);
+  }
+  for (const part of [2, 3]) {
+    quad([
+      [-1, 0, 0, part],
+      [1, 0, 0, part],
+      [-1, 0, 1, part],
+      [1, 0, 1, part],
+    ]);
   }
   const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('aWing', new Float32BufferAttribute(wing, 3));
+  g.setAttribute(
+    'position',
+    new Float32BufferAttribute(new Float32Array((wing.length / 4) * 3), 3),
+  );
+  g.setAttribute('aWing', new Float32BufferAttribute(wing, 4));
   g.setIndex(idx);
   return g;
 }

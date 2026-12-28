@@ -190,6 +190,19 @@ export function placePlants(seed = 7): PlantSet {
     }
   }
 
+  // A lower layer of crowns between the big trees, where the jungle is thick: it closes the
+  // gaps above one's head (the green gloom under the canopy).
+  for (let gz = -PLOT + STEP / 2; gz < PLOT; gz += STEP) {
+    for (let gx = -PLOT + STEP / 2; gx < PLOT; gx += STEP) {
+      const x = gx + (r() - 0.5) * STEP * 0.7;
+      const z = gz + (r() - 0.5) * STEP * 0.7;
+      if (!canGrow(x, z, g, 2.5, 2)) continue;
+      const f = forestAt(x, z, g);
+      if (r() > f * 1.1 - 0.25) continue;
+      out.add('tree', x, z, r() * 6.28, 0.62 + r() * 0.25, 9 + r() * 4);
+    }
+  }
+
   // Beyond the plot, to the land's edge: a sparser forest, seen only from afar (silhouettes in
   // the haze, so the world has no visible end).
   const OUTER = 13;

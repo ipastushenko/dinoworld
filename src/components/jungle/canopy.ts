@@ -95,7 +95,10 @@ export function buildCanopy(trees: Float32Array): CanopyData {
         }
       }
       if (sum / n < 0.6 || hash2(i, j, 5) > 0.5) continue;
-      shafts.push(px, pz, top[k] ?? 0, heightAt(px, pz));
+      // Only under ordinary crowns: a shaft from high up shows against the open sky.
+      const ground = heightAt(px, pz);
+      if ((top[k] ?? 0) - ground > 24) continue;
+      shafts.push(px, pz, top[k] ?? 0, ground);
     }
   }
   return { data, shafts: new Float32Array(shafts) };
