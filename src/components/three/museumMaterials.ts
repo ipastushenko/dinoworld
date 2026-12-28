@@ -8,9 +8,12 @@
 import {
   AdditiveBlending,
   Color,
+  CustomBlending,
   DoubleSide,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
   Vector3,
 } from 'three';
@@ -300,48 +303,176 @@ export const chalkMaterial = () =>
   });
 
 /**
- * Torch flames: crossed sheets with a living flame drawn on them, swaying and flickering,
- * white-yellow in the middle and orange to red at the edges (bright enough for the glow).
+ * The torches' fire (see flameGeometry): every bit faces the camera. The flame and its core
+ * are drawn by noise flowing upward: a teardrop that sways as a whole in the draught, with
+ * tongues tearing off its top and fading; its colour follows its heat, from a faint bluish
+ * white at the foot through yellow and orange to dark red at the edges. Round it a soft warm
+ * glow, under it the glowing pitch of the head, over it a thin wisp of smoke and sparks flying
+ * up and going out. Light is added (alpha 0) and the smoke darkens (alpha > 0) with one
+ * premultiplied blend, so all of it is one draw. `uRich` 0 leaves out the sparks and smoke.
  */
 export function flameMaterial(): ShaderMaterial {
   return new ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uRich: { value: 1 } },
     transparent: true,
     depthWrite: false,
-    blending: AdditiveBlending,
-    side: DoubleSide,
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
 uniform float uTime;
+uniform float uRich;
+attribute vec2 corner;
+attribute float kind;
 attribute float seed;
+attribute float index;
 varying vec2 vUv;
+varying float vKind;
 varying float vSeed;
+varying float vLife;
+float mHash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
 void main() {
-  vUv = uv;
+  vKind = kind;
   vSeed = seed;
-  vec3 p = position;
-  float sway = uv.y * uv.y;
-  p.x += sin(uTime * 3.1 + seed) * 0.05 * sway;
-  p.z += cos(uTime * 2.7 + seed * 1.7) * 0.05 * sway;
-  p.y += sin(uTime * 7.0 + seed) * 0.03 * uv.y;
-  gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.0);
+  vLife = 0.0;
+  vUv = vec2(corner.x * 0.5 + 0.5, corner.y);
+  vec3 c = position;
+  vec2 size = vec2(0.0);
+  float lift = 0.0;
+  bool upright = false;
+  if (kind < 0.5) {
+    size = vec2(0.5, 1.0);
+    lift = -0.5;
+  } else if (kind < 1.5) {
+    // Smoke: a puff rises from over the flame, drifts and spreads, and thins out.
+    float life = fract(uTime * 0.22 + index / 4.0 + seed * 0.37);
+    vLife = life;
+    c.y += life * 1.5;
+    c.x += sin(uTime * 0.7 + index * 2.1 + seed) * 0.18 * life;
+    c.z += cos(uTime * 0.6 + index * 1.3 + seed) * 0.18 * life;
+    float w = mix(0.07, 0.36, life) * uRich;
+    size = vec2(w, w * 2.6);
+    lift = -0.5;
+  } else if (kind < 2.5) {
+    size = vec2(0.21, 0.64);
+    upright = true;
+  } else if (kind < 3.5) {
+    size = vec2(0.09, 0.3);
+    upright = true;
+  } else if (kind < 4.5) {
+    size = vec2(0.14, 0.14);
+    lift = -0.5;
+  } else {
+    // A spark: up from the flame on its own swirl, going out on the way.
+    float rate = 0.55 + mHash(vec3(index, seed, 3.0)) * 0.6;
+    float life = fract(uTime * rate + mHash(vec3(index, seed, 7.0)));
+    vLife = life;
+    float a = index * 2.4 + seed + uTime * (1.5 + index * 0.2);
+    c.y += life * (0.9 + mHash(vec3(seed, index, 1.0)) * 0.8);
+    c.x += sin(a) * 0.12 * life + (mHash(vec3(index, seed, 2.0)) - 0.5) * 0.15;
+    c.z += cos(a) * 0.12 * life + (mHash(vec3(seed, index, 5.0)) - 0.5) * 0.15;
+    // A spark is out a long while between two (they come in bursts).
+    float on = step(0.45, mHash(vec3(index, seed, floor(uTime * rate + mHash(vec3(index, seed, 7.0))))));
+    float w = 0.04 * (1.0 - life * 0.7) * on * uRich;
+    size = vec2(w, w * 2.0);
+    lift = -0.5;
+  }
+  vec4 mv = viewMatrix * modelMatrix * vec4(c, 1.0);
+  if (upright) {
+    // The flame stands up whatever the camera's tilt: its height along the world's up seen
+    // from the camera, its width across the view.
+    vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+    vec3 side = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
+    if (length(cross(up, vec3(0.0, 0.0, 1.0))) < 0.01) side = vec3(1.0, 0.0, 0.0);
+    mv.xyz += side * corner.x * size.x + up * corner.y * size.y;
+  } else {
+    mv.xy += vec2(corner.x * size.x, (corner.y + lift) * size.y);
+  }
+  // The glowing pitch sits on the head: drawn a little toward the eye, so the head's own
+  // block does not hide it.
+  if (kind > 3.5 && kind < 4.5) mv.xyz += normalize(-mv.xyz) * 0.12;
+  gl_Position = projectionMatrix * mv;
 }`,
     fragmentShader: /* glsl */ `
 uniform float uTime;
 varying vec2 vUv;
+varying float vKind;
 varying float vSeed;
+varying float vLife;
 ${NOISE}
+float breath(float t, float s) {
+  return 0.86 + 0.09 * sin(t * 9.1 + s) + 0.05 * sin(t * 23.7 + s * 3.1);
+}
+/** Fire's colour by its heat (0 cold, 1 hottest). */
+vec3 heat(float h) {
+  vec3 c = mix(vec3(0.35, 0.03, 0.0), vec3(0.95, 0.28, 0.03), smoothstep(0.0, 0.35, h));
+  c = mix(c, vec3(1.0, 0.62, 0.14), smoothstep(0.3, 0.65, h));
+  c = mix(c, vec3(1.0, 0.9, 0.55), smoothstep(0.6, 0.9, h));
+  return mix(c, vec3(1.0, 0.98, 0.9), smoothstep(0.9, 1.0, h));
+}
+/** The flame's body: density at uv, flowing up, swaying, tongues tearing off at the top. */
+float flame(vec2 uv, float s, float t, float narrow) {
+  float y = uv.y;
+  float x = (uv.x - 0.5) * 2.0;
+  // The whole flame leans in the draught, more at the top.
+  float gust = (mFbm(vec3(s, t * 0.45, 0.0)) - 0.5) * 1.4 + sin(t * 1.3 + s) * 0.15;
+  x -= gust * y * y;
+  float n = mFbm(vec3(x * 1.6 + s, y * 2.6 - t * 3.4, t * 0.35 + s));
+  float m = mNoise(vec3(x * 4.0, y * 5.5 - t * 6.0, s * 2.0 + t));
+  x += (n - 0.5) * 0.9 * y;
+  float r = narrow * pow(max(0.0, 1.0 - y), 0.55) * smoothstep(0.0, 0.12, y + 0.02);
+  float d = 1.0 - abs(x) / max(r, 0.001);
+  float body = d * 1.6 - y * 0.9 + (n - 0.5) * 1.3 * y + (m - 0.5) * 0.35;
+  // Tongues: bands of noise running up cut the top into pieces.
+  body -= smoothstep(0.35, 1.0, y) * smoothstep(0.45, 0.75, mFbm(vec3(x * 2.5, y * 3.0 - t * 4.2, s + 9.0)));
+  return clamp(body, 0.0, 1.0);
+}
 void main() {
-  float y = vUv.y;
-  float n = mFbm(vec3(vUv.x * 3.0, y * 2.5 - uTime * 2.6, vSeed + uTime * 0.6));
-  float x = (vUv.x - 0.5) * 2.0 + (n - 0.5) * 0.7 * y;
-  float width = pow(max(0.0, 1.0 - y), 0.7) * smoothstep(0.0, 0.18, y) * 0.75;
-  float body = 1.0 - smoothstep(width * 0.5, width, abs(x));
-  body *= 1.0 - smoothstep(0.55, 1.0, y + (n - 0.5) * 0.4);
-  float core = (1.0 - smoothstep(0.0, width * 0.55, abs(x))) * (1.0 - smoothstep(0.1, 0.55, y));
-  float k = 0.86 + 0.09 * sin(uTime * 9.1 + vSeed) + 0.05 * sin(uTime * 23.7 + vSeed * 3.1);
-  vec3 col = mix(vec3(0.9, 0.25, 0.05), vec3(1.0, 0.62, 0.18), body);
-  col = mix(col, vec3(1.0, 0.92, 0.6), core);
-  gl_FragColor = vec4(col * body * k * 1.9, 1.0);
+  float t = uTime;
+  float k = breath(t, vSeed);
+  vec2 q = vUv * 2.0 - vec2(1.0, 1.0);
+  if (vKind < 0.5) {
+    // The glow round the flame: a soft warm halo that breathes with it.
+    float r = length(vec2(q.x, (vUv.y - 0.5) * 2.0));
+    float g = exp(-r * r * 4.5) * (1.0 - smoothstep(0.7, 1.0, r));
+    gl_FragColor = vec4(vec3(1.0, 0.45, 0.12) * g * 0.22 * k, 0.0);
+  } else if (vKind < 1.5) {
+    // Smoke: a dark soft puff, thinnest at its birth and death.
+    float n = mFbm(vec3(vUv * vec2(2.5, 4.0) - vec2(0.0, t * 0.4), vSeed + vLife * 3.0));
+    // A curling wisp: thin across, torn by the noise, never a round blot.
+    float x = q.x + (n - 0.5) * 1.4;
+    float r = length(vec2(x * 1.6, (vUv.y - 0.5) * 2.0));
+    float a = (1.0 - smoothstep(0.1, 1.0, r)) * smoothstep(0.35, 0.65, n + 0.15);
+    a *= smoothstep(0.0, 0.15, vLife) * (1.0 - vLife) * 0.3;
+    gl_FragColor = vec4(vec3(0.05, 0.045, 0.04) * a, a);
+  } else if (vKind < 2.5) {
+    float b = flame(vUv, vSeed, t, 0.62);
+    float h = b * (1.0 - vUv.y * 0.45);
+    vec3 col = heat(h);
+    // A faint blue at the very foot, where the fire is hottest and burns clean.
+    float foot = (1.0 - smoothstep(0.0, 0.16, vUv.y)) * (1.0 - smoothstep(0.0, 0.45, abs(q.x)));
+    col = mix(col, vec3(0.45, 0.6, 1.0), foot * 0.35);
+    float glow = smoothstep(0.0, 0.25, b);
+    gl_FragColor = vec4(col * glow * k * 1.25, 0.0);
+  } else if (vKind < 3.5) {
+    float b = flame(vUv, vSeed + 4.0, t * 1.15, 0.5);
+    gl_FragColor = vec4(heat(0.7 + b * 0.25) * smoothstep(0.1, 0.6, b) * k * 0.55, 0.0);
+  } else if (vKind < 4.5) {
+    // The pitch on the torch's head glows red in its cracks.
+    vec2 e = vec2(q.x, (vUv.y - 0.5) * 2.0);
+    float r = length(e);
+    float n = mFbm(vec3(e * 3.5, vSeed + t * 0.8));
+    float cracks = smoothstep(0.4, 0.62, n) * (1.0 - smoothstep(0.5, 1.0, r));
+    gl_FragColor = vec4(heat(0.3 + cracks * 0.45) * cracks * k * 1.8, 0.0);
+  } else {
+    float r = length(vec2(q.x, (vUv.y - 0.5) * 2.0));
+    float d = 1.0 - smoothstep(0.0, 1.0, r);
+    gl_FragColor = vec4(heat(0.95 - vLife * 0.6) * d * d * 2.2, 0.0);
+  }
 }`,
   });
 }

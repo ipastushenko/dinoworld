@@ -30,6 +30,7 @@ import type { Walker } from './museumWalk';
 import { sharedUniforms } from './seeThrough';
 import { bushMaterial } from './shapes';
 import { skeletonSize } from './skeletonShapes';
+import { TorchGallery } from './TorchGallery';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
 
@@ -61,6 +62,7 @@ export function GalleryPage() {
   if (asked === 'volcano') return <VolcanoGallery />;
   if (asked === 'digs') return <DigGallery />;
   if (asked === 'museum') return <MuseumGallery />;
+  if (asked === 'torch') return <TorchGallery />;
   return <FloraGallery asked={asked} />;
 }
 

@@ -138,8 +138,12 @@ function MuseumProbe() {
 
 /** Moves a shader's clock on (the beams and the dust drift). */
 function setTime(m: ShaderMaterial, t: number) {
-  const u = m.uniforms.uTime;
-  if (u) u.value = t;
+  setUniform(m, 'uTime', t);
+}
+
+function setUniform(m: ShaderMaterial, name: string, v: number) {
+  const u = m.uniforms[name];
+  if (u) u.value = v;
 }
 
 interface SceneProps {
@@ -314,6 +318,8 @@ export function MuseumScene({
     });
     setTime(mats.shaft, t);
     setTime(mats.flame, t);
+    // Sparks and smoke only above the plainest graphics.
+    setUniform(mats.flame, 'uRich', high ? 1 : 0);
     setTime(mats.dust, t);
   });
 

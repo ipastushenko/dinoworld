@@ -265,6 +265,36 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
   });
 
+  test('the torches: their fire up close from the sides, and a row of moments', async ({
+    page,
+  }) => {
+    test.skip(!wanted('torch') && !wanted('museum'), 'not in LOOK_ONLY');
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    const shots: [string, string][] = [
+      ['front', 'view=front'],
+      ['side', 'view=side'],
+      ['up', 'view=up'],
+      ['far', 'view=far'],
+      ['low', 'view=front&quality=low'],
+      // The same fire a moment after another, to see it move.
+      ...[0.0, 0.15, 0.3, 0.45, 0.6, 0.75].map((t): [string, string] => [
+        `t${t.toFixed(2)}`,
+        `view=front&t=${String(12 + t)}`,
+      ]),
+    ];
+    for (const [name, query] of shots) {
+      await page.goto(`/?gallery=torch&${query}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `${DIR}/torch-${name}.png` });
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
+  });
+
   test('the museum in the valley: its broken front from afar and at the door', async ({ page }) => {
     test.skip(!wanted('facade'), 'not in LOOK_ONLY');
     test.setTimeout(180_000);

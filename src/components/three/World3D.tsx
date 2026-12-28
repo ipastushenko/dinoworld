@@ -1236,7 +1236,7 @@ export function World3D({
       <group name="gfx-places">
         <Places world={world} camps={camps} />
         <DigSites world={world} sites={digs} />
-        <MuseumFacade world={world} />
+        <MuseumFacade world={world} rich={quality.level !== 'low'} />
         <Bridges bridges={world.bridges()} />
       </group>
       <group name="gfx-water">

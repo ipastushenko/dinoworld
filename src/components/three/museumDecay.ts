@@ -971,37 +971,57 @@ export function torchHolder(t: Torch, decor: Part[]) {
   );
 }
 
-/** The flames: three crossed sheets each, with the torch's own number to flicker by. */
+/** Bits of a torch's fire, as the shader tells them apart (the `kind` attribute). */
+export const FIRE = { glow: 0, smoke: 1, flame: 2, core: 3, ember: 4, spark: 5 } as const;
+/** Sparks and smoke puffs over each torch. */
+const SPARKS = 7;
+const PUFFS = 4;
+
+/**
+ * The fire of the torches: soft sheets that the shader turns to face the camera (so no flat
+ * sheet is ever seen edge on): a warm glow round the flame, smoke rising over it, the flame and
+ * its hot core, the glowing pitch of the torch's head and sparks flying up. All torches in one
+ * geometry; each bit knows its torch's number (seed) and its own (index).
+ */
 export function flameGeometry(torches: readonly Torch[]): BufferGeometry {
-  const pos: number[] = [];
-  const uv: number[] = [];
+  const center: number[] = [];
+  const corner: number[] = [];
+  const kind: number[] = [];
   const seed: number[] = [];
-  torches.forEach((t, i) => {
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI;
-      const dx = Math.cos(a) * 0.2;
-      const dz = Math.sin(a) * 0.2;
-      const h = 0.62;
-      const y = t.y - 0.06;
-      const c: [number, number, number, number, number][] = [
-        [t.x - dx, y, t.z - dz, 0, 0],
-        [t.x + dx, y, t.z + dz, 1, 0],
-        [t.x + dx, y + h, t.z + dz, 1, 1],
-        [t.x - dx, y + h, t.z - dz, 0, 1],
-      ];
-      for (const j of [0, 1, 2, 0, 2, 3]) {
-        const v = c[j];
-        if (!v) continue;
-        pos.push(v[0], v[1], v[2]);
-        uv.push(v[3], v[4]);
-        seed.push(i * 1.37);
-      }
+  const index: number[] = [];
+  const quad = (x: number, y: number, z: number, k: number, sd: number, i: number) => {
+    for (const [u, v] of [
+      [-1, 0],
+      [1, 0],
+      [1, 1],
+      [-1, 0],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      center.push(x, y, z);
+      corner.push(u, v);
+      kind.push(k);
+      seed.push(sd);
+      index.push(i);
     }
+  };
+  torches.forEach((t, n) => {
+    const sd = n * 1.37;
+    // The order matters only for the smoke (the rest just adds light).
+    quad(t.x, t.y - 0.25, t.z, FIRE.glow, sd, 0);
+    for (let i = 0; i < PUFFS; i++) quad(t.x, t.y + 0.45, t.z, FIRE.smoke, sd, i);
+    quad(t.x, t.y - 0.07, t.z, FIRE.flame, sd, 0);
+    quad(t.x, t.y - 0.05, t.z, FIRE.core, sd, 0);
+    quad(t.x - t.ox * 0.03, t.y - 0.1, t.z - t.oz * 0.03, FIRE.ember, sd, 0);
+    for (let i = 0; i < SPARKS; i++) quad(t.x, t.y + 0.1, t.z, FIRE.spark, sd, i);
   });
   const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  // `position` is the bit's centre too (three wants one; the shader builds the corners).
+  g.setAttribute('position', new Float32BufferAttribute(center, 3));
+  g.setAttribute('corner', new Float32BufferAttribute(corner, 2));
+  g.setAttribute('kind', new Float32BufferAttribute(kind, 1));
   g.setAttribute('seed', new Float32BufferAttribute(seed, 1));
+  g.setAttribute('index', new Float32BufferAttribute(index, 1));
   return g;
 }
 
