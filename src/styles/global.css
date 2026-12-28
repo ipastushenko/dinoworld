@@ -122,19 +122,26 @@ main.game {
 
 .hud-message {
   z-index: 4;
-  top: 132px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* On the left, under the coins and darts: the middle of the screen stays free. */
+  top: 76px;
+  left: 12px;
   width: max-content;
-  max-width: min(560px, 62vw);
+  max-width: min(380px, 30vw);
   margin: 0;
-  padding: 0.6rem 1.1rem;
-  font-size: 1.15rem;
+  padding: 0.65rem 1rem 0.7rem 0.95rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  text-align: center;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  line-height: 1.38;
+  text-align: left;
+  color: #3a2c17;
+  /* A page torn from the explorer's notebook, with a coloured edge. */
+  background: linear-gradient(rgba(255, 251, 238, 0.96), rgba(250, 242, 220, 0.96));
+  border: 1px solid rgba(160, 120, 60, 0.35);
+  border-left: 6px solid #e0a43a;
+  border-radius: 6px 14px 14px 6px;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
   pointer-events: none;
   animation: toast 7s ease-in forwards;
 }
@@ -142,16 +149,16 @@ main.game {
 @keyframes toast {
   0% {
     opacity: 0;
-    transform: translateX(-50%) translateY(-8px);
+    transform: translateX(-14px);
   }
   5%,
   80% {
     opacity: 1;
-    transform: translateX(-50%);
+    transform: none;
   }
   100% {
     opacity: 0;
-    transform: translateX(-50%);
+    transform: none;
   }
 }
 
@@ -1170,9 +1177,13 @@ button:disabled {
   background: #f0a23a;
 }
 
-/* In the city the message sits above the panel. */
+/* In the city the message sits in the middle above the panel. */
 .hud-message.in-city {
   top: 24px;
+  left: 50%;
+  translate: -50% 0;
+  max-width: min(560px, 62vw);
+  text-align: center;
 }
 
 /* Stage 4: jobs, visitors, quests, riding. */
