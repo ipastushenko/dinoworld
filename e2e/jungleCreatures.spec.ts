@@ -16,7 +16,8 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
  *
  *   docker compose run --rm -e JUNGLE=1 -e JUNGLE_ROUND=stage-5 e2e npx playwright test jungleCreatures
  *
- * CREATURES=trex,ptero takes only those.
+ * CREATURES=trex,ptero takes only those. VIDEO=1 also films each one walking and roaring
+ * (<species>.webm in the same folder).
  */
 const DIR = `notes/jungle/${process.env.JUNGLE_ROUND ?? 'dev'}/creatures`;
 const ONLY = (process.env.CREATURES ?? 'trex,diplodocus,ptero').split(',');
@@ -113,6 +114,8 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
         `| ${species} | ${(1000 / avg).toFixed(1)} | ${avg.toFixed(2)} | ${p95.toFixed(2)} | ${worst.toFixed(1)} | ${inf.calls} | ${((inf.triangles ?? 0) / 1e6).toFixed(2)} M |`,
       );
       await shot(page, `${species}-walk-prints`, 4000);
+      await orbit(page, 1.9, 0.04, dist * 0.55);
+      await shot(page, `${species}-dust`, 1500);
       await orbit(page, 2.4, 1.1, dist * 1.6);
       await shot(page, `${species}-prints-above`, 500);
       await set(page, { motion: 'stand' });
@@ -126,5 +129,35 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
     fs.writeFileSync(`${DIR}/speed.md`, `${lines.join('\n')}\n`);
     console.log(lines.join('\n'));
     expect(errors).toEqual([]);
+  });
+
+  test('video', async ({ browser }) => {
+    test.skip(!process.env.VIDEO, 'only with VIDEO=1');
+    test.setTimeout(600_000);
+    const fs = await nodeFs();
+    fs.mkdirSync(DIR, { recursive: true });
+    const size = { width: 1280, height: 720 };
+    for (const species of ONLY) {
+      const ctx = await browser.newContext({
+        baseURL: test.info().project.use.baseURL ?? '',
+        viewport: size,
+        recordVideo: { dir: `${DIR}/video-tmp`, size },
+      });
+      const page = await ctx.newPage();
+      await page.goto(`/?scene=jungle&creature=${species}`);
+      await ready(page);
+      const dist = { trex: 17, diplodocus: 34, ptero: 2 }[species] ?? 17;
+      // Walking past, low; then the roar, face on.
+      await set(page, { coloring: 0, motion: 'walk' });
+      await orbit(page, 1.7, 0.1, dist * 1.1);
+      await page.waitForTimeout(9000);
+      await orbit(page, 2.6, 0.06, dist * 0.6);
+      await page.waitForTimeout(5000);
+      await set(page, { motion: 'roar' });
+      await orbit(page, 0.5, 0.1, dist * 0.8);
+      await page.waitForTimeout(5500);
+      await ctx.close();
+      await page.video()?.saveAs(`${DIR}/${species}.webm`);
+    }
   });
 });

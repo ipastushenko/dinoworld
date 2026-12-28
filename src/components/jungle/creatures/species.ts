@@ -227,14 +227,28 @@ function toes(
 // ---------- T-rex: big head, strong legs, short body; scaly, a little scary, never mean ----------
 
 function trex(): CreatureDesc {
+  // The head is drawn at its real size and then grown around the head joint: a cartoon head.
+  const K = 1.22;
+  const hs = (x: number, y: number, z: number): V3 => [
+    x * K,
+    3.95 + (y - 3.95) * K,
+    3.45 + (z - 3.45) * K,
+  ];
+  const hp = (x: number, y: number, z: number, r: number, bone: string): TubePoint => ({
+    at: hs(x, y, z),
+    r: r * K,
+    bone,
+  });
+  const hy = (y: number) => 3.95 + (y - 3.95) * K;
+  const hz = (z: number) => 3.45 + (z - 3.45) * K;
   const joints = mirrorJoints([
     { name: 'pelvis', parent: null, at: [0, 3.0, 0] },
     { name: 'spine', parent: 'pelvis', at: [0, 3.15, 1.1] },
     { name: 'chest', parent: 'spine', at: [0, 3.25, 2.1] },
     { name: 'neck', parent: 'chest', at: [0, 3.55, 2.9] },
     { name: 'head', parent: 'neck', at: [0, 3.95, 3.45] },
-    { name: 'jaw', parent: 'head', at: [0, 3.7, 3.55] },
-    { name: 'browL', parent: 'head', at: [0.36, 4.64, 4.0] },
+    { name: 'jaw', parent: 'head', at: hs(0, 3.7, 3.55) },
+    { name: 'browL', parent: 'head', at: hs(0.36, 4.56, 4.0) },
     { name: 'tail1', parent: 'pelvis', at: [0, 3.0, -1.0] },
     { name: 'tail2', parent: 'tail1', at: [0, 2.95, -2.0] },
     { name: 'tail3', parent: 'tail2', at: [0, 2.82, -3.0] },
@@ -250,7 +264,7 @@ function trex(): CreatureDesc {
     { name: 'elbowL', parent: 'shoulderL', at: [0.6, 2.38, 2.55] },
     { name: 'handL', parent: 'elbowL', at: [0.58, 2.2, 2.92] },
   ]);
-  const foot = toes('footL', [0.74, 0.17, 0.32], 0.62, 0.13, 0.38, 0.2);
+  const foot = toes('footL', [0.74, 0.19, 0.32], 0.72, 0.16, 0.4, 0.24);
   const shapes = mirrorShapes([
     {
       kind: 'tube',
@@ -276,9 +290,9 @@ function trex(): CreatureDesc {
       scale: [0.86, 1, 1],
       blend: 0.2,
       pts: [
-        p(0, 4.1, 3.5, 0.78, 'head'),
-        p(0, 4.04, 4.3, 0.66, 'head'),
-        p(0, 3.88, 5.15, 0.42, 'head'),
+        hp(0, 4.1, 3.5, 0.78, 'head'),
+        hp(0, 4.04, 4.3, 0.66, 'head'),
+        hp(0, 3.88, 5.15, 0.42, 'head'),
       ],
     },
     {
@@ -286,30 +300,36 @@ function trex(): CreatureDesc {
       scale: [0.86, 0.9, 1],
       blend: 0.2,
       pts: [
-        p(0, 3.52, 3.55, 0.56, 'jaw'),
-        p(0, 3.45, 4.4, 0.42, 'jaw'),
-        p(0, 3.45, 5.05, 0.3, 'jaw'),
+        hp(0, 3.52, 3.55, 0.56, 'jaw'),
+        hp(0, 3.45, 4.4, 0.42, 'jaw'),
+        hp(0, 3.45, 5.05, 0.3, 'jaw'),
       ],
     },
-    { kind: 'cut', at: [0, 3.69, 4.85], half: [1, 0.08, 0.95], pitch: -0.06, blend: 0.05 },
+    {
+      kind: 'cut',
+      at: hs(0, 3.69, 4.85),
+      half: [1.2, 0.08 * K, 0.95 * K],
+      pitch: -0.06,
+      blend: 0.05,
+    },
     // Brow ridges over the eyes (they move: surprise, anger).
     {
       kind: 'tube',
       blend: 0.08,
       region: REGION.crest,
-      pts: [p(0.3, 4.66, 3.8, 0.12, 'browL'), p(0.38, 4.62, 4.18, 0.1, 'browL')],
+      pts: [hp(0.3, 4.58, 3.78, 0.13, 'browL'), hp(0.4, 4.56, 4.2, 0.11, 'browL')],
     },
     // Legs: a mighty thigh, a shin, the long foot bone, toes.
     {
       kind: 'tube',
       blend: 0.3,
       pts: [
-        p(0.62, 2.9, 0.0, 0.76, 'hipL'),
-        p(0.74, 2.25, 0.45, 0.6, 'hipL'),
-        p(0.8, 1.75, 0.75, 0.36, 'kneeL'),
-        p(0.77, 1.2, 0.3, 0.28, 'kneeL'),
-        p(0.74, 0.72, -0.15, 0.21, 'ankleL'),
-        p(0.74, 0.22, 0.3, 0.2, 'footL'),
+        p(0.62, 2.9, 0.0, 0.82, 'hipL'),
+        p(0.74, 2.25, 0.45, 0.66, 'hipL'),
+        p(0.8, 1.75, 0.75, 0.44, 'kneeL'),
+        p(0.77, 1.2, 0.3, 0.35, 'kneeL'),
+        p(0.74, 0.72, -0.15, 0.27, 'ankleL'),
+        p(0.74, 0.27, 0.3, 0.25, 'footL'),
       ],
     },
     ...foot.shapes,
@@ -343,10 +363,28 @@ function trex(): CreatureDesc {
     scaleSmall: 0.07,
     joints,
     shapes,
-    eyes: mirrorEyes([{ bone: 'head', at: [0.4, 4.36, 4.0], r: 0.2, dir: [0.75, 0.1, 0.65] }]),
+    eyes: mirrorEyes([{ bone: 'head', at: hs(0.4, 4.34, 4.0), r: 0.3, dir: [0.75, 0.1, 0.65] }]),
     teeth: [
-      { bone: 'head', y: 3.77, dir: 1, z0: 4.05, z1: 5.1, count: 7, length: 0.14, radius: 0.05 },
-      { bone: 'jaw', y: 3.61, dir: -1, z0: 4.1, z1: 4.95, count: 6, length: 0.1, radius: 0.04 },
+      {
+        bone: 'head',
+        y: hy(3.77),
+        dir: 1,
+        z0: hz(4.05),
+        z1: hz(5.1),
+        count: 7,
+        length: 0.14 * K,
+        radius: 0.05 * K,
+      },
+      {
+        bone: 'jaw',
+        y: hy(3.61),
+        dir: -1,
+        z0: hz(4.1),
+        z1: hz(4.95),
+        count: 6,
+        length: 0.1 * K,
+        radius: 0.04 * K,
+      },
     ],
     claws: mirrorClaws([
       ...foot.claws,
@@ -401,7 +439,7 @@ function trex(): CreatureDesc {
         pattern: '#5a3d22',
         kind: 1,
         size: 0.9,
-        accent: '#6c8f3c',
+        accent: '#2f5a2a',
         iris: '#e0a030',
       },
       {
@@ -410,7 +448,7 @@ function trex(): CreatureDesc {
         pattern: '#7a5530',
         kind: 2,
         size: 0.55,
-        accent: '#c79a5c',
+        accent: '#86643a',
         iris: '#d98c24',
       },
       {

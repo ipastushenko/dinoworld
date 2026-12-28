@@ -19,6 +19,7 @@ import { live } from '../timeOfDay';
 import { Creature } from './creature';
 import { loadCreature } from './creatureAsset';
 import { creatureLight } from './creatureMaterial';
+import { Dust } from './dust';
 import { Footprints } from './footprints';
 import { idleCommand, type Command } from './motion';
 import type { SpeciesId } from './species';
@@ -71,6 +72,7 @@ function polarGrid(radius: number, rings: number, sides: number): BufferGeometry
 export class Show {
   readonly root = new Group();
   readonly footprints: Footprints;
+  readonly dust = new Dust();
   creature: Creature | null = null;
   species: SpeciesId = 'trex';
   motion: Motion = 'stand';
@@ -92,6 +94,7 @@ export class Show {
   constructor() {
     this.footprints = new Footprints(this.ground, this.wetAt);
     this.root.add(this.footprints.mesh);
+    this.root.add(this.dust.mesh);
   }
 
   /** Gentle bumps, scaled to the animal. */
@@ -251,6 +254,7 @@ export class Show {
     this.time += dt;
     const c = this.creature;
     this.footprints.update(this.time);
+    this.dust.update(this.time);
     if (!c) return;
     const g = c.asset.desc.gait;
     const cmd = this.cmd;
@@ -269,6 +273,9 @@ export class Show {
         cmd.crouch = 1;
         cmd.brow = -1;
       } else if (t < 2.6) {
+        // The head goes up and forward into the roar.
+        cmd.look = this.lookAt.copy(camera.position);
+        this.lookAt.y += this.orbit.dist * 0.8;
         cmd.crouch = 0.5;
         cmd.jaw = 1;
         cmd.brow = -1;
@@ -276,6 +283,11 @@ export class Show {
     }
     c.update(dt, cmd, this.ground, camera, (e) => {
       this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
+      // Heavy feet throw up dust, or mud where it is wet.
+      if (g.heavy) {
+        const wet = this.wetAt(e.x, e.z) > 0.5;
+        this.dust.add(e.x, this.ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
+      }
     });
   }
 }

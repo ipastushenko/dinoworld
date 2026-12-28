@@ -82,14 +82,29 @@ vec3 jVoronoi(vec3 x) {
   return vec3(f1, sqrt(f2) - f1, id);
 }
 
+// One size of scales: edge (0 in the crevice), height, the cell's random number.
+vec4 jScales(float size) {
+  vec3 vo = jVoronoi(vBind / size);
+  float edge = smoothstep(0.0, 0.11, vo.y);
+  return vec4(edge, edge * (1.0 - vo.x * vo.x * 0.7) * size, vo.z, 0.0);
+}
+float jScaleFw(float size) { return length(fwidth(vBind / size)); }
+
 vec3 jPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
   vec3 sx = normalize(dFdx(surfPos));
   vec3 sy = normalize(dFdy(surfPos));
   vec3 r1 = cross(sy, surfNorm);
   vec3 r2 = cross(surfNorm, sx);
   float det = dot(sx, r1) * faceDir;
+  // At a triangle's very edge the derivatives can blow up (or be NaN): keep the normal.
+  if (!(abs(det) > 1e-6)) return surfNorm;
   vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
-  return normalize(abs(det) * surfNorm - grad);
+  // Never tilt more than about 30 degrees: a flipped normal shows as a black pixel.
+  float g = length(grad);
+  float gMax = 0.55 * abs(det);
+  if (g > gMax) grad *= gMax / g;
+  vec3 n = normalize(abs(det) * surfNorm - grad);
+  return n == n ? n : surfNorm;
 }
 `;
 
@@ -118,14 +133,17 @@ const SKIN_COLOR = /* glsl */ `
   col = mix(col, uAccent, head);
   col = mix(col, uAccent, vSkin.w * 0.55);
   // Scales: big on the back, small on the belly; faded out where they'd shimmer.
-  float sc = mix(uLook.w, uLook.z, dorsal);
-  vec3 q = vBind / sc;
-  vec3 vo = jVoronoi(q);
-  float fw = length(fwidth(q));
+  // Two fixed sizes blended (a size that changes over the skin would squash the cells
+  // into stripes and pepper where back meets belly).
+  float wBig = smoothstep(0.3, 0.7, dorsal);
+  vec4 sB = wBig > 0.01 ? jScales(uLook.z) : vec4(0.0);
+  vec4 sS = wBig < 0.99 ? jScales(uLook.w) : vec4(0.0);
+  vec4 sc4 = mix(sS, sB, wBig);
+  float fw = mix(jScaleFw(uLook.w), jScaleFw(uLook.z), wBig);
   jScaleFade = (1.0 - smoothstep(0.15, 0.45, fw)) * (1.0 - 0.85 * vWingSkin);
-  jScaleEdge = smoothstep(0.0, 0.11, vo.y);
-  jScaleH = jScaleEdge * (1.0 - vo.x * vo.x * 0.7) * sc;
-  col *= 1.0 + (vo.z - 0.5) * 0.14 * jScaleFade;
+  jScaleEdge = sc4.x;
+  jScaleH = sc4.y;
+  col *= 1.0 + (sc4.z - 0.5) * 0.14 * jScaleFade;
   col *= mix(1.0, mix(0.66, 1.0, jScaleEdge), jScaleFade);
   // Folds where the body bends in.
   col *= mix(0.6, 1.0, smoothstep(0.14, 0.46, vSkin.x));
