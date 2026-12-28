@@ -51,7 +51,7 @@ const SPOTS: Spot[] = [
     mode: 'fly',
     flyHeight: 18,
   },
-  { name: '05-sunset', x: 22, z: 12, yaw: toward(22, 12, -26, 30), pitch: 0.02, time: 'sunset' },
+  { name: '05-sunset', x: 12, z: 8, yaw: toward(12, 8, -26, 30), pitch: 0.02, time: 'sunset' },
   { name: '06-night', x: -4, z: 58, yaw: toward(-4, 58, 8, 0), pitch: 0.02, time: 'night' },
   { name: '07-arch-from-river', x: 150, z: 60, yaw: toward(150, 60, 270, -110), pitch: 0.12 },
   {
@@ -80,6 +80,17 @@ const SPOTS: Spot[] = [
     pitch: -0.3,
     mode: 'free',
     y: 90,
+  },
+  { name: '11-giant-tree', x: 16, z: 8, yaw: toward(16, 8, -12, -10), pitch: 0.32 },
+  { name: '12-in-forest', x: -60, z: 70, yaw: toward(-60, 70, -120, 20), pitch: 0.02 },
+  {
+    name: '13-canopy-air',
+    x: 0,
+    z: 120,
+    yaw: toward(0, 120, 100, -150),
+    pitch: -0.3,
+    mode: 'fly',
+    flyHeight: 18,
   },
 ];
 
@@ -138,6 +149,7 @@ async function measureTour(page: Page, name: string, seconds: number): Promise<R
     await page.waitForTimeout(1000);
     if (!(await page.evaluate(() => window.__jungle?.touring() ?? false))) break;
   }
+  console.log(name, JSON.stringify(await page.evaluate(() => window.__jungle?.info())));
   return page.evaluate(() => {
     const j = window.__jungle;
     j?.stopTour();

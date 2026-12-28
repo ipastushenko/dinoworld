@@ -17,6 +17,8 @@ import {
 } from './jungleState';
 import { Landmarks } from './Landmarks';
 import { counter, frame, recent, startRecording, stopRecording, type Recorded } from './perf';
+import { plantInfo, plantsState } from './plantManager';
+import { Plants } from './Plants';
 import { Terrain } from './Terrain';
 import { terrainInfo } from './terrainManager';
 import { TIMES, type TimeName } from './timeOfDay';
@@ -64,7 +66,13 @@ function Probe() {
       frame(now - last.current, now, gl.info.render.calls, gl.info.render.triangles);
     last.current = now;
     counter.programs = gl.info.programs?.length ?? 0;
-    if (!state.ready && !compiling.current && terrainInfo.shown > 0 && masksState.ready) {
+    if (
+      !state.ready &&
+      !compiling.current &&
+      terrainInfo.shown > 0 &&
+      masksState.ready &&
+      plantsState.ready
+    ) {
       compiling.current = true;
       // Every shader is built before the first look, so nothing stutters later.
       void gl.compileAsync(scene, camera).then(() => {
@@ -87,7 +95,7 @@ function Counter() {
       const v = state.view;
       el.textContent =
         `${r.fps.toFixed(0)} fps · ${r.avg.toFixed(1)} ms (worst ${r.worst.toFixed(1)})\n` +
-        `draws ${counter.calls} · tris ${(counter.triangles / 1e6).toFixed(2)} M · land ${terrainInfo.shown}\n` +
+        `draws ${counter.calls} · tris ${(counter.triangles / 1e6).toFixed(2)} M · land ${terrainInfo.shown} · plants ${plantInfo.drawn}\n` +
         `x ${v.x.toFixed(0)} z ${v.z.toFixed(0)} y ${v.y.toFixed(1)}`;
     }, 500);
     return () => {
@@ -134,6 +142,9 @@ export function JunglePage() {
         programs: counter.programs,
         land: terrainInfo.shown,
         pending: terrainInfo.pending,
+        plants: plantInfo.drawn,
+        gatherMs: plantInfo.gatherMs,
+        gatherMax: plantInfo.gatherMax,
       }),
     };
     return () => {
@@ -161,6 +172,7 @@ export function JunglePage() {
         <Terrain detail={level.detail} />
         <Water />
         <Landmarks />
+        <Plants />
         <ViewRig />
         <Probe />
       </Canvas>

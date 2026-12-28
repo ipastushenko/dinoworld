@@ -1,11 +1,13 @@
 import { buildMasks, type MaskRegion } from './maskBuild';
+import { KINDS, placePlants } from './placement';
 import { buildNode, type NodeId } from './terrainBuild';
 
 /**
- * Builds land nodes and the plot's maps off the main thread, so walking and flying never wait
+ * Builds land nodes, the plot's maps and the plants' layout off the main thread, so walking and flying never wait
  * for the land. The arrays go back as transferables (no copy).
  */
-export type WorkerJob = { kind: 'node'; id: NodeId } | { kind: 'masks'; region: MaskRegion };
+export type WorkerJob =
+  { kind: 'node'; id: NodeId } | { kind: 'masks'; region: MaskRegion } | { kind: 'plants' };
 
 interface Scope {
   onmessage: ((e: MessageEvent<WorkerJob>) => void) | null;
@@ -18,6 +20,12 @@ scope.onmessage = (e) => {
   if (job.kind === 'node') {
     const data = buildNode(job.id);
     scope.postMessage({ kind: 'node', data }, [data.positions.buffer, data.normals.buffer]);
+  } else if (job.kind === 'plants') {
+    const data = placePlants();
+    scope.postMessage(
+      { kind: 'plants', data },
+      KINDS.map((k) => data[k].buffer),
+    );
   } else {
     const data = buildMasks(job.region);
     scope.postMessage({ kind: 'masks', data }, [data.ground.buffer, data.water.buffer]);

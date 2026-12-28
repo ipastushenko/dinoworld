@@ -5,6 +5,7 @@ import { heightAt, PLOT, WATER_Y } from './jungleLayout';
 import { changed, setMode, setTime, state, type Mode } from './jungleState';
 import { TIMES } from './timeOfDay';
 import { trip } from './tours';
+import { canopyAt, hitsTrunk } from './trunks';
 
 /** Speeds, metres per second: [normal, with Shift]. */
 const SPEED: Record<Mode, [number, number]> = { walk: [6, 9], fly: [14, 22], free: [25, 80] };
@@ -25,10 +26,19 @@ function flightGround(x: number, z: number, fx: number, fz: number): number {
   return Math.max(h, WATER_Y);
 }
 
-/** May the eye go there? Inside the plot, and on foot not into deep water. */
+/** The crowns under the flight, here and a little ahead: the flight keeps above them. */
+function flightCanopy(x: number, z: number, fx: number, fz: number): number {
+  return Math.max(
+    canopyAt(x, z),
+    canopyAt(x + fx * 12, z + fz * 12),
+    canopyAt(x + fx * 25, z + fz * 25),
+  );
+}
+
+/** May the eye go there? Inside the plot, and on foot not into deep water or through trunks. */
 function canGo(x: number, z: number, onFoot: boolean): boolean {
   if (Math.abs(x) > PLOT || Math.abs(z) > PLOT) return false;
-  return !onFoot || heightAt(x, z) > WATER_Y - 0.6;
+  return !onFoot || (heightAt(x, z) > WATER_Y - 0.6 && !hitsTrunk(x, z));
 }
 
 const pressed = (keys: Set<string>, code: string) => (keys.has(code) ? 1 : 0);
@@ -156,7 +166,8 @@ export function ViewRig() {
       v.y += (Math.sin(v.pitch) * forward + (k('KeyE') - k('KeyQ'))) * speed;
       v.air = Math.min(1, v.air + dt / TAKE_OFF);
     } else {
-      const onFoot = v.mode === 'walk' && v.air < 0.5;
+      // Stuck inside a trunk (after a jump of the camera)? Then let it out.
+      const onFoot = v.mode === 'walk' && v.air < 0.5 && !hitsTrunk(v.x, v.z);
       if (canGo(v.x + mx, v.z + mz, onFoot)) {
         v.x += mx;
         v.z += mz;
@@ -168,7 +179,10 @@ export function ViewRig() {
       const toAir = v.mode === 'fly' ? 1 : 0;
       v.air += Math.sign(toAir - v.air) * Math.min(Math.abs(toAir - v.air), dt / TAKE_OFF);
       const walkY = Math.max(heightAt(v.x, v.z), WATER_Y - 0.4) + EYE;
-      const flyY = flightGround(v.x, v.z, fx, fz) + v.flyHeight;
+      const flyY = Math.max(
+        flightGround(v.x, v.z, fx, fz) + v.flyHeight,
+        flightCanopy(v.x, v.z, fx, fz) + 9,
+      );
       const s = v.air * v.air * (3 - 2 * v.air);
       const wantY = walkY + (flyY - walkY) * s;
       const follow = v.air > 0 && v.air < 1 ? 1 : v.mode === 'fly' ? 1.6 : 14;
