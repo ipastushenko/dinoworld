@@ -14,7 +14,16 @@ import { frameQueue } from './frameQueue';
 import { GIANT_TREE, PLOT } from './jungleLayout';
 import { setCanopy } from './jungleLight';
 import { Life } from './life';
-import { crownMid, crownWidth, STRIDE, trunkRadius, type Kind, type PlantSet } from './placement';
+import {
+  crownMid,
+  crownWidth,
+  STRIDE,
+  treeKind,
+  trunkRadius,
+  type Kind,
+  type PlantSet,
+  type TreeKind,
+} from './placement';
 import { plantMaterial, type PlantLook, type PlantMaterial } from './plantMaterial';
 import {
   bananaGeometry,
@@ -141,28 +150,59 @@ const plain: Matrixer = (out, at, a, i) => {
   );
 };
 
-const trunk: Matrixer = (out, at, a, i) => {
-  const h = a[i + 5] ?? 20;
-  const d = trunkRadius(h, a[i + 4] ?? 1) * 2;
-  compose(out, at, a[i] ?? 0, (a[i + 1] ?? 0) - 0.3, a[i + 2] ?? 0, a[i + 3] ?? 0, d, h * 0.75, d);
-};
+/** How far the leaning tree's top leans, per metre of height. */
+const LEAN = 0.14;
 
-const crown: Matrixer = (out, at, a, i) => {
-  const h = a[i + 5] ?? 20;
-  const s = crownWidth(h, a[i + 4] ?? 1) / 2.2;
-  compose(
-    out,
-    at,
-    a[i] ?? 0,
-    (a[i + 1] ?? 0) + crownMid(h),
-    a[i + 2] ?? 0,
-    a[i + 3] ?? 0,
-    s,
-    // Some crowns tall and round, some low and wide.
-    s * (0.62 + 0.45 * (((a[i + 3] ?? 0) * 3.7) % 1)),
-    s,
-  );
-};
+/** A tree's trunk reaches into its crown (the umbrella tree's crown sits high). */
+const TRUNK_UP: Record<TreeKind, number> = { 0: 0.75, 1: 0.9, 2: 0.75 };
+
+const trunkOf =
+  (kind: TreeKind): Matrixer =>
+  (out, at, a, i) => {
+    const h = a[i + 5] ?? 20;
+    const d = trunkRadius(h, a[i + 4] ?? 1) * 2 * (kind === 2 ? 1.15 : 1);
+    const y = (a[i + 1] ?? 0) - 0.3;
+    const rot = a[i + 3] ?? 0;
+    compose(out, at, a[i] ?? 0, y, a[i + 2] ?? 0, rot, d, h * TRUNK_UP[kind], d);
+    if (kind === 2) {
+      // Leaning: the trunk's top moves sideways (a shear), the foot stays in its roots.
+      const lean = h * LEAN;
+      out[at + 4] = Math.cos(rot) * lean;
+      out[at + 6] = -Math.sin(rot) * lean;
+    }
+  };
+
+const crownOf =
+  (kind: TreeKind): Matrixer =>
+  (out, at, a, i) => {
+    const h = a[i + 5] ?? 20;
+    const s = crownWidth(h, a[i + 4] ?? 1, kind) / 2.2;
+    // The leaning tree's crown sits over the top of its leaning trunk.
+    const lean = kind === 2 ? h * LEAN * (crownMid(h, kind) / (h * TRUNK_UP[kind])) : 0;
+    const rot = a[i + 3] ?? 0;
+    compose(
+      out,
+      at,
+      (a[i] ?? 0) + Math.cos(rot) * lean,
+      (a[i + 1] ?? 0) + crownMid(h, kind),
+      (a[i + 2] ?? 0) - Math.sin(rot) * lean,
+      rot,
+      s,
+      // Some crowns tall and round, some low and wide.
+      s * (0.62 + 0.45 * ((rot * 3.7) % 1)),
+      s,
+    );
+  };
+
+/** The trees of one kind. */
+function treesOf(trees: Float32Array, kind: TreeKind): Float32Array {
+  const out: number[] = [];
+  for (let i = 0; i < trees.length; i += STRIDE) {
+    if (treeKind(trees[i + 3] ?? 0, trees[i + 5] ?? 20) !== kind) continue;
+    for (let j = 0; j < STRIDE; j++) out.push(trees[i + j] ?? 0);
+  }
+  return new Float32Array(out);
+}
 
 const lianaM: Matrixer = (out, at, a, i) => {
   const h = a[i + 5] ?? 20;
@@ -292,8 +332,9 @@ export class PlantManager {
       const h = p.tree[i + 5] ?? 20;
       const size = p.tree[i + 4] ?? 1;
       if (Math.abs(x) <= PLOT && Math.abs(z) <= PLOT) addTrunk(x, z, trunkRadius(h, size) * 1.1);
-      const w = crownWidth(h, size);
-      addCanopy(x, z, (p.tree[i + 1] ?? 0) + crownMid(h) + w * 0.4, w * 0.4);
+      const kind = treeKind(p.tree[i + 3] ?? 0, h);
+      const w = crownWidth(h, size, kind);
+      addCanopy(x, z, (p.tree[i + 1] ?? 0) + crownMid(h, kind) + w * 0.4, w * 0.4);
     }
     for (let i = 0; i < p.palm.length; i += STRIDE)
       addTrunk(p.palm[i] ?? 0, p.palm[i + 2] ?? 0, 0.3);
@@ -312,56 +353,63 @@ export class PlantManager {
       flutter: 0.04,
       crown: true,
     });
-    this.sources.push(
-      buildSource(
-        p.tree,
-        'tall',
-        treeTop,
-        [
-          {
-            geometry: trunkGeometry(8),
-            look: { key: 'trunk', wind: 0, windHeight: 1, fadeOut: 15 },
-            near: 0,
-            far: 120,
-            matrix: trunk,
-            order: -0.6,
-          },
-          {
-            geometry: crownGeometry(7, 2),
-            look: { ...crownLook('crown-near'), fadeOut: 15 },
-            near: 0,
-            far: 120,
-            matrix: crown,
-            order: -0.6,
-          },
-          {
-            geometry: trunkGeometry(5),
-            look: { key: 'trunk-mid', wind: 0, windHeight: 1, fadeIn: 15, fadeOut: 20 },
-            near: 105,
-            far: 320,
-            matrix: trunk,
-            order: -0.3,
-          },
-          {
-            geometry: crownGeometry(4, 1),
-            look: { ...crownLook('crown-mid'), fadeIn: 15, fadeOut: 20 },
-            near: 105,
-            far: 320,
-            matrix: crown,
-            order: -0.3,
-          },
-          {
-            geometry: crownGeometry(3, 0),
-            look: { ...crownLook('crown-far'), fadeIn: 20 },
-            near: 300,
-            far: 900,
-            matrix: crown,
-            order: -0.2,
-          },
-        ],
-        g,
-      ),
-    );
+    // Three kinds of tree, each with its trunks and crowns in three steps of detail; the steps
+    // hand over in bands (one dissolves as the next appears).
+    for (const kind of [0, 1, 2] as const) {
+      const trunkM = trunkOf(kind);
+      const crownM = crownOf(kind);
+      const key = (k: string) => `${k}-${kind}`;
+      this.sources.push(
+        buildSource(
+          treesOf(p.tree, kind),
+          'tall',
+          treeTop,
+          [
+            {
+              geometry: trunkGeometry(8, kind),
+              look: { key: key('trunk'), wind: 0, windHeight: 1, fadeOut: 15 },
+              near: 0,
+              far: 120,
+              matrix: trunkM,
+              order: -0.6,
+            },
+            {
+              geometry: crownGeometry(7, 2, kind),
+              look: { ...crownLook(key('crown-near')), fadeOut: 15 },
+              near: 0,
+              far: 120,
+              matrix: crownM,
+              order: -0.6,
+            },
+            {
+              geometry: trunkGeometry(5, kind),
+              look: { key: key('trunk-mid'), wind: 0, windHeight: 1, fadeIn: 15, fadeOut: 20 },
+              near: 105,
+              far: 320,
+              matrix: trunkM,
+              order: -0.3,
+            },
+            {
+              geometry: crownGeometry(4, 1, kind),
+              look: { ...crownLook(key('crown-mid')), fadeIn: 15, fadeOut: 20 },
+              near: 105,
+              far: 320,
+              matrix: crownM,
+              order: -0.3,
+            },
+            {
+              geometry: crownGeometry(3, 0, kind),
+              look: { ...crownLook(key('crown-far')), fadeIn: 20 },
+              near: 300,
+              far: 900,
+              matrix: crownM,
+              order: -0.2,
+            },
+          ],
+          g,
+        ),
+      );
+    }
     this.sources.push(
       buildSource(
         lianaTrees(p.tree),

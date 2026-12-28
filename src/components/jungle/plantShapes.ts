@@ -364,20 +364,50 @@ export function grassGeometry(seed: number): BufferGeometry {
   return b.geometry();
 }
 
-/** A tree trunk, 1 m tall and 1 m thick (scaled per tree), slightly bent, with root flare. */
-export function trunkGeometry(sides = 7): BufferGeometry {
+/**
+ * A tree trunk, 1 m tall and 1 m thick (scaled per tree), with root flare. Kind 0 slightly
+ * bent; 1 straight and slim (the umbrella tree); 2 leaning and crooked, on plank roots.
+ */
+export function trunkGeometry(sides = 7, kind = 0): BufferGeometry {
   const b = new Builder();
   const pts: Vector3[] = [];
+  const BARK: RGB =
+    kind === 1 ? [0.58, 0.52, 0.44] : kind === 2 ? [0.42, 0.34, 0.27] : [0.5, 0.41, 0.32];
   for (let i = 0; i <= 6; i++) {
     const t = i / 6;
-    pts.push(new Vector3(Math.sin(t * 2.4) * 0.04, t, Math.cos(t * 1.7) * 0.03 - 0.03));
+    if (kind === 1) pts.push(new Vector3(Math.sin(t * 2) * 0.015, t, 0));
+    else if (kind === 2) pts.push(new Vector3(Math.sin(t * 5) * 0.06, t, Math.sin(t * 3.3) * 0.06));
+    else pts.push(new Vector3(Math.sin(t * 2.4) * 0.04, t, Math.cos(t * 1.7) * 0.03 - 0.03));
   }
-  b.tube(pts, 0.5, 0.3, sides, [0.5, 0.41, 0.32], 0.68);
+  b.tube(pts, 0.5, kind === 1 ? 0.24 : 0.3, sides, BARK, 0.68);
   // A flared foot: the first ring wider.
-  const flare = 1.6;
+  const flare = kind === 2 ? 1.25 : 1.6;
   for (let k = 0; k < sides; k++) {
     b.pos[k * 3] = (b.pos[k * 3] ?? 0) * flare;
     b.pos[k * 3 + 2] = (b.pos[k * 3 + 2] ?? 0) * flare;
+  }
+  if (kind === 2) {
+    // Plank roots: thin walls running out from the foot and up the trunk, like a jungle giant.
+    const fins = 5;
+    for (let f = 0; f < fins; f++) {
+      const a = (f / fins) * Math.PI * 2 + 0.4;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = -sa * 0.05;
+      const nz = ca * 0.05;
+      const reach = 1.3 + 0.35 * Math.sin(f * 2.1);
+      const up = 0.22 + 0.06 * Math.cos(f * 1.7);
+      const dark: RGB = [BARK[0] * 0.85, BARK[1] * 0.85, BARK[2] * 0.85];
+      // Two faces, each a triangle-ish wall from the trunk out to the ground.
+      for (const s of [-1, 1]) {
+        const p0 = b.vertex(ca * 0.3 + nx * s, -0.02, sa * 0.3 + nz * s, dark, 0.7);
+        const p1 = b.vertex(ca * reach + nx * s, -0.02, sa * reach + nz * s, dark, 0.75);
+        const p2 = b.vertex(ca * 0.55 + nx * s, up * 0.45, sa * 0.55 + nz * s, BARK, 0.85);
+        const p3 = b.vertex(ca * 0.3 + nx * s, up, sa * 0.3 + nz * s, BARK, 0.9);
+        if (s > 0) b.quad(p0, p1, p3, p2);
+        else b.quad(p1, p0, p2, p3);
+      }
+    }
   }
   return b.geometry();
 }
@@ -387,7 +417,7 @@ export function trunkGeometry(sides = 7): BufferGeometry {
  * from the crown's middle, so the light falls on it as on one soft cloud; the colour is darker
  * underneath and inside (baked shade). `blobs` and `detail` give the three steps of detail.
  */
-export function crownGeometry(blobs: number, detail: number): BufferGeometry {
+export function crownGeometry(blobs: number, detail: number, kind = 0): BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -400,15 +430,33 @@ export function crownGeometry(blobs: number, detail: number): BufferGeometry {
     const ring = i === 0 ? 0 : 0.5 + 0.12 * hash2(i, 3);
     const r = i === 0 ? 0.6 : 0.42 + 0.14 * hash2(i, 4);
     const cy = i === 0 ? 0.4 : -0.05 + 0.4 * hash2(i, 5);
-    const cx = Math.cos(a) * ring;
-    const cz = Math.sin(a) * ring;
-    const ico = new IcosahedronGeometry(r, detail);
+    let cx = Math.cos(a) * ring;
+    let cz = Math.sin(a) * ring;
+    let ccy = cy;
+    let rr = r;
+    if (kind === 1) {
+      // The umbrella: blobs spread in a flat wide ring, the middle one low and flat.
+      cx *= 1.3;
+      cz *= 1.3;
+      ccy = i === 0 ? 0.12 : 0.02 + 0.1 * hash2(i, 5);
+      // Bigger blobs, so they merge into one wide flat crown, not a stack of little ones.
+      rr *= 1.3;
+    } else if (kind === 2) {
+      // Lopsided: the crown heavier on one side, one blob pushed out and up.
+      cx += 0.22;
+      if (i === 2) {
+        cx += 0.25;
+        ccy += 0.25;
+        rr *= 0.85;
+      }
+    }
+    const ico = new IcosahedronGeometry(rr, detail);
     const p = ico.getAttribute('position');
     const base = pos.length / 3;
     for (let k = 0; k < p.count; k++) {
-      v.set(p.getX(k), p.getY(k) * 0.88, p.getZ(k));
+      v.set(p.getX(k), p.getY(k) * (kind === 1 ? 0.55 : 0.88), p.getZ(k));
       const bump = 1 + 0.12 * fbm(v.x * 4 + i * 7, v.z * 4 + v.y * 3, 2, 31);
-      v.multiplyScalar(bump).add(new Vector3(cx, cy, cz));
+      v.multiplyScalar(bump).add(new Vector3(cx, ccy, cz));
       pos.push(v.x, v.y, v.z);
       out.copy(v).sub(centre).normalize();
       const own = new Vector3(p.getX(k), p.getY(k), p.getZ(k)).normalize();
