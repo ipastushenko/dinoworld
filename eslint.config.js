@@ -87,6 +87,7 @@ export default tseslint.config(
       'vitest.config.ts',
       'playwright.config.ts',
       'scripts/benchSink.ts',
+      'scripts/bake-creatures.mjs',
     ],
     languageOptions: { globals: globals.node },
     rules: {
@@ -103,12 +104,13 @@ export default tseslint.config(
       'vitest.config.ts',
       'playwright.config.ts',
       'scripts/benchSink.ts',
+      'scripts/bake-creatures.mjs',
     ],
     ...tseslint.configs.disableTypeChecked,
   },
   {
     // React Three Fiber elements take three.js props (position, args, intensity…).
-    files: ['src/components/three/**'],
+    files: ['src/components/three/**', 'src/components/jungle/**'],
     rules: { 'react/no-unknown-property': 'off' },
   },
   {

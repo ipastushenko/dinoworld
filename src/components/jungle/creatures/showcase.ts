@@ -1,0 +1,438 @@
+import {
+  BufferAttribute,
+  Color,
+  type Scene,
+  type WebGLRenderer,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Vector3,
+  type Camera,
+} from 'three';
+
+import { patchLight } from '../jungleLight';
+import { state } from '../jungleState';
+
+import { Creature } from './creature';
+import { loadCreature } from './creatureAsset';
+import { syncCreatureLight } from './creatureMaterial';
+import { Dust } from './dust';
+import { Flight } from './flight';
+import { Footprints } from './footprints';
+import { leafBranch } from './leafBranch';
+import { idleCommand, type Command, type StepEvent } from './motion';
+import type { SpeciesId } from './species';
+
+/**
+ * The dinosaur showcase (?scene=jungle&creature=trex|diplodocus|ptero): one animal close up on
+ * a round patch of earth (half of it wet mud, for the prints), lit by the scene's time of day.
+ * It can stand, walk round in a circle (leaving footprints), roar, or look at the camera; the
+ * colouring can be switched between its three.
+ */
+
+export type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look';
+/**
+ * What each animal can show: the long-necked one also eats leaves from a branch; the
+ * pterodactyls fly (all three of the flock) and preen their wings.
+ */
+export const MOTIONS: Record<SpeciesId, readonly Motion[]> = {
+  trex: ['stand', 'walk', 'roar', 'look'],
+  diplodocus: ['stand', 'walk', 'eat', 'roar', 'look'],
+  ptero: ['stand', 'walk', 'fly', 'preen', 'roar', 'look'],
+};
+
+/** Per species: how far the camera stands, the walking circle, how big the patch is. */
+export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: number }> = {
+  trex: { dist: 17, circle: 9, patch: 16 },
+  diplodocus: { dist: 34, circle: 15, patch: 24 },
+  ptero: { dist: 3.0, circle: 1.2, patch: 3.3 },
+};
+
+const GRASS = new Color('#5e8f3a');
+const EARTH = new Color('#9b7a52');
+const MUD = new Color('#5a4630');
+
+function polarGrid(radius: number, rings: number, sides: number): BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const r = radius * (i / rings) ** 2.6;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+    }
+  }
+  for (let i = 0; i < rings; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = i * (sides + 1) + j;
+      const b = a + sides + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+export class Show {
+  readonly root = new Group();
+  readonly footprints: Footprints;
+  readonly dust = new Dust();
+  private branch: Mesh | null = null;
+  private readonly headRest = new Vector3();
+  /** Pterodactyls come as a flock of three (the others in the other two colourings). */
+  private flock: Creature[] = [];
+  private flights: Flight[] = [];
+  private readonly followCmd: Command = idleCommand();
+  private readonly wingAt = new Vector3();
+  private readonly bodyAt = new Vector3();
+  private readonly flockLook = [new Vector3(), new Vector3()];
+  creature: Creature | null = null;
+  species: SpeciesId = 'trex';
+  motion: Motion = 'stand';
+  coloring = 0;
+  time = 0;
+  ready = false;
+  private loading = 0;
+  private motionStart = 0;
+  private compiled = '';
+  private readonly focusAt = new Vector3();
+  private readonly headAt = new Vector3();
+  private groundMesh: Mesh | null = null;
+  private readonly cmd: Command = idleCommand();
+  /** The camera's circle round the animal: angle, height angle, distance. */
+  readonly orbit = { az: 0.9, el: 0.18, dist: VIEW.trex.dist };
+  private readonly lookAt = new Vector3();
+  private scale = 1;
+
+  constructor() {
+    this.footprints = new Footprints(this.ground, this.wetAt);
+    this.root.add(this.footprints.mesh);
+    this.root.add(this.dust.mesh);
+  }
+
+  /** Gentle bumps, scaled to the animal. */
+  readonly ground = (x: number, z: number): number => {
+    const s = this.scale;
+    return 0.1 * s * Math.sin((x / s) * 0.17) * Math.cos((z / s) * 0.13);
+  };
+
+  /** Wet mud on the east half of the patch. */
+  readonly wetAt = (x: number, z: number): number => {
+    const r = Math.hypot(x, z) / (VIEW[this.species].patch * 1.0);
+    return Math.max(0, Math.min(1, (x / this.scale) * 0.6)) * (r < 1 ? 1 : 0);
+  };
+
+  private buildGround(): void {
+    if (this.groundMesh) {
+      this.root.remove(this.groundMesh);
+      this.groundMesh.geometry.dispose();
+    }
+    const patch = VIEW[this.species].patch;
+    // Rings, dense near the animal and sparse far out; wide enough for its edge to hide in
+    // the haze.
+    const g = polarGrid(Math.max(patch * 40, 700), 110, 160);
+    const pos = g.getAttribute('position');
+    const col = new Float32Array(pos.count * 3);
+    const c = new Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, this.ground(x, z));
+      const r = Math.hypot(x, z) / patch;
+      const edge = Math.min(1, Math.max(0, (r - 0.85) / 0.3));
+      c.copy(EARTH)
+        .lerp(MUD, this.wetAt(x, z) * (1 - edge))
+        .lerp(GRASS, edge);
+      c.multiplyScalar(0.93 + 0.07 * Math.sin(x * 3.1 + z * 2.3));
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const m = new MeshLambertMaterial({ vertexColors: true });
+    m.customProgramCacheKey = () => 'jungle-show-ground';
+    m.onBeforeCompile = (shader) => {
+      patchLight(shader, { canopy: false });
+    };
+    this.groundMesh = new Mesh(g, m);
+    this.root.add(this.groundMesh);
+  }
+
+  async setSpecies(id: SpeciesId, coloring: number): Promise<void> {
+    const token = ++this.loading;
+    this.species = id;
+    this.ready = false;
+    this.orbit.dist = VIEW[id].dist;
+    const asset = await loadCreature(id);
+    if (token !== this.loading) return;
+    if (this.creature) {
+      this.root.remove(this.creature.group);
+      this.creature.dispose();
+    }
+    for (const f of this.flock) {
+      this.root.remove(f.group);
+      f.dispose();
+    }
+    this.flock = [];
+    this.flights = [];
+    // The ptero lives at its own small scale; the land's bumps follow the animal's size.
+    this.scale = VIEW[id].patch / 16;
+    this.buildGround();
+    const circle = VIEW[id].circle;
+    this.creature = new Creature(asset, coloring, { x: 0, z: 0, heading: 0 }, this.ground);
+    this.coloring = coloring;
+    this.root.add(this.creature.group);
+    this.compiled = '';
+    // Start on the walking circle, facing along it, so "walk" goes round the patch.
+    this.creature.rig.x = circle;
+    this.creature.rig.z = 0;
+    this.creature.rig.heading = Math.PI;
+    if (id === 'ptero') {
+      const spots: [number, number][] = [
+        [circle + 0.68, 0.82],
+        [circle - 0.52, -0.9],
+      ];
+      this.flock = spots.map(
+        ([x, z], i) =>
+          new Creature(
+            asset,
+            (coloring + 1 + i) % 3,
+            { x, z, heading: Math.PI - 0.3 },
+            this.ground,
+          ),
+      );
+      for (const f of this.flock) this.root.add(f.group);
+      // One circle each, wider or narrower, all turning together.
+      this.flights = [
+        [2.7, 1.5, 0],
+        [3.4, 1.9, 2],
+        [2.1, 1.2, 4],
+      ].map(
+        ([radius = 2.7, height = 1.5, seed = 0]) =>
+          new Flight({ cx: 0, cz: 0, radius, height, speed: radius * 1.1, dir: 1, angle: 0, seed }),
+      );
+    }
+    this.setMotion(this.motion);
+  }
+
+  setMotion(m: Motion): void {
+    if (m !== this.motion) this.motionStart = this.time;
+    this.motion = MOTIONS[this.species].includes(m) ? m : 'stand';
+    this.placeBranch();
+    // The flock takes off together, and lands together when asked for anything else.
+    const all = this.members();
+    this.flights.forEach((f, i) => {
+      const r = all[i]?.rig;
+      if (!r) return;
+      if (this.motion === 'fly') f.takeOff(r.x, 0, r.z, r.heading);
+      else f.land();
+    });
+    if (this.motion === 'fly')
+      this.orbit.dist = Math.max(this.orbit.dist, VIEW[this.species].dist * 2.4);
+  }
+
+  /** The branch hangs up ahead of the head, out of reach until the neck stretches. */
+  private placeBranch(): void {
+    const c = this.creature;
+    const eat = this.motion === 'eat' && c !== null;
+    if (eat && !this.branch) {
+      this.branch = leafBranch(VIEW[this.species].patch / 24);
+      this.root.add(this.branch);
+    }
+    if (!this.branch) return;
+    this.branch.visible = eat;
+    if (!eat) return;
+    const d = c.asset.desc;
+    const head = d.joints.find((j) => j.name === 'head')?.at ?? [0, 1, 1];
+    const r = c.rig;
+    const ahead = head[2] + head[1] * 0.25;
+    this.headRest.set(
+      r.x + Math.sin(r.heading) * ahead,
+      r.groundY + head[1] * 1.3,
+      r.z + Math.cos(r.heading) * ahead,
+    );
+    this.branch.position.copy(this.headRest);
+    // The lowest leaves just where the stretched head gets to.
+    this.branch.position.y -= VIEW[this.species].patch / 24;
+  }
+
+  setOrbit(az: number, el: number, dist?: number): void {
+    this.orbit.az = az;
+    this.orbit.el = Math.max(-0.05, Math.min(1.3, el));
+    if (dist !== undefined) this.orbit.dist = dist;
+  }
+
+  /** Dragging turns the camera round; the wheel brings it closer or farther. */
+  turnView(dx: number, dy: number): void {
+    this.setOrbit(this.orbit.az - dx * 0.006, this.orbit.el + dy * 0.005);
+  }
+
+  zoom(out: boolean): void {
+    const base = VIEW[this.species].dist;
+    this.orbit.dist = Math.max(
+      base * 0.3,
+      Math.min(base * 2.5, this.orbit.dist * (out ? 1.1 : 0.9)),
+    );
+  }
+
+  setColoring(i: number): void {
+    this.coloring = i;
+    this.creature?.setColoring(i);
+    this.flock.forEach((f, k) => {
+      f.setColoring((i + 1 + k) % 3);
+    });
+  }
+
+  private members(): Creature[] {
+    return this.creature ? [this.creature, ...this.flock] : [];
+  }
+
+  /**
+   * Where to preen: the middle of the folded forearm on one side (within the neck's reach),
+   * swapping sides every few seconds.
+   */
+  private wingPoint(c: Creature, t: number, out: Vector3): Vector3 {
+    const d = c.asset.desc;
+    const side = Math.floor(t / 3.5) % 2 === 0 ? 'L' : 'R';
+    const el = d.joints.findIndex((j) => j.name === `elbow${side}`);
+    const wr = d.joints.findIndex((j) => j.name === `wrist${side}`);
+    c.rig.jointWorld(el, out);
+    c.rig.jointWorld(wr, this.wingAt);
+    return out.lerp(this.wingAt, 0.6);
+  }
+
+  /** The point the camera circles: the animal's chest. */
+  focus(out: Vector3): Vector3 {
+    const c = this.creature;
+    if (!c) return out.set(0, 1, 0);
+    const d = c.asset.desc;
+    const chest = d.joints.findIndex((j) => j.name === 'chest');
+    const head = d.joints.findIndex((j) => j.name === 'head');
+    c.rig.jointWorld(chest, out);
+    out.y -= (d.joints[chest]?.at[1] ?? 1) * 0.1;
+    // Coming close, the camera turns from the chest to the face.
+    const near =
+      1 - Math.min(1, Math.max(0, (this.orbit.dist / VIEW[this.species].dist - 0.3) / 0.45));
+    if (near > 0) out.lerp(c.rig.jointWorld(head, this.headAt), near);
+    return out;
+  }
+
+  /** Each frame: the animal, the light on it, the camera round it, shaders for a new one. */
+  frame(dt: number, camera: Camera, gl: WebGLRenderer, scene: Scene): void {
+    syncCreatureLight();
+    this.update(dt, camera);
+    const f = this.focus(this.focusAt);
+    const o = this.orbit;
+    const ce = Math.cos(o.el);
+    camera.position.set(
+      f.x + Math.sin(o.az) * ce * o.dist,
+      f.y + Math.sin(o.el) * o.dist,
+      f.z + Math.cos(o.az) * ce * o.dist,
+    );
+    camera.lookAt(f);
+    state.view.x = camera.position.x;
+    state.view.y = camera.position.y;
+    state.view.z = camera.position.z;
+    // Build every shader of a new animal before calling it ready.
+    if (this.creature && this.compiled !== this.species) {
+      this.compiled = this.species;
+      this.ready = false;
+      const id = this.species;
+      void gl.compileAsync(scene, camera).then(() => {
+        if (this.species === id) this.ready = true;
+      });
+    }
+  }
+
+  update(dt: number, camera: Camera): void {
+    this.time += dt;
+    const c = this.creature;
+    this.footprints.update(this.time);
+    this.dust.update(this.time);
+    if (!c) return;
+    const g = c.asset.desc.gait;
+    const cmd = this.cmd;
+    Object.assign(cmd, idleCommand());
+    if (this.motion === 'walk') {
+      cmd.speed = g.speed;
+      cmd.turn = g.speed / VIEW[this.species].circle;
+    } else if (this.motion === 'look') {
+      cmd.look = this.lookAt.copy(camera.position);
+      cmd.brow = 0.6;
+    } else if (this.motion === 'eat') {
+      // Reaching up into the branch and chewing; now and then a glance at the camera
+      // (it keeps chewing).
+      const t = (this.time - this.motionStart) % 8;
+      const glance = t > 5.5 && t < 7.2;
+      cmd.look = glance ? this.lookAt.copy(camera.position) : this.lookAt.copy(this.headRest);
+      cmd.brow = glance ? 0.5 : 0;
+      cmd.jaw = 0.18 + 0.18 * Math.sin(this.time * 6.5);
+    } else if (this.motion === 'preen') {
+      this.preen(cmd, c, this.time - this.motionStart, this.lookAt);
+    } else if (this.motion === 'roar') {
+      // Crouch and frown, then the roar with the mouth wide open, then rest; again.
+      const t = (this.time - this.motionStart) % 5;
+      cmd.look = this.lookAt.copy(camera.position);
+      if (t < 0.8) {
+        cmd.crouch = 1;
+        cmd.brow = -1;
+      } else if (t < 2.6) {
+        // The head goes up and forward into the roar.
+        cmd.look = this.lookAt.copy(camera.position);
+        this.lookAt.y += this.orbit.dist * 0.8;
+        cmd.crouch = 0.5;
+        cmd.jaw = 1;
+        cmd.brow = -1;
+      }
+    }
+    const onStep = (e: StepEvent) => {
+      this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
+      // Heavy feet throw up dust, or mud where it is wet.
+      if (g.heavy) {
+        const wet = this.wetAt(e.x, e.z) > 0.5;
+        this.dust.add(e.x, this.ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
+      }
+    };
+    this.members().forEach((m, i) => {
+      let k = cmd;
+      if (i > 0) {
+        // The rest of the flock does what the leader does (walking side by side on their own
+        // circles, squawking, looking), and preens its own wings.
+        k = this.followCmd;
+        Object.assign(k, cmd);
+        if (this.motion === 'preen') {
+          this.preen(
+            k,
+            m,
+            this.time - this.motionStart + i * 1.3,
+            this.flockLook[i - 1] ?? this.bodyAt,
+          );
+        }
+      }
+      const f = this.flights[i];
+      if (f) {
+        if (f.update(dt, this.ground, m.rig.jointWorld(0, this.bodyAt).y)) m.rig.land(this.ground);
+        if (f.state !== 'ground') {
+          k.speed = 0;
+          k.turn = 0;
+          k.crouch = Math.max(k.crouch, f.crouch);
+          k.air = f.flying ? f.pose : null;
+        }
+      }
+      m.update(dt, k, this.ground, camera, onStep);
+    });
+  }
+
+  /** Sitting low, the head turned to a wing, nibbling it clean. */
+  private preen(k: Command, c: Creature, t: number, out: Vector3): void {
+    k.look = this.wingPoint(c, t, out);
+    k.crouch = 0.6;
+    const nibble = Math.sin(t * 2.2) > 0 ? 1 : 0;
+    k.jaw = nibble * (0.25 + 0.25 * Math.sin(t * 14));
+  }
+}
