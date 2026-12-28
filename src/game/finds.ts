@@ -6,6 +6,7 @@
 import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import type { Biome } from '@/game/world3d/noise';
+import { msg, type Msg, type TextKey } from '@/i18n/msg';
 
 /** The five bones of a skeleton; flyers have wings and swimmers flippers instead of legs. */
 export const BONE_PARTS = ['skull', 'spine', 'ribs', 'limbs', 'tail'] as const;
@@ -72,6 +73,13 @@ export function findNameKey(id: FindId): string {
   const bone = boneOf(id);
   if (bone) return `find.bone.${limbWord(bone.species, bone.part)}`;
   return `find.${id.replace(':', '.')}.name`;
+}
+
+/** A find's name as a message: "Triceratops: skull", or the fossil's own name. */
+export function findMsg(id: FindId): Msg {
+  const bone = boneOf(id);
+  const what = msg(findNameKey(id) as TextKey);
+  return bone ? msg('find.ofSpecies', { species: bone.species, what }) : what;
 }
 
 /** Wings for flyers, flippers for swimmers, legs for the rest. */

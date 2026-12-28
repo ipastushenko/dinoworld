@@ -13,6 +13,7 @@ import {
 } from '@/game/arch';
 import { ALL_BONES, ALL_FINDS, boneOf, bonesLand, findShape, OTHER_FINDS } from '@/game/finds';
 import { newGame } from '@/game/game';
+import { fieldMove } from '@/game/poachers';
 import {
   cellNumber,
   digResult,
@@ -241,6 +242,32 @@ describe('the dig sites', () => {
     });
     const again = openDig({ ...g, field: null }, site.id);
     expect(again.field?.puzzle.board).toEqual(moved);
+  });
+});
+
+describe('a find dug out in the middle of a dig', () => {
+  it('goes to the collection at once, named, with the count of finds still hidden', () => {
+    let g: GameState = fillDigs(newGame(42), spots);
+    const site = g.arch.sites.find((s) => s.finds.length >= 2);
+    if (!site) throw new Error('no site with two finds');
+    g = openDig({ ...g, arch: { ...g.arch, tools: true } }, site.id);
+    const board = () => g.field?.puzzle.board as DigPuzzle;
+    const first = board().finds[0];
+    if (!first) throw new Error('no find');
+    g = fieldMove(g, toolIndex(board().size, 'brush'));
+    for (const i of first.cells) while ((board().layers[i] ?? 0) > 0) g = fieldMove(g, i);
+    expect(isDigOver(board())).toBe(false);
+    expect(g.arch.found[first.id]).toBe(true);
+    expect(g.arch.sites.some((s) => s.id === site.id)).toBe(true);
+    expect(g.message?.key).toMatch(/^msg\.dig\.out/);
+    expect(g.message?.params?.left).toBe(board().finds.length - 1);
+    // Walking away keeps it; ending the dig later does not count it twice.
+    g = leaveDig(g);
+    expect(g.arch.found[first.id]).toBe(true);
+    const end = digDone(g, site.id, digWell(board()));
+    expect(Object.keys(end.arch.found).filter((f) => f === first.id)).toHaveLength(1);
+    expect(end.arch.sites.some((s) => s.id === site.id)).toBe(false);
+    expect(end.message?.params?.finds).toBeDefined();
   });
 });
 

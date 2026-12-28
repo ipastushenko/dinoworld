@@ -710,7 +710,16 @@ export const sr: Dict = {
     'ui.dig.openCell': 'Otvorena zemlja; nalaza pored: {n}',
     'ui.dig.hard': '🪨 Kamen! Četkica ga ne može pomeriti, samo lopata.',
     'ui.dig.broke': '💥 Joj! Lopata je udarila nalaz i slomila ga.',
-    'ui.dig.out': '✨ Ceo nalaz je iskopan!',
+    'ui.dig.out': '✨ Iskopano celo: {name}! Već je u zbirci.',
+    'ui.dig.hidden': '🔎 U zemlji je skriveno nalaza: {n}',
+    'ui.dig.hiddenMore': '🔎 U zemlji je skriveno još: {n}. Kopaj dalje!',
+    'ui.dig.allOut': '✨ Sve je pronađeno!',
+    'ui.dig.dugOut': '✨ Iskopano:',
+    'find.ofSpecies': '{species}: {what}',
+    'msg.dig.out':
+      '✨ Iskopano celo: {what}! Već je u zbirci: dnevnik 📔, kartica „Nalazi”. U zemlji je skriveno još: {left}. Kopaj dalje!',
+    'msg.dig.outBone':
+      '✨ Iskopano celo: {what}! Već je u zbirci: dnevnik 📔, kartica „Nalazi”, a kosti stavi na postolja u muzeju. U zemlji je skriveno još: {left}. Kopaj dalje!',
     'ui.dig.found': '✨ Pronađeno i odneto u zbirku:',
     'ui.dig.brokenList': '💥 Slomljeno lopatom (izgubljeno):',
     'ui.dig.leftList': '⛰️ Ostalo u zemlji (nestalo snage):',
@@ -722,9 +731,9 @@ export const sr: Dict = {
     'msg.dig.open3':
       '⛏️ Veliko iskopavanje daleko od kuće: ovde leže tri nalaza, možda čak i ćilibar!',
     'msg.dig.found':
-      '✨ Iskopavanje je gotovo! Nalaza u zbirci: {n}. Na mapi je novo mesto iskopavanja.',
+      '✨ Iskopavanje je gotovo! U zbirku: {finds:list}. Pogledaj ih u dnevniku 📔, na kartici „Nalazi”. Na mapi je novo mesto iskopavanja.',
     'msg.dig.foundBroke':
-      '✨ Iskopavanje je gotovo! Nalaza u zbirci: {n}, slomljeno: {broken}. Na mapi je novo mesto iskopavanja.',
+      '✨ Iskopavanje je gotovo! U zbirku: {finds:list}; slomljeno: {broken}. Pogledaj ih u dnevniku 📔, na kartici „Nalazi”. Na mapi je novo mesto iskopavanja.',
     'msg.dig.broke':
       '💥 Iskopavanje je gotovo, ali je lopata slomila ono što je ovde ležalo (slomljeno: {broken}). Sledeći put četkicom kod brojeva! Na mapi je novo mesto iskopavanja.',
     'msg.dig.empty':

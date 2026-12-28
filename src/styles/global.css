@@ -2980,6 +2980,38 @@ button.inventory:focus-visible {
   font-weight: 700;
 }
 
+.dig-count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.7rem;
+  align-items: center;
+  margin: 0.4rem 0;
+  padding: 0.45rem 0.7rem;
+  border-left: 4px solid #c8902e;
+  border-radius: 8px;
+  background: #fbefd6;
+  color: #4a3417;
+}
+
+.dig-dots {
+  display: inline-flex;
+  gap: 0.25rem;
+  font-size: 1.15rem;
+}
+
+.dig-dots .out {
+  color: #2f8a3a;
+}
+
+.dig-dots .hidden {
+  color: #8a6a3a;
+}
+
+.dig-dug {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+}
+
 .dig-bar {
   display: inline-block;
   width: 160px;
@@ -3316,6 +3348,11 @@ button.inventory:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 0.5rem;
+}
+
+.finds-parts {
+  font-weight: 700;
+  color: #6b4a1e;
 }
 
 .finds-skeletons li,

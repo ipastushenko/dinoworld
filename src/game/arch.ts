@@ -4,9 +4,17 @@
  * lost. A finished site closes and a new one opens in another land. The game helps: new sites
  * hold bones of skeletons already started more often, and a kind's bones lie where it lives.
  */
-import { ALL_BONES, boneOf, bonesLand, findKind, OTHER_FINDS, type FindId } from '@/game/finds';
+import {
+  ALL_BONES,
+  boneOf,
+  bonesLand,
+  findKind,
+  findMsg,
+  OTHER_FINDS,
+  type FindId,
+} from '@/game/finds';
 import { createMuseum, GOLD_BRUSH_STRENGTH, WIDE_BRUSH_STRENGTH, type Museum } from '@/game/museum';
-import { digResult, newDig, type DigPuzzle, type DigTier } from '@/game/puzzles/dig';
+import { digResult, isOut, newDig, type DigPuzzle, type DigTier } from '@/game/puzzles/dig';
 import { createRng, randomInt, type Rng } from '@/game/rng';
 import type { GameState, Species } from '@/game/types';
 import type { DigSpot } from '@/game/world3d/digSpots';
@@ -271,6 +279,30 @@ export function leaveDig(state: GameState): GameState {
   };
 }
 
+/**
+ * A stroke in a dig that is not over yet: a find that has just come out whole goes to the
+ * collection at once (the journal and the museum have it even if the hero walks away), and
+ * the message names it and says how many finds are still hidden.
+ */
+export function digProgress(state: GameState, before: DigPuzzle, after: DigPuzzle): GameState {
+  const out = after.finds.filter(
+    (f) => isOut(after, f) && !before.finds.some((b) => b.id === f.id && isOut(before, b)),
+  );
+  if (out.length === 0) return state;
+  const found = { ...state.arch.found };
+  for (const f of out) found[f.id] = true;
+  const left = after.finds.filter((f) => !f.broken && !isOut(after, f)).length;
+  const bone = out.some((f) => boneOf(f.id));
+  return {
+    ...state,
+    arch: { ...state.arch, found },
+    message: msg(bone ? 'msg.dig.outBone' : 'msg.dig.out', {
+      what: out.map((f) => findMsg(f.id)),
+      left,
+    }),
+  };
+}
+
 /** The dig is over: whole finds to the collection, the site closes. */
 export function digDone(state: GameState, id: number, board: DigPuzzle): GameState {
   const site = state.arch.sites.find((s) => s.id === id);
@@ -298,7 +330,7 @@ export function digDone(state: GameState, id: number, board: DigPuzzle): GameSta
       lastBiome: site.biome,
       recent: [site.spot, ...a.recent].slice(0, 12),
     },
-    message: msg(text, { n: found.length, broken: broken.length }),
+    message: msg(text, { n: found.length, broken: broken.length, finds: found.map(findMsg) }),
   };
 }
 

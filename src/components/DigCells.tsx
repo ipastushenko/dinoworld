@@ -5,6 +5,7 @@ import {
   cellNumber,
   digResult,
   isDigOver,
+  isOut,
   toolIndex,
   type DigPuzzle,
   type DigTool,
@@ -23,7 +24,6 @@ const TOOLS: readonly { tool: DigTool; emoji: string; key: string; text: TextKey
 const LAST_TEXT: Partial<Record<NonNullable<DigPuzzle['last']>['what'], TextKey>> = {
   hard: 'ui.dig.hard',
   broke: 'ui.dig.broke',
-  out: 'ui.dig.out',
 };
 
 /**
@@ -49,7 +49,13 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
   }, [board.size, onMove, over]);
   const findOf = (i: number) => board.finds.find((f) => f.cells.includes(i));
   const lastText = board.last ? LAST_TEXT[board.last.what] : undefined;
+  const lastOut =
+    board.last?.what === 'out'
+      ? board.finds.find((f) => f.cells.includes(board.last?.cell ?? -1))
+      : undefined;
   const result = over ? digResult(board) : null;
+  const dugOut = board.finds.filter((f) => isOut(board, f));
+  const hidden = board.finds.filter((f) => !f.broken && !isOut(board, f)).length;
   return (
     <div className="dig">
       <div className="dig-tools">
@@ -76,6 +82,35 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
           <span style={{ width: `${(100 * board.strength) / board.strengthMax}%` }} />
         </span>
       </div>
+      {!over && (
+        <div className="dig-count" data-hidden={hidden}>
+          <span className="dig-dots" aria-hidden="true">
+            {board.finds.map((f) => (
+              <span key={f.id} className={f.broken ? 'broken' : isOut(board, f) ? 'out' : 'hidden'}>
+                {f.broken ? '💥' : isOut(board, f) ? '●' : '○'}
+              </span>
+            ))}
+          </span>
+          <strong>
+            {hidden === 0
+              ? t('ui.dig.allOut')
+              : t(
+                  dugOut.length > 0 || board.finds.some((f) => f.broken)
+                    ? 'ui.dig.hiddenMore'
+                    : 'ui.dig.hidden',
+                  {
+                    n: hidden,
+                  },
+                )}
+          </strong>
+          {dugOut.length > 0 && (
+            <span className="dig-dug">
+              {t('ui.dig.dugOut')}{' '}
+              {dugOut.map((f) => `${findEmoji(f.id)} ${name(f.id)}`).join(', ')}
+            </span>
+          )}
+        </div>
+      )}
       <p className="dig-tip">{t('ui.dig.tip')}</p>
       <div
         className="p-grid dig-grid"
@@ -126,6 +161,11 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
       </div>
       {lastText && !over && (
         <p className={`dig-last-text dig-${board.last?.what}`}>{t(lastText)}</p>
+      )}
+      {lastOut && !over && (
+        <p className="dig-last-text dig-out">
+          {t('ui.dig.out', { name: `${findEmoji(lastOut.id)} ${name(lastOut.id)}` })}
+        </p>
       )}
       {result && (
         <div className="dig-result">

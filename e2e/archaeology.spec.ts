@@ -117,6 +117,8 @@ test('a dig: four sites, E opens one, careful digging finds it whole @critical',
   const board = (await game(page)).field?.puzzle.board;
   if (board?.kind !== 'dig') throw new Error('no dig board');
   expect(board.finds.length).toBe(site.finds.length);
+  // From the start the dig says how many finds hide in its ground.
+  await expect(dig.locator(`.dig-count[data-hidden="${site.finds.length}"]`)).toBeVisible();
 
   const under = new Set(board.finds.flatMap((f) => f.cells));
   const tool = async (t: 'brush' | 'shovel') => {
@@ -152,6 +154,61 @@ test('a dig: four sites, E opens one, careful digging finds it whole @critical',
   const now = await game(page);
   expect(now.arch.sites.some((s) => s.id === site.id)).toBe(false);
   expect(now.arch.sites.at(-1)?.biome).not.toBe(site.biome);
+  expect(errors).toEqual([]);
+});
+
+/**
+ * One of two finds dug out: it is named, the dig says one more hides in the ground, and after
+ * walking away the find is already in the journal.
+ */
+test('a find dug out in the middle of a dig is named and already in the journal', async ({
+  page,
+}) => {
+  const errors = await openGame(page);
+  await expect.poll(async () => (await game(page)).arch.sites.length).toBe(4);
+  const sites = (await game(page)).arch.sites;
+  const site = [...sites].sort((a, b) => b.finds.length - a.finds.length)[0];
+  if (!site) throw new Error('no dig site');
+  await page.evaluate(() => {
+    const s = (window.__dino?.state as () => ArchGame)();
+    (window.__dino?.give as (p: object) => void)({ arch: { ...s.arch, tools: true } });
+  });
+  await teleport(page, site.x, site.z - 2.2, 0);
+  await page.keyboard.press('KeyE');
+  const dig = page.locator('.field-puzzle .dig');
+  await expect(dig).toBeVisible();
+  const board = (await game(page)).field?.puzzle.board;
+  const first = board?.finds[0];
+  if (!board || !first) throw new Error('no dig board');
+  const many = board.finds.length;
+  await expect(dig.locator(`.dig-count[data-hidden="${many}"]`)).toBeVisible();
+  for (const i of first.cells) {
+    for (let k = 0; k < 4; k++) {
+      const now = (await game(page)).field?.puzzle.board;
+      if (!now || (now.layers[i] ?? 0) === 0) break;
+      await dig.locator(`.dig-cell[data-cell="${i}"]`).click();
+    }
+  }
+  expect((await game(page)).arch.found[first.id]).toBe(true);
+  if (many > 1) {
+    await expect(dig.locator('.dig-last-text.dig-out')).toBeVisible();
+    await expect(dig.locator(`.dig-count[data-hidden="${many - 1}"]`)).toBeVisible();
+    await expect(dig.locator('.dig-dug')).not.toBeEmpty();
+    await expect(page.locator('.hud-message')).toContainText(String(many - 1));
+  }
+  await shot(page, 'dig-one-out');
+  // Walking away from the dig, as the child did.
+  await page.locator('.field-puzzle .row button').click();
+  await expect(dig).toHaveCount(0);
+  await page.keyboard.press('KeyJ');
+  await page.locator('.journal-tabs [data-tab="finds"]').click();
+  const book = page.locator('.finds-book');
+  await expect(book).toBeVisible();
+  const where = first.id.startsWith('bone:')
+    ? book.locator(`.finds-skeletons li[data-species="${first.id.split(':')[1] ?? ''}"]`)
+    : book.locator(`[data-find="${first.id}"]`);
+  await expect(where).toBeVisible();
+  await shot(page, 'dig-one-out-journal');
   expect(errors).toEqual([]);
 });
 
