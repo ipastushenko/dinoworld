@@ -107,6 +107,8 @@ export interface Gait {
   crouch: number;
   /** Heavy steps shake the ground (dust, splashes). */
   heavy: boolean;
+  /** How much the tail swishes standing (a long whip swishes more); 0.06 if not given. */
+  swish?: number;
 }
 
 export interface Coloring {
@@ -467,17 +469,34 @@ function trex(): CreatureDesc {
 // ---------- Diplodocus: a long neck up to the crowns, a whip tail, columns for legs ----------
 
 function diplodocus(): CreatureDesc {
+  // The head is drawn at its old place and size, then moved to the end of the arched neck
+  // and grown: a cartoon head with big eyes.
+  const K = 1.45;
+  const O: V3 = [0, 7.8, 8.85];
+  const H: V3 = [0, 7.55, 8.75];
+  const hs = (x: number, y: number, z: number): V3 => [
+    x * K,
+    H[1] + (y - O[1]) * K,
+    H[2] + (z - O[2]) * K,
+  ];
+  const hp = (x: number, y: number, z: number, r: number, bone: string): TubePoint => ({
+    at: hs(x, y, z),
+    r: r * K,
+    bone,
+  });
+  const hy = (y: number) => H[1] + (y - O[1]) * K;
+  const hz = (z: number) => H[2] + (z - O[2]) * K;
   const joints = mirrorJoints([
     { name: 'pelvis', parent: null, at: [0, 4.2, 0] },
     { name: 'spine', parent: 'pelvis', at: [0, 4.45, 1.6] },
     { name: 'chest', parent: 'spine', at: [0, 4.3, 3.2] },
-    { name: 'neck1', parent: 'chest', at: [0, 4.6, 4.4] },
-    { name: 'neck2', parent: 'neck1', at: [0, 5.3, 5.7] },
-    { name: 'neck3', parent: 'neck2', at: [0, 6.2, 6.9] },
-    { name: 'neck4', parent: 'neck3', at: [0, 7.1, 8.0] },
-    { name: 'head', parent: 'neck4', at: [0, 7.8, 8.85] },
-    { name: 'jaw', parent: 'head', at: [0, 7.62, 8.95] },
-    { name: 'browL', parent: 'head', at: [0.2, 8.12, 9.2] },
+    { name: 'neck1', parent: 'chest', at: [0, 4.75, 4.45] },
+    { name: 'neck2', parent: 'neck1', at: [0, 5.75, 5.55] },
+    { name: 'neck3', parent: 'neck2', at: [0, 6.7, 6.6] },
+    { name: 'neck4', parent: 'neck3', at: [0, 7.35, 7.7] },
+    { name: 'head', parent: 'neck4', at: H },
+    { name: 'jaw', parent: 'head', at: hs(0, 7.62, 8.95) },
+    { name: 'browL', parent: 'head', at: hs(0.2, 8.1, 9.2) },
     { name: 'tail1', parent: 'pelvis', at: [0, 4.1, -1.4] },
     { name: 'tail2', parent: 'tail1', at: [0, 3.9, -3.2] },
     { name: 'tail3', parent: 'tail2', at: [0, 3.5, -5.0] },
@@ -509,16 +528,27 @@ function diplodocus(): CreatureDesc {
         p(0, 2.5, -8.8, 0.3, 'tail5'),
         p(0, 3.0, -6.9, 0.45, 'tail4'),
         p(0, 3.5, -5.0, 0.66, 'tail3'),
-        p(0, 3.9, -3.2, 0.92, 'tail2'),
-        p(0, 4.1, -1.4, 1.22, 'tail1'),
-        p(0, 4.1, 0, 1.48, 'pelvis'),
-        p(0, 3.95, 1.6, 1.68, 'spine'),
-        p(0, 4.0, 3.0, 1.46, 'chest'),
-        p(0, 4.55, 4.3, 0.86, 'neck1'),
-        p(0, 5.3, 5.7, 0.6, 'neck2'),
-        p(0, 6.2, 6.9, 0.48, 'neck3'),
-        p(0, 7.1, 8.0, 0.4, 'neck4'),
-        p(0, 7.8, 8.85, 0.36, 'head'),
+        p(0, 3.9, -3.2, 0.98, 'tail2'),
+        p(0, 4.1, -1.4, 1.3, 'tail1'),
+        p(0, 4.1, 0, 1.55, 'pelvis'),
+        p(0, 3.95, 1.6, 1.72, 'spine'),
+        p(0, 4.0, 3.0, 1.5, 'chest'),
+        p(0, 4.65, 4.35, 1.0, 'neck1'),
+        p(0, 5.75, 5.55, 0.74, 'neck2'),
+        p(0, 6.7, 6.6, 0.6, 'neck3'),
+        p(0, 7.35, 7.7, 0.52, 'neck4'),
+        p(0, 7.55, 8.75, 0.48, 'head'),
+      ],
+    },
+    // A round, heavy belly under the spine.
+    {
+      kind: 'tube',
+      scale: [0.92, 0.85, 1],
+      blend: 0.7,
+      pts: [
+        p(0, 3.55, -0.2, 1.3, 'pelvis'),
+        p(0, 3.4, 1.5, 1.55, 'spine'),
+        p(0, 3.6, 2.9, 1.3, 'chest'),
       ],
     },
     {
@@ -526,71 +556,109 @@ function diplodocus(): CreatureDesc {
       scale: [0.88, 0.92, 1],
       blend: 0.15,
       pts: [
-        p(0, 7.92, 8.85, 0.46, 'head'),
-        p(0, 7.8, 9.55, 0.36, 'head'),
-        p(0, 7.7, 9.98, 0.26, 'head'),
+        hp(0, 7.95, 8.85, 0.46, 'head'),
+        hp(0, 7.82, 9.55, 0.36, 'head'),
+        hp(0, 7.7, 9.98, 0.27, 'head'),
       ],
     },
     {
       kind: 'tube',
       scale: [0.88, 0.85, 1],
       blend: 0.12,
-      pts: [p(0, 7.5, 8.95, 0.32, 'jaw'), p(0, 7.45, 9.9, 0.22, 'jaw')],
+      pts: [hp(0, 7.5, 8.95, 0.32, 'jaw'), hp(0, 7.45, 9.9, 0.22, 'jaw')],
     },
-    { kind: 'cut', at: [0, 7.6, 9.85], half: [0.8, 0.085, 0.6], pitch: -0.05, blend: 0.04 },
+    {
+      kind: 'cut',
+      at: hs(0, 7.6, 9.85),
+      half: [1.0, 0.06 * K, 0.6 * K],
+      pitch: -0.05,
+      blend: 0.04,
+    },
     {
       kind: 'tube',
       blend: 0.06,
       region: REGION.crest,
-      pts: [p(0.17, 8.14, 9.05, 0.09, 'browL'), p(0.21, 8.11, 9.35, 0.08, 'browL')],
+      pts: [hp(0.17, 8.12, 9.05, 0.1, 'browL'), hp(0.22, 8.09, 9.38, 0.09, 'browL')],
     },
     // Hind legs: columns with round, elephant-like feet.
     {
       kind: 'tube',
       blend: 0.4,
       pts: [
-        p(0.78, 3.9, 0, 0.8, 'hipL'),
-        p(0.82, 3.1, 0.15, 0.62, 'hipL'),
-        p(0.82, 2.4, 0.25, 0.5, 'kneeL'),
-        p(0.82, 0.85, -0.05, 0.42, 'ankleL'),
-        p(0.82, 0.3, 0.15, 0.5, 'footL'),
-        p(0.82, 0.25, 0.5, 0.42, 'footL'),
+        p(0.78, 3.9, 0, 1.0, 'hipL'),
+        p(0.82, 3.1, 0.15, 0.8, 'hipL'),
+        p(0.82, 2.4, 0.25, 0.66, 'kneeL'),
+        p(0.82, 1.6, 0.1, 0.56, 'kneeL'),
+        p(0.82, 0.85, -0.05, 0.52, 'ankleL'),
+        p(0.82, 0.45, 0.1, 0.5, 'footL'),
       ],
+    },
+    // Round, flat elephant feet.
+    {
+      kind: 'tube',
+      scale: [1, 0.55, 1],
+      blend: 0.25,
+      pts: [p(0.82, 0.36, 0.1, 0.64, 'footL'), p(0.82, 0.34, 0.42, 0.56, 'footL')],
     },
     {
       kind: 'tube',
       blend: 0.35,
       pts: [
-        p(0.72, 3.7, 3.2, 0.66, 'shoulderL'),
-        p(0.77, 2.3, 3.0, 0.44, 'elbowL'),
-        p(0.77, 0.8, 3.2, 0.36, 'wristL'),
-        p(0.77, 0.3, 3.3, 0.4, 'handL'),
+        p(0.72, 3.7, 3.2, 0.82, 'shoulderL'),
+        p(0.77, 2.3, 3.0, 0.58, 'elbowL'),
+        p(0.77, 1.5, 3.1, 0.5, 'elbowL'),
+        p(0.77, 0.8, 3.2, 0.46, 'wristL'),
+        p(0.77, 0.45, 3.28, 0.44, 'handL'),
       ],
+    },
+    {
+      kind: 'tube',
+      scale: [1, 0.55, 1],
+      blend: 0.22,
+      pts: [p(0.77, 0.33, 3.25, 0.56, 'handL'), p(0.77, 0.32, 3.45, 0.5, 'handL')],
     },
   ]);
   const claws: Claw[] = [];
   for (const dx of [-0.2, 0, 0.2]) {
     claws.push({
       bone: 'footL',
-      from: [0.82 + dx, 0.2, 0.82],
-      to: [0.82 + dx * 1.2, 0.08, 1.02],
+      from: [0.82 + dx * 1.25, 0.2, 0.93],
+      to: [0.82 + dx * 1.5, 0.08, 1.12],
       r: 0.08,
     });
   }
-  claws.push({ bone: 'handL', from: [0.6, 0.35, 3.6], to: [0.52, 0.25, 3.78], r: 0.07 });
+  claws.push({ bone: 'handL', from: [0.56, 0.28, 3.85], to: [0.5, 0.16, 4.02], r: 0.08 });
   return {
     id: 'diplodocus',
-    cell: 0.075,
+    cell: 0.08,
     curvRef: 0.7,
     thickRef: 1.8,
     scaleBig: 0.2,
     scaleSmall: 0.09,
     joints,
     shapes,
-    eyes: mirrorEyes([{ bone: 'head', at: [0.3, 8.03, 9.28], r: 0.13, dir: [0.8, 0.1, 0.6] }]),
+    eyes: mirrorEyes([{ bone: 'head', at: hs(0.3, 8.0, 9.25), r: 0.27, dir: [0.8, 0.1, 0.6] }]),
     teeth: [
-      { bone: 'head', y: 7.68, dir: 1, z0: 9.7, z1: 10.05, count: 4, length: 0.09, radius: 0.035 },
-      { bone: 'jaw', y: 7.52, dir: -1, z0: 9.7, z1: 10.0, count: 3, length: 0.07, radius: 0.03 },
+      {
+        bone: 'head',
+        y: hy(7.68),
+        dir: 1,
+        z0: hz(9.65),
+        z1: hz(10.05),
+        count: 4,
+        length: 0.09 * K,
+        radius: 0.035 * K,
+      },
+      {
+        bone: 'jaw',
+        y: hy(7.52),
+        dir: -1,
+        z0: hz(9.65),
+        z1: hz(10.0),
+        count: 3,
+        length: 0.07 * K,
+        radius: 0.03 * K,
+      },
     ],
     claws: mirrorClaws(claws),
     gait: {
@@ -655,6 +723,7 @@ function diplodocus(): CreatureDesc {
       tail: ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6', 'tail7'],
       crouch: 0.3,
       heavy: true,
+      swish: 0.1,
     },
     colorings: [
       {

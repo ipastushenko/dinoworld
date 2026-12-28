@@ -687,6 +687,7 @@ export const ru: Dict = {
     'jungle.creature.ptero': '🦅 Птеродактиль',
     'jungle.move.stand': '🧍 Стоять',
     'jungle.move.walk': '🐾 Идти',
+    'jungle.move.eat': '🌿 Есть листья',
     'jungle.move.roar': '📣 Рычать',
     'jungle.move.look': '👀 Смотри на меня',
     'jungle.coloring': '🎨 Окраска {n}',

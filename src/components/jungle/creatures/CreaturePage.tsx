@@ -67,6 +67,7 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
   const pick = (s: SpeciesId) => {
     setId(s);
     setColoring(0);
+    setMotion((m) => (MOTIONS[s].includes(m) ? m : 'stand'));
   };
   useEffect(() => {
     show.setColoring(coloring);
@@ -166,7 +167,7 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
           e.stopPropagation();
         }}
       >
-        {MOTIONS.map((m) => (
+        {MOTIONS[id].map((m) => (
           <button
             key={m}
             type="button"

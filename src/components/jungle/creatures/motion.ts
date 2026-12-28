@@ -367,7 +367,7 @@ export class Rig {
     this.tail.forEach((i, k) => {
       const wave =
         g.sway * 1.6 * w * Math.sin(this.phase * Math.PI * 2 - k * 0.7) * ((k + 1) / tn) +
-        0.06 * Math.sin(this.time * 0.9 - k * 0.6);
+        (g.swish ?? 0.06) * Math.sin(this.time * 0.9 - k * 0.6);
       const want = parentYaw + wave;
       const cur = this.tailYaw[k] ?? want;
       const next = cur + wrap(want - cur) * ease(9 / (1 + k * 0.7), dt);

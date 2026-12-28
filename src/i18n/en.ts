@@ -684,6 +684,7 @@ export const EN_TEXT = {
   'jungle.creature.ptero': '🦅 Pterodactyl',
   'jungle.move.stand': '🧍 Stand',
   'jungle.move.walk': '🐾 Walk',
+  'jungle.move.eat': '🌿 Eat leaves',
   'jungle.move.roar': '📣 Roar',
   'jungle.move.look': '👀 Look at me',
   'jungle.coloring': '🎨 Colours {n}',

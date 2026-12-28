@@ -21,6 +21,7 @@ import { loadCreature } from './creatureAsset';
 import { creatureLight } from './creatureMaterial';
 import { Dust } from './dust';
 import { Footprints } from './footprints';
+import { leafBranch } from './leafBranch';
 import { idleCommand, type Command } from './motion';
 import type { SpeciesId } from './species';
 
@@ -31,8 +32,13 @@ import type { SpeciesId } from './species';
  * colouring can be switched between its three.
  */
 
-export type Motion = 'stand' | 'walk' | 'roar' | 'look';
-export const MOTIONS: readonly Motion[] = ['stand', 'walk', 'roar', 'look'];
+export type Motion = 'stand' | 'walk' | 'eat' | 'roar' | 'look';
+/** What each animal can show: the long-necked one also eats leaves from a branch. */
+export const MOTIONS: Record<SpeciesId, readonly Motion[]> = {
+  trex: ['stand', 'walk', 'roar', 'look'],
+  diplodocus: ['stand', 'walk', 'eat', 'roar', 'look'],
+  ptero: ['stand', 'walk', 'roar', 'look'],
+};
 
 /** Per species: how far the camera stands, the walking circle, how big the patch is. */
 export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: number }> = {
@@ -73,6 +79,8 @@ export class Show {
   readonly root = new Group();
   readonly footprints: Footprints;
   readonly dust = new Dust();
+  private branch: Mesh | null = null;
+  private readonly headRest = new Vector3();
   creature: Creature | null = null;
   species: SpeciesId = 'trex';
   motion: Motion = 'stand';
@@ -169,11 +177,38 @@ export class Show {
     this.creature.rig.x = circle;
     this.creature.rig.z = 0;
     this.creature.rig.heading = Math.PI;
+    this.setMotion(this.motion);
   }
 
   setMotion(m: Motion): void {
     if (m !== this.motion) this.motionStart = this.time;
-    this.motion = m;
+    this.motion = MOTIONS[this.species].includes(m) ? m : 'stand';
+    this.placeBranch();
+  }
+
+  /** The branch hangs up ahead of the head, out of reach until the neck stretches. */
+  private placeBranch(): void {
+    const c = this.creature;
+    const eat = this.motion === 'eat' && c !== null;
+    if (eat && !this.branch) {
+      this.branch = leafBranch(VIEW[this.species].patch / 24);
+      this.root.add(this.branch);
+    }
+    if (!this.branch) return;
+    this.branch.visible = eat;
+    if (!eat) return;
+    const d = c.asset.desc;
+    const head = d.joints.find((j) => j.name === 'head')?.at ?? [0, 1, 1];
+    const r = c.rig;
+    const ahead = head[2] + head[1] * 0.25;
+    this.headRest.set(
+      r.x + Math.sin(r.heading) * ahead,
+      r.groundY + head[1] * 1.3,
+      r.z + Math.cos(r.heading) * ahead,
+    );
+    this.branch.position.copy(this.headRest);
+    // The lowest leaves just where the stretched head gets to.
+    this.branch.position.y -= VIEW[this.species].patch / 24;
   }
 
   setOrbit(az: number, el: number, dist?: number): void {
@@ -265,6 +300,14 @@ export class Show {
     } else if (this.motion === 'look') {
       cmd.look = this.lookAt.copy(camera.position);
       cmd.brow = 0.6;
+    } else if (this.motion === 'eat') {
+      // Reaching up into the branch and chewing; now and then a glance at the camera
+      // (it keeps chewing).
+      const t = (this.time - this.motionStart) % 8;
+      const glance = t > 5.5 && t < 7.2;
+      cmd.look = glance ? this.lookAt.copy(camera.position) : this.lookAt.copy(this.headRest);
+      cmd.brow = glance ? 0.5 : 0;
+      cmd.jaw = 0.18 + 0.18 * Math.sin(this.time * 6.5);
     } else if (this.motion === 'roar') {
       // Crouch and frown, then the roar with the mouth wide open, then rest; again.
       const t = (this.time - this.motionStart) % 5;

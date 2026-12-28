@@ -22,7 +22,7 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
 const DIR = `notes/jungle/${process.env.JUNGLE_ROUND ?? 'dev'}/creatures`;
 const ONLY = (process.env.CREATURES ?? 'trex,diplodocus,ptero').split(',');
 
-type Motion = 'stand' | 'walk' | 'roar' | 'look';
+type Motion = 'stand' | 'walk' | 'eat' | 'roar' | 'look';
 
 const set = (page: Page, o: { coloring?: number; motion?: Motion }) =>
   page.evaluate((a) => window.__creature?.set(a), o);
@@ -102,6 +102,11 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
       await set(page, { motion: 'roar' });
       await orbit(page, 0.5, 0.1, dist * 0.8);
       await shot(page, `${species}-roar`, 1700);
+      if (species === 'diplodocus') {
+        await set(page, { motion: 'eat' });
+        await orbit(page, 1.25, 0.12, dist * 0.85);
+        await shot(page, `${species}-eat`, 3500);
+      }
       await set(page, { motion: 'walk' });
       await orbit(page, 2.4, 0.45, dist * 1.3);
       await page.waitForTimeout(2000);
@@ -153,6 +158,11 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
       await page.waitForTimeout(9000);
       await orbit(page, 2.6, 0.06, dist * 0.6);
       await page.waitForTimeout(5000);
+      if (species === 'diplodocus') {
+        await set(page, { motion: 'eat' });
+        await orbit(page, 1.25, 0.12, dist * 0.85);
+        await page.waitForTimeout(9000);
+      }
       await set(page, { motion: 'roar' });
       await orbit(page, 0.5, 0.1, dist * 0.8);
       await page.waitForTimeout(5500);
