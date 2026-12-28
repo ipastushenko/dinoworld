@@ -21,7 +21,7 @@ export function archGeometry(): BufferGeometry {
     const a = Math.PI * (1 - t);
     // Centre line in the arch's own plane: x across, y up.
     const cx = Math.cos(a) * half;
-    const cy = Math.sin(a) * (ARCH.height + 10) - 10;
+    const cy = Math.sin(a) * (ARCH.height + 18) - 18;
     // Direction of the line, for the cross-section's frame.
     const tx = -Math.sin(a) * half;
     const ty = Math.cos(a) * ARCH.height;

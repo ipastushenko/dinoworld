@@ -1,0 +1,29 @@
+import { Color } from 'three';
+
+import { shared } from './groundMaterial';
+import type { GroundTextures } from './groundTextures';
+import { live } from './timeOfDay';
+
+const SHALLOW = new Color('#46c2b0');
+const tmp = new Color();
+
+/** Feeds the shared uniforms: the baked patterns once, the time and the colours every frame. */
+export const updateShared = {
+  textures(t: GroundTextures): void {
+    shared.uDetail.value = t.detail;
+    shared.uRipples.value = t.ripples;
+  },
+  frame(dt: number): void {
+    shared.uTime.value = (shared.uTime.value + dt) % 3600;
+    // Deep water follows the time of day; the shallows are the same, lit up and greener.
+    const deep = shared.uDeep.value.copy(live.water);
+    const light = Math.min(1, live.sunIntensity / 2.6);
+    shared.uShallow.value
+      .copy(deep)
+      .lerp(tmp.copy(SHALLOW).multiplyScalar(0.35 + 0.65 * light), 0.65);
+    shared.uSkyTop.value.copy(live.skyTop);
+    shared.uSkyHorizon.value.copy(live.skyHorizon);
+    shared.uSun.value.copy(live.sun).multiplyScalar(Math.min(1, live.sunIntensity));
+    shared.uSunDir.value.copy(live.sunDir);
+  },
+};

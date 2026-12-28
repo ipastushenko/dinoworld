@@ -11,6 +11,7 @@ import {
 } from 'three';
 
 import { frameQueue } from './frameQueue';
+import type { WorkerJob } from './terrain.worker';
 import {
   nodeIndices,
   nodeKey,
@@ -80,8 +81,8 @@ export class TerrainManager {
   start(): void {
     for (let i = 0; i < WORKERS; i++) {
       const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-      w.onmessage = (e: MessageEvent<NodeData>) => {
-        const data = e.data;
+      w.onmessage = (e: MessageEvent<{ kind: 'node'; data: NodeData }>) => {
+        const data = e.data.data;
         frameQueue.push(() => {
           this.makeMesh(data);
         });
@@ -142,7 +143,8 @@ export class TerrainManager {
     }
     const entry: Entry = { id, mesh: null, pending: true, used: this.tick };
     this.cache.set(key, entry);
-    this.workers[this.turn++ % this.workers.length]?.postMessage(id);
+    const job: WorkerJob = { kind: 'node', id };
+    this.workers[this.turn++ % this.workers.length]?.postMessage(job);
     return entry;
   }
 
@@ -152,7 +154,6 @@ export class TerrainManager {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(data.positions, 3));
     g.setAttribute('normal', new BufferAttribute(data.normals, 3));
-    g.setAttribute('color', new BufferAttribute(data.colors, 3));
     g.setIndex(this.index);
     const size = nodeSize(e.id.level);
     const x0 = nodeMinX(e.id);

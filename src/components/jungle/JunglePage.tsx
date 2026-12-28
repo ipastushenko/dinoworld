@@ -5,6 +5,7 @@ import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
+import { masksState } from './groundMaterial';
 import {
   changeVersion,
   onChange,
@@ -63,7 +64,7 @@ function Probe() {
       frame(now - last.current, now, gl.info.render.calls, gl.info.render.triangles);
     last.current = now;
     counter.programs = gl.info.programs?.length ?? 0;
-    if (!state.ready && !compiling.current && terrainInfo.shown > 0) {
+    if (!state.ready && !compiling.current && terrainInfo.shown > 0 && masksState.ready) {
       compiling.current = true;
       // Every shader is built before the first look, so nothing stutters later.
       void gl.compileAsync(scene, camera).then(() => {

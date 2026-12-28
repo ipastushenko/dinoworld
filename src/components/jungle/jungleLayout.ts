@@ -163,6 +163,54 @@ export function distanceTo(line: Polyline, x: number, z: number, far: number): n
   return Math.sqrt(best);
 }
 
+/**
+ * The direction of the line at its nearest piece (unit, along the line's order), written into
+ * `out`; zero when the line is farther than `far`.
+ */
+export function directionAt(
+  line: Polyline,
+  x: number,
+  z: number,
+  far: number,
+  out: { x: number; z: number },
+): { x: number; z: number } {
+  const { xs, zs, boxes } = line;
+  let best = far * far;
+  out.x = 0;
+  out.z = 0;
+  const groups = boxes.length / 4;
+  for (let g = 0; g < groups; g++) {
+    const o = g * 4;
+    if (
+      x < (boxes[o] ?? 0) - far ||
+      z < (boxes[o + 1] ?? 0) - far ||
+      x > (boxes[o + 2] ?? 0) + far ||
+      z > (boxes[o + 3] ?? 0) + far
+    ) {
+      continue;
+    }
+    const end = Math.min(xs.length - 1, (g + 1) * GROUP);
+    for (let i = g * GROUP; i < end; i++) {
+      const ax = xs[i] ?? 0;
+      const az = zs[i] ?? 0;
+      const bx = (xs[i + 1] ?? 0) - ax;
+      const bz = (zs[i + 1] ?? 0) - az;
+      const len2 = bx * bx + bz * bz;
+      const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * bx + (z - az) * bz) / len2)) : 0;
+      const dx = x - ax - bx * t;
+      const dz = z - az - bz * t;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < best && len2 > 0) {
+        best = d2;
+        const l = Math.sqrt(len2);
+        out.x = bx / l;
+        out.z = bz / l;
+      }
+    }
+  }
+  return out;
+}
+
 /** Half widths of the water and the path, metres. */
 export const RIVER_HALF = 10;
 export const STREAM_HALF = 2.2;
@@ -286,3 +334,20 @@ export function sample(x: number, z: number, out: Ground): Ground {
 const tmp = newGround();
 /** Only the height. */
 export const heightAt = (x: number, z: number): number => sample(x, z, tmp).h;
+
+/**
+ * How thick the jungle is here, 0..1: thick almost everywhere, with lighter glades, and none on
+ * the clearing, the path, the water, the arch's rock and the volcano's dry slope. The ground
+ * gets leaf litter under it; the plants (stage 3) are placed by it.
+ */
+export function forestAt(x: number, z: number, g: Ground): number {
+  let f = 0.35 + 0.65 * smoothstep(-0.25, 0.3, fbm(x / 70, z / 70, 3, 21));
+  f *= 1 - g.clearing;
+  f *= smoothstep(PATH_HALF * 1.2, PATH_HALF * 4, g.path);
+  f *= smoothstep(0.5, 6, g.water);
+  f *= 1 - g.volcano;
+  const ax = x - ARCH.x;
+  const az = z - ARCH.z;
+  f *= smoothstep(30, 55, Math.sqrt(ax * ax + az * az));
+  return f;
+}

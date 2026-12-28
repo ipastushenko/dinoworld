@@ -1,5 +1,4 @@
-import { LAND, newGround, sample, WATER_Y, type Ground } from './jungleLayout';
-import { smoothstep } from './noise';
+import { LAND, newGround, sample } from './jungleLayout';
 
 /**
  * The land is drawn in square pieces ("nodes") of a quadtree: big and coarse far away, small and
@@ -31,7 +30,6 @@ export interface NodeData {
   key: string;
   positions: Float32Array;
   normals: Float32Array;
-  colors: Float32Array;
   minY: number;
   maxY: number;
 }
@@ -40,37 +38,7 @@ const VERTS = (GRID + 1) * (GRID + 1);
 const SKIRT = 4 * (GRID + 1);
 export const NODE_VERTS = VERTS + SKIRT;
 
-// Colours of the first look (stage 2 replaces them with baked ground textures).
-type RGB = readonly [number, number, number];
-const GRASS_A: RGB = [0.27, 0.46, 0.13];
-const GRASS_B: RGB = [0.36, 0.52, 0.16];
-const PATH_C: RGB = [0.5, 0.38, 0.24];
-const WET: RGB = [0.24, 0.22, 0.14];
-const SAND: RGB = [0.66, 0.6, 0.44];
-const ROCK: RGB = [0.42, 0.36, 0.33];
-const BED: RGB = [0.3, 0.32, 0.22];
-
-function groundColor(g: Ground, slope: number, x: number, z: number, out: Float32Array, o: number) {
-  const patch = 0.5 + 0.5 * Math.sin(x * 0.05 + Math.sin(z * 0.04) * 2) * Math.cos(z * 0.06);
-  let r = GRASS_A[0] + (GRASS_B[0] - GRASS_A[0]) * patch;
-  let gg = GRASS_A[1] + (GRASS_B[1] - GRASS_A[1]) * patch;
-  let b = GRASS_A[2] + (GRASS_B[2] - GRASS_A[2]) * patch;
-  const mix = (c: RGB, t: number) => {
-    r += (c[0] - r) * t;
-    gg += (c[1] - gg) * t;
-    b += (c[2] - b) * t;
-  };
-  mix(ROCK, Math.max(g.volcano, smoothstep(0.55, 0.9, slope)));
-  mix(PATH_C, 1 - smoothstep(0.8, 1.9, g.path));
-  mix(WET, (1 - smoothstep(0, 3, g.water)) * 0.85);
-  mix(SAND, (1 - smoothstep(0.2, 0.6, g.h - WATER_Y)) * (1 - smoothstep(0, 1.5, g.water)) * 0.6);
-  mix(BED, 1 - smoothstep(WATER_Y - 0.4, WATER_Y + 0.1, g.h));
-  out[o] = r;
-  out[o + 1] = gg;
-  out[o + 2] = b;
-}
-
-/** Builds the vertices of one node: heights, normals and colours. */
+/** Builds the vertices of one node: heights and normals (the ground shader paints it). */
 export function buildNode(n: NodeId): NodeData {
   const size = nodeSize(n.level);
   const step = size / GRID;
@@ -79,23 +47,15 @@ export function buildNode(n: NodeId): NodeData {
   // The land with one extra cell around (for normals that match the neighbours), sampled once.
   const W = GRID + 3;
   const hs = new Float64Array(W * W);
-  const water = new Float32Array(W * W);
-  const path = new Float32Array(W * W);
-  const volcano = new Float32Array(W * W);
   const g = newGround();
   for (let j = 0; j < W; j++) {
     for (let i = 0; i < W; i++) {
       const c = j * W + i;
-      sample(x0 + (i - 1) * step, z0 + (j - 1) * step, g);
-      hs[c] = g.h;
-      water[c] = g.water;
-      path[c] = g.path;
-      volcano[c] = g.volcano;
+      hs[c] = sample(x0 + (i - 1) * step, z0 + (j - 1) * step, g).h;
     }
   }
   const positions = new Float32Array(NODE_VERTS * 3);
   const normals = new Float32Array(NODE_VERTS * 3);
-  const colors = new Float32Array(NODE_VERTS * 3);
   let minY = Infinity;
   let maxY = -Infinity;
   for (let j = 0; j <= GRID; j++) {
@@ -116,11 +76,6 @@ export function buildNode(n: NodeId): NodeData {
       normals[o] = nx / len;
       normals[o + 1] = ny / len;
       normals[o + 2] = nz / len;
-      g.h = h;
-      g.water = water[c] ?? 40;
-      g.path = path[c] ?? 20;
-      g.volcano = volcano[c] ?? 0;
-      groundColor(g, 1 - ny / len, x, z, colors, o);
       if (h < minY) minY = h;
       if (h > maxY) maxY = h;
     }
@@ -133,14 +88,13 @@ export function buildNode(n: NodeId): NodeData {
     positions.set(positions.subarray(v * 3, v * 3 + 3), s * 3);
     positions[s * 3 + 1] = (positions[s * 3 + 1] ?? 0) - drop;
     normals.set(normals.subarray(v * 3, v * 3 + 3), s * 3);
-    colors.set(colors.subarray(v * 3, v * 3 + 3), s * 3);
     s++;
   };
   for (let i = 0; i <= GRID; i++) edge(i, 0);
   for (let i = 0; i <= GRID; i++) edge(i, GRID);
   for (let j = 0; j <= GRID; j++) edge(0, j);
   for (let j = 0; j <= GRID; j++) edge(GRID, j);
-  return { key: nodeKey(n), positions, normals, colors, minY: minY - drop, maxY };
+  return { key: nodeKey(n), positions, normals, minY: minY - drop, maxY };
 }
 
 /** The triangles of every node (the same for all), the skirt included. */
