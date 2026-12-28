@@ -81,3 +81,19 @@
   background: #12301f;
   font-size: 26px;
 }
+
+/* The dinosaur showcase: a second row of buttons above the hint. */
+.jungle-bar-low {
+  top: auto;
+  bottom: 58px;
+  left: 50%;
+  justify-content: center;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+}
+
+.jungle-bar button[aria-pressed='true'] {
+  border-color: #ffe08a;
+  background: rgb(60 90 40 / 90%);
+}

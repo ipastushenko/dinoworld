@@ -1,0 +1,486 @@
+import { Quaternion, Vector3, type Bone } from 'three';
+
+import { jointIndex, type CreatureDesc, type Leg } from './species';
+
+/**
+ * The procedural motion engine: no ready-made clips, everything is worked out each frame.
+ * - Walking: each foot is planted on the ground and stays there while the body moves on, then
+ *   swings in an arc to the next spot (ahead of the body, where it will be). Planting a foot
+ *   reports a step (footprints, dust).
+ * - Legs bend by two-bone IK: the knee goes where it must for the foot to reach its spot.
+ * - The body bobs with the steps and rolls toward the leg it stands on; it tilts with slopes.
+ * - The tail and the neck lag behind the body on springs (turns make the tail swing out).
+ * - The head turns to look (at the camera or around), the jaw opens, brows rise and fall,
+ *   the chest breathes, the eyes blink and glance.
+ * All maths uses preallocated vectors: nothing is created per frame.
+ */
+
+export interface Command {
+  /** Forward speed (m/s) and turning (rad/s). */
+  speed: number;
+  turn: number;
+  /** A point to look at (null: look around). */
+  look: Vector3 | null;
+  /** 0..1 each. */
+  jaw: number;
+  crouch: number;
+  /** -1 angry (down) .. 1 surprised (up). */
+  brow: number;
+}
+
+export const idleCommand = (): Command => ({
+  speed: 0,
+  turn: 0,
+  look: null,
+  jaw: 0,
+  crouch: 0,
+  brow: 0,
+});
+
+export interface StepEvent {
+  leg: Leg;
+  x: number;
+  z: number;
+  yaw: number;
+  /** +1 left, -1 right. */
+  side: number;
+}
+
+export type Ground = (x: number, z: number) => number;
+
+interface LegState {
+  leg: Leg;
+  hip: number;
+  knee: number;
+  ankle: number;
+  foot: number;
+  toe: number;
+  /** Rest offsets in the body frame (from the pelvis, on the ground). */
+  restX: number;
+  restZ: number;
+  l1: number;
+  l2: number;
+  side: number;
+  planted: Vector3;
+  from: Vector3;
+  pos: Vector3;
+  stance: boolean;
+  /** Standing still at its rest spot (no steps until the body moves). */
+  parked: boolean;
+}
+
+const UP = new Vector3(0, 1, 0);
+const ZERO = new Vector3();
+const _q = new Quaternion();
+const _q2 = new Quaternion();
+const _v = new Vector3();
+const _v2 = new Vector3();
+const _v3 = new Vector3();
+const _hip = new Vector3();
+const _knee = new Vector3();
+const _ankle = new Vector3();
+const _foot = new Vector3();
+const _toe = new Vector3();
+const _fwd = new Vector3();
+const _pole = new Vector3();
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
+const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
+
+export class Rig {
+  x: number;
+  z: number;
+  heading: number;
+  speed = 0;
+  turn = 0;
+  /** 0..1 how much the body is walking (for bob and sway). */
+  walking = 0;
+  phase = 0;
+  time = Math.random() * 100;
+  /** Eye controls for the eye shader. */
+  blink = 0;
+  readonly eyeLook = { yaw: 0, pitch: 0 };
+
+  private readonly d: CreatureDesc;
+  private readonly bones: Bone[];
+  private readonly parent: Int32Array;
+  private readonly bind: Vector3[];
+  /** World rotation and position of every bone this frame. */
+  private readonly wq: Quaternion[];
+  private readonly wp: Vector3[];
+  private readonly legs: LegState[];
+  private readonly spine: number[];
+  private readonly neck: number[];
+  private readonly head: number;
+  private readonly jaw: number;
+  private readonly brows: number[];
+  private readonly tail: number[];
+  private readonly tailYaw: Float64Array;
+  private readonly child: Int32Array;
+  private readonly hipHeight: number;
+  private readonly browStep: number;
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private jawNow = 0;
+  private crouchNow = 0;
+  private browNow = 0;
+  private nextBlink = 2;
+
+  constructor(
+    d: CreatureDesc,
+    bones: Bone[],
+    x: number,
+    z: number,
+    heading: number,
+    ground: Ground,
+  ) {
+    this.d = d;
+    this.bones = bones;
+    this.x = x;
+    this.z = z;
+    this.heading = heading;
+    const n = d.joints.length;
+    this.parent = new Int32Array(n);
+    this.child = new Int32Array(n).fill(-1);
+    this.bind = d.joints.map((j) => new Vector3(j.at[0], j.at[1], j.at[2]));
+    d.joints.forEach((j, i) => {
+      const pi = j.parent ? jointIndex(d, j.parent) : -1;
+      this.parent[i] = pi;
+      if (pi >= 0 && (this.child[pi] ?? -1) < 0) this.child[pi] = i;
+    });
+    this.wq = d.joints.map(() => new Quaternion());
+    this.wp = d.joints.map(() => new Vector3());
+    const g = d.gait;
+    const pelvis = this.bind[0] ?? new Vector3();
+    this.hipHeight = pelvis.y;
+    this.spine = g.spine.map((s) => jointIndex(d, s));
+    this.neck = g.neck.map((s) => jointIndex(d, s));
+    this.head = jointIndex(d, g.head);
+    this.jaw = jointIndex(d, g.jaw);
+    this.brows = g.brows.map((s) => jointIndex(d, s));
+    this.tail = g.tail.map((s) => jointIndex(d, s));
+    this.tailYaw = new Float64Array(this.tail.length).fill(heading);
+    this.browStep = (d.eyes[0]?.r ?? 0.1) * 0.45;
+    this.legs = g.legs.map((leg) => {
+      const hip = jointIndex(d, leg.hip);
+      const knee = jointIndex(d, leg.knee);
+      const ankle = jointIndex(d, leg.ankle);
+      const foot = jointIndex(d, leg.foot);
+      const toe = jointIndex(d, leg.toe);
+      const b = (i: number) => this.bind[i] ?? new Vector3();
+      const s: LegState = {
+        leg,
+        hip,
+        knee,
+        ankle,
+        foot,
+        toe,
+        restX: b(foot).x - pelvis.x,
+        restZ: b(foot).z - pelvis.z,
+        l1: b(hip).distanceTo(b(knee)),
+        l2: b(knee).distanceTo(b(ankle)),
+        side: b(foot).x >= 0 ? 1 : -1,
+        planted: new Vector3(),
+        from: new Vector3(),
+        pos: new Vector3(),
+        stance: true,
+        parked: true,
+      };
+      this.restSpot(s, x, z, heading, ground, s.planted);
+      s.pos.copy(s.planted);
+      return s;
+    });
+  }
+
+  /** Where a leg's foot rests for a body at (x, z, heading). */
+  private restSpot(s: LegState, x: number, z: number, h: number, ground: Ground, out: Vector3) {
+    const c = Math.cos(h);
+    const sn = Math.sin(h);
+    out.x = x + s.restX * c + s.restZ * sn;
+    out.z = z - s.restX * sn + s.restZ * c;
+    out.y = ground(out.x, out.z);
+    return out;
+  }
+
+  update(dt: number, cmd: Command, ground: Ground, onStep?: (e: StepEvent) => void): void {
+    const d = this.d;
+    const g = d.gait;
+    this.time += dt;
+    // ----- moving the body -----
+    this.speed += (cmd.speed - this.speed) * ease(2.5, dt);
+    this.turn += (cmd.turn - this.turn) * ease(3, dt);
+    this.heading = wrap(this.heading + this.turn * dt);
+    const sh = Math.sin(this.heading);
+    const ch = Math.cos(this.heading);
+    this.x += sh * this.speed * dt;
+    this.z += ch * this.speed * dt;
+    this.walking += (Math.min(1, Math.abs(this.speed) / g.speed) - this.walking) * ease(3, dt);
+
+    // ----- the step cycle -----
+    // Standing still, each foot that is down near its rest spot parks; the others finish
+    // their step. When all are parked, the cycle stops.
+    const settle = g.speed * 0.6;
+    const pace = Math.max(Math.abs(this.speed), settle);
+    const moving = Math.abs(this.speed) > 0.05 || Math.abs(this.turn) > 0.05;
+    let allParked = true;
+    for (const s of this.legs) {
+      this.restSpot(s, this.x, this.z, this.heading, ground, _v);
+      const near = _v.distanceTo(s.planted) < g.stride * 0.22;
+      if (moving || !near) s.parked = false;
+      else if (s.stance) s.parked = true;
+      if (!s.parked) allParked = false;
+    }
+    if (!allParked) this.phase = (this.phase + (dt * pace) / g.stride) % 1;
+    const cycle = g.stride / pace;
+    for (const s of this.legs) {
+      const lp = (this.phase + s.leg.phase) % 1;
+      const stance = s.parked || lp < g.duty;
+      if (stance && !s.stance) {
+        // The foot comes down: plant it where the swing aimed, and tell the world.
+        s.planted.copy(s.pos);
+        s.planted.y = ground(s.planted.x, s.planted.z);
+        onStep?.({ leg: s.leg, x: s.planted.x, z: s.planted.z, yaw: this.heading, side: s.side });
+      } else if (!stance && s.stance) {
+        s.from.copy(s.planted);
+      }
+      s.stance = stance;
+      if (stance) {
+        s.pos.copy(s.planted);
+      } else {
+        const t = (lp - g.duty) / (1 - g.duty);
+        // Aim where the rest spot will be at mid-stance of the next step.
+        const ahead = (1 - t) * (1 - g.duty) * cycle + g.duty * cycle * 0.5;
+        const h = this.heading + this.turn * ahead;
+        this.restSpot(
+          s,
+          this.x + sh * this.speed * ahead,
+          this.z + ch * this.speed * ahead,
+          h,
+          ground,
+          _v,
+        );
+        s.pos.lerpVectors(s.from, _v, smooth(t));
+        s.pos.y = ground(s.pos.x, s.pos.z) + g.lift * Math.sin(Math.PI * t);
+      }
+    }
+
+    // ----- the body -----
+    this.jawNow += (cmd.jaw - this.jawNow) * ease(8, dt);
+    this.crouchNow += (cmd.crouch - this.crouchNow) * ease(5, dt);
+    this.browNow += (cmd.brow - this.browNow) * ease(6, dt);
+    const w = this.walking;
+    const legs = this.legs.length;
+    const bob = -g.bob * w * Math.cos(this.phase * Math.PI * 2 * (legs === 2 ? 2 : 1));
+    const sway = g.sway * w * Math.sin(this.phase * Math.PI * 2);
+    const gy = ground(this.x, this.z);
+    // Tilt with the slope, from the ground ahead and behind.
+    const reach = Math.max(1, g.stride * 0.6);
+    const ahead = ground(this.x + sh * reach, this.z + ch * reach);
+    const behind = ground(this.x - sh * reach, this.z - ch * reach);
+    const pitch = Math.atan2(behind - ahead, 2 * reach) * 0.6 + this.crouchNow * 0.1;
+    const breath = Math.sin(this.time * 1.8) * 0.012;
+    const pelvisY =
+      Math.max(gy, (ahead + behind) * 0.5) + this.hipHeight + bob - this.crouchNow * g.crouch;
+    const root = 0;
+    const wp0 = this.wp[root] ?? new Vector3();
+    const wq0 = this.wq[root] ?? new Quaternion();
+    wp0.set(this.x + ch * sway * 0.25, pelvisY, this.z - sh * sway * 0.25);
+    wq0.setFromAxisAngle(UP, this.heading);
+    _q.setFromAxisAngle(_v.set(1, 0, 0), pitch);
+    wq0.multiply(_q);
+    _q.setFromAxisAngle(_v.set(0, 0, 1), -sway * 0.5);
+    wq0.multiply(_q);
+
+    // Local rotations of everything but the legs.
+    for (const b of this.bones) b.quaternion.identity();
+    const spineRest = this.spine.slice(1);
+    spineRest.forEach((i, k) => {
+      const b = this.bones[i];
+      if (!b) return;
+      // Undo some of the roll up the back; breathe in the chest.
+      _q.setFromAxisAngle(_v.set(0, 0, 1), (sway * 0.5) / spineRest.length);
+      b.quaternion.multiply(_q);
+      if (k === spineRest.length - 1) {
+        _q.setFromAxisAngle(_v.set(1, 0, 0), breath);
+        b.quaternion.multiply(_q);
+      }
+    });
+
+    // Looking: where to turn the head (in the body's frame), on a spring.
+    let wantYaw = 0.25 * Math.sin(this.time * 0.31) + 0.12 * Math.sin(this.time * 0.77);
+    let wantPitch = 0.05 * Math.sin(this.time * 0.23);
+    const headBind = this.bind[this.head] ?? ZERO;
+    if (cmd.look) {
+      _v.set(this.x, pelvisY, this.z);
+      _v2.set(headBind.x, headBind.y - this.hipHeight, headBind.z).applyAxisAngle(UP, this.heading);
+      _v.add(_v2);
+      _v3.subVectors(cmd.look, _v);
+      wantYaw = wrap(Math.atan2(_v3.x, _v3.z) - this.heading);
+      wantPitch = Math.atan2(_v3.y, Math.hypot(_v3.x, _v3.z));
+    }
+    // The head leads into turns.
+    wantYaw += this.turn * 0.35;
+    const yawMax = 1.15;
+    const pitchMax = 0.5;
+    const yawC = clamp(wantYaw, -yawMax, yawMax);
+    const pitchC = clamp(wantPitch - pitch, -pitchMax, pitchMax);
+    this.lookYaw += (yawC - this.lookYaw) * ease(3.5, dt);
+    this.lookPitch += (pitchC - this.lookPitch) * ease(3.5, dt);
+    // The eyes do the rest, quicker.
+    this.eyeLook.yaw +=
+      (clamp(wantYaw - this.lookYaw, -0.45, 0.45) - this.eyeLook.yaw) * ease(12, dt);
+    this.eyeLook.pitch +=
+      (clamp(wantPitch - pitch - this.lookPitch, -0.3, 0.3) - this.eyeLook.pitch) * ease(12, dt);
+    const chain = [...this.neck, this.head];
+    const share = 1 / chain.length;
+    // The head stays steady while the body bobs.
+    const steady = -bob * 0.15 - pitch * 0.5;
+    chain.forEach((i, k) => {
+      const b = this.bones[i];
+      if (!b) return;
+      _q.setFromAxisAngle(UP, this.lookYaw * share);
+      b.quaternion.multiply(_q);
+      _q.setFromAxisAngle(
+        _v.set(1, 0, 0),
+        -this.lookPitch * share + (k === chain.length - 1 ? steady : 0) - this.crouchNow * 0.05,
+      );
+      b.quaternion.multiply(_q);
+    });
+    const jawB = this.bones[this.jaw];
+    if (jawB) jawB.quaternion.setFromAxisAngle(_v.set(1, 0, 0), this.jawNow * g.jawOpen);
+    this.brows.forEach((i) => {
+      const b = this.bones[i];
+      const bb = this.bind[i];
+      const pb = this.bind[this.parent[i] ?? 0];
+      if (!b || !bb || !pb) return;
+      b.position.set(bb.x - pb.x, bb.y - pb.y + this.browNow * this.browStep, bb.z - pb.z);
+      // Angry brows tilt in; surprised ones lift.
+      _q.setFromAxisAngle(_v.set(0, 0, 1), (bb.x > 0 ? 1 : -1) * this.browNow * -0.25);
+      b.quaternion.copy(_q);
+    });
+
+    // The tail: a travelling wave while walking, idle swishes, and lag behind turns.
+    const tn = this.tail.length;
+    let parentYaw = this.heading;
+    this.tail.forEach((i, k) => {
+      const wave =
+        g.sway * 1.6 * w * Math.sin(this.phase * Math.PI * 2 - k * 0.7) * ((k + 1) / tn) +
+        0.06 * Math.sin(this.time * 0.9 - k * 0.6);
+      const want = parentYaw + wave;
+      const cur = this.tailYaw[k] ?? want;
+      const next = cur + wrap(want - cur) * ease(9 / (1 + k * 0.7), dt);
+      this.tailYaw[k] = next;
+      const local = clamp(wrap(next - parentYaw), -0.6, 0.6);
+      const b = this.bones[i];
+      if (b) {
+        _q.setFromAxisAngle(UP, local);
+        b.quaternion.multiply(_q);
+        _q.setFromAxisAngle(_v.set(1, 0, 0), 0.015 * Math.sin(this.time * 0.5 + k));
+        b.quaternion.multiply(_q);
+      }
+      parentYaw = wrap(parentYaw + local);
+    });
+
+    // World transforms down the tree (joints come parent first).
+    this.forward();
+
+    // ----- legs by IK -----
+    for (const s of this.legs) this.solveLeg(s, ground);
+
+    // The root bone, relative to the creature's group (placed at the body, no rotation).
+    const rootB = this.bones[root];
+    if (rootB) {
+      rootB.position.set(0, wp0.y - gy, 0);
+      rootB.quaternion.copy(wq0);
+    }
+    this.groundY = gy;
+    this.bodyX = wp0.x;
+    this.bodyZ = wp0.z;
+
+    // Blinking now and then (and twice, sometimes).
+    this.nextBlink -= dt;
+    if (this.nextBlink < 0) {
+      this.blink = Math.min(1, this.blink + dt * 14);
+      if (this.blink >= 1) this.nextBlink = Math.random() < 0.2 ? 0.12 : 2 + Math.random() * 4;
+    } else {
+      this.blink = Math.max(0, this.blink - dt * 9);
+    }
+  }
+
+  /** A joint's place in the world this frame. */
+  jointWorld(i: number, out: Vector3): Vector3 {
+    return out.copy(this.wp[i] ?? ZERO);
+  }
+
+  /** Where the creature's group sits this frame: under the pelvis, on the ground. */
+  groundY = 0;
+  bodyX = 0;
+  bodyZ = 0;
+
+  private forward(): void {
+    for (let i = 1; i < this.bones.length; i++) {
+      const p = this.parent[i] ?? 0;
+      const b = this.bones[i];
+      const wq = this.wq[i];
+      const wp = this.wp[i];
+      const pq = this.wq[p];
+      const pp = this.wp[p];
+      if (!b || !wq || !wp || !pq || !pp) continue;
+      wq.multiplyQuaternions(pq, b.quaternion);
+      wp.copy(b.position).applyQuaternion(pq).add(pp);
+    }
+  }
+
+  /** Turns bone i (whose parent's world rotation is known) so it points along `dir`. */
+  private aim(i: number, dir: Vector3): void {
+    const c = this.child[i] ?? -1;
+    const p = this.parent[i] ?? 0;
+    const b = this.bones[i];
+    const pq = this.wq[p];
+    const bi = this.bind[i];
+    const bc = this.bind[c];
+    const wq = this.wq[i];
+    const wp = this.wp[i];
+    const pp = this.wp[p];
+    if (c < 0 || !b || !pq || !bi || !bc || !wq || !wp || !pp) return;
+    _v.subVectors(bc, bi).normalize().applyQuaternion(pq);
+    _v2.copy(dir).normalize();
+    _q.setFromUnitVectors(_v, _v2);
+    wq.multiplyQuaternions(_q, pq);
+    _q2.copy(pq).invert();
+    b.quaternion.multiplyQuaternions(_q2, wq);
+    wp.copy(b.position).applyQuaternion(pq).add(pp);
+  }
+
+  private solveLeg(s: LegState, ground: Ground): void {
+    const b = (i: number) => this.bind[i] ?? ZERO;
+    const hq = Math.cos(this.heading);
+    const hs = Math.sin(this.heading);
+    const rot = (v: Vector3) => v.set(v.x * hq + v.z * hs, v.y, -v.x * hs + v.z * hq);
+    _hip.copy(this.wp[s.hip] ?? ZERO);
+    // The foot joint over its spot, the toe ahead of it, the heel (ankle) above and behind.
+    _foot.set(s.pos.x, s.pos.y + b(s.foot).y, s.pos.z);
+    rot(_toe.subVectors(b(s.toe), b(s.foot))).add(_foot);
+    if (s.stance) _toe.y = Math.max(_toe.y, ground(_toe.x, _toe.z) + b(s.toe).y);
+    rot(_ankle.subVectors(b(s.ankle), b(s.foot))).add(_foot);
+    // Reach: if the leg can't, the heel comes up toward the hip.
+    const reach = (s.l1 + s.l2) * 0.999;
+    _v3.subVectors(_ankle, _hip);
+    const dist = _v3.length();
+    if (dist > reach) _ankle.copy(_hip).addScaledVector(_v3, reach / dist);
+    // The knee: in the plane of hip, heel and the pole (forward for hind legs).
+    const dd = Math.min(_hip.distanceTo(_ankle), reach);
+    const a = (s.l1 * s.l1 - s.l2 * s.l2 + dd * dd) / (2 * dd);
+    const h = Math.sqrt(Math.max(0, s.l1 * s.l1 - a * a));
+    _fwd.subVectors(_ankle, _hip).normalize();
+    _pole.set(hs * s.leg.bend, 0.15, hq * s.leg.bend);
+    _pole.addScaledVector(_fwd, -_pole.dot(_fwd)).normalize();
+    _knee.copy(_hip).addScaledVector(_fwd, a).addScaledVector(_pole, h);
+    this.aim(s.hip, _v3.subVectors(_knee, _hip));
+    this.aim(s.knee, _v3.subVectors(_ankle, _knee));
+    this.aim(s.ankle, _v3.subVectors(_foot, _ankle));
+    this.aim(s.foot, _v3.subVectors(_toe, _foot));
+  }
+}

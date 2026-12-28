@@ -78,10 +78,11 @@ void canopyLight(vec3 p) {
 }
 `;
 
-const LAMBERT = ShaderChunk.lights_lambert_pars_fragment.replace(
-  'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-  'float dotNL = toonLight( dot( geometryNormal, directLight.direction ) ) * jSunLit;',
-);
+const SUN_LINE = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+const TOON_LINE =
+  'float dotNL = toonLight( dot( geometryNormal, directLight.direction ) ) * jSunLit;';
+const LAMBERT = ShaderChunk.lights_lambert_pars_fragment.replace(SUN_LINE, TOON_LINE);
+const PHYSICAL = ShaderChunk.lights_physical_pars_fragment.replace(SUN_LINE, TOON_LINE);
 
 const FOG = /* glsl */ `
 #ifdef USE_FOG
@@ -97,9 +98,11 @@ export interface LightPatch {
   ownWorld?: boolean;
   /** Under the crowns' shade (not for the crowns themselves or what rises above them). */
   canopy: boolean;
+  /** A MeshPhysicalMaterial (the creatures' skin) instead of Lambert. */
+  physical?: boolean;
 }
 
-/** Puts the scene's light into a Lambert material's shaders (call from onBeforeCompile). */
+/** Puts the scene's light into a Lambert (or physical) material's shaders (onBeforeCompile). */
 export function patchLight(shader: WebGLProgramParametersWithUniforms, o: LightPatch): void {
   Object.assign(shader.uniforms, light);
   if (!o.ownWorld) {
@@ -118,9 +121,10 @@ export function patchLight(shader: WebGLProgramParametersWithUniforms, o: LightP
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', `#include <common>\n${PARS}`)
     .replace('#include <lights_lambert_pars_fragment>', LAMBERT)
+    .replace('#include <lights_physical_pars_fragment>', PHYSICAL)
     .replace(
-      '#include <lights_lambert_fragment>',
-      `#include <lights_lambert_fragment>\n${o.canopy ? 'canopyLight(vJWorld);' : ''}`,
+      o.physical ? '#include <lights_physical_fragment>' : '#include <lights_lambert_fragment>',
+      `${o.physical ? '#include <lights_physical_fragment>' : '#include <lights_lambert_fragment>'}\n${o.canopy ? 'canopyLight(vJWorld);' : ''}`,
     )
     .replace(
       '#include <lights_fragment_end>',

@@ -1,0 +1,281 @@
+import {
+  BufferAttribute,
+  Color,
+  type Scene,
+  type WebGLRenderer,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Vector3,
+  type Camera,
+} from 'three';
+
+import { patchLight } from '../jungleLight';
+import { state } from '../jungleState';
+import { live } from '../timeOfDay';
+
+import { Creature } from './creature';
+import { loadCreature } from './creatureAsset';
+import { creatureLight } from './creatureMaterial';
+import { Footprints } from './footprints';
+import { idleCommand, type Command } from './motion';
+import type { SpeciesId } from './species';
+
+/**
+ * The dinosaur showcase (?scene=jungle&creature=trex|diplodocus|ptero): one animal close up on
+ * a round patch of earth (half of it wet mud, for the prints), lit by the scene's time of day.
+ * It can stand, walk round in a circle (leaving footprints), roar, or look at the camera; the
+ * colouring can be switched between its three.
+ */
+
+export type Motion = 'stand' | 'walk' | 'roar' | 'look';
+export const MOTIONS: readonly Motion[] = ['stand', 'walk', 'roar', 'look'];
+
+/** Per species: how far the camera stands, the walking circle, how big the patch is. */
+export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: number }> = {
+  trex: { dist: 17, circle: 9, patch: 16 },
+  diplodocus: { dist: 34, circle: 15, patch: 24 },
+  ptero: { dist: 2.0, circle: 0.8, patch: 2.2 },
+};
+
+const GRASS = new Color('#5e8f3a');
+const EARTH = new Color('#9b7a52');
+const MUD = new Color('#5a4630');
+const MOON_RIM = new Color(0.45, 0.55, 0.95);
+
+function polarGrid(radius: number, rings: number, sides: number): BufferGeometry {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= rings; i++) {
+    const r = radius * (i / rings) ** 2.6;
+    for (let j = 0; j <= sides; j++) {
+      const a = (j / sides) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+    }
+  }
+  for (let i = 0; i < rings; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = i * (sides + 1) + j;
+      const b = a + sides + 1;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+export class Show {
+  readonly root = new Group();
+  readonly footprints: Footprints;
+  creature: Creature | null = null;
+  species: SpeciesId = 'trex';
+  motion: Motion = 'stand';
+  coloring = 0;
+  time = 0;
+  ready = false;
+  private loading = 0;
+  private motionStart = 0;
+  private compiled = '';
+  private readonly focusAt = new Vector3();
+  private readonly headAt = new Vector3();
+  private groundMesh: Mesh | null = null;
+  private readonly cmd: Command = idleCommand();
+  /** The camera's circle round the animal: angle, height angle, distance. */
+  readonly orbit = { az: 0.9, el: 0.18, dist: VIEW.trex.dist };
+  private readonly lookAt = new Vector3();
+  private scale = 1;
+
+  constructor() {
+    this.footprints = new Footprints(this.ground, this.wetAt);
+    this.root.add(this.footprints.mesh);
+  }
+
+  /** Gentle bumps, scaled to the animal. */
+  readonly ground = (x: number, z: number): number => {
+    const s = this.scale;
+    return 0.1 * s * Math.sin((x / s) * 0.17) * Math.cos((z / s) * 0.13);
+  };
+
+  /** Wet mud on the east half of the patch. */
+  readonly wetAt = (x: number, z: number): number => {
+    const r = Math.hypot(x, z) / (VIEW[this.species].patch * 1.0);
+    return Math.max(0, Math.min(1, (x / this.scale) * 0.6)) * (r < 1 ? 1 : 0);
+  };
+
+  private buildGround(): void {
+    if (this.groundMesh) {
+      this.root.remove(this.groundMesh);
+      this.groundMesh.geometry.dispose();
+    }
+    const patch = VIEW[this.species].patch;
+    // Rings, dense near the animal and sparse far out; wide enough for its edge to hide in
+    // the haze.
+    const g = polarGrid(Math.max(patch * 40, 700), 110, 160);
+    const pos = g.getAttribute('position');
+    const col = new Float32Array(pos.count * 3);
+    const c = new Color();
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, this.ground(x, z));
+      const r = Math.hypot(x, z) / patch;
+      const edge = Math.min(1, Math.max(0, (r - 0.85) / 0.3));
+      c.copy(EARTH)
+        .lerp(MUD, this.wetAt(x, z) * (1 - edge))
+        .lerp(GRASS, edge);
+      c.multiplyScalar(0.93 + 0.07 * Math.sin(x * 3.1 + z * 2.3));
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const m = new MeshLambertMaterial({ vertexColors: true });
+    m.customProgramCacheKey = () => 'jungle-show-ground';
+    m.onBeforeCompile = (shader) => {
+      patchLight(shader, { canopy: false });
+    };
+    this.groundMesh = new Mesh(g, m);
+    this.root.add(this.groundMesh);
+  }
+
+  async setSpecies(id: SpeciesId, coloring: number): Promise<void> {
+    const token = ++this.loading;
+    this.species = id;
+    this.ready = false;
+    this.orbit.dist = VIEW[id].dist;
+    const asset = await loadCreature(id);
+    if (token !== this.loading) return;
+    if (this.creature) {
+      this.root.remove(this.creature.group);
+      this.creature.dispose();
+    }
+    // The ptero lives at its own small scale; the land's bumps follow the animal's size.
+    this.scale = VIEW[id].patch / 16;
+    this.buildGround();
+    const circle = VIEW[id].circle;
+    this.creature = new Creature(asset, coloring, { x: 0, z: 0, heading: 0 }, this.ground);
+    this.coloring = coloring;
+    this.root.add(this.creature.group);
+    this.compiled = '';
+    // Start on the walking circle, facing along it, so "walk" goes round the patch.
+    this.creature.rig.x = circle;
+    this.creature.rig.z = 0;
+    this.creature.rig.heading = Math.PI;
+  }
+
+  setMotion(m: Motion): void {
+    if (m !== this.motion) this.motionStart = this.time;
+    this.motion = m;
+  }
+
+  setOrbit(az: number, el: number, dist?: number): void {
+    this.orbit.az = az;
+    this.orbit.el = Math.max(-0.05, Math.min(1.3, el));
+    if (dist !== undefined) this.orbit.dist = dist;
+  }
+
+  /** Dragging turns the camera round; the wheel brings it closer or farther. */
+  turnView(dx: number, dy: number): void {
+    this.setOrbit(this.orbit.az - dx * 0.006, this.orbit.el + dy * 0.005);
+  }
+
+  zoom(out: boolean): void {
+    const base = VIEW[this.species].dist;
+    this.orbit.dist = Math.max(
+      base * 0.3,
+      Math.min(base * 2.5, this.orbit.dist * (out ? 1.1 : 0.9)),
+    );
+  }
+
+  setColoring(i: number): void {
+    this.coloring = i;
+    this.creature?.setColoring(i);
+  }
+
+  /** The point the camera circles: the animal's chest. */
+  focus(out: Vector3): Vector3 {
+    const c = this.creature;
+    if (!c) return out.set(0, 1, 0);
+    const d = c.asset.desc;
+    const chest = d.joints.findIndex((j) => j.name === 'chest');
+    const head = d.joints.findIndex((j) => j.name === 'head');
+    c.rig.jointWorld(chest, out);
+    out.y -= (d.joints[chest]?.at[1] ?? 1) * 0.1;
+    // Coming close, the camera turns from the chest to the face.
+    const near =
+      1 - Math.min(1, Math.max(0, (this.orbit.dist / VIEW[this.species].dist - 0.3) / 0.45));
+    if (near > 0) out.lerp(c.rig.jointWorld(head, this.headAt), near);
+    return out;
+  }
+
+  /** Each frame: the animal, the light on it, the camera round it, shaders for a new one. */
+  frame(dt: number, camera: Camera, gl: WebGLRenderer, scene: Scene): void {
+    creatureLight.uSunColor.value
+      .copy(live.sun)
+      .multiplyScalar(Math.min(1.2, live.sunIntensity / 2));
+    // A rim of sky light keeps the animal readable, at night too (moonlight).
+    creatureLight.uRimColor.value
+      .copy(live.skyTop)
+      .lerp(live.skyHorizon, 0.5)
+      .lerp(MOON_RIM, live.night * 0.8);
+    this.update(dt, camera);
+    const f = this.focus(this.focusAt);
+    const o = this.orbit;
+    const ce = Math.cos(o.el);
+    camera.position.set(
+      f.x + Math.sin(o.az) * ce * o.dist,
+      f.y + Math.sin(o.el) * o.dist,
+      f.z + Math.cos(o.az) * ce * o.dist,
+    );
+    camera.lookAt(f);
+    state.view.x = camera.position.x;
+    state.view.y = camera.position.y;
+    state.view.z = camera.position.z;
+    // Build every shader of a new animal before calling it ready.
+    if (this.creature && this.compiled !== this.species) {
+      this.compiled = this.species;
+      this.ready = false;
+      const id = this.species;
+      void gl.compileAsync(scene, camera).then(() => {
+        if (this.species === id) this.ready = true;
+      });
+    }
+  }
+
+  update(dt: number, camera: Camera): void {
+    this.time += dt;
+    const c = this.creature;
+    this.footprints.update(this.time);
+    if (!c) return;
+    const g = c.asset.desc.gait;
+    const cmd = this.cmd;
+    Object.assign(cmd, idleCommand());
+    if (this.motion === 'walk') {
+      cmd.speed = g.speed;
+      cmd.turn = g.speed / VIEW[this.species].circle;
+    } else if (this.motion === 'look') {
+      cmd.look = this.lookAt.copy(camera.position);
+      cmd.brow = 0.6;
+    } else if (this.motion === 'roar') {
+      // Crouch and frown, then the roar with the mouth wide open, then rest; again.
+      const t = (this.time - this.motionStart) % 5;
+      cmd.look = this.lookAt.copy(camera.position);
+      if (t < 0.8) {
+        cmd.crouch = 1;
+        cmd.brow = -1;
+      } else if (t < 2.6) {
+        cmd.crouch = 0.5;
+        cmd.jaw = 1;
+        cmd.brow = -1;
+      }
+    }
+    c.update(dt, cmd, this.ground, camera, (e) => {
+      this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
+    });
+  }
+}

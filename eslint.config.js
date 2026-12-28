@@ -87,6 +87,7 @@ export default tseslint.config(
       'vitest.config.ts',
       'playwright.config.ts',
       'scripts/benchSink.ts',
+      'scripts/bake-creatures.mjs',
     ],
     languageOptions: { globals: globals.node },
     rules: {
@@ -103,6 +104,7 @@ export default tseslint.config(
       'vitest.config.ts',
       'playwright.config.ts',
       'scripts/benchSink.ts',
+      'scripts/bake-creatures.mjs',
     ],
     ...tseslint.configs.disableTypeChecked,
   },

@@ -1,0 +1,105 @@
+import { Group, Mesh, Skeleton, SkinnedMesh, type Camera } from 'three';
+
+import type { CreatureAsset } from './creatureAsset';
+import { makeBones } from './creatureAsset';
+import {
+  eyeMaterial,
+  ivoryMaterial,
+  skinMaterial,
+  type EyeLook,
+  type Skin,
+} from './creatureMaterial';
+import { Rig, type Command, type Ground, type StepEvent } from './motion';
+
+/** How far (in body lengths) the near body is shown; beyond it, the far one. */
+const NEAR_LENGTHS = 4.5;
+
+/**
+ * One animal: the body (near and far meshes), the eyes and the ivory, all on one skeleton that
+ * the motion engine moves. Three draws (body, eyes, ivory). The group stands where the animal
+ * is, so the meshes' bounds stay right for culling.
+ */
+export class Creature {
+  readonly group = new Group();
+  readonly rig: Rig;
+  readonly asset: CreatureAsset;
+  private readonly near: SkinnedMesh;
+  private readonly far: SkinnedMesh;
+  private readonly ivory: SkinnedMesh;
+  private readonly eyes: Mesh;
+  private readonly skin: Skin;
+  private readonly eyeLook: EyeLook;
+  private readonly length: number;
+  coloring: number;
+
+  constructor(
+    asset: CreatureAsset,
+    coloring: number,
+    at: { x: number; z: number; heading: number },
+    ground: Ground,
+  ) {
+    this.asset = asset;
+    const d = asset.desc;
+    this.coloring = coloring;
+    const c = d.colorings[coloring] ?? d.colorings[0];
+    this.skin = skinMaterial(d, c);
+    this.eyeLook = eyeMaterial(c);
+    const bones = makeBones(d);
+    const root = bones[0];
+    if (!root) throw new Error(`${d.id}: no bones`);
+    // The root bone's resting place is relative to the group (which stands on the ground).
+    root.position.set(d.joints[0]?.at[0] ?? 0, d.joints[0]?.at[1] ?? 0, d.joints[0]?.at[2] ?? 0);
+    this.near = new SkinnedMesh(asset.near, this.skin.material);
+    this.far = new SkinnedMesh(asset.far, this.skin.material);
+    this.ivory = new SkinnedMesh(asset.ivory, ivoryMaterial());
+    this.near.add(root);
+    this.near.updateMatrixWorld(true);
+    const skeleton = new Skeleton(bones);
+    for (const m of [this.near, this.far, this.ivory]) {
+      m.bind(skeleton, this.near.matrixWorld);
+      // Bounds from the resting body with room to move (three would otherwise skin every
+      // vertex on the CPU once to find them).
+      const s = asset.near.boundingSphere;
+      if (s) m.boundingSphere = s.clone();
+      this.group.add(m);
+    }
+    this.eyes = new Mesh(asset.eyes, this.eyeLook.material);
+    const head = bones.find((b) => b.name === 'head');
+    head?.add(this.eyes);
+    this.far.visible = false;
+    const zs = d.joints.map((j) => j.at[2]);
+    this.length = Math.max(...zs) - Math.min(...zs);
+    this.rig = new Rig(d, bones, at.x, at.z, at.heading, ground);
+  }
+
+  setColoring(i: number): void {
+    const c = this.asset.desc.colorings[i];
+    if (!c) return;
+    this.coloring = i;
+    this.skin.set(c);
+    this.eyeLook.set(c);
+  }
+
+  update(
+    dt: number,
+    cmd: Command,
+    ground: Ground,
+    camera: Camera,
+    onStep?: (e: StepEvent) => void,
+  ): void {
+    this.rig.update(dt, cmd, ground, onStep);
+    this.group.position.set(this.rig.bodyX, this.rig.groundY, this.rig.bodyZ);
+    const far = camera.position.distanceTo(this.group.position) > this.length * NEAR_LENGTHS;
+    this.near.visible = !far;
+    this.far.visible = far;
+    const u = this.eyeLook.uniforms;
+    u.uLookAt.value.set(this.rig.eyeLook.yaw, this.rig.eyeLook.pitch);
+    u.uLid.value.set(this.rig.blink, 0);
+  }
+
+  dispose(): void {
+    this.skin.material.dispose();
+    this.eyeLook.material.dispose();
+    this.near.skeleton.dispose();
+  }
+}

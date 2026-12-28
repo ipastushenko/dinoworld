@@ -5,6 +5,8 @@ import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
+import { CreaturePage } from './creatures/CreaturePage';
+import { SPECIES_IDS, type SpeciesId } from './creatures/species';
 import { Grade } from './Grade';
 import { masksState } from './groundMaterial';
 import {
@@ -111,8 +113,17 @@ const useJungle = () => useSyncExternalStore(onChange, changeVersion, changeVers
 /**
  * The jungle showcase (?scene=jungle): a new look for the game, made as a separate scene. No
  * game here: only the world, a walk and a flight, the time of day and the graphics level.
+ * With &creature=trex|diplodocus|ptero: one dinosaur close up instead.
  */
 export function JunglePage() {
+  const creature = new URLSearchParams(location.search).get('creature');
+  if (creature && (SPECIES_IDS as readonly string[]).includes(creature)) {
+    return <CreaturePage species={creature as SpeciesId} />;
+  }
+  return <JungleScene />;
+}
+
+function JungleScene() {
   const { t } = useText();
   useJungle();
   const [quality, setQuality] = useState<Quality>(() => {
