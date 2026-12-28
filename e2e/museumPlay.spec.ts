@@ -85,11 +85,15 @@ test.describe('the museum, played', () => {
 
     // In through the door.
     await teleport(page, m.door.x, m.door.z, toDoor, 1500);
+    const pressed = Date.now();
     await page.keyboard.press('e');
     await expect(page.locator('.museum-view')).toBeVisible();
     await expect
-      .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'))
+      .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'), {
+        intervals: [50],
+      })
       .toBe(true);
+    console.log(`in through the door: ${Date.now() - pressed} ms`);
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${DIR}/5-inside.png` });
 

@@ -225,12 +225,6 @@ export function MuseumScene({
     },
     [webs],
   );
-  useEffect(
-    () => () => {
-      growth.dispose();
-    },
-    [growth],
-  );
   const tools = useMemo(() => toolsGeometry(), []);
   const skeletons = useMemo(
     () =>

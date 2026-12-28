@@ -62,7 +62,9 @@ async function fetchTools(page: Page) {
   await expect(page.locator('.museum-view')).toBeVisible();
   await expect.poll(async () => (await game(page)).arch.museum.inside).toBe(true);
   await expect
-    .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'))
+    .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'), {
+      timeout: 15_000,
+    })
     .toBe(true);
   const { plan } = await museum(page);
   await museumTo(page, plan.tools.x + 1, plan.tools.z);

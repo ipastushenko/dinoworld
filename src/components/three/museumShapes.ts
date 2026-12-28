@@ -593,7 +593,19 @@ export interface MuseumGeometry {
 }
 
 /** Everything that never changes, as one geometry per material. */
+const built = new WeakMap<MuseumPlan, MuseumGeometry>();
+
+/** Everything that never changes, as one geometry per material (built once, kept). */
 export function museumGeometry(plan: MuseumPlan): MuseumGeometry {
+  let g = built.get(plan);
+  if (!g) {
+    g = buildMuseum(plan);
+    built.set(plan, g);
+  }
+  return g;
+}
+
+function buildMuseum(plan: MuseumPlan): MuseumGeometry {
   const stone: Part[] = [];
   const ceiling: Part[] = [];
   const bronze: Part[] = [];

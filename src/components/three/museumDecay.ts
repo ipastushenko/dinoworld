@@ -417,8 +417,24 @@ function galleryColumns(plan: MuseumPlan): { x: number; z: number }[] {
   return out;
 }
 
-/** Vines, ivy and roots everywhere: they stay whatever is repaired. */
+const grown = new WeakMap<MuseumPlan, Map<boolean, BufferGeometry>>();
+
+/** Vines, ivy and roots everywhere: they stay whatever is repaired (built once, kept). */
 export function growthGeometry(plan: MuseumPlan, rich: boolean): BufferGeometry {
+  let byRich = grown.get(plan);
+  if (!byRich) {
+    byRich = new Map();
+    grown.set(plan, byRich);
+  }
+  let g = byRich.get(rich);
+  if (!g) {
+    g = buildGrowth(plan, rich);
+    byRich.set(rich, g);
+  }
+  return g;
+}
+
+function buildGrowth(plan: MuseumPlan, rich: boolean): BufferGeometry {
   const m = new Mesher();
   const more = rich ? 1 : 0.55;
   for (const room of roomsOf(plan)) {

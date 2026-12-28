@@ -2,17 +2,20 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { MeshBasicMaterial, MeshStandardMaterial, type Group } from 'three';
 
+import { museumPlan } from '@/game/museumLayout';
 import type { World } from '@/game/world3d/world';
 
-import { facadeGrowthGeometry, flameGeometry } from './museumDecay';
+import { facadeGrowthGeometry, flameGeometry, growthGeometry } from './museumDecay';
 import { flameMaterial, growthMaterial, stoneMaterial } from './museumMaterials';
 import {
   facadeGeometry,
   frontTorches,
   frontTorchGeometry,
+  museumGeometry,
   vestibuleGeometry,
 } from './museumShapes';
 import { useShadersFirst } from './shadersFirst';
+import { skeletonSize } from './skeletonShapes';
 
 const FACADE_MATERIAL = stoneMaterial(1);
 const HALL_MATERIAL = new MeshBasicMaterial({ vertexColors: true });
@@ -34,9 +37,23 @@ export function MuseumFacade({ world }: { world: World }) {
   const ivy = useMemo(() => facadeGrowthGeometry(m.w, m.d), [m.w, m.d]);
   const ref = useRef<Group>(null);
   useShadersFirst(ref);
+  // The halls inside are built ahead when the hero comes near (a piece every half second),
+  // so the door opens at once.
+  const ahead = useRef([
+    () => museumGeometry(museumPlan(skeletonSize)),
+    () => growthGeometry(museumPlan(skeletonSize), true),
+    () => growthGeometry(museumPlan(skeletonSize), false),
+  ]);
+  const nextBuild = useRef(0);
   useFrame((state) => {
     const u = FLAME_MATERIAL.uniforms.uTime;
     if (u) u.value = state.clock.elapsedTime;
+    const t = state.clock.elapsedTime;
+    if (ahead.current.length === 0 || t < nextBuild.current) return;
+    const cam = state.camera.position;
+    if (Math.hypot(cam.x - m.x, cam.z - m.z) > 110) return;
+    nextBuild.current = t + 0.5;
+    ahead.current.shift()?.();
   });
   return (
     <group
