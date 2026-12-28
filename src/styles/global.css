@@ -1,14 +1,15 @@
 /*
  * Emoji that older computers do not have yet (🪙 coin, 🪵 planks, 🪤 trap, 🪺 nest, 🪖 the
- * pachycephalosaurus' helmet, 🦤 dodo) and the flags, from Noto Color Emoji (SIL Open Font License,
- * see src/assets/fonts/OFL.txt). Only these letters use it.
+ * pachycephalosaurus' helmet, 🦤 dodo, 🦫 beaver, 🪏 shovel, 🪨 rock, 🪶 feather, 🪰 fly) and the
+ * flags, from Noto Color Emoji (SIL Open Font License, see src/assets/fonts/OFL.txt). Only these
+ * letters use it. Rebuilt by scripts/emoji-font.sh; tests/emojiFont.test.ts keeps the list whole.
  */
 @font-face {
   font-family: 'Dino Emoji';
   src: url('../assets/fonts/dino-emoji.woff2') format('woff2');
   unicode-range:
-    U+1FA99, U+1FAA4, U+1FAB5, U+1FABA, U+1FA96, U+1F9A4, U+1F1E7, U+1F1EC, U+1F1F7, U+1F1F8,
-    U+1F1FA;
+    U+1FA99, U+1FAA4, U+1FAB5, U+1FABA, U+1FA96, U+1F9A4, U+1FA8F, U+1FAA8, U+1FAB6, U+1FAB0,
+    U+1F9AB, U+1F1E7, U+1F1EC, U+1F1F7, U+1F1F8, U+1F1FA;
   font-display: swap;
 }
 

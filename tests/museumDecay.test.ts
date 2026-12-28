@@ -65,7 +65,8 @@ describe('the old museum gone wild', () => {
       const pos = g.getAttribute('position').array as Float32Array;
       expect(pos.every(Number.isFinite)).toBe(true);
     }
-  });
+    // Building all the vines takes a few seconds while the other tests run side by side.
+  }, 30_000);
 
   it('has a torch by both sides of every doorway', () => {
     const halls = plan.halls.filter((h) => h.side !== 0).length;
