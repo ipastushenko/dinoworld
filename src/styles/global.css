@@ -93,32 +93,11 @@ main.game {
   background: rgb(220 232 244 / 10%);
 }
 
-.hud-top,
 .hud-message,
-.hud-right,
-.hud-prompt,
-.hud-help,
 .hud-rivals,
 .hud-log {
   position: absolute;
   z-index: 2;
-}
-
-.hud-top {
-  top: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.4rem 0.9rem;
-  background: rgba(255, 255, 255, 0.82);
-  border-radius: 16px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
-}
-
-.hud-top h1 {
-  margin: 0;
-  font-size: 1.4rem;
 }
 
 .hud-message {
@@ -168,16 +147,6 @@ main.game:has(.overlay) .hud-message {
   animation: none;
 }
 
-.hud-right {
-  top: 12px;
-  right: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 300px;
-  font-weight: 700;
-}
-
 .graphics-info {
   display: flex;
   flex-direction: column;
@@ -224,31 +193,6 @@ main.game:has(.overlay) .hud-message {
   height: 36px;
   background: rgba(0, 0, 0, 0.04);
   border-radius: 6px;
-}
-
-.hud-prompt {
-  bottom: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.7rem 1.3rem;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #fff;
-  background: rgba(31, 42, 28, 0.82);
-  border-radius: 14px;
-  animation: pop 0.25s ease-out;
-}
-
-.hud-help {
-  bottom: 14px;
-  left: 14px;
-  /* Leaves room for the log button on the right; a long line wraps upwards. */
-  max-width: calc(100vw - 340px);
-  padding: 0.35rem 0.8rem;
-  line-height: 1.7;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.45);
-  border-radius: 10px;
 }
 
 .hud-rivals {
@@ -307,11 +251,11 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:not(.w-btn):hover {
   background: #e3f0d5;
 }
 
-button[aria-pressed='true'] {
+button:not(.w-btn)[aria-pressed='true'] {
   background: #2f6b1f;
   color: #fff;
 }
@@ -806,36 +750,6 @@ button:disabled {
   margin-top: 0.5rem;
 }
 
-.hud-compass,
-.hud-minimap,
-.hud-newgame {
-  position: absolute;
-  z-index: 2;
-}
-
-.hud-compass {
-  top: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.hud-minimap {
-  bottom: 92px;
-  left: 14px;
-  border-radius: 50%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-  pointer-events: none;
-}
-
-.hud-right .clock {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  font-size: 1.1rem;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-}
-
 .newgame {
   padding: 0.3rem 0.7rem;
   font-size: 0.9rem;
@@ -844,29 +758,6 @@ button:disabled {
   border-radius: 10px;
   background: #f0e6d0;
   cursor: pointer;
-}
-
-.hud-right .courage {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-}
-
-.hud-target {
-  position: absolute;
-  z-index: 2;
-  bottom: 130px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.45rem 1rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(90, 40, 140, 0.78);
-  border-radius: 12px;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 .color-badge {
@@ -947,13 +838,6 @@ button:disabled {
 .pedia-colors .missing {
   filter: grayscale(1);
   opacity: 0.3;
-}
-
-.hud-right .farm-stars {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  background: rgba(255, 249, 225, 0.92);
-  border-radius: 12px;
 }
 
 /* Build mode (B): the list of farm buildings along the bottom. */
@@ -1177,15 +1061,6 @@ button:disabled {
   border-radius: 12px;
 }
 
-.hud-right .riding {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(196, 98, 30, 0.88);
-  border-radius: 12px;
-}
-
 .quest-board .hint {
   margin: 0 0 0.6rem;
 }
@@ -1289,15 +1164,6 @@ button:disabled {
   background: #fff;
   border-color: #2f6b1f;
   opacity: 1;
-}
-
-.hud-right .raid {
-  padding: 0.35rem 0.7rem;
-  font-weight: 800;
-  color: #fff;
-  background: #7a1f2b;
-  border-radius: 10px;
-  animation: raid-blink 1.2s ease-in-out infinite;
 }
 
 @keyframes raid-blink {
@@ -1514,16 +1380,6 @@ main.pad-mode .build-bar button:focus {
   outline-offset: 2px;
   box-shadow: 0 0 0 9px rgba(255, 210, 31, 0.45);
   transform: scale(1.05);
-}
-
-/* The next goal, under the farm stars. */
-.hud-right .goal-line {
-  padding: 0.4rem 0.8rem;
-  background: rgba(232, 246, 214, 0.95);
-  border: 2px solid #8bc34a;
-  border-radius: 12px;
-  font-weight: 600;
-  line-height: 1.35;
 }
 
 /* Kinds the farm does not have yet, and where they live. */
@@ -1856,24 +1712,7 @@ main.pad-mode .build-bar button:focus {
   opacity: 0.85;
 }
 
-/* Top bar counters: a button that opens the backpack; a new counter hops in. */
-button.inventory {
-  padding: 0.15rem 0.5rem;
-  color: inherit;
-  font: inherit;
-  font-size: 1.15rem;
-  font-weight: 600;
-  background: transparent;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-button.inventory:hover,
-button.inventory:focus-visible {
-  border-color: #8bc34a;
-}
-
+/* A new counter on the top board hops in. */
 .inv-item {
   display: inline-block;
   animation: inv-pop 0.5s ease-out;
@@ -1999,27 +1838,9 @@ button.inventory:focus-visible {
   margin-top: 0.5rem;
 }
 
-/* ⚙️ settings: language and a new game (the open menu sits above the compass). */
-.hud-top {
-  z-index: 3;
-}
-
+/* ⚙️ settings: language and a new game. */
 .settings {
   position: relative;
-}
-
-.settings-button {
-  padding: 0.2rem 0.45rem;
-  font-size: 1.3rem;
-  line-height: 1;
-  background: rgba(255, 255, 255, 0.85);
-  border: 2px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.settings-button[aria-expanded='true'] {
-  border-color: #2f6b1f;
 }
 
 .settings-menu {
@@ -2046,16 +1867,6 @@ button.inventory:focus-visible {
   gap: 0.6rem;
   align-items: center;
   justify-content: space-between;
-}
-
-/* The right column: cards of one width, long texts wrap instead of being cut. */
-.hud-right {
-  width: 300px;
-}
-
-.hud-right > div {
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 /* The lock: the colour legend on top, the tries as a big table "try → answer". */
@@ -2843,37 +2654,6 @@ button.inventory:focus-visible {
 .journal-page {
   max-height: calc(100vh - 14rem);
   overflow-y: auto;
-}
-
-/* The top right: the farm's stars and the clock side by side. */
-.hud-status {
-  display: flex;
-  gap: 0.4rem;
-  align-self: flex-end;
-  align-items: center;
-}
-
-.hud-status .clock,
-.hud-status .farm-stars {
-  align-self: auto;
-}
-
-/* The egg detector in one row: its words, then the thermometer. */
-.hud-right .heat {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  padding: 0.35rem 0.7rem;
-}
-
-.hud-right .heat .heat-bar {
-  flex: 0 0 4rem;
-  margin: 0;
-}
-
-.inv-journal {
-  padding-left: 0.5rem;
-  border-left: 1px solid rgba(0, 0, 0, 0.15);
 }
 
 /* The legend of the big map: each line switches its signs on and off. */

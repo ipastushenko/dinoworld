@@ -123,7 +123,7 @@ test(
     await page.waitForTimeout(500);
     await expect(page.locator('.field-puzzle')).toHaveCount(0);
 
-    // The compass shows the lab, and at night the flask's green glow is gone.
+    // The minimap shows the lab, and at night the flask's green glow is gone.
     await teleport(page, out.x, out.z, facing(out, lab), 500);
     await skipTime(page, 13 * 25);
     await page.waitForTimeout(2000);

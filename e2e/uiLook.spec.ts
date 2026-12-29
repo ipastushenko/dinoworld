@@ -52,6 +52,9 @@ test.describe('the look of the interface (pictures)', () => {
         if (lang !== 'en') await setLanguage(page, label);
         const tag = `${size.name}-${lang}`;
         await snap(page, `hud-${tag}`);
+        await page.keyboard.press('KeyL');
+        await snap(page, `lens-${tag}`);
+        await page.keyboard.press('KeyL');
         await page.keyboard.press('KeyH');
         await snap(page, `help-${tag}`);
         await page.keyboard.press('KeyH');

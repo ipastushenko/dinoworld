@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type PointerEvent,
+} from 'react';
 
 import { canvasFont } from '@/components/three/sprites';
 import { SNIFF_ICON, type SniffWhat } from '@/game/buddy';
@@ -15,7 +22,16 @@ import {
   type MapSeen,
   type MarkIcon,
 } from '@/game/explore';
-import { loadHidden, saveHidden, toggleGroup, type MapGroup } from '@/game/mapFilter';
+import {
+  getHidden,
+  LEGEND,
+  LOCKED,
+  onHidden,
+  setHidden,
+  shown,
+  toggleGroup,
+  type MapGroup,
+} from '@/game/mapFilter';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
@@ -27,7 +43,6 @@ import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { useText } from '@/i18n/lang';
-import type { TextKey } from '@/i18n/msg';
 
 import { BIOME_COLORS, ROAD_COLOR, WATER_COLOR } from './mapColors';
 
@@ -78,22 +93,6 @@ function paintLand(world: World): HTMLCanvasElement {
 }
 
 /** The signs the big map can show, with their names for the legend and their group. */
-const LEGEND: readonly [string, TextKey, MapGroup | null][] = [
-  ['🔺', 'ui.bigMap.you', null],
-  ['🏕️', 'ui.bigMap.home', 'home'],
-  ['🌾', 'ui.bigMap.farm', 'farm'],
-  ['🏛️', 'ui.bigMap.museum', 'museum'],
-  ['🏯', 'ui.bigMap.dark', 'dark'],
-  ['⛺', 'ui.bigMap.camp', 'camp'],
-  ['🏚️', 'ui.bigMap.ruin', 'ruin'],
-  ['🧪', 'ui.bigMap.lab', 'lab'],
-  ['🗿🦴🪺🎒', 'ui.bigMap.mystery', 'mystery'],
-  ['⛏️', 'ui.bigMap.dig', 'dig'],
-  ['📖', 'ui.bigMap.page', 'page'],
-  ['🎯', 'ui.bigMap.goal', 'goal'],
-  ['📍⭐❤️', 'ui.bigMap.mark', 'mark'],
-  ['✓', 'ui.bigMap.done', null],
-];
 
 interface Sign {
   at: Vec2;
@@ -185,7 +184,8 @@ export function BigMap(props: BigMapProps) {
   /** Where the map looks; null: at the hero. */
   const [center, setCenter] = useState<Vec2 | null>(null);
   const [icon, setIcon] = useState<MarkIcon | null>(null);
-  const [hidden, setHidden] = useState<MapGroup[]>(() => loadHidden(window.localStorage));
+  // Shared with the minimap's 🔍 lens.
+  const hidden = useSyncExternalStore(onHidden, getHidden);
   const drag = useRef<{ x: number; y: number; moved: boolean; from: Vec2 } | null>(null);
   const mpp = ZOOMS[zoom] ?? 4;
   const half = MAP_PX / 2;
@@ -238,7 +238,7 @@ export function BigMap(props: BigMapProps) {
           }
         }
       // Signs.
-      const list = signsFor(props, sim.hero).filter((x) => !hidden.includes(x.group));
+      const list = signsFor(props, sim.hero).filter((x) => shown(hidden, x.group));
       signs.current = list;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -415,14 +415,14 @@ export function BigMap(props: BigMapProps) {
                       type="button"
                       className="legend-toggle"
                       data-group={group}
-                      aria-pressed={!hidden.includes(group)}
+                      aria-pressed={shown(hidden, group)}
+                      disabled={LOCKED.includes(group)}
                       onClick={() => {
-                        const next = toggleGroup(hidden, group);
-                        setHidden(next);
-                        saveHidden(window.localStorage, next);
+                        setHidden(toggleGroup(hidden, group));
                       }}
                     >
                       <span className="legend-sign">{sign}</span> {t(key)}
+                      {LOCKED.includes(group) && ' 🔒'}
                     </button>
                   ) : (
                     <>

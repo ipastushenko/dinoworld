@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { fakePad, openGame, shot, tap } from './helpers';
+import { fakePad, openGame, openHelp, shot, tap } from './helpers';
 
 const note = (page: Page, key: string) =>
   page.evaluate((k) => {
@@ -17,10 +17,12 @@ test('the gamepad is easy to see: a note, a 🎮 sign and real buttons in hints'
   // Plugged in: a note, the 🎮 sign in the top bar, coloured buttons in the help line.
   await expect(page.locator('.pad-note')).toContainText('Gamepad connected', { timeout: 30_000 });
   await expect(page.locator('.hud-top .pad-badge')).toBeVisible();
+  await openHelp(page);
   await expect(page.locator('.hud-help kbd.btn-a')).toHaveText('A');
   await expect(page.locator('.hud-help kbd.btn-x')).toHaveText('X');
   await expect(page.locator('.hud-help kbd.btn-y')).toHaveText('Y');
   await expect(page.locator('.hud-help kbd.btn-pill').first()).toBeVisible();
+  await page.keyboard.press('KeyH');
   // A hint with a key in it shows the button, not the letter E.
   await note(page, 'prompt.box');
   await expect(page.locator('.hud-message kbd.btn-a')).toHaveText('A', { timeout: 30_000 });
@@ -56,7 +58,9 @@ test('the gamepad is easy to see: a note, a 🎮 sign and real buttons in hints'
   });
   await expect(page.locator('.pad-note')).toContainText('disconnected', { timeout: 30_000 });
   await expect(page.locator('.hud-top .pad-badge')).toHaveCount(0);
+  await openHelp(page);
   await expect(page.locator('.hud-help kbd.key').first()).toHaveText('WASD');
+  await page.keyboard.press('KeyH');
   await note(page, 'prompt.debris');
   await expect(page.locator('.hud-message kbd.key')).toHaveText('E', { timeout: 30_000 });
   await shot(page, 'padvis-04-keys');

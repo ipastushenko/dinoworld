@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 export const SHOTS = 'e2e/screenshots';
 export const TEST_SEED = 7919;
@@ -318,4 +318,11 @@ export async function newGameText(page: Page): Promise<string> {
   const text = await page.locator('.settings-menu .newgame').innerText();
   await page.keyboard.press('Escape');
   return text;
+}
+
+/** Opens the Buttons window (H) unless it is open already. */
+export async function openHelp(page: Page) {
+  const help = page.locator('.hud-help');
+  if (!(await help.isVisible())) await page.keyboard.press('KeyH');
+  await expect(help).toBeVisible({ timeout: 30_000 });
 }

@@ -6,6 +6,7 @@ import {
   findOpen,
   landmarks,
   openGame,
+  openHelp,
   setPad,
   shot,
   teleport,
@@ -238,11 +239,13 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'P',
     'M',
     'J',
+    'L',
+    'F1',
   ];
   const PAD_TESTED = [
-    '🎮 Stick',
-    '🎮 Стик',
-    '🎮 Palica',
+    'Stick',
+    'Стик',
+    'Palica',
     'LT',
     'RT',
     'A',
@@ -258,28 +261,56 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'LB',
     'L3',
   ];
+  // The Buttons window (H): one line per button, "keys — what they do".
   const helpKeys = async () =>
-    (await page.locator('.hud-help').innerText())
-      .split('·')
-      .map((part) => part.split('—')[0]?.trim() ?? '');
+    (await page.locator('.hud-help li').allInnerTexts()).map(
+      (line) => line.split('—')[0]?.trim() ?? '',
+    );
   for (const [lang, flag] of [
     ['en', 'English'],
     ['ru', 'Русский'],
     ['sr', 'Srpski'],
   ] as const) {
     await setLanguage(page, flag);
+    await openHelp(page);
     await expect(page.locator('.hud-help')).toContainText('🎮', { timeout: 30_000 });
     for (const k of await helpKeys()) expect(PAD_TESTED, `${lang} pad: ${k}`).toContain(k);
     await shot(page, `controls-help-pad-${lang}`);
     await page.evaluate(() => {
       window.__pad = null;
     });
+    await openHelp(page);
     await expect(page.locator('.hud-help')).not.toContainText('🎮', { timeout: 30_000 });
     for (const k of await helpKeys()) expect(KEYS_TESTED, `${lang} keys: ${k}`).toContain(k);
     await shot(page, `controls-help-keys-${lang}`);
     await setPad(page, []);
   }
   await setLanguage(page, 'English');
+  await expect(page.locator('.hud-help')).toHaveCount(0);
+
+  // L opens the 🔍 lens: what the map shows. Its choice is the big map's too; the way home
+  // and the goal stay on.
+  await page.locator('.world-canvas canvas').click();
+  await page.keyboard.press('KeyL');
+  const lens = page.locator('.hud-lens');
+  await expect(lens).toBeVisible({ timeout: 30_000 });
+  await lens.locator('.lens-toggle[data-group="page"]').click();
+  await expect(lens.locator('.lens-toggle[data-group="page"]')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(lens.locator('.lens-toggle[data-group="home"]')).toBeDisabled();
+  await shot(page, 'controls-lens');
+  await page.keyboard.press('KeyL');
+  await expect(lens).toHaveCount(0);
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.legend-toggle[data-group="page"]')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.locator('.legend-toggle[data-group="page"]').click();
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.big-map')).toHaveCount(0);
   await page.locator('.world-canvas canvas').click();
 
   // J opens the journal, Escape closes it.

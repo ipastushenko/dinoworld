@@ -36,7 +36,7 @@ export function Settings({ onNewGame, children }: { onNewGame: () => void; child
     <div className="settings" ref={box}>
       <button
         type="button"
-        className="settings-button"
+        className="settings-button w-wood w-thin w-btn w-round"
         aria-expanded={open}
         aria-label={t('ui.settings.open')}
         title={t('ui.settings')}

@@ -23,6 +23,7 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/f
 import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
+import { PlankButton } from '@/components/ui/Wood';
 import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
 import { sitesWanted } from '@/game/arch';
@@ -461,7 +462,7 @@ export function HomePage() {
     const name = params.get('name') ?? 'bench';
     void import('@/dev/bench').then((m) => m.runBench(params.get('bench') ?? '', name));
   }, []);
-  const { learned, showAll } = useLearned(inForest && !overlay);
+  const { help, setHelp } = useLearned(inForest && !overlay);
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
   const farmRef = useRef<FarmLive | null>(null);
@@ -594,7 +595,7 @@ export function HomePage() {
         />
       )}
 
-      <div className="hud-top">
+      <div className="hud-top w-wood w-nailed">
         <h1>DinoWorld</h1>
         <Inventory
           {...state}
@@ -603,6 +604,20 @@ export function HomePage() {
           }}
         />
         <PadBadge />
+        {outside && (
+          <PlankButton
+            round
+            className="help-button"
+            aria-expanded={help}
+            aria-label={t('ui.help.open')}
+            title={t('ui.help.open')}
+            onClick={() => {
+              setHelp((v) => !v);
+            }}
+          >
+            ❓<span className="w-key help-key">H</span>
+          </PlankButton>
+        )}
         <Settings onNewGame={newGame} />
       </div>
       {bag && (
@@ -681,8 +696,10 @@ export function HomePage() {
             raid={state.poachers.raid !== null}
             pad={pad.connected}
             goal={goal}
-            learned={learned}
-            showAll={showAll}
+            help={help}
+            onHelpClose={() => {
+              setHelp(false);
+            }}
           />
           {build && (
             <BuildBar
@@ -721,6 +738,7 @@ export function HomePage() {
             track={state.track}
             sniff={state.sniff}
             marks={state.marks}
+            keys={!overlay}
           />
         </>
       )}

@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 
-import { fakePad, openGame, setPad, shot, sim, tap } from './helpers';
+import { fakePad, openGame, openHelp, setPad, shot, sim, tap } from './helpers';
 
 test('gamepad: walk, build mode, the town menu', { tag: '@critical' }, async ({ page }) => {
   test.setTimeout(300_000);
   await fakePad(page);
   const errors = await openGame(page);
+  await openHelp(page);
   await expect(page.locator('.hud-help')).toContainText('🎮', { timeout: 30_000 });
+  await page.keyboard.press('KeyH');
 
   // The stick walks forward.
   const before = (await sim(page)).hero;

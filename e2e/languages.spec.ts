@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { newGameText, openGame, setLanguage, shot, teleport, type Vec2 } from './helpers';
+import { newGameText, openGame, openHelp, setLanguage, shot, teleport, type Vec2 } from './helpers';
 
 interface Plot extends Vec2 {
   entrance: Vec2;
@@ -68,7 +68,9 @@ test(
       await setLanguage(page, says.label);
       await expect(page.locator('html')).toHaveAttribute('lang', lang);
       expect(await newGameText(page)).toContain(says.newGame);
+      await openHelp(page);
       await expect(page.locator('.hud-help')).toContainText(says.help, { timeout: 30_000 });
+      await page.keyboard.press('KeyH');
       // The backpack: every thing with what it is for; the ⚙️ settings.
       await page.locator('button.inventory').click();
       await expect(page.locator('.backpack .bag-list li')).toHaveCount(10);
