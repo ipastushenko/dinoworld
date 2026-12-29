@@ -395,9 +395,11 @@ export class Show {
     const onStep = (e: StepEvent) => {
       this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
       // Heavy feet throw up dust, or mud where it is wet.
-      if (g.heavy) {
+      // Not from the little shuffles of coming to a stop.
+      if (g.heavy && e.force > 0.4) {
         const wet = this.wetAt(e.x, e.z) > 0.5;
-        this.dust.add(e.x, this.ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
+        const size = e.leg.printSize * 1.5 * (0.5 + 0.5 * e.force);
+        this.dust.add(e.x, this.ground(e.x, e.z), e.z, size, wet, this.time);
       }
     };
     this.members().forEach((m, i) => {

@@ -453,9 +453,11 @@ export class Herd {
 
   private step(w: Walker, e: StepEvent): void {
     this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
-    if (w.heavy) {
+    // Dust or mud only from real steps, not the little shuffles of coming to a stop.
+    if (w.heavy && e.force > 0.4) {
       const wet = wetAt(e.x, e.z) > 0.5;
-      this.dust.add(e.x, ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
+      const size = e.leg.printSize * 1.5 * (0.5 + 0.5 * e.force);
+      this.dust.add(e.x, ground(e.x, e.z), e.z, size, wet, this.time);
     }
   }
 

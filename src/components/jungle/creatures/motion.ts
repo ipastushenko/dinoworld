@@ -66,6 +66,11 @@ export interface StepEvent {
   yaw: number;
   /** +1 left, -1 right. */
   side: number;
+  /**
+   * How hard the foot came down, 0..1: a full stride at walking pace is 1; the small steps
+   * of settling after a stop (short and slow) are near 0.
+   */
+  force: number;
 }
 
 export type Ground = (x: number, z: number) => number;
@@ -314,9 +319,20 @@ export class Rig {
         const stance = s.parked || lp < g.duty;
         if (stance && !s.stance) {
           // The foot comes down: plant it where the swing aimed, and tell the world.
+          const len = Math.hypot(s.pos.x - s.from.x, s.pos.z - s.from.z);
           s.planted.copy(s.pos);
           s.planted.y = ground(s.planted.x, s.planted.z);
-          onStep?.({ leg: s.leg, x: s.planted.x, z: s.planted.z, yaw: this.heading, side: s.side });
+          const force =
+            Math.min(1, len / (g.stride * 0.6)) *
+            Math.min(1, Math.abs(this.speed) / (g.speed * 0.5));
+          onStep?.({
+            leg: s.leg,
+            x: s.planted.x,
+            z: s.planted.z,
+            yaw: this.heading,
+            side: s.side,
+            force,
+          });
         } else if (!stance && s.stance) {
           s.from.copy(s.planted);
         }
