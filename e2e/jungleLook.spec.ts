@@ -127,13 +127,20 @@ const DINO_SHOTS: DinoShot[] = [
     live: true,
   },
   { name: '16-diplodocus', dino: 'diplodocus', dist: 38, az: 1.1, up: 3, aim: 6 },
+  // The herd: three grown ones and two young in between, one behind another.
+  { name: '16d-herd', dino: 'diplodocus-3', dist: 16, az: Math.PI - 0.25, up: 5, aim: 5 },
+  { name: '16e-diplo-young', dino: 'diplodocus-young-1', dist: 13, az: 0.9, up: 1.5, aim: 2.5 },
   // The long-neck's feeding tree, from the side of its low bough.
   { name: '16b-feed-tree', dino: 'feed-tree-0', dist: 17, az: 0.7, up: 2, aim: 8 },
   { name: '16c-feed-bough', dino: 'feed-tree-0', dist: 9, az: 1.3, up: 1.5, aim: 10 },
+  { name: '14b-rex-young', dino: 'rex-young', dist: 11, az: 0.2, up: 2, aim: 2 },
   { name: '17-rex-volcano', dino: 'rex-volcano', dist: 15, az: 0, up: 3, aim: 4 },
   { name: '18-pteros-sky', dino: 'ptero-0', dist: 5, az: Math.PI + 0.4, up: -2.5, aim: 0 },
   { name: '19-prints-above', dino: 'rex-stream', dist: 16, az: Math.PI, up: 16, aim: 0 },
   { name: '20-pteros-arch', dino: 'ptero-1', dist: 7, az: 0.6, up: 1.5, aim: 0.3, perch: true },
+  // The second flock on the giant tree's branches.
+  { name: '20b-pteros-tree', dino: 'ptero-5', dist: 9, az: 1.6, up: -1.5, aim: 0.3, perch: true },
+  { name: '20c-giant-flock', dino: 'ptero-4', dist: 30, az: 0.4, up: -22, aim: 0, perch: true },
   {
     name: '21-pteros-takeoff',
     dino: 'ptero-1',

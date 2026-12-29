@@ -9,7 +9,7 @@ import {
 } from '@/components/jungle/creatures/creatureFile';
 import { CAPACITY, Footprints, LIFT } from '@/components/jungle/creatures/footprints';
 import { idleCommand, Rig } from '@/components/jungle/creatures/motion';
-import { bakeHash, SPECIES, SPECIES_IDS } from '@/components/jungle/creatures/species';
+import { bakeHash, BODIES, BODY_IDS } from '@/components/jungle/creatures/species';
 
 const FS = 'node:fs';
 const fs = (await import(/* @vite-ignore */ FS)) as {
@@ -56,8 +56,8 @@ function volume(m: BakedMesh): number {
 }
 
 describe('jungle creatures: baked bodies', () => {
-  for (const id of SPECIES_IDS) {
-    const d = SPECIES[id];
+  for (const id of BODY_IDS) {
+    const d = BODIES[id];
     const buf = read(id);
     const c = unpackCreature(buf);
 
@@ -129,9 +129,9 @@ describe('jungle creatures: footprints', () => {
 });
 
 describe('jungle creatures: motion', () => {
-  for (const id of SPECIES_IDS) {
+  for (const id of BODY_IDS) {
     it(`${id}: walks on hills, steps with every foot, no NaN`, () => {
-      const d = SPECIES[id];
+      const d = BODIES[id];
       const bones = makeBones(d);
       const rig = new Rig(d, bones, 0, 0, 0, hills);
       const cmd = {

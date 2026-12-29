@@ -12,7 +12,7 @@ import {
 
 import { unpackCreature, type BakedMesh } from './creatureFile';
 import { Field } from './sdf';
-import { SPECIES, type CreatureDesc, type SpeciesId } from './species';
+import { BODIES, type BodyId, type CreatureDesc } from './species';
 
 /**
  * A species ready to show: its baked body turned into geometries (near, far, ivory), the eyes
@@ -26,10 +26,13 @@ export interface CreatureAsset {
   eyes: BufferGeometry;
 }
 
-const URLS: Record<SpeciesId, string> = {
+const URLS: Record<BodyId, string> = {
   trex: new URL('../../../assets/creatures/trex.bin', import.meta.url).href,
   diplodocus: new URL('../../../assets/creatures/diplodocus.bin', import.meta.url).href,
   ptero: new URL('../../../assets/creatures/ptero.bin', import.meta.url).href,
+  'diplodocus-young': new URL('../../../assets/creatures/diplodocus-young.bin', import.meta.url)
+    .href,
+  'trex-young': new URL('../../../assets/creatures/trex-young.bin', import.meta.url).href,
 };
 
 export function meshGeometry(m: BakedMesh): BufferGeometry {
@@ -154,9 +157,9 @@ export function makeBones(d: CreatureDesc): Bone[] {
   return bones;
 }
 
-const cache = new Map<SpeciesId, Promise<CreatureAsset>>();
+const cache = new Map<BodyId, Promise<CreatureAsset>>();
 
-export function loadCreature(id: SpeciesId): Promise<CreatureAsset> {
+export function loadCreature(id: BodyId): Promise<CreatureAsset> {
   const hit = cache.get(id);
   if (hit) return hit;
   const p = fetch(URLS[id])
@@ -165,7 +168,7 @@ export function loadCreature(id: SpeciesId): Promise<CreatureAsset> {
       return r.arrayBuffer();
     })
     .then((buf) => {
-      const desc = SPECIES[id];
+      const desc = BODIES[id];
       const baked = unpackCreature(buf);
       if (baked.joints !== desc.joints.length)
         throw new Error(`${id}: skeleton changed, bake again`);

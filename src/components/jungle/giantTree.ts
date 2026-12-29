@@ -106,12 +106,10 @@ function addLeaves(leaves: Builder, pts: Vector3[], seed: number) {
   }
 }
 
-export function giantTree(): GiantTreeParts {
-  const bark = new Builder();
-  const leafB = new Builder();
+/** The trunk's middle line and the eight big branches' lines (no geometry). */
+function skeleton(): { base: Vector3; trunk: Vector3[]; branches: Vector3[][] } {
   const base = new Vector3(GIANT_TREE.x, heightAt(GIANT_TREE.x, GIANT_TREE.z), GIANT_TREE.z);
   const H = GIANT.height;
-
   // The trunk, slightly leaning and twisting, tapering to the crown.
   const trunk: Vector3[] = [];
   for (let i = 0; i <= 14; i++) {
@@ -124,17 +122,9 @@ export function giantTree(): GiantTreeParts {
       ),
     );
   }
-  bark.tube(trunk, GIANT_TREE.trunk, GIANT_TREE.trunk * 0.5, 16, BARK, 0.55);
-
-  // Board roots.
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + hash2(i, 1) * 0.4;
-    buttress(bark, base, a, 3.5 + hash2(i, 2) * 2.5, 5 + hash2(i, 3) * 3);
-  }
-
   // Branches: out and up from the upper trunk.
-  const tips: Vector3[] = [];
   const top = trunk[trunk.length - 1] ?? base;
+  const branches: Vector3[][] = [];
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + hash2(i, 11) * 0.5;
     const from = trunk[9 + (i % 5)] ?? top;
@@ -151,8 +141,63 @@ export function giantTree(): GiantTreeParts {
         ),
       );
     }
-    bark.tube(pts, 0.85, 0.3, 8, BARK, 0.7);
-    tips.push(pts[pts.length - 1] ?? from);
+    branches.push(pts);
+  }
+  return { base, trunk, branches };
+}
+
+const BRANCH_R = [0.85, 0.3] as const;
+
+/**
+ * Places to sit on the big branches (for pterodactyls): on top of `count` branches, a bit
+ * out from the trunk, under the crown; heading along the branch, outwards.
+ */
+export function giantSeats(
+  count: number,
+  along = 0.3,
+): { x: number; y: number; z: number; heading: number }[] {
+  const { branches } = skeleton();
+  const out: { x: number; y: number; z: number; heading: number }[] = [];
+  // The lowest branches: their inner part runs under the crown, so a sitter is seen from below.
+  const low = [...branches].sort((p, q) => (p[0]?.y ?? 0) - (q[0]?.y ?? 0));
+  for (let k = 0; k < count; k++) {
+    const pts = low[k % low.length] ?? [];
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    if (!first || !last) continue;
+    const f = along * (pts.length - 1);
+    const i = Math.min(pts.length - 2, Math.floor(f));
+    const a = pts[i] ?? first;
+    const b = pts[i + 1] ?? last;
+    const p = a.clone().lerp(b, f - i);
+    const r = BRANCH_R[0] + (BRANCH_R[1] - BRANCH_R[0]) * along;
+    out.push({
+      x: p.x,
+      y: p.y + r,
+      z: p.z,
+      heading: Math.atan2(last.x - first.x, last.z - first.z),
+    });
+  }
+  return out;
+}
+
+export function giantTree(): GiantTreeParts {
+  const bark = new Builder();
+  const leafB = new Builder();
+  const { base, trunk, branches } = skeleton();
+  bark.tube(trunk, GIANT_TREE.trunk, GIANT_TREE.trunk * 0.5, 16, BARK, 0.55);
+
+  // Board roots.
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + hash2(i, 1) * 0.4;
+    buttress(bark, base, a, 3.5 + hash2(i, 2) * 2.5, 5 + hash2(i, 3) * 3);
+  }
+
+  const tips: Vector3[] = [];
+  const top = trunk[trunk.length - 1] ?? base;
+  for (const pts of branches) {
+    bark.tube(pts, BRANCH_R[0], BRANCH_R[1], 8, BARK, 0.7);
+    tips.push(pts[pts.length - 1] ?? top);
   }
   tips.push(top.clone().add(new Vector3(0, 4, 0)));
 

@@ -1,4 +1,5 @@
 import { Group, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { crownMid, crownWidth, trunkRadius } from '../placement';
 import { crownLook, plantMaterial } from '../plantMaterial';
@@ -12,7 +13,7 @@ const LIMB: RGB = [0.5, 0.41, 0.32];
  * trunks and many-lobed crowns with their wind, flutter and per-tree greens, so the tree it
  * feeds on looks like every other tree in the jungle. A few draws (trunk, bough, crowns).
  */
-function parts(): {
+function parts(height = 0): {
   bark: Material;
   leaves: Material;
   trunk: BufferGeometry;
@@ -20,7 +21,10 @@ function parts(): {
 } {
   return {
     bark: plantMaterial({ key: 'feed-trunk', wind: 0, windHeight: 1 }).material,
-    leaves: plantMaterial(crownLook('feed-crown')).material,
+    // A whole tree in one piece sways from its foot (a crown alone, from its middle).
+    leaves: height
+      ? plantMaterial({ ...crownLook('feed-tree-crown'), windHeight: height, lift: 0 }).material
+      : plantMaterial(crownLook('feed-crown')).material,
     trunk: trunkGeometry(8, 0),
     crown: crownGeometry(7, 2, 0),
   };
@@ -78,31 +82,42 @@ export function leafBranch(size: number): Group {
 /**
  * The long-neck's feeding tree in the jungle: a forest tree `height` tall with one low bough
  * reaching out (along +z) to `reach` metres at `low` metres up, ending in a small crown of
- * leaves it plucks. The origin is the trunk's foot.
+ * leaves it plucks. The origin is the trunk's foot. Two draws: the bark (trunk and bough) and
+ * the leaves (crown and the bough's tuft), merged; the wind sways it from its foot, gently.
  */
 export function feedTree(height: number, low: number, reach: number): Group {
-  const p = parts();
+  const p = parts(height);
   const g = new Group();
   const d = trunkRadius(height, 1) * 2;
   const trunk = new Mesh(p.trunk, p.bark);
   // The top hidden well inside the crown.
   trunk.scale.set(d, height * 0.85, d);
   trunk.position.y = -0.3;
-  g.add(trunk);
   const s = crownWidth(height, 1) / 2.2;
   const crown = new Mesh(p.crown, p.leaves);
   crown.scale.set(s, s * 0.95, s);
   crown.position.y = crownMid(height) * 0.97;
   crown.rotation.y = 1.3;
-  g.add(crown);
   // The low bough, from a fork on the trunk out to the leaves the head reaches for.
   const fork = Math.min(height * 0.6, low + 2.5);
-  g.add(limb(p.bark, fork, low, reach, 0.28));
-  const leaves = new Mesh(p.crown, p.leaves);
-  leaves.scale.set(1.6, 1.1, 1.6);
-  leaves.position.set(0, low + 0.3, reach);
-  leaves.rotation.y = 2.1;
-  g.add(leaves);
+  const bough = limb(p.bark, fork, low, reach, 0.28);
+  const tuft = new Mesh(p.crown, p.leaves);
+  tuft.scale.set(1.6, 1.1, 1.6);
+  tuft.position.set(0, low + 0.3, reach);
+  tuft.rotation.y = 2.1;
+  const merge = (parts: Mesh[], m: Material) => {
+    const geos = parts.map((x) => {
+      x.updateMatrix();
+      return x.geometry.clone().applyMatrix4(x.matrix);
+    });
+    const one = mergeGeometries(geos);
+    for (const x of geos) x.dispose();
+    return new Mesh(one, m);
+  };
+  g.add(merge([trunk, bough], p.bark), merge([crown, tuft], p.leaves));
+  bough.geometry.dispose();
+  p.trunk.dispose();
+  p.crown.dispose();
   return g;
 }
 

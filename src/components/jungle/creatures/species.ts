@@ -10,7 +10,10 @@
 
 export type V3 = readonly [number, number, number];
 export type SpeciesId = 'trex' | 'diplodocus' | 'ptero';
+/** A baked body: a species, or the young of one (the same animal, smaller). */
+export type BodyId = SpeciesId | 'diplodocus-young' | 'trex-young';
 export const SPECIES_IDS: readonly SpeciesId[] = ['trex', 'diplodocus', 'ptero'];
+export const BODY_IDS: readonly BodyId[] = [...SPECIES_IDS, 'diplodocus-young', 'trex-young'];
 
 export interface Joint {
   name: string;
@@ -1125,6 +1128,16 @@ export const SPECIES: Record<SpeciesId, CreatureDesc> = {
   // Half as big again as first drawn (the family's choice): ~2.1 m across the wings, easier
   // to see on the arch and in the sky.
   ptero: grown(ptero(), 1.5),
+};
+
+/**
+ * Every baked body: the species, and the young living in the jungle with their families — a
+ * long-neck calf a little over half grown (~14 m), a T-rex youngster (~7 m).
+ */
+export const BODIES: Record<BodyId, CreatureDesc> = {
+  ...SPECIES,
+  'diplodocus-young': grown(SPECIES.diplodocus, 0.55),
+  'trex-young': grown(SPECIES.trex, 0.6),
 };
 
 /** A short fingerprint of what the baked body depends on: a stale bake is easy to spot. */

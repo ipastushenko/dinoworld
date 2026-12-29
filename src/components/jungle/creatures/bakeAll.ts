@@ -1,6 +1,6 @@
 import { bakeCreature } from './bake';
 import { packCreature } from './creatureFile';
-import { SPECIES, SPECIES_IDS, type SpeciesId } from './species';
+import { BODIES, BODY_IDS, type BodyId } from './species';
 
 /**
  * Bakes the jungle dinosaurs' bodies into src/assets/creatures/<id>.bin. Not part of the game:
@@ -15,11 +15,11 @@ export interface BakeIo {
 }
 
 export function bakeAll(args: string[], io: BakeIo): void {
-  const ids = (args.length ? args : SPECIES_IDS) as SpeciesId[];
+  const ids = (args.length ? args : BODY_IDS) as BodyId[];
   io.mkdir('src/assets/creatures');
   for (const id of ids) {
     const t0 = performance.now();
-    const baked = bakeCreature(SPECIES[id]);
+    const baked = bakeCreature(BODIES[id]);
     const buf = packCreature(baked);
     io.write(`src/assets/creatures/${id}.bin`, new Uint8Array(buf));
     const tris = (m: { index: Uint32Array }) => m.index.length / 3;
