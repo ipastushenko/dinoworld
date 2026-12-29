@@ -1,12 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
-import { AdditiveBlending, DoubleSide, type Group } from 'three';
+import { AdditiveBlending, type Group } from 'three';
 
 import type { FoodSpot, PageSpot } from '@/game/world3d/chunk';
-import type { Vec2 } from '@/game/world3d/geometry';
 import type { World } from '@/game/world3d/world';
 
-import { Glow } from './Glow';
 import { hash } from './util';
 
 export function FoodView({ world, food }: { world: World; food: FoodSpot }) {
@@ -40,55 +38,6 @@ export function FoodView({ world, food }: { world: World; food: FoodSpot }) {
   );
 }
 
-export function GlowEgg({ world, at }: { world: World; at: Vec2 }) {
-  const ref = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g) return;
-    g.position.y = world.height(at.x, at.z) + 0.7 + Math.sin(clock.elapsedTime * 3) * 0.15;
-    g.rotation.y = clock.elapsedTime * 1.5;
-  });
-  return (
-    <group ref={ref} position={[at.x, world.height(at.x, at.z) + 0.7, at.z]}>
-      <mesh scale={[0.32, 0.42, 0.32]}>
-        <sphereGeometry args={[1, 20, 16]} />
-        <meshStandardMaterial color="#fff6c8" emissive="#ffd23a" emissiveIntensity={2.2} />
-      </mesh>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh
-          key={i}
-          position={[
-            Math.cos((i * Math.PI) / 2) * 0.7,
-            0.2 * (i % 2),
-            Math.sin((i * Math.PI) / 2) * 0.7,
-          ]}
-        >
-          <octahedronGeometry args={[0.08]} />
-          <meshStandardMaterial color="#fff" emissive="#ffe680" emissiveIntensity={3} />
-        </mesh>
-      ))}
-      <Glow color="#ffd23a" size={3.5} />
-      {/* A beam of light so the egg can be spotted over the trees. */}
-      <mesh position={[0, 14, 0]}>
-        <cylinderGeometry args={[0.7, 0.4, 28, 16, 1, true]} />
-        <meshBasicMaterial
-          color="#ffd400"
-          transparent
-          opacity={0.55}
-          depthWrite={false}
-          blending={AdditiveBlending}
-          side={DoubleSide}
-          fog={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-/**
- * A page of the old diary: an open notebook on the floor with a soft gold shimmer over it,
- * so it can be found in the rubble.
- */
 export function PageView({ spot, ground }: { spot: PageSpot; ground: number }) {
   const shine = useRef<Group>(null);
   useFrame(({ clock }) => {

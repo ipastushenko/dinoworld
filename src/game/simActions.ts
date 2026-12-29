@@ -20,10 +20,6 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'pickupMaterials', planks: event.planks, metal: event.metal };
     case 'debrisEmpty':
       return note('msg.debris.empty');
-    case 'egg':
-      return { type: 'foundEgg', rare: event.rare };
-    case 'bushEmpty':
-      return note('msg.bush.empty');
     case 'food':
       return { type: 'pickupFood', kind: event.kind };
     case 'enter':
@@ -62,8 +58,6 @@ export function actionFor(event: SimEvent): GameAction {
       return { type: 'raidStopped', id: event.id };
     case 'raidArrived':
       return { type: 'raidArrived', id: event.id };
-    case 'glowAppeared':
-      return note('msg.glow.appeared');
     case 'rainbow':
       return note('msg.weather.rainbow');
     case 'mystery':

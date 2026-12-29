@@ -135,7 +135,6 @@ export interface DebrisSpot extends Vec2 {
 
 export interface Bush extends Circle {
   id: string;
-  egg: boolean;
 }
 
 export interface Tree extends Circle {
@@ -575,7 +574,6 @@ function treeKind(biome: Biome, roll: number): TreeKind {
       return roll < 0.35 ? 'pine' : 'leafy';
   }
 }
-const EGG_CHANCE = 0.16;
 /** Darts in the crate of a lost lab. */
 export const LAB_DARTS = 8;
 
@@ -741,13 +739,11 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       biome: t.biome,
     }),
   );
-  const bushes: Bush[] = place(40, BUSH_DENSITY, () => 0.7, 1.4, false).map((b, i) => ({
-    x: b.x,
-    z: b.z,
-    r: b.r,
-    id: `${key}/u${i}`,
-    egg: rng.next() < EGG_CHANCE,
-  }));
+  const bushes: Bush[] = place(40, BUSH_DENSITY, () => 0.7, 1.4, false).map((b, i) => {
+    // Bushes once hid eggs: the roll stays, so everything placed after them stays where it was.
+    rng.next();
+    return { x: b.x, z: b.z, r: b.r, id: `${key}/u${i}` };
+  });
   const food: FoodSpot[] = place(5, FOOD_DENSITY, () => 0.4, 0, false).map((f, i) => ({
     x: f.x,
     z: f.z,

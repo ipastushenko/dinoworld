@@ -21,7 +21,7 @@ interface DebugChunk {
   buildings: DebugBuilding[];
   boxes: (Vec2 & { id: string; darts: number })[];
   debris: (Vec2 & { id: string; planks: number; metal: number })[];
-  bushes: (Vec2 & { id: string; egg: boolean })[];
+  bushes: (Vec2 & { id: string })[];
   decor: (Vec2 & { kind: string })[];
 }
 
@@ -40,7 +40,6 @@ export interface DebugWorld {
 
 export interface DebugSim {
   hero: Vec2 & { angle: number };
-  glow: Vec2 | null;
   time: number;
 }
 

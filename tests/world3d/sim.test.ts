@@ -2,15 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { createRng } from '@/game/rng';
 import { dist } from '@/game/world3d/geometry';
-import type { WildDino } from '@/game/world3d/hunt';
 import {
   BOX_REFILL_SECONDS,
   createSim,
   DEBRIS_RESPAWN_SECONDS,
-  eggHeat,
-  GLOW_EVERY_SECONDS,
-  GLOW_EXTRA_SECONDS,
   HERO_SPEED,
+  nearestInteraction,
   NO_INPUT,
   RUN_FACTOR,
   STEP_METERS,
@@ -114,16 +111,11 @@ describe('stepSim', () => {
     );
   });
 
-  it('a bush with an egg gives it once; the detector gets hot nearby', () => {
-    const bush = chunksAround(world, 3)
-      .flatMap((c) => c.bushes)
-      .find((b) => b.egg)!;
+  it('a bush has nothing to search: E there does nothing', () => {
+    const bush = chunksAround(world, 3).flatMap((c) => c.bushes)[0]!;
     const here = at(start, bush.x + 0.6, bush.z);
-    expect(eggHeat(world, here)).toBe('hot');
-    const r = stepSim(world, here, press, 0.05, rng);
-    expect(r.events).toContainEqual({ type: 'egg', rare: false });
-    expect(r.sim.searched[bush.id]).toBe(true);
-    expect(stepSim(world, r.sim, press, 0.05, rng).events).toContainEqual({ type: 'bushEmpty' });
+    expect(nearestInteraction(world, here)).toBeNull();
+    expect(stepSim(world, here, press, 0.05, rng).events).toHaveLength(0);
   });
 
   it('E at the city gate enters the city', () => {
@@ -158,56 +150,10 @@ describe('stepSim', () => {
     ).toBe(true);
   });
 
-  it('a glowing egg appears, and gives a rare egg when reached', () => {
-    const sim = { ...start, time: GLOW_EVERY_SECONDS };
+  it('no glowing egg comes, however long the night', () => {
+    const sim = { ...start, time: 1000 };
     const r = stepSim(world, sim, NO_INPUT, 0.05, rng);
-    expect(r.events).toContainEqual({ type: 'glowAppeared' });
-    const glow = r.sim.glow!;
-    const caught = stepSim(world, at(r.sim, glow.x, glow.z), NO_INPUT, 0.05, rng);
-    expect(caught.events).toContainEqual({ type: 'egg', rare: true });
-    expect(caught.sim.glow).toBeNull();
-    // The next one is a rare treat: 6 to 10 minutes later.
-    const wait = caught.sim.nextGlowAt - caught.sim.time;
-    expect(wait).toBeGreaterThanOrEqual(GLOW_EVERY_SECONDS - 1);
-    expect(wait).toBeLessThanOrEqual(GLOW_EVERY_SECONDS + GLOW_EXTRA_SECONDS + 1);
-  });
-
-  it('the detector warms up next to a glowing egg', () => {
-    const sim = { ...start, time: GLOW_EVERY_SECONDS };
-    const glow = stepSim(world, sim, NO_INPUT, 0.05, rng).sim.glow!;
-    const near = at({ ...sim, glow }, glow.x + 3, glow.z);
-    expect(eggHeat(world, near)).toBe('hot');
-  });
-
-  it('no glowing egg while a wild dinosaur is close (hunting), and a missed one fades quietly', () => {
-    const sim = { ...start, time: GLOW_EVERY_SECONDS };
-    const r = stepSim(world, sim, NO_INPUT, 0.05, rng);
-    const glow = r.sim.glow!;
-    const gone = stepSim(world, { ...r.sim, time: glow.until }, NO_INPUT, 0.05, rng);
-    expect(gone.sim.glow).toBeNull();
-    expect(gone.events).not.toContainEqual(expect.objectContaining({ type: 'glowAppeared' }));
-    expect(gone.events).toHaveLength(0);
-    const close: WildDino = {
-      id: 'test-dino',
-      species: 'longneck',
-      color: 'normal',
-      baby: false,
-      angle: 0,
-      mode: 'idle',
-      speed: 0,
-      sleepiness: 0,
-      drowsyAt: 0,
-      until: 0,
-      nextThink: 999,
-      netted: false,
-      x: sim.hero.x + 5,
-      z: sim.hero.z,
-      home: { x: sim.hero.x + 5, z: sim.hero.z },
-    };
-    const busy = { ...sim, hunt: { ...sim.hunt, wild: [close] } };
-    const b = stepSim(world, busy, NO_INPUT, 0.05, rng);
-    expect(b.sim.glow).toBeNull();
-    expect(b.sim.nextGlowAt).toBeGreaterThan(busy.time + 20);
+    expect(r.events).toHaveLength(0);
   });
 
   it('food is picked up by walking over it, and grows back', () => {

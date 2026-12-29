@@ -60,12 +60,10 @@ import {
   heroAlt,
   surfaceAt,
   isAirborne,
-  eggHeat,
   interactionLabel,
   nearestInteraction,
   settle,
   stepSim,
-  type Heat,
   type SimEvent,
   type SimInput,
   type SimState,
@@ -121,7 +119,6 @@ import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
 import { PhotoCamera } from './PhotoCamera';
-import { GlowEgg } from './Pickups';
 import { Places, type CampScene } from './Places';
 import { Scatter, type ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
@@ -139,8 +136,6 @@ import { Wildlife } from './Wildlife';
 
 export interface HudInfo {
   prompt: Msg | null;
-  heat: Heat;
-  glowLeft: number | null;
   hour: number;
   courage: number;
   /** The dinosaur the dart gun aims at. */
@@ -153,7 +148,6 @@ export interface HudInfo {
 
 interface DynamicView {
   empty: ReadonlySet<string>;
-  glow: { x: number; z: number } | null;
   /** Wild dinosaurs around (their positions are read every frame from the simulation). */
   wild: WildView[];
   traps: Trap[];
@@ -175,7 +169,7 @@ function emptyIds(
 }
 
 const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>, diary?: Diary) =>
-  `${emptyIds(sim, flasks, diary).join('|')}#${sim.glow ? `${sim.glow.x.toFixed(1)},${sim.glow.z.toFixed(1)}` : '-'}#${sim.hunt.wild
+  `${emptyIds(sim, flasks, diary).join('|')}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
@@ -185,7 +179,6 @@ const dynamicView = (
   diary?: Diary,
 ): DynamicView => ({
   empty: new Set(emptyIds(sim, flasks, diary)),
-  glow: sim.glow ? { x: sim.glow.x, z: sim.glow.z } : null,
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
     species,
@@ -799,8 +792,6 @@ function GameLoop({
               getGear().digs,
             ),
           );
-    const heat = eggHeat(world, sim);
-    const glowLeft = sim.glow ? Math.max(0, Math.ceil(sim.glow.until - sim.time)) : null;
     const hour = Math.floor(light.hour * 6) / 6;
     // No darts from the sky, so nothing to aim at up there.
     const aimed = isAirborne(hero) ? null : aimTarget(sim.hunt, hero, getGear());
@@ -815,10 +806,10 @@ function GameLoop({
       : null;
     const courage = sim.hunt.courage;
     const weather = frameState.weather.strength > 0.4 ? frameState.weather.kind : 'clear';
-    const key = `${JSON.stringify(prompt)}|${heat}|${glowLeft ?? ''}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${JSON.stringify(build?.text)}|${weather}`;
+    const key = `${JSON.stringify(prompt)}|${hour}|${courage}|${aimed?.id ?? ''}|${aimed?.sleepiness ?? ''}|${JSON.stringify(build?.text)}|${weather}`;
     if (key !== hudKey.current) {
       hudKey.current = key;
-      onHud({ prompt, heat, glowLeft, hour, courage, target, build, weather });
+      onHud({ prompt, hour, courage, target, build, weather });
     }
     const flasks = getGear().labs;
     const diary = getGear().diary;
@@ -1281,7 +1272,6 @@ export function World3D({
       <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
       <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
-      {view.glow && <GlowEgg world={world} at={view.glow} />}
       <group name="gfx-dinos">
         <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       </group>

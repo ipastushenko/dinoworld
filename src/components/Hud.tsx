@@ -5,23 +5,12 @@ import { COLOR_INFO, SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { clockLabel } from '@/game/world3d/dayNight';
 import { COURAGE_MAX } from '@/game/world3d/hunt';
-import type { Heat } from '@/game/world3d/sim';
 import { WEATHER_ICON } from '@/game/world3d/weather';
 import { useText } from '@/i18n/lang';
 import { msg, type Msg } from '@/i18n/msg';
 
 import { GraphicsInfo } from './GraphicsInfo';
 import { KeyLine, KeyText } from './KeyText';
-
-const HEAT_KEY = {
-  hot: 'ui.heat.hot',
-  warm: 'ui.heat.warm',
-  cold: 'ui.heat.cold',
-  none: 'ui.heat.none',
-} as const satisfies Record<Heat, string>;
-
-/** How many bars of the thermometer glow. */
-const HEAT_LEVEL: Record<Heat, number> = { none: 0, cold: 1, warm: 2, hot: 3 };
 
 interface HudProps {
   hud: HudInfo;
@@ -70,17 +59,6 @@ export function Hud({ hud, stars, building, riding, raid, pad, goal, learned, sh
         )}
         {raid && <div className="raid">{t('ui.hud.raid')}</div>}
         {riding && <div className="riding">{t('ui.hud.riding', { species: riding })}</div>}
-        <div className={`heat heat-${hud.heat}`}>
-          <span>{t('ui.hud.detector', { heat: t(HEAT_KEY[hud.heat]) })}</span>
-          <div className="heat-bar" aria-hidden="true">
-            {[1, 2, 3].map((n) => (
-              <span key={n} className={n <= HEAT_LEVEL[hud.heat] ? 'on' : ''} />
-            ))}
-          </div>
-        </div>
-        {hud.glowLeft !== null && (
-          <div className="glow-timer">{t('ui.hud.glow', { n: hud.glowLeft })}</div>
-        )}
       </div>
       {hud.target && (
         <div className="hud-target">

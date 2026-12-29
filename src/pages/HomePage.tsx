@@ -67,8 +67,6 @@ const Scene = memo(World3D);
 
 const NO_HUD: HudInfo = {
   prompt: null,
-  heat: 'cold',
-  glowLeft: null,
   hour: 8,
   courage: 5,
   target: null,

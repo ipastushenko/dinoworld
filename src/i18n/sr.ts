@@ -76,8 +76,6 @@ export const sr: Dict = {
       '🕸️ Krivolovci su razapeli mreže iznad Mračnog grada! Letač je skrenuo i sleteo. Idi tamo peške.',
     'msg.fly.water': '🏝️ Na vodu se ne može sleteti — leti do obale.',
     'msg.fly.landFirst': '🌤️ Prvo sleti ({@E}): sa neba strelice, oblaci i mreže ne rade.',
-    'msg.egg.glow': '✨ Uhvatio si svetleće jaje! Unutra je redak dinosaurus retke boje! 🌟',
-    'msg.egg.found': 'Našao si jaje 🥚! Već je u gnezdu.',
     'msg.darts.box': '📦 U kutiji je {n} {n#strelica|strelice|strelica}!',
     'msg.berry': 'Našao si bobice 🍓 — hrana za biljojede 🥕',
     'msg.meat': 'Našao si meso 🍖 — hrana za mesojede',
@@ -96,8 +94,6 @@ export const sr: Dict = {
     'msg.shop.landMax': '🗺️ Farma je već najveća.',
     'msg.shop.landLocked': '🗺️ Zemlja se prodaje kada farma ima {stars} ⭐.',
     'msg.farm.grew': '🗺️ I farma je porasla: ima mesta za nove torove!',
-    'msg.shop.rareEgg':
-      'Kupio si retko jaje 🥚! Izleći će se dok šetaš, ili u inkubatoru na farmi.',
     'msg.star': '⭐ Farma je dobila {stars}. zvezdu!',
     'msg.star.opened': 'Sada možeš da gradiš: {items:list}.',
     'msg.build.locked': '{item:emoji} se otvara kad farma ima {stars} ⭐.',
@@ -121,7 +117,8 @@ export const sr: Dict = {
     'msg.kassa.empty': '🎟️ Blagajna je za sada prazna. Čekamo posetioce!',
     'msg.kassa.taken': '🎟️ Uzeo si zaradu: 🪙{coins}! Ukupno posetilaca: {visitors}.',
     'msg.incubator.eggs': '🥚 Inkubator greje jaja: {n}. Izleći će se sama!',
-    'msg.incubator.empty': '🥚 Inkubator je prazan. Nađi jaja u žbunju — on će ih zagrejati.',
+    'msg.incubator.empty':
+      '🥚 Inkubator je prazan. Jaja donosi farma: srećan par u toru, pastir ili laboratorija — a nalaze se i u starim gnezdima. Inkubator će ih zagrejati.',
     'msg.incubator.hatched': '🥚 U inkubatoru se izlegla beba {species:emoji}!',
     'msg.job.egg': '🐕 Pastir {finder:emoji} je našao jaje {species:emoji} u dolini!',
     'msg.breed': '💕 Dva {species:emoji} su snela jaje! {colorTag} U gnezdu je.',
@@ -138,10 +135,8 @@ export const sr: Dict = {
     'msg.quest.thanks': '{person:emoji} {person}: „Hvala!” Nagrada: {reward}.',
     'msg.box.empty': 'Kutija je prazna. Navrati ovde kasnije!',
     'msg.debris.empty': 'Ovde je već sve rastavljeno.',
-    'msg.bush.empty': 'U ovom žbunu nema ništa… Gledaj detektor!',
     'msg.dark.locked':
       '🏯 Mračni grad krivolovaca. Kapija je zaključana! Gradi farmu — sa pet zvezdica ⭐ put će se otvoriti.',
-    'msg.glow.appeared': '✨ U blizini se pojavilo svetleće jaje! Požuri!',
     'prompt.page': '{@E} — podigni stranicu starog dnevnika 📖',
     'msg.diary.found':
       '📖 Našao si stranicu {n} od {total} dnevnika nestale ekspedicije: „{title}”. Pročitaj je u rancu (klikni na svoje stvari gore).',
@@ -211,12 +206,12 @@ export const sr: Dict = {
     'diary.title.4': 'Prva laboratorija',
     'diary.text.4':
       'Napravili smo laboratoriju sa staklenim epruvetama. Mira je otkrila da svaka vrsta dinosaurusa ima svoj DNK — kao recept zapisan sićušnim slovima. Da se recepti ne bi izgubili, Lina je svaku epruvetu zaključala zagonetkom koju može da otvori samo pametna glava.',
-    'diary.title.5': 'Svetlo u žbunju',
+    'diary.title.5': 'Jaje u starom gnezdu',
     'diary.text.5':
-      'Sinoć je Bo video svetlo u žbunju. Prišunjali smo se bliže... i našli jaje koje je svetlelo kao mali mesec! Dok smo trčali po korpu, jaje je nestalo. Ko ga je uzeo? Ili je otišlo samo?',
-    'diary.title.6': 'Još svetlećih jaja',
+      'Sinoć je Bo pratio niz sićušnih tragova i među korenjem našao staro gnezdo. Tamo je, među polomljenim ljuskama, ležalo jedno celo jaje — sa zlatnim pegicama, još toplo i nije ličilo ni na jedno jaje koje smo videli! Mira kaže da je to retko jaje: unutra spava dinosaurus koji se rađa veoma, veoma retko. Ko ga je ostavio ovde i zašto samo jedno?',
+    'diary.title.6': 'Još retkih jaja',
     'diary.text.6':
-      'Videli smo već sedam svetlećih jaja. Pojavljuju se noću, ne ostaju dugo, a naš detektor se zagreje kad je jaje blizu. Mira misli da ih snosi sama dolina. Tom misli da je to šala. A ja mislim da je to malo čarolije.',
+      'Našli smo već sedam retkih jaja. Kriju se u starim gnezdima daleko od staza, a jedno je Lina našla noću kod starog uspravnog kamenja — baš tamo kuda su kao da pokazivale zvezde iznad njega. Mira misli da ih čuva sama dolina. Tom misli da je to šala. A ja mislim da je to malo čarolije.',
     'diary.title.7': 'Krivolovci!',
     'diary.text.7':
       'Loše vesti: u dolini su se pojavili logori krivolovaca. Hoće da hvataju dinosauruse i da ih prodaju. Sakrili smo laboratorije duboko u divljini, daleko jednu od druge, da ih krivolovci nikada ne nađu sve.',
@@ -228,13 +223,13 @@ export const sr: Dict = {
       'Velika oluja je polomila krovove od dasaka koje smo stavili na stare ruševine. Unutra je pljuštala kiša, a drevni zidovi su počeli da se ruše. Niko nije povređen, a posle oluje nad dolinom se pojavila ogromna duga. Bo je rekao da se to dolina izvinjava.',
     'diary.title.10': 'Mirino otkriće',
     'diary.text.10':
-      'Mira je kroz lupu pogledala ljusku svetlećeg jajeta. Sa unutrašnje strane su sićušna slova, starija od bilo koje knjige! Zajedno smo pročitali: „Svetlo se vraća kada se neko brine o dolini.”',
+      'Mira je kroz lupu pogledala ljusku retkog jajeta. Sa unutrašnje strane su sićušna slova, starija od bilo koje knjige! Zajedno smo pročitali: „Svetlo se vraća kada se neko brine o dolini.”',
     'diary.title.11': 'Ogromne kosti',
     'diary.text.11':
-      'Tom je u travi našao ogromne kosti, veće od našeg kamiona. Pored njih je stajao krug od kamenja. Na najvećem kamenu neko je nacrtao jaje sa zracima svetla oko njega. Neko je znao za svetleća jaja davno, davno pre nas.',
+      'Tom je u travi našao ogromne kosti, veće od našeg kamiona. Pored njih je stajao krug od kamenja. Na najvećem kamenu neko je nacrtao jaje sa zvezdama svuda oko njega, baš kao zvezde iznad starog kamenja noću. Neko je znao za retka jaja davno, davno pre nas.',
     'diary.title.12': 'Razgovor kraj vatre',
     'diary.text.12':
-      'Dugo smo sedeli kraj vatre. Ako svetlećim jajima treba čuvar, onda čuvar mora da živi ovde i da se brine o dinosaurusima: da ih hrani, gradi im torove i čuva ih od krivolovaca. Ali ko će to biti?',
+      'Dugo smo sedeli kraj vatre. Ako retkim jajima treba čuvar, onda čuvar mora da živi ovde i da se brine o dinosaurusima: da ih hrani, gradi im torove i čuva ih od krivolovaca. Ali ko će to biti?',
     'diary.title.13': 'Polarna svetlost',
     'diary.text.13':
       'Noćas je u snegu nebo postalo zeleno i ljubičasto, a svetla su igrala kao zavese na vetru. Lina je dugo ćutala. Onda je rekla: „Sutra idemo dalje. Iza planina je mesto gde svetlo počinje.”',
@@ -246,7 +241,7 @@ export const sr: Dict = {
       'Polazimo u zoru. Da nas isprati došao je triceratops — baš onaj koji je kijao od Boovog luka. Mislim da je sve razumeo. Stranice ovog dnevnika ostavljam u drevnim ruševinama i našim laboratorijama, da ih novi čuvar nađe jednu po jednu.',
     'diary.title.16': 'Novom čuvaru',
     'diary.text.16':
-      'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži svetleća jaja. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
+      'Ako si našao sve stranice, onda si ti novi čuvar doline. Brini o dinosaurusima, rešavaj zagonetke i traži retka jaja u starim gnezdima i pod zvezdama. Možda ćeš jednog dana naći mesto gde svetlo počinje. Tamo ćemo te čekati. — Sem, Lina, Tom, Mira i Bo',
     'map.title.1': 'Kako crtam mape',
     'map.text.1':
       'Sever je uvek gore, voda plava, planine braon. Moj kompas je star, ali pošten. Ako se izgubiš, popni se više i potraži dim našeg logora.',
@@ -332,7 +327,7 @@ export const sr: Dict = {
     'msg.place.bones':
       '🦴 Ogromne kosti u travi! Dinosaurus koji je ovde živeo bio je veći od kuće. Ko bi to mogao da bude?',
     'msg.place.stones':
-      '🗿 Krug od drevnog uspravnog kamenja. Na jednom od njih neko je urezao jaje sa zracima svetla oko njega...',
+      '🗿 Krug od drevnog uspravnog kamenja. Na jednom od njih neko je urezao jaje sa zvezdama svuda oko njega...',
     'msg.place.camp':
       '🎒 Napušten logor: nakrivljen šator, ugašena vatra, sanduci. Ovde se zaustavila nestala ekspedicija!',
     'msg.place.nest': '🪺 Stara gnezda sa razbijenim ljuskama. Neko se ovde izlegao davno, davno.',
@@ -859,7 +854,6 @@ export const sr: Dict = {
     'prompt.box': '{@E} — otvori kutiju 📦',
     'prompt.box.gold': '{@E} — otvori zlatni sanduk ✨',
     'prompt.debris': '{@E} — rastavi olupinu 🪵',
-    'prompt.bush': '{@E} — pretraži žbun 🌿',
     'prompt.home': '{@E} — uđi u istraživački kamp 🏕️ (unutra je tabla sa zadacima)',
     'prompt.tent.quests': '{@E} — 📋 šator sa zadacima: ovde traže pomoć',
     'prompt.tent.shop': '{@E} — 🏪 šator-prodavnica',
@@ -912,7 +906,7 @@ export const sr: Dict = {
     'guide.metal':
       'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u šatoru-prodavnici u kampu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
     'guide.rare':
-      'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (svetleće jaje ili prodavnica)',
+      'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (uhvati ga u dolini, sačekaj mladunče srećnog para na farmi ili ga napravi u laboratoriji)',
     'guide.kassa': 'Napravi blagajnu 🎟️ — doći će posetioci',
     'guide.visitors': 'Čekaj posetioce 🎟️: još {n}',
     'guide.dark': 'Pet zvezdica! Idi do Mračnog grada 🏯 i otvori mu kapiju: popravi žice 🔌',
@@ -948,7 +942,6 @@ export const sr: Dict = {
     'quest.puzzle': 'Reši zagonetke na poslu 🧩 ×{n}',
     'quest.visitors': 'Dočekaj posetioce na farmi 🎟️ ×{n}',
     'quest.happy': 'Usreći 😍 {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} (sreća {score}+)',
-    'reward.egg': '✨🥚 retko jaje',
     'msg.camp.empty': '⛺ Logor je prazan: krivolovci su pobegli. Dinosaurusi odavde su slobodni!',
     'msg.camp.guards':
       '🦖 Grabljivci-čuvari krivolovaca su budni ({n})! Prvo ih uspavaj strelicama.',
@@ -1150,12 +1143,6 @@ export const sr: Dict = {
     'ui.hud.farm': 'Farma',
     'ui.hud.courage': 'Hrabrost',
     'ui.hud.riding': '{species:emoji} Jašeš dinosaurusa · {@R} — siđi',
-    'ui.hud.detector': '🔍 Detektor jaja: {heat}',
-    'ui.heat.hot': '🔥 Vruće! Jaje je sasvim blizu!',
-    'ui.heat.warm': '🙂 Toplo…',
-    'ui.heat.cold': '🥶 Hladno',
-    'ui.heat.none': '🤷 Nema jaja u blizini',
-    'ui.hud.glow': '✨ Svetleće jaje je blizu! Nestaje za {n} s',
     'ui.hud.target': '{@FIRE} — strelica',
     'ui.pad.on': '🎮 Džojstik je povezan — igraj dugmićima!',
     'ui.pad.off': '🎮 Džojstik nije povezan — opet tastatura i miš',
@@ -1246,7 +1233,8 @@ export const sr: Dict = {
     'ui.quests.reward': 'Nagrada: {reward}',
     'ui.quests.claim': '🎁 Uzmi nagradu',
     'ui.quests.notYet': '⏳ Još nije gotovo',
-    'ui.nest.empty': 'Gnezdo je prazno. Nađi jaja 🥚 u žbunju 🌿 ili kupi u prodavnici!',
+    'ui.nest.empty':
+      'Gnezdo je prazno. Jaja 🥚 donosi farma: srećan par u toru, pastir 🐕 ili laboratorija 🧪. Jaje možeš naći i u starim gnezdima 🪺, dobiti za pun komplet u Dinopediji ili u muzeju.',
     'ui.nest.rare': '✨ Retko',
     'ui.nest.colorBaby': '{color:emoji} {color} beba!',
     'ui.nest.hatchIn': 'Izleže se za {n} {n#korak|koraka|koraka}',
@@ -2200,10 +2188,6 @@ export const sr: Dict = {
     feast: { name: 'Veliki obrok', about: 'beba odmah odraste' },
     darts: { name: 'Strelice ×20', about: 'za pušku sa uspavljujućim strelicama' },
     metal: { name: 'Metal ×3', about: 'za torove, bazen i laboratoriju — svaki put malo skuplji' },
-    rareEgg: {
-      name: 'Retko jaje',
-      about: 'retka vrsta i retka boja — zlatna, bela, prugasta, pegava ili crna!',
-    },
     land: {
       name: 'Još zemlje',
       about: 'farma raste za jedno polje sa svake strane — mesto za nove torove',

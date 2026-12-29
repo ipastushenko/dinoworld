@@ -35,7 +35,7 @@ void main() {
 };
 
 /**
- * Post-processing: soft bloom (glowing eggs, fire, fireflies), filmic tone mapping and
+ * Post-processing: soft bloom (glowing flasks, fire, fireflies), filmic tone mapping and
  * multisampled anti-aliasing. It takes over rendering of the scene.
  */
 export function Effects({ msaa = 4, bloom = true }: { msaa?: number; bloom?: boolean }) {

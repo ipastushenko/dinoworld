@@ -22,7 +22,8 @@ test('hints: the next goal, where the missing kinds live, riddles and the shop',
 
   // A new game: the goal line says to build a pen first; 20 darts to start with.
   await expect(page.locator('.goal-line')).toContainText('Построй загон', { timeout: 30_000 });
-  await expect(page.locator('.heat-bar span')).toHaveCount(3);
+  // No egg detector any more: eggs no longer lie about in the bushes.
+  await expect(page.locator('.heat-bar')).toHaveCount(0);
   await shot(page, 'guide-01-start');
 
   // A farm with one longneck: the goal asks for a new kind and says where it lives.

@@ -82,8 +82,6 @@ export const EN_TEXT = {
     '🕸️ The poachers stretched nets over the Dark Town! Your flyer turns away and lands. Walk in on foot.',
   'msg.fly.water': '🏝️ You cannot land on water — fly on to the shore.',
   'msg.fly.landFirst': '🌤️ Land first ({@E}): darts, clouds and nets do not work from the sky.',
-  'msg.egg.glow': '✨ You caught a glowing egg! A rare dinosaur of a rare colour is inside! 🌟',
-  'msg.egg.found': 'You found an egg 🥚! It is in the nest already.',
   'msg.darts.box': '📦 {n} {n#dart|darts} in the box!',
   'msg.berry': 'You found berries 🍓 — food for plant-eaters 🥕',
   'msg.meat': 'You found meat 🍖 — food for meat-eaters',
@@ -102,7 +100,6 @@ export const EN_TEXT = {
   'msg.shop.landMax': '🗺️ The farm is as big as it can be.',
   'msg.shop.landLocked': '🗺️ Land is sold once the farm has {stars} ⭐.',
   'msg.farm.grew': '🗺️ And the farm has grown: more room for new pens!',
-  'msg.shop.rareEgg': 'You bought a rare egg 🥚! It hatches while you walk, or in the incubator.',
   'msg.star': '⭐ The farm got star number {stars}!',
   'msg.star.opened': 'Now you can build: {items:list}.',
   'msg.build.locked': '{item:emoji} opens when the farm has {stars} ⭐.',
@@ -124,7 +121,8 @@ export const EN_TEXT = {
   'msg.kassa.empty': '🎟️ The ticket booth is empty. Waiting for visitors!',
   'msg.kassa.taken': '🎟️ You took the money: 🪙{coins}! Visitors so far: {visitors}.',
   'msg.incubator.eggs': '🥚 The incubator warms {n} {n#egg|eggs}. They hatch by themselves!',
-  'msg.incubator.empty': '🥚 The incubator is empty. Find eggs in the bushes — it will warm them.',
+  'msg.incubator.empty':
+    '🥚 The incubator is empty. Eggs come from the farm: a happy pair in a pen, a herder or the lab — and from old nests. It will warm them.',
   'msg.incubator.hatched': '🥚 A baby {species:emoji} hatched in the incubator!',
   'msg.job.egg': '🐕 The herder {finder:emoji} found an egg {species:emoji} in the valley!',
   'msg.breed': '💕 Two {species:emoji} laid an egg! {colorTag} It is in the nest.',
@@ -141,10 +139,8 @@ export const EN_TEXT = {
   'msg.quest.thanks': '{person:emoji} {person}: “Thank you!” Reward: {reward}.',
   'msg.box.empty': 'The box is empty. Look here again later!',
   'msg.debris.empty': 'Everything here is taken apart already.',
-  'msg.bush.empty': 'This bush is empty… Watch the detector!',
   'msg.dark.locked':
     '🏯 The poachers’ Dark Town. The gates are locked! Grow your farm — with five stars ⭐ the way opens.',
-  'msg.glow.appeared': '✨ A glowing egg appeared nearby! Hurry!',
   'prompt.page': '{@E} — pick up a page of the old diary 📖',
   'msg.diary.found':
     '📖 You found page {n} of {total} of the lost expedition’s diary: “{title}”. Read it in the backpack (click your things at the top).',
@@ -214,12 +210,12 @@ export const EN_TEXT = {
   'diary.title.4': 'The first lab',
   'diary.text.4':
     'We built a lab with glass flasks. Mira found that every kind of dinosaur has its own DNA, like a recipe written in tiny letters. To keep the recipes safe, Lina locked each flask with a puzzle that only a clever head can open.',
-  'diary.title.5': 'A light in the bushes',
+  'diary.title.5': 'An egg in an old nest',
   'diary.text.5':
-    'Last night Bo saw a light in the bushes. We crept closer... and found an egg that glowed like a little moon! By the time we came back with a basket, the egg was gone. Who took it? Or did it go away by itself?',
-  'diary.title.6': 'More glowing eggs',
+    'Last night Bo followed a line of tiny footprints to an old nest among the roots. There, among broken shells, lay one whole egg — speckled with gold, still warm, and not like any egg we had ever seen! Mira says it is a rare egg: inside sleeps a dinosaur that is hardly ever born. Who left it here, and why only one?',
+  'diary.title.6': 'More rare eggs',
   'diary.text.6':
-    'We have seen seven glowing eggs now. They come at night, never stay long, and our detector gets warm when one is near. Mira thinks the valley itself lays them. Tom thinks it is a joke. I think it is a little bit of magic.',
+    'We have found seven rare eggs now. They hide in old nests far from the paths, and once Lina found one at night by the old standing stones, right where the stars above them seemed to point. Mira thinks the valley itself keeps them safe. Tom thinks it is a joke. I think it is a little bit of magic.',
   'diary.title.7': 'Poachers!',
   'diary.text.7':
     'Bad news: poachers have set up camps in the valley. They want to catch dinosaurs and sell them. We hid our labs deep in the wild, far from each other, so that the poachers would never find them all.',
@@ -231,13 +227,13 @@ export const EN_TEXT = {
     'A great storm broke the plank roofs we had put on the old ruins. Rain poured in, and the ancient walls began to crumble. Nobody was hurt, and after the storm a huge rainbow stood over the valley. Bo said it was the valley saying sorry.',
   'diary.title.10': "Mira's discovery",
   'diary.text.10':
-    'Mira looked at the shell of a glowing egg through her magnifying glass. On the inside there are tiny letters, older than any book! Together we read them out: “The light comes back when someone takes care of the valley.”',
+    'Mira looked at the shell of a rare egg through her magnifying glass. On the inside there are tiny letters, older than any book! Together we read them out: “The light comes back when someone takes care of the valley.”',
   'diary.title.11': 'The giant bones',
   'diary.text.11':
-    'Tom found giant bones in the grass, bigger than our truck. Next to them stood a circle of stones. On the biggest stone somebody had drawn an egg with rays of light around it. Someone knew about the glowing eggs long, long before us.',
+    'Tom found giant bones in the grass, bigger than our truck. Next to them stood a circle of stones. On the biggest stone somebody had drawn an egg with stars all around it, just like the stars over the old stones at night. Someone knew about the rare eggs long, long before us.',
   'diary.title.12': 'A talk by the fire',
   'diary.text.12':
-    'We sat by the fire until late. If the glowing eggs need a keeper, then the keeper must live here and look after the dinosaurs: feed them, build them pens and keep them safe from the poachers. But who will it be?',
+    'We sat by the fire until late. If the rare eggs need a keeper, then the keeper must live here and look after the dinosaurs: feed them, build them pens and keep them safe from the poachers. But who will it be?',
   'diary.title.13': 'Northern lights',
   'diary.text.13':
     'In the snow tonight the sky turned green and purple, and the lights danced like curtains in the wind. Lina was quiet for a long time. Then she said: “Tomorrow we go further. Beyond the mountains is the place where the light begins.”',
@@ -249,7 +245,7 @@ export const EN_TEXT = {
     "We leave at dawn. The triceratops came to see us off, the very one that sneezed at Bo's onions. I think it understood. I am leaving the pages of this diary in the ancient ruins and our labs, so that the next keeper can find them one by one.",
   'diary.title.16': 'To the new keeper',
   'diary.text.16':
-    'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and watch for the glowing eggs. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
+    'If you have found all the pages, then you are the new keeper of the valley. Take care of the dinosaurs, solve the puzzles and look for the rare eggs in old nests and under the stars. Maybe one day you will find the place where the light begins. We will be waiting for you there. — Sam, Lina, Tom, Mira and Bo',
   'map.title.1': 'How I draw maps',
   'map.text.1':
     'North is always at the top, water is blue, mountains are brown. My compass is old but honest. If you get lost, climb higher and look for the smoke of our camp.',
@@ -335,7 +331,7 @@ export const EN_TEXT = {
   'msg.place.bones':
     '🦴 Giant bones in the grass! The dinosaur that lived here was bigger than a house. Who could it have been?',
   'msg.place.stones':
-    '🗿 A circle of old standing stones. On one of them somebody carved an egg with rays of light around it...',
+    '🗿 A circle of old standing stones. On one of them somebody carved an egg with stars all around it...',
   'msg.place.camp':
     '🎒 An abandoned camp: a sagging tent, a cold campfire, crates. The lost expedition stopped here!',
   'msg.place.nest': '🪺 Old nests with broken shells. Somebody hatched here a long, long time ago.',
@@ -869,7 +865,6 @@ export const EN_TEXT = {
   'prompt.box': '{@E} — open the box 📦',
   'prompt.box.gold': '{@E} — open the golden crate ✨',
   'prompt.debris': '{@E} — take the wreckage apart 🪵',
-  'prompt.bush': '{@E} — search the bush 🌿',
   'prompt.home': '{@E} — enter the research camp 🏕️ (the quest board is inside)',
   'prompt.tent.quests': '{@E} — 📋 the quest tent: people ask for help',
   'prompt.tent.shop': '{@E} — 🏪 the shop tent',
@@ -922,7 +917,8 @@ export const EN_TEXT = {
     '🔓 Your {species:lc} was led away by poachers! It waits in their cage: {dir}, about {dist} m from the farm. Open the lock and bring it home',
   'guide.metal':
     'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the shop tent at the camp, or find it in ruins (far from home there is more)',
-  'guide.rare': 'Find {n} more dinosaur of a rare colour ✨ (a glowing egg or the shop)',
+  'guide.rare':
+    'Find {n} more dinosaur of a rare colour ✨ (catch one in the wild, or wait for a happy pair on the farm, or make one in the lab)',
   'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
   'guide.visitors': 'Wait for visitors 🎟️: {n} more to come',
   'guide.dark': 'Five stars! Go to the Dark Town 🏯 and open its gate: fix the wires 🔌',
@@ -960,7 +956,6 @@ export const EN_TEXT = {
   'quest.puzzle': 'Solve puzzles at work 🧩 ×{n}',
   'quest.visitors': 'Welcome visitors to the farm 🎟️ ×{n}',
   'quest.happy': 'Make {n} {n#dinosaur|dinosaurs} happy 😍 (happiness {score}+)',
-  'reward.egg': '✨🥚 a rare egg',
   'msg.camp.empty': '⛺ The camp is empty: the poachers ran away. The dinosaurs here are free!',
   'msg.camp.guards':
     '🦖 The poachers’ guard predators are awake ({n})! Put them to sleep with darts first.',
@@ -1164,12 +1159,6 @@ export const EN_TEXT = {
   'ui.hud.farm': 'Farm',
   'ui.hud.courage': 'Courage',
   'ui.hud.riding': '{species:emoji} Riding a dinosaur · {@R} — get off',
-  'ui.hud.detector': '🔍 Egg detector: {heat}',
-  'ui.heat.hot': '🔥 Hot! An egg is very close!',
-  'ui.heat.warm': '🙂 Warm…',
-  'ui.heat.cold': '🥶 Cold',
-  'ui.heat.none': '🤷 No eggs around',
-  'ui.hud.glow': '✨ A glowing egg is near! It disappears in {n} s',
   'ui.hud.target': '{@FIRE} — dart',
   'ui.pad.on': '🎮 Gamepad connected — play with the buttons!',
   'ui.pad.off': '🎮 Gamepad disconnected — keyboard and mouse again',
@@ -1260,7 +1249,8 @@ export const EN_TEXT = {
   'ui.quests.reward': 'Reward: {reward}',
   'ui.quests.claim': '🎁 Get the reward',
   'ui.quests.notYet': '⏳ Not ready yet',
-  'ui.nest.empty': 'The nest is empty. Find eggs 🥚 in bushes 🌿 or buy one in the shop!',
+  'ui.nest.empty':
+    'The nest is empty. Eggs 🥚 come from the farm: a happy pair in a pen, a herder 🐕 or the lab 🧪. You can also find one in old nests 🪺, as a reward for a full set in the Dinopedia or from the museum.',
   'ui.nest.rare': '✨ Rare',
   'ui.nest.colorBaby': '{color:emoji} {color} baby!',
   'ui.nest.hatchIn': 'Hatches in {n} {n#step|steps}',
@@ -2231,10 +2221,6 @@ export const en: Dict = {
     metal: {
       name: 'Metal ×3',
       about: 'for pens, the pool and the lab — it gets a little dearer each time',
-    },
-    rareEgg: {
-      name: 'Rare egg',
-      about: 'a rare kind and a rare colour — golden, white, striped, spotted or black!',
     },
     land: {
       name: 'More land',

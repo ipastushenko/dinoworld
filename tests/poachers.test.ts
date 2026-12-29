@@ -254,7 +254,7 @@ describe('poacher camps', () => {
       building: null,
       amount: 1,
       start: start.tally.freed,
-      reward: { coins: 20, planks: 0, metal: 0, darts: 0, egg: true },
+      reward: { coins: 20, planks: 0, metal: 0, darts: 0 },
     };
     const state = { ...start, quests: [quest] };
     expect(questDone(state, quest)).toBe(false);

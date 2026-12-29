@@ -1,13 +1,11 @@
 import { growFarm } from '@/game/farm/farm';
-import { addEgg } from '@/game/nest';
 import { isGoodScore, type ActivePuzzle } from '@/game/puzzles';
-import type { Rng } from '@/game/rng';
 import type { GameState } from '@/game/types';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg } from '@/i18n/msg';
 
 export type ShopItemId =
-  'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'rareEgg' | 'land' | 'wideBrush' | 'strongShovel';
+  'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'land' | 'wideBrush' | 'strongShovel';
 
 export interface ShopItem {
   id: ShopItemId;
@@ -21,7 +19,6 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'feast', emoji: '🥩', price: 8 },
   { id: 'darts', emoji: '💉', price: 5 },
   { id: 'metal', emoji: '🔩', price: 10 },
-  { id: 'rareEgg', emoji: '🥚', price: 60 },
   { id: 'land', emoji: '🗺️', price: 150 },
   { id: 'wideBrush', emoji: '🖌️', price: 80 },
   { id: 'strongShovel', emoji: '🪏', price: 120 },
@@ -63,7 +60,7 @@ export function priceOf(item: ShopItem, factor: number): number {
   return Math.ceil(item.price * factor);
 }
 
-export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng): GameState {
+export function buy(state: GameState, id: ShopItemId, factor: number): GameState {
   const price = shopPrice(state, id, factor);
   if (price === null && (id === 'wideBrush' || id === 'strongShovel'))
     return { ...state, message: msg(state.arch[id] ? 'msg.shop.toolHave' : 'msg.shop.toolLocked') };
@@ -89,9 +86,7 @@ export function buy(state: GameState, id: ShopItemId, factor: number, rng: Rng):
     return { ...paid, metal: paid.metal + 3, tally, message };
   }
   if (id === 'land') return { ...growFarm(paid, paid.farm.grow + 1), message };
-  if (id === 'wideBrush' || id === 'strongShovel')
-    return { ...paid, arch: { ...paid.arch, [id]: true }, message };
-  return { ...addEgg(paid, rng, true), message };
+  return { ...paid, arch: { ...paid.arch, [id]: true }, message };
 }
 
 export function puzzleReward(active: ActivePuzzle): number {

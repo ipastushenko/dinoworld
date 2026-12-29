@@ -4,7 +4,7 @@ import { isAdult } from '@/game/nest';
 import { ALBUM_SIZE } from '@/game/photos';
 import { FOREST_CAMPS } from '@/game/poachers';
 import { pick, randomInt, type Rng } from '@/game/rng';
-import { ALL_SPECIES, RARE_SPECIES, SPECIES } from '@/game/species';
+import { ALL_SPECIES, SPECIES } from '@/game/species';
 import type { GameState, Species, Tally } from '@/game/types';
 import { msg, type Msg } from '@/i18n/msg';
 
@@ -29,8 +29,6 @@ export interface Reward {
   planks: number;
   metal: number;
   darts: number;
-  /** A glowing egg with a rare dinosaur inside. */
-  egg: boolean;
 }
 
 export interface Quest {
@@ -168,7 +166,7 @@ export function rewardText(r: Reward): Msg {
     r.metal > 0 ? `🔩${r.metal}` : '',
     r.darts > 0 ? `💉${r.darts}` : '',
   ].filter(Boolean);
-  return msg('join', { parts: r.egg ? [...parts, msg('reward.egg')] : parts });
+  return msg('join', { parts });
 }
 
 const reward = (coins: number, extra: Partial<Reward> = {}): Reward => ({
@@ -176,9 +174,24 @@ const reward = (coins: number, extra: Partial<Reward> = {}): Reward => ({
   planks: 0,
   metal: 0,
   darts: 0,
-  egg: false,
   ...extra,
 });
+
+/** What an egg in a reward became: things to build and hunt with. */
+export const NO_EGG: Partial<Reward> = { planks: 3, metal: 2, darts: 3 };
+
+/**
+ * From the second star on, a quest pays more in planks, metal and darts and less in coins
+ * (the family's choice): half the coins, twice the rest, and never less than a little of each.
+ */
+export function laterReward(r: Reward): Reward {
+  return {
+    coins: Math.ceil(r.coins / 2),
+    planks: Math.max(2, r.planks * 2),
+    metal: Math.max(2, r.metal * 2),
+    darts: Math.max(3, r.darts * 2),
+  };
+}
 
 type Draft = Omit<Quest, 'id' | 'from' | 'start'>;
 
@@ -255,7 +268,6 @@ function drafts(state: GameState, rng: Rng): Draft[] {
     amount: 1 + randomInt(rng, 2),
     reward: reward(8, { planks: 4, metal: 1 }),
   });
-  list.push({ ...base, kind: 'hatch', amount: 1, reward: reward(10, { darts: 3 }) });
   if (state.dinos.some((d) => !isAdult(d)) || stars >= 1) {
     list.push({ ...base, kind: 'grow', amount: 1, reward: reward(12, { planks: 2 }) });
   }
@@ -285,7 +297,7 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       ...base,
       kind: 'free',
       amount: 1,
-      reward: reward(20, { egg: true, metal: 3 }),
+      reward: reward(20, { ...NO_EGG, metal: 5 }),
     });
   }
   if (stars >= 2) {
@@ -293,7 +305,7 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       ...base,
       kind: 'visitors',
       amount: 3 + stars * 2,
-      reward: reward(10, { egg: true, metal: 2 }),
+      reward: reward(10, { ...NO_EGG, metal: 4 }),
     });
     const rare = pick(rng, HARD_CATCH) ?? 'trex';
     list.push({
@@ -301,10 +313,10 @@ function drafts(state: GameState, rng: Rng): Draft[] {
       kind: 'catch',
       species: rare,
       amount: 1,
-      reward: reward(25, { egg: true }),
+      reward: reward(25, NO_EGG),
     });
   }
-  return list;
+  return stars >= 2 ? list.map((d) => ({ ...d, reward: laterReward(d.reward) })) : list;
 }
 
 /** A new quest from a resident, not like the ones on the board already. */
@@ -349,7 +361,7 @@ export function claimQuest(state: GameState, id: number, rng: Rng): GameState {
     };
   }
   const r = q.reward;
-  let next: GameState = {
+  const next: GameState = {
     ...state,
     veg: q.kind === 'veg' ? state.veg - q.amount : state.veg,
     food: q.kind === 'food' ? state.food - q.amount : state.food,
@@ -360,17 +372,6 @@ export function claimQuest(state: GameState, id: number, rng: Rng): GameState {
     quests: state.quests.filter((x) => x.id !== id),
     message: msg('msg.quest.thanks', { person: q.from, reward: rewardText(r) }),
   };
-  if (r.egg) {
-    const species = pick(rng, RARE_SPECIES) ?? 'spino';
-    next = {
-      ...next,
-      eggs: [
-        ...next.eggs,
-        { id: next.nextId, species, stepsLeft: 15, rare: true, color: 'normal' },
-      ],
-      nextId: next.nextId + 1,
-    };
-  }
   return fillQuests(next, rng);
 }
 
