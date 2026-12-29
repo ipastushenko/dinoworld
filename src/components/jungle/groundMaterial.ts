@@ -124,13 +124,25 @@ vec3 groundColor(vec2 xz, vec3 n) {
   vec3 earth = mix(vec3(0.6, 0.46, 0.3), vec3(0.7, 0.56, 0.37), fine.r) * (0.82 + 0.3 * tiny.b);
   c = mix(c, earth, path);
 
-  // Wet banks: dark mud near the water, sand and pebbles right at its edge.
-  float wet = smoothstep(0.55, 0.97, m.g + (fine.g - 0.5) * 0.25);
+  // Banks. Beaches only where the bank is gentle (and not all round: in stretches along the
+  // shore); where it is steep, grass runs down to the water, with stones and pebbles at its
+  // edge and a little dark mud.
+  float dry = 1.0 - smoothstep(0.02, 0.1, w.r);
+  float gentle = 1.0 - smoothstep(0.05, 0.2, 1.0 - n.y);
+  float beach = mix(0.35, 1.0, gentle) * smoothstep(0.42, 0.58, big.g * 0.55 + mid.b * 0.45);
+  float wet = smoothstep(0.6, 0.97, m.g + (fine.g - 0.5) * 0.25) * (1.0 - beach);
   vec3 mud = vec3(0.3, 0.25, 0.16) * (0.8 + 0.35 * tiny.b);
-  c = mix(c, mud, wet * 0.7);
-  float shore = smoothstep(0.92, 1.0, m.g + (mid.g - 0.5) * 0.25 + (fine.b - 0.5) * 0.1) * (1.0 - smoothstep(0.02, 0.1, w.r));
-  vec3 sand = mix(vec3(0.72, 0.64, 0.46), vec3(0.5, 0.47, 0.42), smoothstep(0.55, 0.8, tiny.a));
-  c = mix(c, sand, shore * 0.7);
+  c = mix(c, mud, wet * mix(0.1, 0.55, smoothstep(0.45, 0.75, fine.g)));
+  // Sand: a wide beach on the gentle stretches, a thin rim elsewhere.
+  float bank = m.g + (mid.g - 0.5) * 0.25 + (fine.b - 0.5) * 0.1;
+  float sandy = smoothstep(0.5, 0.75, bank) * dry * smoothstep(0.3, 0.7, beach);
+  vec3 sand = mix(vec3(0.74, 0.66, 0.47), vec3(0.55, 0.5, 0.42), smoothstep(0.55, 0.8, tiny.a));
+  c = mix(c, sand, sandy * 0.85);
+  // Stones at the edge of the steep banks, in clusters.
+  float stony = smoothstep(0.86, 0.98, bank) * dry * (1.0 - smoothstep(0.2, 0.5, beach))
+    * smoothstep(0.45, 0.65, fine.r * 0.6 + tiny.g * 0.4);
+  vec3 pebble = mix(vec3(0.42, 0.4, 0.36), vec3(0.6, 0.58, 0.52), tiny.b) * (0.75 + 0.35 * fine.g);
+  c = mix(c, pebble, stony * 0.85);
 
   // Under the water: sand in the shallows, dark silt deeper.
   float depth = w.r * DEPTH_RANGE;

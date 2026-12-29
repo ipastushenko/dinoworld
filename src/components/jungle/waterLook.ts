@@ -20,9 +20,10 @@ export const updateShared = {
     // Deep water follows the time of day; the shallows are the same, lit up and greener.
     const deep = shared.uDeep.value.copy(live.water);
     const light = Math.min(1, live.sunIntensity / 2.6);
+    // At night the shallows only just lighter than the deep water (they glowed turquoise).
     shared.uShallow.value
       .copy(deep)
-      .lerp(tmp.copy(SHALLOW).multiplyScalar(0.35 + 0.65 * light), 0.65);
+      .lerp(tmp.copy(SHALLOW).multiplyScalar(0.2 + 0.8 * light), 0.65 * (1 - 0.6 * live.night));
     shared.uSkyTop.value.copy(live.skyTop);
     shared.uSkyHorizon.value.copy(live.skyHorizon);
     shared.uSun.value.copy(live.sun).multiplyScalar(Math.min(1, live.sunIntensity));

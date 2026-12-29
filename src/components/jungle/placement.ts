@@ -19,6 +19,7 @@ import {
   type Ground,
   type Polyline,
 } from './jungleLayout';
+import { fbm } from './noise';
 
 /**
  * Where every plant grows, laid out once (in a worker) from the plot's description: trees
@@ -37,8 +38,24 @@ export type PlantSet = Record<Kind, Float32Array>;
 
 /** Tree sizes from height and size: trunk radius, crown width, crown middle above the foot. */
 export const trunkRadius = (h: number, s: number): number => (0.26 + h * 0.012) * s;
-export const crownWidth = (h: number, s: number): number => (6 + h * 0.4) * s;
-export const crownMid = (h: number): number => h * 0.68;
+
+/**
+ * Three kinds of forest tree, told apart by the tree's own turn and height (so every part of
+ * the scene agrees without storing it): 0 a round crown on a slightly bent trunk (half of the
+ * big trees and all young ones), 1 a tall "umbrella" tree with a flat wide crown standing out
+ * above the rest, 2 a tree on plank roots with a leaning trunk and a lopsided crown.
+ */
+export type TreeKind = 0 | 1 | 2;
+export function treeKind(rot: number, h: number): TreeKind {
+  if (h < 12.5) return 0;
+  const k = (rot * 13.73) % 1;
+  return k < 0.5 ? 0 : k < 0.75 ? 1 : 2;
+}
+const WIDTH: Record<TreeKind, number> = { 0: 1, 1: 1.45, 2: 1.12 };
+const MID: Record<TreeKind, number> = { 0: 0.68, 1: 0.86, 2: 0.66 };
+export const crownWidth = (h: number, s: number, kind: TreeKind = 0): number =>
+  (6 + h * 0.4) * s * WIDTH[kind];
+export const crownMid = (h: number, kind: TreeKind = 0): number => h * MID[kind];
 
 /** How much ground a plant covers (radius, metres at size 1), for the "free ground" rule. */
 export const FOOTPRINT: Record<Kind, number> = {
@@ -166,6 +183,11 @@ function alongLine(
   }
 }
 
+/** A canopy tree: the umbrella kind stands a third taller than the rest. */
+function bigTree(out: Out, x: number, z: number, rot: number, size: number, h: number) {
+  out.add('tree', x, z, rot, size, treeKind(rot, h) === 1 ? h * 1.3 : h);
+}
+
 export function placePlants(seed = 7): PlantSet {
   const out = new Out();
   const r = rng(seed);
@@ -178,12 +200,14 @@ export function placePlants(seed = 7): PlantSet {
       const z = gz + (r() - 0.5) * STEP * 0.85;
       if (!canGrow(x, z, g, 2.5, 2)) continue;
       const f = forestAt(x, z, g);
-      if (r() > f * 1.1 - 0.08) continue;
+      // Not an even park: thickets and thinner glades, a few tens of metres across.
+      const clump = 1 + 0.55 * fbm(x / 55, z / 55, 2, 77);
+      if (r() > (f * 1.1 - 0.08) * clump) continue;
       // A third are young trees of the lower layer; the rest make the canopy.
       if (r() < 0.3) {
         out.add('tree', x, z, r() * 6.28, 0.55 + r() * 0.25, 8 + r() * 4);
       } else {
-        out.add('tree', x, z, r() * 6.28, 0.8 + r() * 0.35 + f * 0.2, 13 + f * 6 + r() * 5);
+        bigTree(out, x, z, r() * 6.28, 0.8 + r() * 0.35 + f * 0.2, 13 + f * 6 + r() * 5);
       }
       // Thicker undergrowth near the middle, where one walks; thinner farther out.
       const middle = 1 - Math.min(1, Math.sqrt(x * x + z * z) / 380);
@@ -219,7 +243,7 @@ export function placePlants(seed = 7): PlantSet {
       if (g.h < WATER_Y + 0.5 || g.water < 3) continue;
       const f = forestAt(x, z, g);
       if (r() > f * 1.15) continue;
-      out.add('tree', x, z, r() * 6.28, 1 + r() * 0.4 + f * 0.2, 14 + f * 6 + r() * 5);
+      bigTree(out, x, z, r() * 6.28, 1 + r() * 0.4 + f * 0.2, 14 + f * 6 + r() * 5);
     }
   }
 

@@ -366,11 +366,11 @@ export class Field {
     return region;
   }
 
-  /** How much a point is inside the mouth (on the slit's walls): 1 there, 0 a cell away. */
+  /** How much a point is inside the mouth (on the slit's walls): 1 there, 0 under a cell away, so the lips keep the skin colour. */
   mouth(x: number, y: number, z: number, h: number): number {
     let m = 0;
     for (const c of this.cuts) {
-      m = Math.max(m, 1 - Math.min(1, Math.abs(this.cutDist(c, x, y, z)) / (h * 1.2)));
+      m = Math.max(m, 1 - Math.min(1, Math.abs(this.cutDist(c, x, y, z)) / (h * 0.7)));
     }
     return m;
   }

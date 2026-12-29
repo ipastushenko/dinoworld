@@ -9,7 +9,7 @@ import {
 } from '@/components/jungle/creatures/creatureFile';
 import { CAPACITY, Footprints, LIFT } from '@/components/jungle/creatures/footprints';
 import { idleCommand, Rig } from '@/components/jungle/creatures/motion';
-import { bakeHash, SPECIES, SPECIES_IDS } from '@/components/jungle/creatures/species';
+import { bakeHash, BODIES, BODY_IDS } from '@/components/jungle/creatures/species';
 
 const FS = 'node:fs';
 const fs = (await import(/* @vite-ignore */ FS)) as {
@@ -56,8 +56,8 @@ function volume(m: BakedMesh): number {
 }
 
 describe('jungle creatures: baked bodies', () => {
-  for (const id of SPECIES_IDS) {
-    const d = SPECIES[id];
+  for (const id of BODY_IDS) {
+    const d = BODIES[id];
     const buf = read(id);
     const c = unpackCreature(buf);
 
@@ -129,9 +129,9 @@ describe('jungle creatures: footprints', () => {
 });
 
 describe('jungle creatures: motion', () => {
-  for (const id of SPECIES_IDS) {
+  for (const id of BODY_IDS) {
     it(`${id}: walks on hills, steps with every foot, no NaN`, () => {
-      const d = SPECIES[id];
+      const d = BODIES[id];
       const bones = makeBones(d);
       const rig = new Rig(d, bones, 0, 0, 0, hills);
       const cmd = {
@@ -143,9 +143,11 @@ describe('jungle creatures: motion', () => {
       };
       const steps = new Map<string, number>();
       let onGround = 0;
+      const walkForce: number[] = [];
       for (let t = 0; t < 12; t += 1 / 60) {
         rig.update(1 / 60, cmd, hills, (e) => {
           steps.set(e.leg.foot, (steps.get(e.leg.foot) ?? 0) + 1);
+          if (t > 3) walkForce.push(e.force);
           expect(Math.abs(e.x) + Math.abs(e.z)).toBeGreaterThan(0);
           onGround++;
         });
@@ -160,8 +162,17 @@ describe('jungle creatures: motion', () => {
         expect(Number.isFinite(q.x + q.y + q.z + q.w)).toBe(true);
         expect(Math.hypot(q.x, q.y, q.z, q.w)).toBeCloseTo(1, 3);
       }
+      // Walking, the feet come down hard (dust, mud); the steps of coming to a stop do not.
+      const median = (v: number[]) => [...v].sort((p, q) => p - q)[Math.floor(v.length / 2)] ?? 0;
+      expect(median(walkForce)).toBeGreaterThan(0.6);
+      const stopForce: number[] = [];
       // Standing still, the feet settle and stop.
-      for (let t = 0; t < 6; t += 1 / 60) rig.update(1 / 60, idleCommand(), hills);
+      for (let t = 0; t < 6; t += 1 / 60) {
+        rig.update(1 / 60, idleCommand(), hills, (e) => {
+          if (t > 1) stopForce.push(e.force);
+        });
+      }
+      for (const f of stopForce) expect(f).toBeLessThan(0.4);
       const before = rig.phase;
       for (let t = 0; t < 1; t += 1 / 60) rig.update(1 / 60, idleCommand(), hills);
       expect(rig.phase).toBe(before);

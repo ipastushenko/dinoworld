@@ -59,7 +59,7 @@ void main() {
   float bubbles = texture2D(uDetail, xz / 2.6 - flow * t * 0.4 + vec2(t * 0.03, 0.0)).a;
   float foam = smoothstep(0.5, 0.85, edge * (0.35 + bubbles * 0.9 + length(flow) * 0.15));
   foam *= 1.0 - smoothstep(60.0, 160.0, dist);
-  col = mix(col, vec3(0.92, 0.96, 0.95) * (0.6 + 0.4 * uSun), foam * 0.7);
+  col = mix(col, vec3(0.92, 0.96, 0.95) * (0.25 + 0.75 * uSun), foam * 0.7);
 
   float alpha = mix(0.45, 0.93, smoothstep(0.0, 1.4, depth));
   alpha = max(alpha, fresnel);

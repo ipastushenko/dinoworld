@@ -135,14 +135,15 @@ const LEAF_LIGHT: RGB = [0.42, 0.62, 0.2];
 const STEM: RGB = [0.35, 0.45, 0.18];
 
 /** A banana-like plant: a soft stem and long leaves arching out (2.5–3 m tall). */
-export function bananaGeometry(seed: number): BufferGeometry {
+export function bananaGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
+  const far = lod > 0;
   const h = 2 + hash2(seed, 1) * 0.7;
   b.tube(
     [new Vector3(0, 0, 0), new Vector3(0, h * 0.5, 0), new Vector3(0, h, 0)],
     0.16,
     0.1,
-    6,
+    far ? 3 : 6,
     STEM,
     0.6,
   );
@@ -161,14 +162,16 @@ export function bananaGeometry(seed: number): BufferGeometry {
       oblong,
       LEAF_DARK,
       LEAF_LIGHT,
+      far ? 3 : 8,
     );
   }
   return b.geometry();
 }
 
 /** An "elephant ear": broad heart-shaped leaves on long stalks (1.6–2 m). */
-export function earGeometry(seed: number): BufferGeometry {
+export function earGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
+  const far = lod > 0;
   const n = 6 + Math.floor(hash2(seed, 2) * 3);
   for (let i = 0; i < n; i++) {
     const yaw = (i / n) * Math.PI * 2 + hash2(seed, i + 10) * 0.5;
@@ -179,7 +182,7 @@ export function earGeometry(seed: number): BufferGeometry {
       [new Vector3(0, 0, 0), top.clone().multiplyScalar(0.5), top],
       0.035,
       0.025,
-      4,
+      far ? 3 : 4,
       STEM,
       0.6,
     );
@@ -194,7 +197,7 @@ export function earGeometry(seed: number): BufferGeometry {
       heart,
       [0.14, 0.33, 0.13],
       [0.3, 0.52, 0.18],
-      7,
+      far ? 3 : 7,
     );
   }
   return b.geometry();
@@ -272,7 +275,7 @@ export function fernGeometry(seed: number): BufferGeometry {
 }
 
 /** A tree fern: a thin furry trunk and a crown of long fronds (3–4 m). */
-export function treeFernGeometry(seed: number): BufferGeometry {
+export function treeFernGeometry(seed: number, lod = 0): BufferGeometry {
   const b = new Builder();
   const h = 2.6 + hash2(seed, 1) * 1.2;
   const lean = (hash2(seed, 3) - 0.5) * 0.5;
@@ -288,7 +291,10 @@ export function treeFernGeometry(seed: number): BufferGeometry {
   const n = 10;
   for (let i = 0; i < n; i++) {
     const yaw = (i / n) * Math.PI * 2 + hash2(seed, i + 10) * 0.4;
-    frond(b, top, yaw, 0.7, 2 + hash2(seed, i) * 0.6, 0.3, 2.2, FERN_DARK, FERN_LIGHT, 16);
+    // The far form: fewer, bigger leaflets along the same fronds.
+    const pairs = lod > 0 ? 6 : 16;
+    const leaflet = lod > 0 ? 0.42 : 0.3;
+    frond(b, top, yaw, 0.7, 2 + hash2(seed, i) * 0.6, leaflet, 2.2, FERN_DARK, FERN_LIGHT, pairs);
   }
   return b.geometry();
 }
@@ -358,20 +364,50 @@ export function grassGeometry(seed: number): BufferGeometry {
   return b.geometry();
 }
 
-/** A tree trunk, 1 m tall and 1 m thick (scaled per tree), slightly bent, with root flare. */
-export function trunkGeometry(sides = 7): BufferGeometry {
+/**
+ * A tree trunk, 1 m tall and 1 m thick (scaled per tree), with root flare. Kind 0 slightly
+ * bent; 1 straight and slim (the umbrella tree); 2 leaning and crooked, on plank roots.
+ */
+export function trunkGeometry(sides = 7, kind = 0): BufferGeometry {
   const b = new Builder();
   const pts: Vector3[] = [];
+  const BARK: RGB =
+    kind === 1 ? [0.58, 0.52, 0.44] : kind === 2 ? [0.42, 0.34, 0.27] : [0.5, 0.41, 0.32];
   for (let i = 0; i <= 6; i++) {
     const t = i / 6;
-    pts.push(new Vector3(Math.sin(t * 2.4) * 0.04, t, Math.cos(t * 1.7) * 0.03 - 0.03));
+    if (kind === 1) pts.push(new Vector3(Math.sin(t * 2) * 0.015, t, 0));
+    else if (kind === 2) pts.push(new Vector3(Math.sin(t * 5) * 0.06, t, Math.sin(t * 3.3) * 0.06));
+    else pts.push(new Vector3(Math.sin(t * 2.4) * 0.04, t, Math.cos(t * 1.7) * 0.03 - 0.03));
   }
-  b.tube(pts, 0.5, 0.3, sides, [0.5, 0.41, 0.32], 0.68);
+  b.tube(pts, 0.5, kind === 1 ? 0.24 : 0.3, sides, BARK, 0.68);
   // A flared foot: the first ring wider.
-  const flare = 1.6;
+  const flare = kind === 2 ? 1.25 : 1.6;
   for (let k = 0; k < sides; k++) {
     b.pos[k * 3] = (b.pos[k * 3] ?? 0) * flare;
     b.pos[k * 3 + 2] = (b.pos[k * 3 + 2] ?? 0) * flare;
+  }
+  if (kind === 2) {
+    // Plank roots: thin walls running out from the foot and up the trunk, like a jungle giant.
+    const fins = 5;
+    for (let f = 0; f < fins; f++) {
+      const a = (f / fins) * Math.PI * 2 + 0.4;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = -sa * 0.05;
+      const nz = ca * 0.05;
+      const reach = 1.3 + 0.35 * Math.sin(f * 2.1);
+      const up = 0.22 + 0.06 * Math.cos(f * 1.7);
+      const dark: RGB = [BARK[0] * 0.85, BARK[1] * 0.85, BARK[2] * 0.85];
+      // Two faces, each a triangle-ish wall from the trunk out to the ground.
+      for (const s of [-1, 1]) {
+        const p0 = b.vertex(ca * 0.3 + nx * s, -0.02, sa * 0.3 + nz * s, dark, 0.7);
+        const p1 = b.vertex(ca * reach + nx * s, -0.02, sa * reach + nz * s, dark, 0.75);
+        const p2 = b.vertex(ca * 0.55 + nx * s, up * 0.45, sa * 0.55 + nz * s, BARK, 0.85);
+        const p3 = b.vertex(ca * 0.3 + nx * s, up, sa * 0.3 + nz * s, BARK, 0.9);
+        if (s > 0) b.quad(p0, p1, p3, p2);
+        else b.quad(p1, p0, p2, p3);
+      }
+    }
   }
   return b.geometry();
 }
@@ -381,7 +417,7 @@ export function trunkGeometry(sides = 7): BufferGeometry {
  * from the crown's middle, so the light falls on it as on one soft cloud; the colour is darker
  * underneath and inside (baked shade). `blobs` and `detail` give the three steps of detail.
  */
-export function crownGeometry(blobs: number, detail: number): BufferGeometry {
+export function crownGeometry(blobs: number, detail: number, kind = 0): BufferGeometry {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
@@ -394,15 +430,33 @@ export function crownGeometry(blobs: number, detail: number): BufferGeometry {
     const ring = i === 0 ? 0 : 0.5 + 0.12 * hash2(i, 3);
     const r = i === 0 ? 0.6 : 0.42 + 0.14 * hash2(i, 4);
     const cy = i === 0 ? 0.4 : -0.05 + 0.4 * hash2(i, 5);
-    const cx = Math.cos(a) * ring;
-    const cz = Math.sin(a) * ring;
-    const ico = new IcosahedronGeometry(r, detail);
+    let cx = Math.cos(a) * ring;
+    let cz = Math.sin(a) * ring;
+    let ccy = cy;
+    let rr = r;
+    if (kind === 1) {
+      // The umbrella: blobs spread in a flat wide ring, the middle one low and flat.
+      cx *= 1.3;
+      cz *= 1.3;
+      ccy = i === 0 ? 0.12 : 0.02 + 0.1 * hash2(i, 5);
+      // Bigger blobs, so they merge into one wide flat crown, not a stack of little ones.
+      rr *= 1.3;
+    } else if (kind === 2) {
+      // Lopsided: the crown heavier on one side, one blob pushed out and up.
+      cx += 0.22;
+      if (i === 2) {
+        cx += 0.25;
+        ccy += 0.25;
+        rr *= 0.85;
+      }
+    }
+    const ico = new IcosahedronGeometry(rr, detail);
     const p = ico.getAttribute('position');
     const base = pos.length / 3;
     for (let k = 0; k < p.count; k++) {
-      v.set(p.getX(k), p.getY(k) * 0.88, p.getZ(k));
+      v.set(p.getX(k), p.getY(k) * (kind === 1 ? 0.55 : 0.88), p.getZ(k));
       const bump = 1 + 0.12 * fbm(v.x * 4 + i * 7, v.z * 4 + v.y * 3, 2, 31);
-      v.multiplyScalar(bump).add(new Vector3(cx, cy, cz));
+      v.multiplyScalar(bump).add(new Vector3(cx, ccy, cz));
       pos.push(v.x, v.y, v.z);
       out.copy(v).sub(centre).normalize();
       const own = new Vector3(p.getX(k), p.getY(k), p.getZ(k)).normalize();
@@ -426,27 +480,60 @@ export function crownGeometry(blobs: number, detail: number): BufferGeometry {
 }
 
 /**
- * Lianas hanging round a tree's crown: three strands with small leaves, from under the crown
- * edge down towards the ground. 1 m tall (scaled by the tree's height).
+ * Lianas hanging round a tree's crown: three strands from under the crown edge down towards
+ * the ground, winding in loose helices that widen lower down, and one loop sagging between
+ * two points of the crown's edge; small leaves along them. 1 m tall (scaled by the tree's
+ * height).
  */
 export function lianaGeometry(seed: number): BufferGeometry {
   const b = new Builder();
+  const strands: Vector3[][] = [];
   for (let s = 0; s < 3; s++) {
     const a = (s / 3) * Math.PI * 2 + hash2(seed, s) * 1.5;
     const r = 0.14 + hash2(seed, s + 5) * 0.05;
     const bottom = 0.05 + hash2(seed, s + 9) * 0.35;
+    const turns = 2 + hash2(seed, s + 13) * 2;
     const pts: Vector3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
       const y = 0.78 - (0.78 - bottom) * t;
-      const rr = r * (1 - 0.35 * t) + Math.sin(t * 5 + s) * 0.01;
-      pts.push(new Vector3(Math.cos(a + t * 0.4) * rr, y, Math.sin(a + t * 0.4) * rr));
+      // Out a little and back, bowing away from the trunk.
+      const rr = r * (1 - 0.35 * t) + Math.sin(Math.PI * t) * 0.04;
+      const ph = t * turns * Math.PI * 2 + s * 2;
+      const wind = 0.006 + 0.016 * t;
+      pts.push(
+        new Vector3(
+          Math.cos(a + t * 0.4) * rr + Math.cos(ph) * wind,
+          y,
+          Math.sin(a + t * 0.4) * rr + Math.sin(ph) * wind,
+        ),
+      );
     }
-    b.tube(pts, 0.0042, 0.003, 4, [0.36, 0.38, 0.2], 0.8);
+    strands.push(pts);
+  }
+  // A loop: hanging between two places on the crown's edge, down to about the middle.
+  {
+    const a0 = hash2(seed, 21) * Math.PI * 2;
+    const a1 = a0 + 0.9 + hash2(seed, 22) * 0.6;
+    const r = 0.17;
+    const drop = 0.25 + hash2(seed, 23) * 0.15;
+    const pts: Vector3[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const a = a0 + (a1 - a0) * t;
+      const rr = r + Math.sin(Math.PI * t) * 0.05;
+      pts.push(
+        new Vector3(Math.cos(a) * rr, 0.76 - Math.sin(Math.PI * t) * drop, Math.sin(a) * rr),
+      );
+    }
+    strands.push(pts);
+  }
+  strands.forEach((pts, s) => {
+    b.tube(pts, 0.0046, 0.0026, 5, [0.36, 0.38, 0.2], 0.8);
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i] ?? new Vector3();
       for (let k = 0; k < 2; k++) {
-        if (hash2(seed + s, i * 2 + k) < 0.25) continue;
+        if (hash2(seed + s, i * 2 + k) < 0.35) continue;
         leaf(
           b,
           p,
@@ -462,6 +549,6 @@ export function lianaGeometry(seed: number): BufferGeometry {
         );
       }
     }
-  }
+  });
   return b.geometry();
 }

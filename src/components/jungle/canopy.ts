@@ -1,6 +1,6 @@
 import { GIANT_TREE, heightAt } from './jungleLayout';
 import { fbm, hash2 } from './noise';
-import { crownMid, crownWidth, STRIDE } from './placement';
+import { crownMid, crownWidth, STRIDE, treeKind } from './placement';
 
 /**
  * The crowns seen from above, baked once in the worker (1 m a texel over the middle ±512 m):
@@ -52,8 +52,9 @@ export function buildCanopy(trees: Float32Array): CanopyData {
     if (Math.abs(x - x0 - size / 2) > size / 2 + 15 || Math.abs(z - z0 - size / 2) > size / 2 + 15)
       continue;
     const h = trees[i + 5] ?? 20;
-    const w = crownWidth(h, trees[i + 4] ?? 1);
-    disc(x, z, w * 0.56, (trees[i + 1] ?? 0) + crownMid(h));
+    const kind = treeKind(trees[i + 3] ?? 0, h);
+    const w = crownWidth(h, trees[i + 4] ?? 1, kind);
+    disc(x, z, w * 0.56, (trees[i + 1] ?? 0) + crownMid(h, kind));
   }
   disc(GIANT_TREE.x, GIANT_TREE.z, 22, heightAt(GIANT_TREE.x, GIANT_TREE.z) + 40);
 

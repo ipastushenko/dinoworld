@@ -127,9 +127,10 @@ export const STREAM = polyline(STREAM_POINTS, 2);
 export const RIVER = polyline(RIVER_POINTS, 6);
 
 /**
- * The dinosaurs' trails: the green T-rex along the stream's bank down to the pond, the
- * long-neck on the pond's south side between two feeding trees, the grey-orange T-rex across
- * the volcano's dry slope. No tree grows on them (an animal 12 m long keeps them open).
+ * The dinosaurs' trails: the green T-rex (and its youngster) along the stream's bank down to
+ * the pond; the long-neck herd from the pond's south side round to the river bank, with their
+ * feeding trees at both ends; the grey-orange T-rex across the volcano's dry slope. No tree
+ * grows on them (animals 12–25 m long keep them open).
  */
 export const REX_TRAIL = polyline(
   [
@@ -144,9 +145,13 @@ export const REX_TRAIL = polyline(
 );
 export const DIPLO_TRAIL = polyline(
   [
-    [-58, 50],
-    [-44, 54],
-    [-28, 54],
+    [-26, 53],
+    [-50, 53],
+    [-74, 66],
+    [-90, 95],
+    [-93, 128],
+    [-82, 158],
+    [-60, 172],
   ],
   2,
 );

@@ -3,6 +3,7 @@ import {
   MeshLambertMaterial,
   MeshPhysicalMaterial,
   Vector2,
+  Vector3,
   Vector4,
   type IUniform,
 } from 'three';
@@ -45,6 +46,18 @@ export function syncCreatureLight(): void {
 const SKIN_PARS_VERT = /* glsl */ `
 attribute vec4 aSkin;
 attribute float aWingSkin;
+uniform float uFold;
+uniform vec3 uArms[10];
+vec3 jOnSeg(vec3 p, vec3 a, vec3 b) {
+  vec3 ab = b - a;
+  return a + ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+}
+vec4 jToward(vec3 p, vec3 a, vec3 b, vec4 acc) {
+  vec3 q = jOnSeg(p, a, b);
+  vec3 d = p - q;
+  float w = 1.0 / pow(dot(d, d) + 1e-5, 2.0);
+  return acc + vec4(q * w, w);
+}
 varying vec3 vBind;
 varying vec3 vBindN;
 varying vec4 vSkin;
@@ -57,7 +70,7 @@ uniform vec3 uBelly;
 uniform vec3 uPattern;
 uniform vec3 uAccent;
 uniform vec4 uLook;   // pattern kind, pattern size, big scales, small scales
-uniform vec2 uHead;   // where the head starts (z), head in the accent colour (0/1)
+uniform vec3 uHead;   // where the head starts (z), head in the accent colour (0/1), limbs' top (y)
 uniform vec3 uSunColor;
 uniform vec3 uRimColor;
 varying vec3 vBind;
@@ -67,6 +80,7 @@ varying float vWingSkin;
 float jScaleEdge = 1.0;
 float jScaleH = 0.0;
 float jScaleFade = 0.0;
+float jScaleBig = 0.0;
 
 vec3 jHash3(vec3 p) {
   p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)),
@@ -141,6 +155,10 @@ const SKIN_COLOR = /* glsl */ `
     pat = smoothstep(0.08, 0.16, v.y) * smoothstep(0.2, 0.7, dorsal);
   }
   col = mix(col, uPattern, pat);
+  // Thin limbs (the arms most) are lighter underneath, as if lit by the ground: against the
+  // shaded chest and belly they would otherwise read as dark sticks.
+  float limb = smoothstep(0.3, 0.65, 1.0 - vSkin.y) * (1.0 - vWingSkin) * step(vBind.y, uHead.z);
+  col = mix(col, uBelly * 1.6 + 0.08, limb * (1.0 - smoothstep(-0.1, 0.7, bn.y)) * 0.9);
   // The head (and crests) in the accent colour where the species has one.
   float head = smoothstep(uHead.x - 0.02 * size, uHead.x + 0.05 * size, vBind.z) * uHead.y;
   col = mix(col, uAccent, head);
@@ -155,6 +173,7 @@ const SKIN_COLOR = /* glsl */ `
   float fw = mix(jScaleFw(uLook.w), jScaleFw(uLook.z), wBig);
   jScaleFade = (1.0 - smoothstep(0.15, 0.45, fw)) * (1.0 - 0.85 * vWingSkin);
   jScaleEdge = sc4.x;
+  jScaleBig = wBig;
   jScaleH = sc4.y;
   col *= 1.0 + (sc4.z - 0.5) * 0.14 * jScaleFade;
   col *= mix(1.0, mix(0.66, 1.0, jScaleEdge), jScaleFade);
@@ -162,7 +181,7 @@ const SKIN_COLOR = /* glsl */ `
   col *= mix(0.6, 1.0, smoothstep(0.14, 0.46, vSkin.x));
   // Wing skin: lighter, thin; the mouth: pink inside.
   col = mix(col, mix(col, uAccent, 0.2) * 1.05, vWingSkin);
-  col = mix(col, vec3(0.62, 0.27, 0.3), smoothstep(0.3, 0.8, vSkin.z));
+  col = mix(col, vec3(0.5, 0.22, 0.24), smoothstep(0.45, 0.9, vSkin.z));
   diffuseColor.rgb = col;
 }
 `;
@@ -170,7 +189,9 @@ const SKIN_COLOR = /* glsl */ `
 const SKIN_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
 if (jScaleFade > 0.01) {
-  vec2 dh = vec2(dFdx(jScaleH), dFdy(jScaleH)) * 2.2 * jScaleFade;
+  // The small belly scales bump only a little: at the toon light's sharp edge between sun and
+  // shade their tiny slopes would flip pixels to and fro (a grainy ripple).
+  vec2 dh = vec2(dFdx(jScaleH), dFdy(jScaleH)) * 2.2 * jScaleFade * mix(0.3, 1.0, jScaleBig);
   normal = jPerturb(-vViewPosition, normal, dh, faceDirection);
 }
 `;
@@ -192,6 +213,13 @@ const SKIN_GLOW = /* glsl */ `
 export interface Skin {
   material: MeshPhysicalMaterial;
   set: (c: Coloring) => void;
+  /**
+   * The folded wing (pterodactyl): how folded (0..1), and each side's shoulder, elbow, wrist,
+   * wing fingertip and hip in the creature's own space (left, then right). The membrane is drawn
+   * in to the arm, the finger and the body's side.
+   */
+  fold: { value: number };
+  arms: Vector3[];
 }
 
 /** The skin of one creature (its own colours; the code is shared by all). */
@@ -203,7 +231,16 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
     uPattern: { value: new Color() },
     uAccent: { value: new Color() },
     uLook: { value: new Vector4(0, 1, d.scaleBig, d.scaleSmall) },
-    uHead: { value: new Vector2((head?.at[2] ?? 0) - d.scaleBig * 0.5, d.id === 'ptero' ? 1 : 0) },
+    uHead: {
+      value: new Vector3(
+        (head?.at[2] ?? 0) - d.scaleBig * 0.5,
+        d.id === 'ptero' ? 1 : 0,
+        // Limbs end well below the head (the jaw is thin too, but stays as it is).
+        (head?.at[1] ?? 1) * 0.8,
+      ),
+    },
+    uFold: { value: 0 },
+    uArms: { value: Array.from({ length: 10 }, () => new Vector3()) },
   };
   const set = (k: Coloring) => {
     u.uBack.value.set(k.back);
@@ -228,15 +265,35 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
       .replace(
         '#include <begin_vertex>',
         '#include <begin_vertex>\nvBind = position;\nvBindN = normal;\nvSkin = aSkin;\nvWingSkin = aWingSkin;',
-      );
+      )
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${WING_FOLD}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${SKIN_PARS_FRAG}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_COLOR}`)
       .replace('#include <normal_fragment_maps>', SKIN_NORMAL)
       .replace('#include <aomap_fragment>', SKIN_GLOW);
   };
-  return { material, set };
+  return { material, set, fold: u.uFold, arms: u.uArms.value };
 }
+
+/**
+ * A folded wing: the skin of the membrane is drawn in to its arm (the nearest point on the
+ * line from shoulder to wrist), so on the ground it lies as a narrow fold along the arm, not a
+ * cape hanging between the arm, the body and the leg.
+ */
+const WING_FOLD = /* glsl */ `
+if (uFold > 0.0 && aWingSkin > 0.0) {
+  int k = position.x > 0.0 ? 0 : 5;
+  vec3 sh = uArms[k], el = uArms[k + 1], wr = uArms[k + 2], tip = uArms[k + 3], hip = uArms[k + 4];
+  // A soft nearest point on the arm, the finger and the body's side (the edge the skin grows
+  // from): a smooth blend, so neighbouring points never jump to different bones and tear.
+  vec4 acc = jToward(transformed, sh, el, vec4(0.0));
+  acc = jToward(transformed, el, wr, acc);
+  acc = jToward(transformed, wr, tip, acc);
+  acc = jToward(transformed, sh, hip, acc);
+  vec3 near = acc.xyz / acc.w;
+  transformed = mix(transformed, near, uFold * smoothstep(0.0, 0.4, aWingSkin) * 0.9);
+}`;
 
 // ---------- eyes ----------
 

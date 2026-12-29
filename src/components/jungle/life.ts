@@ -418,12 +418,14 @@ void main() {
   float sun = 1.0 - texture2D(uCanopy, uv).r * 0.85;
   float blink = pow(max(sin(uTime * (0.9 + aMote.z) + aMote.x * 40.0), 0.0), 5.0);
   vGlow = mix(sun * 0.55, blink * 1.6, uNight);
-  float size = mix(0.035, 0.11, uNight);
+  float size = mix(0.035, 0.07, uNight);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vec3 p = c + (right * position.x + up * position.y) * size * 2.0;
   float d = distance(cameraPosition, c);
   vGlow *= 1.0 - smoothstep(12.0, 17.0, d);
+  // Right by the eye a glint would be a big blurry ball: those fade away.
+  vGlow *= smoothstep(1.5, 4.0, d);
   // Only some of them show (the family found the glints too many): a quarter of the pollen
   // by day, a third of the fireflies at night.
   vGlow *= step(fract(aMote.x * 7.31 + aMote.z * 3.17), mix(0.25, 0.33, uNight));

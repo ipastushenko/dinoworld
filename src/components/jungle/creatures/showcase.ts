@@ -81,12 +81,14 @@ export class Show {
   readonly root = new Group();
   readonly footprints: Footprints;
   readonly dust = new Dust();
-  private branch: Mesh | null = null;
+  private branch: Group | null = null;
   private readonly headRest = new Vector3();
   /** Pterodactyls come as a flock of three (the others in the other two colourings). */
   private flock: Creature[] = [];
   private flights: Flight[] = [];
   private readonly followCmd: Command = idleCommand();
+  /** One just landed: its own small steps while it settles. */
+  private readonly settleCmd: Command = idleCommand();
   private readonly wingAt = new Vector3();
   private readonly bodyAt = new Vector3();
   private readonly flockLook = [new Vector3(), new Vector3()];
@@ -393,9 +395,11 @@ export class Show {
     const onStep = (e: StepEvent) => {
       this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);
       // Heavy feet throw up dust, or mud where it is wet.
-      if (g.heavy) {
+      // Not from the little shuffles of coming to a stop.
+      if (g.heavy && e.force > 0.4) {
         const wet = this.wetAt(e.x, e.z) > 0.5;
-        this.dust.add(e.x, this.ground(e.x, e.z), e.z, e.leg.printSize * 1.5, wet, this.time);
+        const size = e.leg.printSize * 1.5 * (0.5 + 0.5 * e.force);
+        this.dust.add(e.x, this.ground(e.x, e.z), e.z, size, wet, this.time);
       }
     };
     this.members().forEach((m, i) => {
@@ -422,6 +426,9 @@ export class Show {
           k.turn = 0;
           k.crouch = Math.max(k.crouch, f.crouch);
           k.air = f.flying ? f.pose : null;
+        } else if (f.settling > 0) {
+          const st = f.settleSteps();
+          k = Object.assign(this.settleCmd, k, { speed: st.speed, turn: st.turn });
         }
       }
       m.update(dt, k, this.ground, camera, onStep);
@@ -432,6 +439,7 @@ export class Show {
   private preen(k: Command, c: Creature, t: number, out: Vector3): void {
     k.look = this.wingPoint(c, t, out);
     k.crouch = 0.6;
+    k.bend = 1;
     const nibble = Math.sin(t * 2.2) > 0 ? 1 : 0;
     k.jaw = nibble * (0.25 + 0.25 * Math.sin(t * 14));
   }

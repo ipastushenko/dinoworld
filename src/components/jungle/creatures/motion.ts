@@ -28,6 +28,11 @@ export interface Command {
   brow: number;
   /** Flying: where the body is and how the wings beat (null: on the ground). */
   air: AirPose | null;
+  /**
+   * 0..1: how far the neck may bend round to `look` (1: back over the shoulder, as a bird
+   * preening its wing; 0: an ordinary glance).
+   */
+  bend: number;
 }
 
 /** A flier's body in the air, set by its flight path each frame. */
@@ -51,6 +56,7 @@ export const idleCommand = (): Command => ({
   crouch: 0,
   brow: 0,
   air: null,
+  bend: 0,
 });
 
 export interface StepEvent {
@@ -60,6 +66,11 @@ export interface StepEvent {
   yaw: number;
   /** +1 left, -1 right. */
   side: number;
+  /**
+   * How hard the foot came down, 0..1: a full stride at walking pace is 1; the small steps
+   * of settling after a stop (short and slow) are near 0.
+   */
+  force: number;
 }
 
 export type Ground = (x: number, z: number) => number;
@@ -145,6 +156,7 @@ export class Rig {
   private readonly hipHeight: number;
   private readonly browStep: number;
   private lookYaw = 0;
+  private bendNow = 0;
   private lookPitch = 0;
   private jawNow = 0;
   private crouchNow = 0;
@@ -307,9 +319,20 @@ export class Rig {
         const stance = s.parked || lp < g.duty;
         if (stance && !s.stance) {
           // The foot comes down: plant it where the swing aimed, and tell the world.
+          const len = Math.hypot(s.pos.x - s.from.x, s.pos.z - s.from.z);
           s.planted.copy(s.pos);
           s.planted.y = ground(s.planted.x, s.planted.z);
-          onStep?.({ leg: s.leg, x: s.planted.x, z: s.planted.z, yaw: this.heading, side: s.side });
+          const force =
+            Math.min(1, len / (g.stride * 0.6)) *
+            Math.min(1, Math.abs(this.speed) / (g.speed * 0.5));
+          onStep?.({
+            leg: s.leg,
+            x: s.planted.x,
+            z: s.planted.z,
+            yaw: this.heading,
+            side: s.side,
+            force,
+          });
         } else if (!stance && s.stance) {
           s.from.copy(s.planted);
         }
@@ -394,8 +417,9 @@ export class Rig {
     }
     // The head leads into turns.
     wantYaw += this.turn * 0.35;
-    const yawMax = 1.15;
-    const pitchMax = 0.5;
+    this.bendNow += (cmd.bend - this.bendNow) * ease(2.5, dt);
+    const yawMax = 1.15 + 1.35 * this.bendNow;
+    const pitchMax = 0.5 + 0.7 * this.bendNow;
     const yawC = clamp(wantYaw, -yawMax, yawMax);
     const pitchC = clamp(wantPitch - pitch, -pitchMax, pitchMax);
     this.lookYaw += (yawC - this.lookYaw) * ease(3.5, dt);
@@ -499,7 +523,7 @@ export class Rig {
       this.fromRoot.copy(this.lastRoot);
     }
     if (this.blendT < 1) {
-      this.blendT = Math.min(1, this.blendT + dt / 0.35);
+      this.blendT = Math.min(1, this.blendT + dt / 0.5);
       const t = smooth(this.blendT);
       this.bones.forEach((b, i) => {
         _q2.copy(b.quaternion);
@@ -587,6 +611,14 @@ export class Rig {
     _q2.copy(pq).invert();
     b.quaternion.multiplyQuaternions(_q2, wq);
     wp.copy(b.position).applyQuaternion(pq).add(pp);
+    // Its child (the tip) moves with it.
+    const cb = this.bones[c];
+    const wc = this.wp[c];
+    const qc = this.wq[c];
+    if (cb && wc && qc) {
+      wc.copy(cb.position).applyQuaternion(wq).add(wp);
+      qc.multiplyQuaternions(wq, cb.quaternion);
+    }
   }
 
   private solveLeg(s: LegState, ground: Ground): void {

@@ -5,13 +5,16 @@ import type { AirPose, Ground } from './motion';
 /**
  * A flier's path: it crouches and jumps, climbs on fast beats into a wide circle, flies round
  * flapping and gliding in turn (banked into the turn), and when called down glides back to
- * where it took off, flares (nose up, quick beats) and lands. It only says where the body is
- * and how the wings beat; the motion engine poses the bones.
+ * where it took off, flares (nose up, quick beats) and lands, then shuffles a few small steps
+ * this way and that while it settles and folds its wings. It only says where the body is and
+ * how the wings beat (and the little steps after landing); the motion engine poses the bones.
  */
 
 export type FlightState = 'ground' | 'crouch' | 'climb' | 'cruise' | 'descend';
 
-const CROUCH = 0.45;
+const CROUCH = 0.75;
+/** Seconds of shuffling about after touching down. */
+const SETTLE = 1.8;
 const CLIMB = 2.6;
 const DESCEND = 3.0;
 
@@ -40,6 +43,8 @@ export class Flight {
   readonly pose: AirPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, flap: 0, amp: 0 };
   /** The crouch to ask of the motion engine before the jump. */
   crouch = 0;
+  /** Seconds left of settling after landing (small steps and turns on the spot). */
+  settling = 0;
   private t = 0;
   private angle = 0;
   private readonly home = new Vector3();
@@ -83,6 +88,20 @@ export class Flight {
     }
   }
 
+  /**
+   * After landing: little steps forward and back and a turn this way and that, slowing down
+   * as it settles (speed m/s, turn rad/s for the motion engine).
+   */
+  settleSteps(): { speed: number; turn: number } {
+    if (this.settling <= 0) return { speed: 0, turn: 0 };
+    const k = this.settling / SETTLE;
+    const t = SETTLE - this.settling;
+    return {
+      speed: 0.22 * k * Math.sin(t * 5.5 + this.plan.seed),
+      turn: 0.9 * k * Math.sin(t * 3.7 + this.plan.seed * 2),
+    };
+  }
+
   /** Already up in the circle (a flock seen circling when the scene opens). */
   cruiseNow(ground: Ground, angle: number): void {
     this.state = 'cruise';
@@ -116,13 +135,19 @@ export class Flight {
   update(dt: number, ground: Ground, bodyY: number): boolean {
     const p = this.plan;
     this.t += dt;
-    if (this.state === 'ground') return false;
+    if (this.state === 'ground') {
+      this.settling = Math.max(0, this.settling - dt);
+      return false;
+    }
     if (this.state === 'crouch') {
-      this.crouch = smooth(this.t / CROUCH);
+      // Down slowly, a moment held low, then the spring.
+      this.crouch = smooth(this.t / (CROUCH * 0.7));
       if (this.t < CROUCH) return false;
       this.state = 'climb';
       this.t = 0;
       this.crouch = 0;
+      // The first beats come with the jump.
+      this.amp = 0.8;
       this.home.y = bodyY;
       this.at.copy(this.home);
       this.prev.copy(this.home);
@@ -139,7 +164,7 @@ export class Flight {
       const k = smooth(this.t / this.span);
       this.circle(ground, this.at);
       // The jump: up off the feet at once, fading as the path takes over.
-      const jump = Math.min(1, this.t / 0.5) * (1 - k) * p.height * 0.35;
+      const jump = smooth(this.t / 0.8) * (1 - k) * p.height * 0.35;
       this.at.x = this.home.x + (this.at.x - this.home.x) * k;
       this.at.z = this.home.z + (this.at.z - this.home.z) * k;
       this.at.y = this.home.y + (this.at.y - this.home.y) * k + jump;
@@ -154,6 +179,7 @@ export class Flight {
       if (this.t >= this.span) {
         this.state = 'ground';
         this.amp = 0;
+        this.settling = SETTLE;
         return true;
       }
     }
