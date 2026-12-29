@@ -629,30 +629,6 @@ button:disabled {
   font-weight: 600;
 }
 
-.heat {
-  padding: 0.5rem 0.7rem;
-  border-radius: 12px;
-  background: #fff;
-}
-
-.heat-hot {
-  background: #ffd5c8;
-}
-
-.heat-warm {
-  background: #fff1c2;
-}
-
-.heat-cold {
-  background: #d6ecff;
-}
-
-.glow-timer {
-  padding: 0.5rem 0.7rem;
-  border-radius: 12px;
-  background: #fff6a0;
-}
-
 .card.rare {
   box-shadow: 0 0 0 3px #f2c200;
 }
@@ -1584,32 +1560,6 @@ main.pad-mode .build-bar button:focus {
   font-style: italic;
   font-size: 0.85rem;
   line-height: 1.3;
-}
-
-/* The egg detector as a thermometer. */
-.heat-bar {
-  display: flex;
-  gap: 3px;
-  margin-top: 0.25rem;
-}
-
-.heat-bar span {
-  flex: 1;
-  height: 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.12);
-}
-
-.heat-bar span.on:nth-child(1) {
-  background: #5aa9ff;
-}
-
-.heat-bar span.on:nth-child(2) {
-  background: #ffc23d;
-}
-
-.heat-bar span.on:nth-child(3) {
-  background: #ff5a3c;
 }
 
 .shop .card button {

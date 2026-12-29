@@ -357,14 +357,15 @@ describe('quests', () => {
       building: null,
       amount: 4,
       start: 0,
-      reward: { coins: 12, planks: 3, metal: 0, darts: 0, egg: true },
+      reward: { coins: 12, planks: 3, metal: 0, darts: 0 },
     };
     state = city({ ...state, quests: [q, ...state.quests.slice(1)] });
     const done = gameReducer(state, { type: 'claimQuest', id: 999 });
     expect(done.veg).toBe(6);
     expect(done.coins).toBe(state.coins + 12);
     expect(done.planks).toBe(state.planks + 3);
-    expect(done.eggs.at(-1)).toMatchObject({ rare: true });
+    // Quests give no eggs any more.
+    expect(done.eggs).toHaveLength(state.eggs.length);
     expect(done.quests).toHaveLength(QUEST_COUNT);
     expect(done.quests.some((x) => x.id === 999)).toBe(false);
     expect(ru(done.message)).toContain('Спасибо');
@@ -380,7 +381,7 @@ describe('quests', () => {
       building: null,
       amount: 4,
       start: 0,
-      reward: { coins: 12, planks: 0, metal: 0, darts: 0, egg: false },
+      reward: { coins: 12, planks: 0, metal: 0, darts: 0 },
     };
     const next = claimQuest({ ...state, quests: [q] }, 999, createRng(3));
     expect(next.quests).toEqual([q]);

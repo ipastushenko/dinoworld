@@ -58,14 +58,7 @@ import {
 } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
 import { placeKey } from '@/game/world3d/mystery';
-import {
-  createSim,
-  eggHeat,
-  NO_INPUT,
-  stepSim,
-  type SimInput,
-  type SimState,
-} from '@/game/world3d/sim';
+import { createSim, NO_INPUT, stepSim, type SimInput, type SimState } from '@/game/world3d/sim';
 import { CAMP_RADIUS, createWorld, type World } from '@/game/world3d/world';
 
 import { solution } from '../../e2e/solvers';
@@ -325,7 +318,6 @@ export class Bot {
       this.trouble('a poacher took a dinosaur from the farm');
     }
     if (action.type === 'raidStopped') this.count('raid stopped');
-    if (action.type === 'foundEgg') this.count(action.rare ? 'rare egg found' : 'egg found');
     if (action.type === 'goldCrate') this.count('gold crate');
     if (action.type === 'note' && action.message.key === 'msg.fainted') {
       this.count('fainted');
@@ -869,12 +861,6 @@ export class Bot {
         if (t) return t;
       }
     }
-    // An egg is near (the detector is hot): search the bushes around.
-    const heat = eggHeat(this.world, this.sim);
-    if (heat === 'hot' || this.sim.glow) {
-      const t = this.bushTask();
-      if (t) return t;
-    }
     // Hunt what the farm needs.
     const prey = this.prey();
     if (prey) return this.huntTask(prey);
@@ -1284,34 +1270,6 @@ export class Bot {
       limit: 240,
       arrived: () => {
         this.given.set(pile.id, this.played + 30);
-        this.press({ interact: true });
-        return true;
-      },
-    });
-  }
-
-  private bushTask(): Task | null {
-    const glow = this.sim.glow;
-    if (glow) {
-      return this.newTask('glowing egg', {
-        target: () => this.sim.glow,
-        near: 1.2,
-        limit: 40,
-        run: true,
-        arrived: () => true,
-      });
-    }
-    const bushes = this.world
-      .chunksNear(this.sim.hero, 40)
-      .flatMap((c) => c.bushes)
-      .filter((b) => !this.sim.searched[b.id] && dist(b, this.sim.hero) < 40);
-    const bush = this.nearest(bushes);
-    if (!bush) return null;
-    return this.newTask('search bushes', {
-      target: () => bush,
-      near: bush.r + 1.2,
-      limit: 60,
-      arrived: () => {
         this.press({ interact: true });
         return true;
       },
@@ -1780,10 +1738,6 @@ export class Bot {
       );
     }
     buy('darts', () => this.state.darts < 25);
-    // Rich and the next star wants rare dinosaurs: a rare egg from the shop.
-    const goal = STAR_GOALS.find((g) => g.stars === this.state.farm.stars + 1);
-    if (goal && this.stats().rare < goal.need.rare && this.state.coins > 120)
-      buy('rareEgg', () => this.state.coins > 120);
     buy('meat', () => meat > 0 && this.state.food < 6 * meat);
     buy('veg', () => plants > 0 && this.state.veg < 6 * plants);
     this.dressUp(reserve());

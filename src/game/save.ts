@@ -5,7 +5,7 @@ import { newParts, START_COINS, START_PLANKS } from '@/game/game';
 import { createLab } from '@/game/lab';
 import { cleanOutfit } from '@/game/outfit';
 import { createPoachers } from '@/game/poachers';
-import { emptyTally, fillQuests, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
+import { emptyTally, fillQuests, NO_EGG, PEOPLE, PERSON_IDS, type Quest } from '@/game/quests';
 import { createRng } from '@/game/rng';
 import type { CityTab, Dino, Egg, GameState } from '@/game/types';
 import type { SimState } from '@/game/world3d/sim';
@@ -78,6 +78,19 @@ function fromVersion5(game: GameState): GameState {
   };
   const rng = createRng(game.seed);
   return { ...fillQuests(old, rng), seed: rng.seed };
+}
+
+/** A quest saved with an egg in its reward gets planks, metal and darts in its place. */
+function noEggReward(q: unknown): unknown {
+  if (!isObject(q) || !isObject(q.reward) || !('egg' in q.reward)) return q;
+  const { egg, ...reward } = q.reward;
+  if (egg !== true) return { ...q, reward };
+  const add = (k: keyof typeof NO_EGG) =>
+    (typeof reward[k] === 'number' ? reward[k] : 0) + (NO_EGG[k] ?? 0);
+  return {
+    ...q,
+    reward: { ...reward, planks: add('planks'), metal: add('metal'), darts: add('darts') },
+  };
 }
 
 /** Before languages, texts were kept in the save: the message is dropped, quest givers get ids. */
@@ -179,6 +192,14 @@ export function decodeSave(text: string | null): SaveData | null {
       data.game.field.puzzle.board.kind === 'bones'
     )
       data.game = { ...data.game, field: null };
+    // Eggs no longer lie about (bushes, the glowing egg): their marks in the world are dropped,
+    // and a quest that promised an egg pays in planks, metal and darts instead.
+    if (isObject(data.sim))
+      data.sim = Object.fromEntries(
+        Object.entries(data.sim).filter(([k]) => !['searched', 'glow', 'nextGlowAt'].includes(k)),
+      );
+    if (isObject(data.game) && Array.isArray(data.game.quests))
+      data.game = { ...data.game, quests: data.game.quests.map(noEggReward) };
     // Saves from before a newer part of the game get its empty start.
     if (isObject(data.game)) {
       const fresh = newParts();

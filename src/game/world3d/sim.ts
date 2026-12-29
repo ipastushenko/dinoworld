@@ -60,12 +60,6 @@ export const PICKUP_DISTANCE = 1.1;
 export const BOX_REFILL_SECONDS = 180;
 export const DEBRIS_RESPAWN_SECONDS = 240;
 export const FOOD_RESPAWN_SECONDS = 120;
-/** A glowing egg is a rare treat: one every 6–10 minutes, and it waits 40 s. */
-export const GLOW_EVERY_SECONDS = 360;
-export const GLOW_EXTRA_SECONDS = 240;
-export const GLOW_SECONDS = 40;
-/** Not while a wild dinosaur is this close (hunting) or a poacher is out. */
-export const GLOW_QUIET_DISTANCE = 30;
 /** The farm lives on in small steps of this many seconds. */
 export const FARM_TICK_SECONDS = 2;
 /** Poachers set off when the clock passes this hour. */
@@ -80,10 +74,6 @@ export interface Hero extends Vec2 {
   alt?: number;
   /** Seconds in the air without "forward": after a while the flyer lands by itself. */
   idle?: number;
-}
-
-export interface GlowEgg extends Vec2 {
-  until: number;
 }
 
 /**
@@ -101,10 +91,6 @@ export interface SimState {
   debris: Record<string, number>;
   /** Food that was eaten: id → time when it grows back. */
   food: Record<string, number>;
-  /** Bushes that were searched (their egg is gone for good). */
-  searched: Record<string, true>;
-  glow: GlowEgg | null;
-  nextGlowAt: number;
   hunt: HuntState;
 }
 
@@ -130,8 +116,6 @@ export type SimEvent =
   | { type: 'boxEmpty' }
   | { type: 'materials'; planks: number; metal: number }
   | { type: 'debrisEmpty' }
-  | { type: 'egg'; rare: boolean }
-  | { type: 'bushEmpty' }
   | { type: 'food'; kind: 'berry' | 'meat' }
   | { type: 'enter'; place: 'home'; tab: TentTab }
   | { type: 'camp'; id: number; guards: number }
@@ -153,7 +137,6 @@ export type SimEvent =
   | { type: 'flyWater' }
   | { type: 'landFirst' }
   | { type: 'nightfall' }
-  | { type: 'glowAppeared' }
   /** Only for the eye: a rainbow came out after the rain (the scene adds it, not the sim). */
   | { type: 'rainbow' }
   /** The buddy smelled something (or the hero got there: null), or met its own kind. */
@@ -171,7 +154,6 @@ export type SimEvent =
 export type Interaction =
   | { kind: 'box'; id: string; gold: boolean }
   | { kind: 'debris'; id: string }
-  | { kind: 'bush'; id: string }
   /** The flask in a lost lab (opened ones are not offered). */
   | { kind: 'flask'; id: string }
   /** A page of the expedition diary (spots that gave one are not offered). */
@@ -215,9 +197,6 @@ export function createSim(world: World): SimState {
     boxes: {},
     debris: {},
     food: {},
-    searched: {},
-    glow: null,
-    nextGlowAt: GLOW_EVERY_SECONDS,
     hunt: createHunt(),
   };
 }
@@ -280,10 +259,6 @@ export function nearestInteraction(
     for (const b of chunk.debris) {
       const d = dist(h, b);
       if (d < INTERACT_DISTANCE) options.push({ d: d + 0.1, i: { kind: 'debris', id: b.id } });
-    }
-    for (const b of chunk.bushes) {
-      const d = dist(h, b);
-      if (d < INTERACT_DISTANCE) options.push({ d, i: { kind: 'bush', id: b.id } });
     }
     for (const f of chunk.flasks) {
       if (labs[f.id]) continue;
@@ -375,23 +350,6 @@ export function nearestInteraction(
   return options[0]?.i ?? null;
 }
 
-export type Heat = 'hot' | 'warm' | 'cold' | 'none';
-
-/** How close the nearest unsearched bush with an egg is. */
-export function eggHeat(world: World, sim: SimState): Heat {
-  let nearest = Infinity;
-  for (const chunk of world.chunksNear(sim.hero, 12)) {
-    for (const b of chunk.bushes) {
-      if (b.egg && !sim.searched[b.id]) nearest = Math.min(nearest, dist(sim.hero, b));
-    }
-  }
-  // A glowing egg nearby warms the detector too.
-  if (sim.glow) nearest = Math.min(nearest, dist(sim.hero, sim.glow));
-  if (nearest <= 5) return 'hot';
-  if (nearest <= 12) return 'warm';
-  return 'cold';
-}
-
 function findById<T extends { id: string }>(
   world: World,
   sim: SimState,
@@ -460,16 +418,6 @@ function interact(
       events.push({ type: 'materials', planks: pile.planks, metal: pile.metal });
       return { ...sim, debris: { ...sim.debris, [pile.id]: sim.time + DEBRIS_RESPAWN_SECONDS } };
     }
-    case 'bush': {
-      const bush = findById(world, sim, (c) => c.bushes, target.id);
-      if (!bush) return sim;
-      if (!bush.egg || sim.searched[bush.id]) {
-        events.push({ type: 'bushEmpty' });
-        return sim;
-      }
-      events.push({ type: 'egg', rare: false });
-      return { ...sim, searched: { ...sim.searched, [bush.id]: true } };
-    }
     case 'flask': {
       const flask = findById(world, sim, (c) => c.flasks, target.id);
       if (flask) {
@@ -526,28 +474,6 @@ function interact(
   }
 }
 
-/** A free spot `min`…`max` metres from the point, or null. */
-export function randomOpenSpot(
-  world: World,
-  rng: Rng,
-  around: Vec2,
-  min: number,
-  max: number,
-): Vec2 | null {
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const a = rng.next() * Math.PI * 2;
-    const r = min + rng.next() * (max - min);
-    const p = { x: around.x + Math.sin(a) * r, z: around.z + Math.cos(a) * r };
-    if (world.height(p.x, p.z) < WATER_LEVEL + 0.4) continue;
-    if (world.buildingAt(p)) continue;
-    const { circles, rects } = world.solidsNear(p, 1.5);
-    if (circles.some((c) => dist(c, p) < c.r + 1)) continue;
-    if (rects.length > 0) continue;
-    return p;
-  }
-  return null;
-}
-
 /** Forgets refill timers that have run out, so the save stays small. */
 function prune(record: Record<string, number>, time: number): Record<string, number> {
   const entries = Object.entries(record);
@@ -555,13 +481,7 @@ function prune(record: Record<string, number>, time: number): Record<string, num
   return kept.length === entries.length ? record : Object.fromEntries(kept);
 }
 
-function updateTimers(
-  world: World,
-  sim: SimState,
-  dt: number,
-  rng: Rng,
-  events: SimEvent[],
-): SimState {
+function updateTimers(world: World, sim: SimState, dt: number, events: SimEvent[]): SimState {
   let next = sim;
   if (
     Math.floor(sim.time / FARM_TICK_SECONDS) !== Math.floor((sim.time - dt) / FARM_TICK_SECONDS)
@@ -578,7 +498,7 @@ function updateTimers(
     };
   }
 
-  // Up in the air nothing is picked up by itself: berries, meat and the glowing egg wait on
+  // Up in the air nothing is picked up by itself: berries and meat wait on
   // the ground until the hero lands.
   const inAir = isAirborne(sim.hero);
   for (const chunk of inAir ? [] : world.chunksNear(sim.hero, PICKUP_DISTANCE)) {
@@ -590,27 +510,6 @@ function updateTimers(
     }
   }
 
-  if (next.glow) {
-    if (!inAir && dist(next.glow, next.hero) < PICKUP_DISTANCE + 0.3) {
-      events.push({ type: 'egg', rare: true });
-      next = { ...next, glow: null, nextGlowAt: nextGlow(next.time, rng) };
-    } else if (next.glow.until <= next.time) {
-      // Missed: it just fades away, no fuss.
-      next = { ...next, glow: null, nextGlowAt: nextGlow(next.time, rng) };
-    }
-  } else if (next.nextGlowAt <= next.time) {
-    const busy = next.hunt.wild.some(
-      (d) =>
-        (d.mode !== 'sleep' && dist(d, next.hero) < GLOW_QUIET_DISTANCE) || d.raid !== undefined,
-    );
-    const spot = busy ? null : randomOpenSpot(world, rng, next.hero, 8, 16);
-    if (spot) {
-      events.push({ type: 'glowAppeared' });
-      next = { ...next, glow: { ...spot, until: next.time + GLOW_SECONDS } };
-    } else {
-      next = { ...next, nextGlowAt: next.time + (busy ? 30 : 1) };
-    }
-  }
   return next;
 }
 
@@ -698,9 +597,6 @@ function fly(
   return { alt: out, idle: out === 0 ? 0 : idle };
 }
 
-const nextGlow = (time: number, rng: Rng) =>
-  time + GLOW_EVERY_SECONDS + rng.next() * GLOW_EXTRA_SECONDS;
-
 export function stepSim(
   world: World,
   sim: SimState,
@@ -761,7 +657,7 @@ export function stepSim(
   if (hourAt(sim.time) < NIGHTFALL_HOUR && hourAt(next.time) >= NIGHTFALL_HOUR) {
     events.push({ type: 'nightfall' });
   }
-  next = updateTimers(world, next, dt, rng, events);
+  next = updateTimers(world, next, dt, events);
 
   // Wild dinosaurs come and go with the hero, twice a second.
   if (Math.floor(next.time * 2) !== Math.floor(sim.time * 2) || sim.time === 0) {
@@ -812,8 +708,6 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg('prompt.museum');
     case 'trail':
       return msg('prompt.trail');
-    case 'bush':
-      return msg('prompt.bush');
     case 'home':
       return i.tent ? msg(TENT_PROMPT[i.tab]) : msg('prompt.home');
     case 'dark':

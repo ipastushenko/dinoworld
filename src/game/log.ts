@@ -67,8 +67,6 @@ function detailsFor(
         details.hatched = next.dinos.length - prev.dinos.length;
       return details;
     }
-    case 'foundEgg':
-      return { rare: action.rare };
     case 'pickupDarts':
       return { amount: action.amount };
     case 'pickupFood':

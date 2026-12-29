@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { gameReducer, START_DARTS } from '@/game/game';
-import { HATCH_STEPS } from '@/game/species';
 
 import { openForest } from './helpers';
 import { ru } from './text';
@@ -27,11 +26,9 @@ describe('events from the 3D world', () => {
     ]);
   });
 
-  it('finding an egg, darts, food and materials fills the bag', () => {
+  it('darts, food and materials fill the bag', () => {
     let state = openForest();
     expect(state.darts).toBe(START_DARTS);
-    state = gameReducer(state, { type: 'foundEgg', rare: true });
-    expect(state.eggs[0]).toMatchObject({ rare: true, stepsLeft: HATCH_STEPS });
     state = gameReducer(state, { type: 'pickupDarts', amount: 5 });
     expect(state.darts).toBe(START_DARTS + 5);
     state = gameReducer(state, { type: 'pickupFood', kind: 'meat' });

@@ -38,7 +38,6 @@ import {
   type HallId,
 } from '@/game/museum';
 import {
-  addEgg,
   feastDino,
   feedDino,
   hatchNote,
@@ -79,7 +78,6 @@ import { joinMsgs, msg, type Msg, type TextKey } from '@/i18n/msg';
 
 export type GameAction =
   | { type: 'walk'; steps: number }
-  | { type: 'foundEgg'; rare: boolean }
   | { type: 'pickupDarts'; amount: number }
   | { type: 'pickupFood'; kind: 'berry' | 'meat' }
   | { type: 'pickupMaterials'; planks: number; metal: number }
@@ -409,12 +407,6 @@ function reduce(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'walk':
       return inForest && action.steps > 0 ? walk(state, action.steps) : state;
-    case 'foundEgg':
-      if (!inForest) return state;
-      return withRng(state, (rng) => ({
-        ...addEgg(state, rng, action.rare),
-        message: msg(action.rare ? 'msg.egg.glow' : 'msg.egg.found'),
-      }));
     case 'pickupDarts':
       return inForest
         ? {
@@ -515,7 +507,7 @@ function reduce(state: GameState, action: GameAction): GameState {
       return inCity ? feastDino(state, action.dinoId) : state;
     case 'buy':
       if (!inCity) return state;
-      return withRng(state, (rng) => buy(state, action.item, HOME_PRICE_FACTOR, rng));
+      return buy(state, action.item, HOME_PRICE_FACTOR);
     case 'wear':
       if (!inCity) return state;
       return wear(state, action.part, action.id);

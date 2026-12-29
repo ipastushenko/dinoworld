@@ -102,7 +102,6 @@ describe('spending takes exactly the price, never more, never below zero', () =>
       feast: { feasts: 1 },
       darts: { darts: 20 },
       metal: { metal: 3 },
-      rareEgg: {},
       land: {},
       wideBrush: {},
       strongShovel: {},
@@ -118,7 +117,6 @@ describe('spending takes exactly the price, never more, never below zero', () =>
       const price = shopPrice(city, item.id, HOME_PRICE_FACTOR) ?? 0;
       const after = gameReducer(city, { type: 'buy', item: item.id });
       expect(delta(city, after)).toEqual({ coins: -price, ...gives[item.id] });
-      if (item.id === 'rareEgg') expect(after.eggs).toHaveLength(city.eggs.length + 1);
       if (item.id === 'land') expect(after.farm.grow).toBe(city.farm.grow + 1);
       const broke = { ...city, coins: price - 1 };
       const none = gameReducer(broke, { type: 'buy', item: item.id });
@@ -221,7 +219,7 @@ describe('rewards give exactly what they promise', () => {
       building: null,
       amount: 3,
       start: 0,
-      reward: { coins: 11, planks: 2, metal: 1, darts: 4, egg: false },
+      reward: { coins: 11, planks: 2, metal: 1, darts: 4 },
     };
     const s: GameState = { ...openForest({ veg: 5 }), screen: 'city', quests: [quest] };
     const after = gameReducer(s, { type: 'claimQuest', id: 77 });

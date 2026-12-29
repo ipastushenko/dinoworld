@@ -81,7 +81,6 @@ function markers(
         : { at: c, icon: '⛺', done: freed.includes(c.id) },
     ),
   ];
-  if (sim.glow) list.push({ at: sim.glow, icon: '✨' });
   // Lost labs: an opened one stays on the map, a closed one shows up when the hero is near.
   for (const lab of world.labs()) {
     if (found.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
