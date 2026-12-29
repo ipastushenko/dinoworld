@@ -80,6 +80,7 @@ varying float vWingSkin;
 float jScaleEdge = 1.0;
 float jScaleH = 0.0;
 float jScaleFade = 0.0;
+float jScaleBig = 0.0;
 
 vec3 jHash3(vec3 p) {
   p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)),
@@ -172,6 +173,7 @@ const SKIN_COLOR = /* glsl */ `
   float fw = mix(jScaleFw(uLook.w), jScaleFw(uLook.z), wBig);
   jScaleFade = (1.0 - smoothstep(0.15, 0.45, fw)) * (1.0 - 0.85 * vWingSkin);
   jScaleEdge = sc4.x;
+  jScaleBig = wBig;
   jScaleH = sc4.y;
   col *= 1.0 + (sc4.z - 0.5) * 0.14 * jScaleFade;
   col *= mix(1.0, mix(0.66, 1.0, jScaleEdge), jScaleFade);
@@ -187,7 +189,9 @@ const SKIN_COLOR = /* glsl */ `
 const SKIN_NORMAL = /* glsl */ `
 #include <normal_fragment_maps>
 if (jScaleFade > 0.01) {
-  vec2 dh = vec2(dFdx(jScaleH), dFdy(jScaleH)) * 2.2 * jScaleFade;
+  // The small belly scales bump only a little: at the toon light's sharp edge between sun and
+  // shade their tiny slopes would flip pixels to and fro (a grainy ripple).
+  vec2 dh = vec2(dFdx(jScaleH), dFdy(jScaleH)) * 2.2 * jScaleFade * mix(0.3, 1.0, jScaleBig);
   normal = jPerturb(-vViewPosition, normal, dh, faceDirection);
 }
 `;
