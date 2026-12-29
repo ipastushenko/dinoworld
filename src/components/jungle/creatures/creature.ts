@@ -10,6 +10,7 @@ import {
   type Skin,
 } from './creatureMaterial';
 import { Rig, type Command, type Ground, type StepEvent } from './motion';
+import { jointIndex } from './species';
 
 const _body = new Vector3();
 
@@ -79,7 +80,15 @@ export class Creature {
     const zs = d.joints.map((j) => j.at[2]);
     this.length = Math.max(...zs) - Math.min(...zs);
     this.rig = new Rig(d, bones, at.x, at.z, at.heading, ground);
+    this.armJoints = d.gait.wings
+      ? ['shoulderL', 'wristL', 'fingerTipL', 'shoulderR', 'wristR', 'fingerTipR'].map((n) =>
+          jointIndex(d, n),
+        )
+      : [];
   }
+
+  /** Shoulder, wrist and wing fingertip (left, right) of a flier, for the folded wing. */
+  private readonly armJoints: number[];
 
   setColoring(i: number): void {
     const c = this.asset.desc.colorings[i];
@@ -105,6 +114,16 @@ export class Creature {
       if (m.boundingSphere) m.boundingSphere.center.y = this.sphereY + lift;
     }
     _body.copy(this.group.position).y += lift;
+    if (this.armJoints.length) {
+      // On the ground the wing lies folded; in the air it is spread.
+      const want = cmd.air ? 0 : 1;
+      const f = this.skin.fold;
+      f.value += (want - f.value) * Math.min(1, dt * 5);
+      this.armJoints.forEach((j, k) => {
+        const a = this.skin.arms[k];
+        if (a) this.rig.jointWorld(j, a).sub(this.group.position);
+      });
+    }
     const far = camera.position.distanceTo(_body) > this.length * NEAR_LENGTHS;
     this.near.visible = !far;
     this.far.visible = far;
