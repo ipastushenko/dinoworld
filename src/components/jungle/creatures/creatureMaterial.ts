@@ -60,7 +60,7 @@ uniform vec3 uBelly;
 uniform vec3 uPattern;
 uniform vec3 uAccent;
 uniform vec4 uLook;   // pattern kind, pattern size, big scales, small scales
-uniform vec2 uHead;   // where the head starts (z), head in the accent colour (0/1)
+uniform vec3 uHead;   // where the head starts (z), head in the accent colour (0/1), limbs' top (y)
 uniform vec3 uSunColor;
 uniform vec3 uRimColor;
 varying vec3 vBind;
@@ -144,6 +144,10 @@ const SKIN_COLOR = /* glsl */ `
     pat = smoothstep(0.08, 0.16, v.y) * smoothstep(0.2, 0.7, dorsal);
   }
   col = mix(col, uPattern, pat);
+  // Thin limbs (the arms most) are lighter underneath, as if lit by the ground: against the
+  // shaded chest and belly they would otherwise read as dark sticks.
+  float limb = smoothstep(0.3, 0.65, 1.0 - vSkin.y) * (1.0 - vWingSkin) * step(vBind.y, uHead.z);
+  col = mix(col, uBelly * 1.6 + 0.08, limb * (1.0 - smoothstep(-0.1, 0.7, bn.y)) * 0.9);
   // The head (and crests) in the accent colour where the species has one.
   float head = smoothstep(uHead.x - 0.02 * size, uHead.x + 0.05 * size, vBind.z) * uHead.y;
   col = mix(col, uAccent, head);
@@ -212,7 +216,14 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
     uPattern: { value: new Color() },
     uAccent: { value: new Color() },
     uLook: { value: new Vector4(0, 1, d.scaleBig, d.scaleSmall) },
-    uHead: { value: new Vector2((head?.at[2] ?? 0) - d.scaleBig * 0.5, d.id === 'ptero' ? 1 : 0) },
+    uHead: {
+      value: new Vector3(
+        (head?.at[2] ?? 0) - d.scaleBig * 0.5,
+        d.id === 'ptero' ? 1 : 0,
+        // Limbs end well below the head (the jaw is thin too, but stays as it is).
+        (head?.at[1] ?? 1) * 0.8,
+      ),
+    },
     uFold: { value: 0 },
     uArms: { value: Array.from({ length: 6 }, () => new Vector3()) },
   };
