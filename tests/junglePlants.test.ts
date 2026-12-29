@@ -10,7 +10,7 @@ import {
 } from '@/components/jungle/jungleLayout';
 import { FOOTPRINT, KINDS, placePlants, STRIDE } from '@/components/jungle/placement';
 
-describe('jungle plants', () => {
+describe('jungle plants', { timeout: 20_000 }, () => {
   const t0 = performance.now();
   const plants = placePlants();
   const ms = performance.now() - t0;
@@ -45,7 +45,7 @@ describe('jungle plants', () => {
         }
       }
     }
-  }, 20_000);
+  });
 
   it('leave at least 70% of the ground free (the centre, 120×120 m)', () => {
     const N = 240;

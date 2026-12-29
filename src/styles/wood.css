@@ -350,14 +350,7 @@
 
 .ui-gallery-board {
   max-width: 1200px;
-  margin: 0 auto;
-  padding: 30px 36px 40px;
-}
-
-.ui-gallery-head {
-  margin: 0 0 20px;
-  color: #fff7e6;
-  font: 900 34px var(--font-ui);
+  margin: 30px auto 0;
 }
 
 .ui-gallery-row {
@@ -381,4 +374,82 @@
 
 .ui-gallery-weight {
   font-size: 22px;
+}
+
+/* ---------- pieces (src/components/ui/Wood.tsx) ---------- */
+.w-panel {
+  padding: 58px 28px 26px;
+}
+
+.w-panel-title {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  margin: 0;
+  padding: 8px 34px 10px;
+  transform: translateX(-50%);
+  font: 900 30px var(--font-ui);
+  white-space: nowrap;
+  color: #fff7e6;
+}
+
+.w-panel-close {
+  position: absolute;
+  top: -18px;
+  right: -18px;
+  z-index: 2;
+}
+
+.w-tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 24px 12px 10px;
+}
+
+.w-tabs-rope {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.w-tab {
+  position: relative;
+  padding: 7px 18px 8px;
+  font-size: 19px;
+  transform: rotate(-1.5deg);
+}
+
+.w-tab:nth-of-type(2n) {
+  transform: rotate(1.5deg);
+}
+
+/* The two strings each sign hangs from. */
+.w-tab::before,
+.w-tab::after {
+  content: '';
+  position: absolute;
+  top: -21px;
+  width: 4px;
+  height: 20px;
+  background: var(--rope-lo);
+}
+
+.w-tab::before {
+  left: 22%;
+}
+
+.w-tab::after {
+  right: 22%;
+}
+
+.w-tab:not(.w-tab-on) {
+  filter: saturate(0.8) brightness(0.9);
+}
+
+.w-tab.w-tab-on {
+  top: 6px;
+  transform: none;
 }

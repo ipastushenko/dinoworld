@@ -1,68 +1,72 @@
+import { useState } from 'react';
+
+import { Meter, Paper, PlankButton, Rope, SignTabs, WoodPanel } from '@/components/ui/Wood';
 import { LANGS } from '@/i18n/index';
 import { textFor } from '@/i18n/lang';
 import '@/styles/wood.css';
 
+const TABS = [
+  { id: 'quests', label: '📋' },
+  { id: 'shop', label: '🏪' },
+  { id: 'nest', label: '🪺' },
+  { id: 'pedia', label: '📖' },
+] as const;
+
 /**
- * Only for development (?gallery=ui): every piece of the "wooden camp" look on one sheet, to
- * check how planks, paper, rope, buttons and meters look together.
+ * Only for development (?gallery=ui): every piece of the "wooden camp" look on one sheet, with
+ * real texts in every language, to check how they look together.
  */
 export function UiGallery() {
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('quests');
+  const title = (lang: (typeof LANGS)[number]['lang']) => textFor(lang).t('ui.city.title');
   return (
     <div className="ui-gallery">
-      <section className="w-wood w-nailed ui-gallery-board">
-        <h1 className="ui-gallery-head">
-          {LANGS.map(({ lang }) => textFor(lang).t('ui.city.title')).join(' · ')}
-        </h1>
+      <WoodPanel
+        className="ui-gallery-board"
+        title={title('en')}
+        onClose={() => undefined}
+        closeLabel="×"
+      >
+        <SignTabs tabs={TABS} value={tab} onChange={setTab} />
         <div className="ui-gallery-row">
-          <button className="w-wood w-thin w-btn">🔨 Plank</button>
-          <button className="w-wood w-thin w-btn w-moss">🎁 Moss</button>
-          <button className="w-wood w-thin w-btn w-gold">📜 Gold</button>
-          <button className="w-wood w-thin w-btn w-pressed">Pressed</button>
-          <button className="w-wood w-thin w-btn" disabled>
-            Disabled
-          </button>
-          <button className="w-wood w-thin w-btn w-round">🎒</button>
-          <button className="w-wood w-thin w-btn w-close">×</button>
+          <PlankButton>🔨 Plank</PlankButton>
+          <PlankButton look="moss">🎁 Moss</PlankButton>
+          <PlankButton look="gold">📜 Gold</PlankButton>
+          <PlankButton className="w-pressed">Pressed</PlankButton>
+          <PlankButton disabled>Disabled</PlankButton>
+          <PlankButton round>🎒</PlankButton>
           <span className="w-key">E</span>
           <span className="w-key">Shift</span>
         </div>
-        <div className="w-rope ui-gallery-rope" />
+        <Rope className="ui-gallery-rope" />
         <div className="ui-gallery-row">
-          {LANGS.map(({ lang, flag }) => (
-            <article key={lang} className="w-paper w-pin ui-gallery-sheet">
-              <h2 className="w-title">
-                {flag} {textFor(lang).t('ui.city.title')}
-              </h2>
+          {LANGS.map(({ lang, flag }, i) => (
+            <Paper key={lang} className="ui-gallery-sheet" tilt={i - 1}>
+              <h3 className="w-title">
+                {flag} {title(lang)}
+              </h3>
               <p>{textFor(lang).t('guide.rare')}</p>
-              <div className="w-meter">
-                <i style={{ width: '60%' }} />
-              </div>
-            </article>
+              <Meter value={0.6} />
+            </Paper>
           ))}
-          <article className="w-paper w-pin w-pin-green w-green ui-gallery-sheet">
-            <span className="w-caps">✔ ✔ ✔</span>
-            <h2 className="w-title">🍃 💗</h2>
-            <div className="w-meter w-food">
-              <i style={{ width: '80%' }} />
-            </div>
-            <br />
-            <div className="w-meter w-joy">
-              <i style={{ width: '45%' }} />
-            </div>
-          </article>
-          <article className="w-paper w-nail w-gold ui-gallery-sheet">
-            <span className="w-caps">🎯</span>
-            <p>{textFor('sr').t('ui.city.title')}</p>
-          </article>
         </div>
         <div className="ui-gallery-row">
-          {[400, 600, 700, 800, 900].map((w) => (
-            <span key={w} style={{ fontWeight: w }} className="ui-gallery-weight">
-              {w} {LANGS.map(({ lang }) => textFor(lang).t('ui.city.title')).join(' ')}
-            </span>
-          ))}
+          <Paper pin="green" tone="green" className="ui-gallery-sheet">
+            <Meter value={0.8} kind="food" />
+            <br />
+            <Meter value={0.45} kind="joy" />
+          </Paper>
+          <Paper pin="nail" tone="gold" className="ui-gallery-sheet">
+            <span className="w-caps">🎯</span>
+            <p>{title('sr')}</p>
+          </Paper>
         </div>
-      </section>
+        {[400, 600, 700, 800, 900].map((w) => (
+          <p key={w} style={{ fontWeight: w }} className="ui-gallery-weight">
+            {w} {LANGS.map(({ lang }) => title(lang)).join(' ')}
+          </p>
+        ))}
+      </WoodPanel>
     </div>
   );
 }
