@@ -47,7 +47,17 @@ const SKIN_PARS_VERT = /* glsl */ `
 attribute vec4 aSkin;
 attribute float aWingSkin;
 uniform float uFold;
-uniform vec3 uArms[6];
+uniform vec3 uArms[10];
+vec3 jOnSeg(vec3 p, vec3 a, vec3 b) {
+  vec3 ab = b - a;
+  return a + ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+}
+vec4 jToward(vec3 p, vec3 a, vec3 b, vec4 acc) {
+  vec3 q = jOnSeg(p, a, b);
+  vec3 d = p - q;
+  float w = 1.0 / pow(dot(d, d) + 1e-5, 2.0);
+  return acc + vec4(q * w, w);
+}
 varying vec3 vBind;
 varying vec3 vBindN;
 varying vec4 vSkin;
@@ -200,8 +210,9 @@ export interface Skin {
   material: MeshPhysicalMaterial;
   set: (c: Coloring) => void;
   /**
-   * The folded wing (pterodactyl): how folded (0..1), and each arm's shoulder, wrist and wing
-   * fingertip in the creature's own space (left, then right). The membrane is drawn in to them.
+   * The folded wing (pterodactyl): how folded (0..1), and each side's shoulder, elbow, wrist,
+   * wing fingertip and hip in the creature's own space (left, then right). The membrane is drawn
+   * in to the arm, the finger and the body's side.
    */
   fold: { value: number };
   arms: Vector3[];
@@ -225,7 +236,7 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
       ),
     },
     uFold: { value: 0 },
-    uArms: { value: Array.from({ length: 6 }, () => new Vector3()) },
+    uArms: { value: Array.from({ length: 10 }, () => new Vector3()) },
   };
   const set = (k: Coloring) => {
     u.uBack.value.set(k.back);
@@ -268,14 +279,16 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
  */
 const WING_FOLD = /* glsl */ `
 if (uFold > 0.0 && aWingSkin > 0.0) {
-  int k = position.x > 0.0 ? 0 : 3;
-  vec3 s0 = uArms[k], s1 = uArms[k + 1], s2 = uArms[k + 2];
-  vec3 ab = s1 - s0;
-  vec3 onArm = s0 + ab * clamp(dot(transformed - s0, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
-  vec3 bc = s2 - s1;
-  vec3 onFinger = s1 + bc * clamp(dot(transformed - s1, bc) / max(dot(bc, bc), 1e-6), 0.0, 1.0);
-  vec3 near = distance(transformed, onArm) < distance(transformed, onFinger) ? onArm : onFinger;
-  transformed = mix(transformed, near, uFold * smoothstep(0.0, 0.4, aWingSkin) * 0.93);
+  int k = position.x > 0.0 ? 0 : 5;
+  vec3 sh = uArms[k], el = uArms[k + 1], wr = uArms[k + 2], tip = uArms[k + 3], hip = uArms[k + 4];
+  // A soft nearest point on the arm, the finger and the body's side (the edge the skin grows
+  // from): a smooth blend, so neighbouring points never jump to different bones and tear.
+  vec4 acc = jToward(transformed, sh, el, vec4(0.0));
+  acc = jToward(transformed, el, wr, acc);
+  acc = jToward(transformed, wr, tip, acc);
+  acc = jToward(transformed, sh, hip, acc);
+  vec3 near = acc.xyz / acc.w;
+  transformed = mix(transformed, near, uFold * smoothstep(0.0, 0.4, aWingSkin) * 0.9);
 }`;
 
 // ---------- eyes ----------

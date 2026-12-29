@@ -87,6 +87,8 @@ export class Show {
   private flock: Creature[] = [];
   private flights: Flight[] = [];
   private readonly followCmd: Command = idleCommand();
+  /** One just landed: its own small steps while it settles. */
+  private readonly settleCmd: Command = idleCommand();
   private readonly wingAt = new Vector3();
   private readonly bodyAt = new Vector3();
   private readonly flockLook = [new Vector3(), new Vector3()];
@@ -422,6 +424,9 @@ export class Show {
           k.turn = 0;
           k.crouch = Math.max(k.crouch, f.crouch);
           k.air = f.flying ? f.pose : null;
+        } else if (f.settling > 0) {
+          const st = f.settleSteps();
+          k = Object.assign(this.settleCmd, k, { speed: st.speed, turn: st.turn });
         }
       }
       m.update(dt, k, this.ground, camera, onStep);
@@ -432,6 +437,7 @@ export class Show {
   private preen(k: Command, c: Creature, t: number, out: Vector3): void {
     k.look = this.wingPoint(c, t, out);
     k.crouch = 0.6;
+    k.bend = 1;
     const nibble = Math.sin(t * 2.2) > 0 ? 1 : 0;
     k.jaw = nibble * (0.25 + 0.25 * Math.sin(t * 14));
   }

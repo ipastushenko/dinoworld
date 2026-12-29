@@ -28,6 +28,11 @@ export interface Command {
   brow: number;
   /** Flying: where the body is and how the wings beat (null: on the ground). */
   air: AirPose | null;
+  /**
+   * 0..1: how far the neck may bend round to `look` (1: back over the shoulder, as a bird
+   * preening its wing; 0: an ordinary glance).
+   */
+  bend: number;
 }
 
 /** A flier's body in the air, set by its flight path each frame. */
@@ -51,6 +56,7 @@ export const idleCommand = (): Command => ({
   crouch: 0,
   brow: 0,
   air: null,
+  bend: 0,
 });
 
 export interface StepEvent {
@@ -145,6 +151,7 @@ export class Rig {
   private readonly hipHeight: number;
   private readonly browStep: number;
   private lookYaw = 0;
+  private bendNow = 0;
   private lookPitch = 0;
   private jawNow = 0;
   private crouchNow = 0;
@@ -394,8 +401,9 @@ export class Rig {
     }
     // The head leads into turns.
     wantYaw += this.turn * 0.35;
-    const yawMax = 1.15;
-    const pitchMax = 0.5;
+    this.bendNow += (cmd.bend - this.bendNow) * ease(2.5, dt);
+    const yawMax = 1.15 + 1.35 * this.bendNow;
+    const pitchMax = 0.5 + 0.7 * this.bendNow;
     const yawC = clamp(wantYaw, -yawMax, yawMax);
     const pitchC = clamp(wantPitch - pitch, -pitchMax, pitchMax);
     this.lookYaw += (yawC - this.lookYaw) * ease(3.5, dt);
@@ -499,7 +507,7 @@ export class Rig {
       this.fromRoot.copy(this.lastRoot);
     }
     if (this.blendT < 1) {
-      this.blendT = Math.min(1, this.blendT + dt / 0.35);
+      this.blendT = Math.min(1, this.blendT + dt / 0.5);
       const t = smooth(this.blendT);
       this.bones.forEach((b, i) => {
         _q2.copy(b.quaternion);
@@ -587,6 +595,14 @@ export class Rig {
     _q2.copy(pq).invert();
     b.quaternion.multiplyQuaternions(_q2, wq);
     wp.copy(b.position).applyQuaternion(pq).add(pp);
+    // Its child (the tip) moves with it.
+    const cb = this.bones[c];
+    const wc = this.wp[c];
+    const qc = this.wq[c];
+    if (cb && wc && qc) {
+      wc.copy(cb.position).applyQuaternion(wq).add(wp);
+      qc.multiplyQuaternions(wq, cb.quaternion);
+    }
   }
 
   private solveLeg(s: LegState, ground: Ground): void {

@@ -613,6 +613,13 @@ export class Herd {
         cmd.air = fl.flying ? fl.pose : null;
         return;
       }
+      if (fl.settling > 0) {
+        // Just down: a few small steps while the wings fold.
+        const st = fl.settleSteps();
+        cmd.speed = st.speed;
+        cmd.turn = st.turn;
+        return;
+      }
       // Sitting: preening by turns, or watching whoever comes.
       const t = this.flockT + k * 2.3;
       const d = cam.distanceTo(f.perch);
@@ -628,6 +635,7 @@ export class Herd {
         f.c.rig.jointWorld(wr, _p);
         cmd.look = f.look.lerp(_p, 0.6);
         cmd.crouch = 0.6;
+        cmd.bend = 1;
         cmd.jaw = Math.sin(t * 2.2) > 0 ? 0.25 + 0.25 * Math.sin(t * 14) : 0;
       }
     });

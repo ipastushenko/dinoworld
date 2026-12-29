@@ -186,8 +186,10 @@ test.describe('the dinosaur showcase (pictures and speed)', () => {
         await set(page, { motion: 'fly' });
         await orbit(page, 0.9, 0.2, dist * 2.6);
         await page.waitForTimeout(12000);
+        // Gliding down, landing, and the little steps while it settles.
         await set(page, { motion: 'stand' });
-        await page.waitForTimeout(5000);
+        await orbit(page, 0.9, 0.2, dist * 1.6);
+        await page.waitForTimeout(8000);
       }
       await set(page, { motion: 'roar' });
       await orbit(page, 0.5, 0.1, dist * 0.8);

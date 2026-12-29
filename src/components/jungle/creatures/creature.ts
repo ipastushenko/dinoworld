@@ -81,13 +81,13 @@ export class Creature {
     this.length = Math.max(...zs) - Math.min(...zs);
     this.rig = new Rig(d, bones, at.x, at.z, at.heading, ground);
     this.armJoints = d.gait.wings
-      ? ['shoulderL', 'wristL', 'fingerTipL', 'shoulderR', 'wristR', 'fingerTipR'].map((n) =>
-          jointIndex(d, n),
+      ? ['L', 'R'].flatMap((s) =>
+          ['shoulder', 'elbow', 'wrist', 'fingerTip', 'hip'].map((n) => jointIndex(d, n + s)),
         )
       : [];
   }
 
-  /** Shoulder, wrist and wing fingertip (left, right) of a flier, for the folded wing. */
+  /** Shoulder, elbow, wrist, wing fingertip and hip (left, right) of a flier, for the folded wing. */
   private readonly armJoints: number[];
 
   setColoring(i: number): void {
@@ -118,7 +118,8 @@ export class Creature {
       // On the ground the wing lies folded; in the air it is spread.
       const want = cmd.air ? 0 : 1;
       const f = this.skin.fold;
-      f.value += (want - f.value) * Math.min(1, dt * 5);
+      // Spread at once on take-off; folded slowly after landing, while it settles.
+      f.value += (want - f.value) * Math.min(1, dt * (want > f.value ? 2 : 6));
       this.armJoints.forEach((j, k) => {
         const a = this.skin.arms[k];
         if (a) this.rig.jointWorld(j, a).sub(this.group.position);
