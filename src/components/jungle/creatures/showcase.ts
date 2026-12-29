@@ -81,7 +81,7 @@ export class Show {
   readonly root = new Group();
   readonly footprints: Footprints;
   readonly dust = new Dust();
-  private branch: Mesh | null = null;
+  private branch: Group | null = null;
   private readonly headRest = new Vector3();
   /** Pterodactyls come as a flock of three (the others in the other two colourings). */
   private flock: Creature[] = [];

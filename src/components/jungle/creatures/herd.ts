@@ -4,7 +4,6 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
-  type Material,
   Mesh,
   MultiplyBlending,
   PlaneGeometry,
@@ -34,7 +33,7 @@ import { syncCreatureLight } from './creatureMaterial';
 import { Dust } from './dust';
 import { Flight } from './flight';
 import { Footprints } from './footprints';
-import { feedTree } from './leafBranch';
+import { disposeTree, feedTree } from './leafBranch';
 import { idleCommand, type Command, type StepEvent } from './motion';
 
 /**
@@ -185,7 +184,7 @@ export class Herd {
   private walkers: Walker[] = [];
   private fliers: Flier[] = [];
   private shadows: InstancedMesh | null = null;
-  private trees: Mesh[] = [];
+  private trees: Group[] = [];
   private time = 0;
   private frameNo = 0;
   private flock: 'circle' | 'toPerch' | 'perched' = 'circle';
@@ -373,6 +372,15 @@ export class Herd {
         z: f.f.flying ? f.f.where.z : f.c.rig.z,
         heading: f.c.rig.heading,
         state: f.f.state,
+      })),
+      // The feeding trees too (for pictures): their front is where the low bough reaches.
+      ...this.trees.map((t, k) => ({
+        name: `feed-tree-${k}`,
+        x: t.position.x,
+        y: t.position.y,
+        z: t.position.z,
+        heading: t.rotation.y,
+        state: 'tree',
       })),
     ];
   }
@@ -631,10 +639,7 @@ export class Herd {
     setBodies([]);
     for (const w of this.walkers) w.c.dispose();
     for (const f of this.fliers) f.c.dispose();
-    for (const t of this.trees) {
-      t.geometry.dispose();
-      (t.material as Material).dispose();
-    }
+    for (const t of this.trees) disposeTree(t);
     this.footprints.dispose();
     this.dust.dispose();
     this.shadows?.geometry.dispose();

@@ -43,6 +43,16 @@ export interface PlantLook {
   push?: number;
 }
 
+/** The forest crowns' look: a gentle sway high up, leaf flutter, the per-tree greens. */
+export const crownLook = (key: string): PlantLook => ({
+  key,
+  wind: 0.12,
+  windHeight: 6,
+  lift: 6,
+  flutter: 0.04,
+  crown: true,
+});
+
 export interface PlantMaterial {
   material: MeshLambertMaterial;
   /** x: range in metres (0 = none), y: show (0..1, taking off). */

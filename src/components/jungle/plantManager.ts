@@ -24,7 +24,7 @@ import {
   type PlantSet,
   type TreeKind,
 } from './placement';
-import { plantMaterial, type PlantLook, type PlantMaterial } from './plantMaterial';
+import { crownLook, plantMaterial, type PlantLook, type PlantMaterial } from './plantMaterial';
 import {
   bananaGeometry,
   crownGeometry,
@@ -345,14 +345,6 @@ export class PlantManager {
     const treeTop = (a: Float32Array, i: number) => (a[i + 5] ?? 20) * 1.15;
     // The crown's origin is its middle, so the sway is counted from 6 m below it: the bottom
     // (on the trunk, which stands still) barely moves, the top sways about half a metre.
-    const crownLook = (key: string): PlantLook => ({
-      key,
-      wind: 0.12,
-      windHeight: 6,
-      lift: 6,
-      flutter: 0.04,
-      crown: true,
-    });
     // Three kinds of tree, each with its trunks and crowns in three steps of detail; the steps
     // hand over in bands (one dissolves as the next appears).
     for (const kind of [0, 1, 2] as const) {
