@@ -65,19 +65,33 @@ function buttress(b: Builder, base: Vector3, angle: number, reach: number, tall:
   }
 }
 
-/** A liana from `a` to `b`, sagging by `sag` metres, with small leaves along it. */
+/**
+ * A liana from `a` to `b`: it sags out sideways (not along itself, or a long drop would read
+ * as a straight rod), winds in a loose helix that widens lower down, and is thicker at the top;
+ * small leaves along it.
+ */
 function liana(bark: Builder, leaves: Builder, a: Vector3, b: Vector3, sag: number, seed: number) {
   const pts: Vector3[] = [];
-  const N = 18;
+  const N = 30;
+  // Sideways: across the line, level.
+  const along = b.clone().sub(a);
+  const side = new Vector3(-along.z, 0, along.x);
+  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+  side.normalize();
+  const turns = 2.5 + hash2(seed, 41) * 2;
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     const p = a.clone().lerp(b, t);
-    p.y -= Math.sin(Math.PI * t) * sag;
-    p.x += Math.sin(t * 9 + seed) * 0.25;
-    p.z += Math.cos(t * 7 + seed) * 0.25;
+    const bow = Math.sin(Math.PI * t);
+    p.y -= bow * sag * 0.5;
+    p.addScaledVector(side, bow * (sag * 0.5 + 1.2) * (hash2(seed, 42) > 0.5 ? 1 : -1));
+    const amp = 0.12 + 0.45 * t;
+    const ph = t * turns * Math.PI * 2 + seed;
+    p.x += Math.cos(ph) * amp;
+    p.z += Math.sin(ph) * amp;
     pts.push(p);
   }
-  bark.tube(pts, 0.13, 0.08, 5, LIANA, 0.8);
+  bark.tube(pts, 0.14, 0.06, 6, LIANA, 0.8);
   addLeaves(leaves, pts, seed);
 }
 

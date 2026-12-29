@@ -480,27 +480,60 @@ export function crownGeometry(blobs: number, detail: number, kind = 0): BufferGe
 }
 
 /**
- * Lianas hanging round a tree's crown: three strands with small leaves, from under the crown
- * edge down towards the ground. 1 m tall (scaled by the tree's height).
+ * Lianas hanging round a tree's crown: three strands from under the crown edge down towards
+ * the ground, winding in loose helices that widen lower down, and one loop sagging between
+ * two points of the crown's edge; small leaves along them. 1 m tall (scaled by the tree's
+ * height).
  */
 export function lianaGeometry(seed: number): BufferGeometry {
   const b = new Builder();
+  const strands: Vector3[][] = [];
   for (let s = 0; s < 3; s++) {
     const a = (s / 3) * Math.PI * 2 + hash2(seed, s) * 1.5;
     const r = 0.14 + hash2(seed, s + 5) * 0.05;
     const bottom = 0.05 + hash2(seed, s + 9) * 0.35;
+    const turns = 2 + hash2(seed, s + 13) * 2;
     const pts: Vector3[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
+    for (let i = 0; i <= 18; i++) {
+      const t = i / 18;
       const y = 0.78 - (0.78 - bottom) * t;
-      const rr = r * (1 - 0.35 * t) + Math.sin(t * 5 + s) * 0.01;
-      pts.push(new Vector3(Math.cos(a + t * 0.4) * rr, y, Math.sin(a + t * 0.4) * rr));
+      // Out a little and back, bowing away from the trunk.
+      const rr = r * (1 - 0.35 * t) + Math.sin(Math.PI * t) * 0.04;
+      const ph = t * turns * Math.PI * 2 + s * 2;
+      const wind = 0.006 + 0.016 * t;
+      pts.push(
+        new Vector3(
+          Math.cos(a + t * 0.4) * rr + Math.cos(ph) * wind,
+          y,
+          Math.sin(a + t * 0.4) * rr + Math.sin(ph) * wind,
+        ),
+      );
     }
-    b.tube(pts, 0.0042, 0.003, 4, [0.36, 0.38, 0.2], 0.8);
+    strands.push(pts);
+  }
+  // A loop: hanging between two places on the crown's edge, down to about the middle.
+  {
+    const a0 = hash2(seed, 21) * Math.PI * 2;
+    const a1 = a0 + 0.9 + hash2(seed, 22) * 0.6;
+    const r = 0.17;
+    const drop = 0.25 + hash2(seed, 23) * 0.15;
+    const pts: Vector3[] = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const a = a0 + (a1 - a0) * t;
+      const rr = r + Math.sin(Math.PI * t) * 0.05;
+      pts.push(
+        new Vector3(Math.cos(a) * rr, 0.76 - Math.sin(Math.PI * t) * drop, Math.sin(a) * rr),
+      );
+    }
+    strands.push(pts);
+  }
+  strands.forEach((pts, s) => {
+    b.tube(pts, 0.0046, 0.0026, 5, [0.36, 0.38, 0.2], 0.8);
     for (let i = 1; i < pts.length; i++) {
       const p = pts[i] ?? new Vector3();
       for (let k = 0; k < 2; k++) {
-        if (hash2(seed + s, i * 2 + k) < 0.25) continue;
+        if (hash2(seed + s, i * 2 + k) < 0.35) continue;
         leaf(
           b,
           p,
@@ -516,6 +549,6 @@ export function lianaGeometry(seed: number): BufferGeometry {
         );
       }
     }
-  }
+  });
   return b.geometry();
 }

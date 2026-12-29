@@ -1,8 +1,11 @@
-import { Group, Mesh, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Group, Mesh, Vector3, type BufferGeometry, type Material, type Object3D } from 'three';
 
 import { crownMid, crownWidth, trunkRadius } from '../placement';
 import { crownLook, plantMaterial } from '../plantMaterial';
-import { crownGeometry, trunkGeometry } from '../plantShapes';
+import { Builder, crownGeometry, trunkGeometry, type RGB } from '../plantShapes';
+
+/** The bough's bark (the trunk's own colour, kind 0). */
+const LIMB: RGB = [0.5, 0.41, 0.32];
 
 /**
  * The trees the long-necked one eats from, built of the forest's own parts: the same bent
@@ -23,15 +26,25 @@ function parts(): {
   };
 }
 
-/** A limb from `(0, y0, 0)` out along +z to `(0, y1, reach)`, `r` thick at its root. */
-function limb(g: BufferGeometry, m: Material, y0: number, y1: number, reach: number, r: number) {
-  const len = Math.hypot(reach, y1 - y0);
-  const b = new Mesh(g, m);
-  // The trunk shape stands up along +y from its foot; turn it to point out and down.
-  b.rotation.x = Math.atan2(reach, y1 - y0);
-  b.scale.set(r * 2, len, r * 2);
-  b.position.set(0, y0, 0);
-  return b;
+/**
+ * A bough from the trunk at `(0, y0, 0)` out along +z to `(0, y1, reach)`: it leaves the trunk
+ * climbing, arches over and comes down to the leaves, tapering from `r` to a third of it.
+ */
+function limb(m: Material, y0: number, y1: number, reach: number, r: number): Mesh {
+  const b = new Builder();
+  const pts: Vector3[] = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    pts.push(
+      new Vector3(
+        Math.sin(t * 3) * 0.15,
+        y0 + (y1 - y0) * t * t + Math.sin(Math.PI * t) * 0.9,
+        reach * t,
+      ),
+    );
+  }
+  b.tube(pts, r, r * 0.35, 7, LIMB, 0.75);
+  return new Mesh(b.geometry(), m);
 }
 
 /**
@@ -72,18 +85,19 @@ export function feedTree(height: number, low: number, reach: number): Group {
   const g = new Group();
   const d = trunkRadius(height, 1) * 2;
   const trunk = new Mesh(p.trunk, p.bark);
-  trunk.scale.set(d, height * 0.75, d);
+  // The top hidden well inside the crown.
+  trunk.scale.set(d, height * 0.85, d);
   trunk.position.y = -0.3;
   g.add(trunk);
   const s = crownWidth(height, 1) / 2.2;
   const crown = new Mesh(p.crown, p.leaves);
-  crown.scale.set(s, s * 0.8, s);
-  crown.position.y = crownMid(height);
+  crown.scale.set(s, s * 0.95, s);
+  crown.position.y = crownMid(height) * 0.97;
   crown.rotation.y = 1.3;
   g.add(crown);
   // The low bough, from a fork on the trunk out to the leaves the head reaches for.
   const fork = Math.min(height * 0.6, low + 2.5);
-  g.add(limb(p.trunk, p.bark, fork, low, reach, 0.3));
+  g.add(limb(p.bark, fork, low, reach, 0.28));
   const leaves = new Mesh(p.crown, p.leaves);
   leaves.scale.set(1.6, 1.1, 1.6);
   leaves.position.set(0, low + 0.3, reach);

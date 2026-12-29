@@ -43,8 +43,8 @@ import { addCanopy, addTrunk, clearTrunks } from './trunks';
  * Draws the plants: one instanced draw per shape, fed with only what is near enough and in view.
  * Plants are kept sorted by 32 m tiles; a few times a second (or after a step or a turn) the
  * tiles in range and in the camera's view are walked and their plants' ready-made matrices
- * copied into the draws. Trees have three steps of detail by distance. Ranges grow ×1.35 in
- * the air; ground cover fades as one takes off and is not drawn in flight at all.
+ * copied into the draws. Tree crowns have four steps of detail by distance (trunks three).
+ * Ranges grow ×1.35 in the air; ground cover fades as one takes off and is not drawn in flight at all.
  */
 const TILE = 32;
 const TILES = 64; // ±1024 m
@@ -345,8 +345,8 @@ export class PlantManager {
     const treeTop = (a: Float32Array, i: number) => (a[i + 5] ?? 20) * 1.15;
     // The crown's origin is its middle, so the sway is counted from 6 m below it: the bottom
     // (on the trunk, which stands still) barely moves, the top sways about half a metre.
-    // Three kinds of tree, each with its trunks and crowns in three steps of detail; the steps
-    // hand over in bands (one dissolves as the next appears).
+    // Three kinds of tree, each with crowns in four steps of detail and trunks in three; the
+    // steps hand over in bands (one dissolves as the next appears).
     for (const kind of [0, 1, 2] as const) {
       const trunkM = trunkOf(kind);
       const crownM = crownOf(kind);
@@ -365,10 +365,19 @@ export class PlantManager {
               matrix: trunkM,
               order: -0.6,
             },
+            // Close by, rounder lobes (a smooth silhouette against the sky).
+            {
+              geometry: crownGeometry(7, 3, kind),
+              look: { ...crownLook(key('crown-close')), fadeOut: 8 },
+              near: 0,
+              far: 32,
+              matrix: crownM,
+              order: -0.65,
+            },
             {
               geometry: crownGeometry(7, 2, kind),
-              look: { ...crownLook(key('crown-near')), fadeOut: 15 },
-              near: 0,
+              look: { ...crownLook(key('crown-near')), fadeIn: 8, fadeOut: 15 },
+              near: 24,
               far: 120,
               matrix: crownM,
               order: -0.6,
