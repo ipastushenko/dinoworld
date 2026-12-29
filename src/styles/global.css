@@ -21,7 +21,7 @@
 
 body {
   margin: 0;
-  font-family: 'Dino Emoji', system-ui, sans-serif;
+  font-family: var(--font-ui);
   color: #1f2a1c;
   background: #eef3e6;
 }
@@ -193,7 +193,7 @@ main.game:has(.overlay) .hud-message {
 }
 
 .graphics-info strong {
-  font-family: 'Dino Emoji', system-ui, sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.95rem;
 }
 

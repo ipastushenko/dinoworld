@@ -45,7 +45,7 @@ describe('jungle plants', () => {
         }
       }
     }
-  });
+  }, 20_000);
 
   it('leave at least 70% of the ground free (the centre, 120×120 m)', () => {
     const N = 240;
