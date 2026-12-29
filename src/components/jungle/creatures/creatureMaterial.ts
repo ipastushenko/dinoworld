@@ -165,7 +165,7 @@ const SKIN_COLOR = /* glsl */ `
   col *= mix(0.6, 1.0, smoothstep(0.14, 0.46, vSkin.x));
   // Wing skin: lighter, thin; the mouth: pink inside.
   col = mix(col, mix(col, uAccent, 0.2) * 1.05, vWingSkin);
-  col = mix(col, vec3(0.62, 0.27, 0.3), smoothstep(0.3, 0.8, vSkin.z));
+  col = mix(col, vec3(0.5, 0.22, 0.24), smoothstep(0.45, 0.9, vSkin.z));
   diffuseColor.rgb = col;
 }
 `;

@@ -596,7 +596,8 @@ function diplodocus(): CreatureDesc {
     {
       kind: 'cut',
       at: hs(0, 7.6, 9.85),
-      half: [1.0, 0.06 * K, 0.6 * K],
+      // A thin slit: a wider one read as a pink grin at every distance.
+      half: [1.0, 0.032 * K, 0.55 * K],
       pitch: -0.05,
       blend: 0.04,
     },
