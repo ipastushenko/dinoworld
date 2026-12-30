@@ -731,6 +731,7 @@ export const EN_TEXT = {
   'ui.dig.shovel': 'Shovel',
   'ui.dig.lens': 'Magnifier',
   'ui.dig.strength': '💪 Strength: {n} of {max}',
+  'ui.dig.info': 'How to dig',
   'ui.dig.tip':
     'The brush (1) takes one layer and never breaks anything. The shovel (2) takes two layers at once and moves rocks, but breaks a find it hits! An open cell shows how many find cells are next to it.',
   'ui.dig.rockCell': 'A rock (only the shovel moves it)',

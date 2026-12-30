@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { findEmoji } from '@/game/finds';
 import {
@@ -35,8 +35,15 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
   const name = useFindName();
   const over = isDigOver(board);
   const n = board.size * board.size;
+  // The rules wait under ℹ️ (I), so the field and the tools get the room.
+  const [rules, setRules] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.code === 'KeyI') {
+        e.preventDefault();
+        setRules((x) => !x);
+        return;
+      }
       const tool = TOOLS.find((x) => x.key === e.code);
       if (!tool || over) return;
       e.preventDefault();
@@ -77,6 +84,16 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="dig-info"
+          aria-expanded={rules}
+          onClick={() => {
+            setRules((x) => !x);
+          }}
+        >
+          ℹ️ {t('ui.dig.info')} <kbd className="key">I</kbd>
+        </button>
         <div className="dig-strength" data-strength={board.strength}>
           <span>{t('ui.dig.strength', { n: board.strength, max: board.strengthMax })}</span>
           <span className="dig-bar" aria-hidden="true">
@@ -160,7 +177,7 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
           </div>
         )}
       </div>
-      <p className="dig-tip">{t('ui.dig.tip')}</p>
+      {rules && <p className="dig-tip">{t('ui.dig.tip')}</p>}
       <div
         className="p-grid dig-grid"
         style={{ gridTemplateColumns: `repeat(${board.size}, var(--p-cell))` }}

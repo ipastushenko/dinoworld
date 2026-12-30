@@ -181,11 +181,12 @@ button:where(.p-cell):active:not(:disabled) {
 }
 
 /* The dig window in the field: the title across the top, then three columns: the field; the
-   goal, the tools, the strength, the finds and the button; the rules on their sheet. The window
-   is as wide as that needs, so nothing is cut and it stays low enough for small screens. */
+   goal, the tools, the strength, the finds and the button; the rules on their sheet, only while
+   ℹ️ is open. The window is as wide as that needs, so nothing is cut and it stays low enough for
+   small screens. */
 .field-puzzle:has(.dig) {
   max-width: none;
-  grid-template-columns: auto minmax(230px, 280px) minmax(260px, 1fr);
+  grid-template-columns: auto minmax(230px, 300px);
   column-gap: 28px;
   align-items: start;
   text-align: left;
@@ -193,7 +194,12 @@ button:where(.p-cell):active:not(:disabled) {
 
 .overlay > .field-puzzle:has(.dig) {
   /* Wider than other windows, but it leaves the board at the left free on a small screen. */
-  width: min(1180px, 100%, 100vw - 280px);
+  width: fit-content;
+  max-width: min(1180px, 100%, 100vw - 280px);
+}
+
+.field-puzzle:has(.dig-tip) {
+  grid-template-columns: auto minmax(230px, 300px) minmax(260px, 360px);
 }
 
 .field-puzzle:has(.dig) > h2 {
@@ -239,8 +245,17 @@ button:where(.p-cell):active:not(:disabled) {
   align-items: stretch;
 }
 
-.dig-side > .dig-tools {
+.dig-side > :is(.dig-tools, .dig-info) {
   align-self: flex-start;
+}
+
+.dig-info {
+  font-size: 0.95rem;
+}
+
+.dig-info[aria-expanded='true'] {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
 }
 
 /* The strength on one line; its bar takes the room that is left. */
