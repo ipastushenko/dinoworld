@@ -14,6 +14,7 @@ import { SoundScape } from '../biomes/sound';
 import { isBiome, type BiomeId } from '../biomes/world';
 
 import { ChopShow } from './chop';
+import { MineShow } from './mine';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
 import { isThing, LOOK_THINGS, THINGS, type LookThing, type Thing } from './things';
@@ -47,11 +48,12 @@ declare global {
 
 function params(): { thing: LookThing; biome: BiomeId } {
   const q = new URLSearchParams(location.search);
-  const thing = q.get('look');
+  const asked = q.get('look');
   const biome = q.get('biome');
+  const thing = isThing(asked) ? asked : 'chop';
   return {
-    thing: isThing(thing) ? thing : 'chop',
-    biome: isBiome(biome) && RECIPES[biome] ? biome : 'forest',
+    thing,
+    biome: isBiome(biome) && RECIPES[biome] ? biome : (THINGS[thing].biomes[0] ?? 'forest'),
   };
 }
 
@@ -94,7 +96,7 @@ function LookScene({
     if (!v) return;
     const x = spot.x + v.dx;
     const z = spot.z + v.dz;
-    const y = w.land.heightAt(x, z) + v.up;
+    const y = (v.floor ? at.y : w.land.heightAt(x, z)) + v.up;
     const tx = spot.x + v.ax;
     const tz = spot.z + v.az;
     const ty = at.y + v.aim;
@@ -155,7 +157,13 @@ function LookScene({
         onBiome={(id) => {
           go({ biome: id });
         }}
-        extra={<ChopShow style={recipe.feed} at={at} sound={sound} />}
+        extra={
+          thing === 'mine' ? (
+            <MineShow biome={biome} at={at} sound={sound} />
+          ) : (
+            <ChopShow style={recipe.feed} at={at} sound={sound} />
+          )
+        }
         bar={
           <>
             <select
@@ -191,7 +199,7 @@ function LookScene({
           </>
         }
       />
-      {label > 0 && <div className="look-label">{t('look.chop.day', { n: label })}</div>}
+      {label > 0 && <div className="look-label">{t(`look.${thing}.day`, { n: label })}</div>}
     </>
   );
 }

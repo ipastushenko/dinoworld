@@ -23,7 +23,7 @@ export function stageWorld(w: BiomeWorld, r: number): BiomeWorld {
   const h = Math.max(w.land.heightAt(spot.x, spot.z), 0.8);
   const land = makeLand({
     ...spec,
-    glades: [...(spec.glades ?? []), { x: spot.x, z: spot.z, r, h }],
+    glades: [...(spec.glades ?? []), { x: spot.x, z: spot.z, r, h, flat: true }],
   });
   const away = (x: number, z: number) =>
     smoothstep(r * 0.95, r * 1.5, Math.hypot(x - spot.x, z - spot.z));

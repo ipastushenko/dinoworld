@@ -18,7 +18,10 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
 
 const THING = process.env.LOOK_WORLD ?? '';
 const ALL = ['forest', 'taiga', 'meadow', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'];
-const BIOMES = (process.env.LOOK_BIOMES ?? ALL.join(',')).split(',').filter(Boolean);
+const OWN: Record<string, string[]> = { mine: ['rocks', 'snow', 'volcano', 'desert'] };
+const BIOMES = (process.env.LOOK_BIOMES ?? (OWN[THING] ?? ALL).join(','))
+  .split(',')
+  .filter(Boolean);
 const QUALITY = process.env.LOOK_QUALITY ?? 'ultra';
 
 /** Moments of each show worth a picture: [name, seconds, view]. */
@@ -32,6 +35,13 @@ const MOMENTS: Record<string, [string, number, string][]> = {
     ['15-stump', 9.6, 'close'],
     ['16-young-tree', 13.5, 'front'],
     ['17-grown', 17.5, 'front'],
+  ],
+  mine: [
+    ['10-blow', 0.66, 'hall'],
+    ['11-sparks', 1.45, 'hall'],
+    ['12-ore-flying', 3.5, 'hall'],
+    ['13-ore-in-cart', 4.2, 'hall'],
+    ['14-vein-grows', 8, 'hall'],
   ],
 };
 
