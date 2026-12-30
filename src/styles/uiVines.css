@@ -1,0 +1,94 @@
+/* UI vines (лианы для интерфейса): still pictures from scripts/ui-vines.py, drawn once by the
+   browser and never animated, so they cost no frames. Each picture has a 24px margin all round
+   (no leaf is cut); the offsets below put its stem on the wooden frame. */
+
+.uv {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Along the top edge and round the top left corner of a window. */
+.uv-corner {
+  top: -44px;
+  left: -50px;
+}
+
+/* A shorter one round the top right corner (the picture mirrored). */
+.uv-corner2 {
+  top: -42px;
+  right: -48px;
+  transform: scaleX(-1);
+}
+
+/* Hanging from the bottom right corner of the resource board. */
+.uv-board-vine {
+  top: calc(100% - 30px);
+  left: calc(100% - 44px);
+}
+
+/* Down the left side of the minimap's ring (296px across with its border) and below it. */
+.uv-ring-vine {
+  top: -26px;
+  left: -46px;
+}
+
+/* ---------- the showcase (?gallery=ui) ---------- */
+.uv-looks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 40px;
+  padding: 70px 50px 40px;
+  background: linear-gradient(180deg, #8fc2e8, #cfe6c0 55%, #6d9b4a);
+}
+
+.uv-look > h2 {
+  margin: 0 0 56px;
+  color: #3a2510;
+}
+
+.uv-window {
+  height: 220px;
+  padding: 28px;
+}
+
+.uv-sheet {
+  padding: 12px 16px;
+}
+
+.uv-hud {
+  display: flex;
+  gap: 90px;
+  align-items: flex-start;
+  margin-top: 70px;
+  padding-bottom: 150px;
+}
+
+.uv-board {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 92px;
+  padding: 12px 10px;
+  font: 800 17px var(--font-ui);
+}
+
+.uv-board hr {
+  width: 100%;
+  border: 0;
+  border-top: 3px solid var(--wood-dark);
+}
+
+.uv-ring {
+  padding: 11px;
+  border-radius: 50%;
+}
+
+.uv-map {
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle at 40% 40%, #8fc069, #5f8f3e 60%, #3f7fbf 61%, #3b8fd0);
+  border: 3px solid var(--wood-dark);
+  border-radius: 50%;
+}

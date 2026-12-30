@@ -4,6 +4,55 @@ import { Meter, Paper, PlankButton, Rope, SignTabs, WoodPanel } from '@/componen
 import { LANGS } from '@/i18n/index';
 import { textFor } from '@/i18n/lang';
 import '@/styles/wood.css';
+import '@/styles/uiVines.css';
+
+/** The UI vines' pictures (scripts/ui-vines.py), by name: ui-vine-<look>-<place>. */
+const VINES = import.meta.glob<string>('../../assets/ui/ui-vine-*.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const vine = (look: string, place: string) =>
+  VINES[`../../assets/ui/ui-vine-${look}-${place}.svg`] ?? '';
+const LOOKS = ['light', 'jungle', 'bloom'] as const;
+
+/** The three looks of the UI vines side by side on a window, the resource board and the ring. */
+function VineLooks() {
+  return (
+    <div className="uv-looks">
+      {LOOKS.map((look, i) => (
+        <section key={look} className="uv-look" data-look={look}>
+          <h2 className="w-title">
+            {i + 1} · {look}
+          </h2>
+          <div className="uv-window w-wood w-nailed">
+            <img className="uv uv-corner" src={vine(look, 'corner')} alt="" />
+            <img className="uv uv-corner2" src={vine(look, 'corner2')} alt="" />
+            <Paper className="uv-sheet">
+              <p>{textFor('ru').t('guide.rare')}</p>
+            </Paper>
+          </div>
+          <div className="uv-hud">
+            <div className="uv-board w-wood w-thin">
+              <img className="uv uv-board-vine" src={vine(look, 'board')} alt="" />
+              <span>🎒 ❓</span>
+              <span>⚙️</span>
+              <hr />
+              <span>🪙 999</span>
+              <span>💉 20</span>
+              <span>🪵 120</span>
+              <span>🔩 40</span>
+            </div>
+            <div className="uv-ring w-wood">
+              <img className="uv uv-ring-vine" src={vine(look, 'ring')} alt="" />
+              <div className="uv-map" />
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
 
 const TABS = [
   { id: 'quests', label: '📋' },
@@ -21,6 +70,7 @@ export function UiGallery() {
   const title = (lang: (typeof LANGS)[number]['lang']) => textFor(lang).t('ui.city.title');
   return (
     <div className="ui-gallery">
+      <VineLooks />
       <WoodPanel
         className="ui-gallery-board"
         title={title('en')}
