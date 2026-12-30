@@ -6,6 +6,7 @@ import { forestRecipe } from './forest';
 import { lakeRecipe } from './lake';
 import { meadowRecipe } from './meadow';
 import { rocksRecipe } from './rocks';
+import { snowRecipe } from './snow';
 import { swampRecipe } from './swamp';
 import { taigaRecipe } from './taiga';
 
@@ -18,4 +19,5 @@ export const RECIPES: Partial<Record<BiomeId, BiomeRecipe>> = {
   lake: lakeRecipe,
   desert: desertRecipe,
   rocks: rocksRecipe,
+  snow: snowRecipe,
 };

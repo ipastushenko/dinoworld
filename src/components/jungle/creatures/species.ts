@@ -163,7 +163,7 @@ export interface CreatureDesc {
   teeth: TeethRow[];
   claws: Claw[];
   gait: Gait;
-  /** By biome: 1 jungle/swamp, 2 dry lands, 3 rocks/volcano, 4 pine forest. */
+  /** By biome: 1 jungle/swamp, 2 dry lands, 3 rocks/volcano, 4 pine forest, 5 snow. */
   colorings: readonly [Coloring, Coloring, Coloring, ...Coloring[]];
 }
 
@@ -501,6 +501,15 @@ function trex(): CreatureDesc {
         accent: '#8a4a2a',
         iris: '#e0a030',
       },
+      {
+        back: '#d6dade',
+        belly: '#f4f4f2',
+        pattern: '#7c8894',
+        kind: 1,
+        size: 0.8,
+        accent: '#5a6a7c',
+        iris: '#4a8ad0',
+      },
     ],
   };
 }
@@ -802,6 +811,15 @@ function diplodocus(): CreatureDesc {
         accent: '#6a7a6a',
         iris: '#8a6a30',
       },
+      {
+        back: '#c6cad0',
+        belly: '#f0f0ec',
+        pattern: '#8a92a2',
+        kind: 3,
+        size: 1.5,
+        accent: '#a8b0bc',
+        iris: '#6a7a90',
+      },
     ],
   };
 }
@@ -1051,7 +1069,7 @@ function ptero(): CreatureDesc {
         knees: ['kneeL', 'kneeR'],
       },
     },
-    // By biome: jungle, dry lands, rocks, pine forest.
+    // By biome: jungle, dry lands, rocks, pine forest, snow.
     colorings: [
       {
         back: '#3d3a40',
@@ -1088,6 +1106,15 @@ function ptero(): CreatureDesc {
         size: 0.05,
         accent: '#c0502a',
         iris: '#f0c030',
+      },
+      {
+        back: '#e2e6ea',
+        belly: '#ffffff',
+        pattern: '#a0a8b2',
+        kind: 0,
+        size: 0.05,
+        accent: '#3a5a7a',
+        iris: '#e0b030',
       },
     ],
   };
