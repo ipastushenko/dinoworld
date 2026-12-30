@@ -2,8 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 
 import { hitsBody } from './creatures/bodies';
-import { heightAt, PLOT, WATER_Y } from './jungleLayout';
+import { WATER_Y } from './jungleLayout';
 import { changed, setMode, setTime, state, type Mode } from './jungleState';
+import { kit } from './kit';
 import { TIMES } from './timeOfDay';
 import { trip } from './tours';
 import { canopyAt, hitsTrunk } from './trunks';
@@ -20,9 +21,9 @@ const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** The ground under the flight: the highest point here and a little ahead. */
 function flightGround(x: number, z: number, fx: number, fz: number): number {
   const h = Math.max(
-    heightAt(x, z),
-    heightAt(x + fx * 15, z + fz * 15),
-    heightAt(x + fx * 35, z + fz * 35),
+    kit.heightAt(x, z),
+    kit.heightAt(x + fx * 15, z + fz * 15),
+    kit.heightAt(x + fx * 35, z + fz * 35),
   );
   return Math.max(h, WATER_Y);
 }
@@ -41,8 +42,8 @@ function flightCanopy(x: number, z: number, fx: number, fz: number): number {
  * through a dinosaur.
  */
 function canGo(x: number, z: number, onFoot: boolean): boolean {
-  if (Math.abs(x) > PLOT || Math.abs(z) > PLOT) return false;
-  return !onFoot || (heightAt(x, z) > WATER_Y - 0.6 && !hitsTrunk(x, z) && !hitsBody(x, z));
+  if (Math.abs(x) > kit.plot || Math.abs(z) > kit.plot) return false;
+  return !onFoot || (kit.heightAt(x, z) > WATER_Y - 0.6 && !hitsTrunk(x, z) && !hitsBody(x, z));
 }
 
 const pressed = (keys: Set<string>, code: string) => (keys.has(code) ? 1 : 0);
@@ -182,7 +183,7 @@ export function ViewRig() {
       }
       const toAir = v.mode === 'fly' ? 1 : 0;
       v.air += Math.sign(toAir - v.air) * Math.min(Math.abs(toAir - v.air), dt / TAKE_OFF);
-      const walkY = Math.max(heightAt(v.x, v.z), WATER_Y - 0.4) + EYE;
+      const walkY = Math.max(kit.heightAt(v.x, v.z), WATER_Y - 0.4) + EYE;
       const flyY = Math.max(
         flightGround(v.x, v.z, fx, fz) + v.flyHeight,
         flightCanopy(v.x, v.z, fx, fz) + 9,
@@ -192,7 +193,7 @@ export function ViewRig() {
       const follow = v.air > 0 && v.air < 1 ? 1 : v.mode === 'fly' ? 1.6 : 14;
       v.y += (wantY - v.y) * (1 - Math.exp(-dt * follow));
       // Never under the ground.
-      v.y = Math.max(v.y, heightAt(v.x, v.z) + 0.6);
+      v.y = Math.max(v.y, kit.heightAt(v.x, v.z) + 0.6);
     }
 
     // A slight bank in flight turns.

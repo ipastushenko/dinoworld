@@ -4,7 +4,7 @@ import { Color, Vector3 } from 'three';
 export type TimeName = 'day' | 'sunset' | 'night';
 export const TIMES: readonly TimeName[] = ['day', 'sunset', 'night'];
 
-interface Look {
+export interface Look {
   /** Sun (or moon) height above the horizon and direction, radians. */
   elevation: number;
   azimuth: number;
@@ -36,7 +36,7 @@ interface Look {
   lift: string;
 }
 
-const LOOKS: Record<TimeName, Look> = {
+export const JUNGLE_LOOKS: Record<TimeName, Look> = {
   day: {
     elevation: 0.95,
     azimuth: 0.6,
@@ -105,6 +105,14 @@ const LOOKS: Record<TimeName, Look> = {
     lift: '#121d3a',
   },
 };
+
+/** The looks in use: the jungle's, unless a biome scene puts in its own (`setLooks`). */
+let LOOKS: Record<TimeName, Look> = JUNGLE_LOOKS;
+
+export function setLooks(looks: Record<TimeName, Look>): void {
+  LOOKS = looks;
+  blendLook('day', 'day', 1, live);
+}
 
 /** The look right now, blended between two times while it changes. */
 export interface LiveLook {
