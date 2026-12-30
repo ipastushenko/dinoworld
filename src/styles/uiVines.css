@@ -18,18 +18,19 @@
   background: no-repeat top left / 100% 100%;
 }
 
-/* Windows: both top corners, a different picture on each. */
+/* Windows: both top corners, a different picture on each. Their 16px wooden frame is a
+   border, so the corner is 16px further out than the box the picture is placed in. */
 .overlay > .panel::before {
-  top: -44px;
-  left: -44px;
+  top: -60px;
+  left: -60px;
   width: 350px;
   height: 388px;
   background-image: url('../assets/ui/ui-vine-corner.svg');
 }
 
 .overlay > .panel::after {
-  top: -44px;
-  right: -44px;
+  top: -60px;
+  right: -60px;
   width: 350px;
   height: 388px;
   background-image: url('../assets/ui/ui-vine-corner-2.svg');

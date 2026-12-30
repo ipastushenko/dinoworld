@@ -395,5 +395,5 @@ main.game:has(.notes.in-window) .overlay {
 
 /* Windows that cut what does not fit still let the UI vines (uiVines.css) hang over their frame. */
 .overlay > .panel {
-  overflow-clip-margin: 48px;
+  overflow-clip-margin: 64px;
 }
