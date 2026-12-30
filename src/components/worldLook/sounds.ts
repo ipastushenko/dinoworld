@@ -107,3 +107,100 @@ export const clickSound: Call = (ctx, out, volume) => {
   knock(ctx, out, t, 2600, volume * 0.2, 0.025);
   knock(ctx, out, t + 0.06, 1900, volume * 0.12, 0.02);
 };
+
+/** A crow: two harsh caws. */
+export const crowSound: Call = (ctx, out, volume) => {
+  const t0 = ctx.currentTime + 0.02;
+  for (const t of [t0, t0 + 0.32]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(640, t);
+    o.frequency.exponentialRampToValueAtTime(430, t + 0.2);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1300;
+    f.Q.value = 2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume * 0.08, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(f).connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 0.25);
+  }
+};
+
+/** A deep bell far away in the town. */
+export const bellSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.02;
+  for (const [freq, k] of [
+    [196, 1],
+    [392, 0.5],
+    [523, 0.25],
+    [247, 0.3],
+  ] as const) {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume * 0.07 * k, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 3.6);
+  }
+};
+
+/** Iron falling on the ground: a cage door. */
+export const clangSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  knock(ctx, out, t, 900, volume * 0.5, 0.12);
+  knock(ctx, out, t + 0.004, 2400, volume * 0.3, 0.3);
+  knock(ctx, out, t + 0.16, 1100, volume * 0.2, 0.08);
+};
+
+/** Feet running off over the ground. */
+export const runSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  for (let k = 0; k < 10; k++)
+    knock(ctx, out, t + k * 0.14, 180 + Math.random() * 80, volume * 0.25 * (1 - k / 12), 0.05);
+};
+
+/** A happy little dinosaur: a chirp going up. */
+export const chirpSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  for (const [at, from, to] of [
+    [0, 700, 1200],
+    [0.16, 800, 1500],
+  ] as const) {
+    const o = ctx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(from, t + at);
+    o.frequency.exponentialRampToValueAtTime(to, t + at + 0.12);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(volume * 0.12, t + at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.14);
+    o.connect(g).connect(out);
+    o.start(t + at);
+    o.stop(t + at + 0.16);
+  }
+};
+
+/** The crystal changing: bright notes rising. */
+export const shineSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  [523, 659, 784, 1047].forEach((freq, k) => {
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t + k * 0.12);
+    g.gain.exponentialRampToValueAtTime(volume * 0.1, t + k * 0.12 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.12 + 1.4);
+    o.connect(g).connect(out);
+    o.start(t + k * 0.12);
+    o.stop(t + k * 0.12 + 1.5);
+  });
+};

@@ -15,6 +15,8 @@ import { isBiome, type BiomeId } from '../biomes/world';
 
 import { CampShow } from './camp';
 import { ChopShow } from './chop';
+import { DarkShow } from './dark';
+import { darkRecipe } from './darkLook';
 import { MineShow } from './mine';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
@@ -62,10 +64,11 @@ export function LookPage() {
   const [{ thing, biome }] = useState(params);
   const base = RECIPES[biome];
   const spec = THINGS[thing];
-  const recipe = useMemo<BiomeRecipe | null>(
-    () => (base ? { ...base, world: stageWorld(base.world, spec.stage) } : null),
-    [base, spec],
-  );
+  const recipe = useMemo<BiomeRecipe | null>(() => {
+    if (!base) return null;
+    const dressed = thing === 'dark' ? darkRecipe(base) : base;
+    return { ...dressed, world: stageWorld(base.world, spec.stage) };
+  }, [base, spec, thing]);
   const [made] = useState(() => {
     if (recipe) prepare(recipe, workerName(biome, spec.stage));
     return true;
@@ -155,12 +158,15 @@ function LookScene({
         recipe={recipe}
         sound={sound}
         loading={t('look.loading')}
+        noDinos={thing === 'dark'}
         onBiome={(id) => {
           go({ biome: id });
         }}
         extra={
           thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
+          ) : thing === 'dark' ? (
+            <DarkShow at={at} sound={sound} />
           ) : thing === 'camp' ? (
             <CampShow biome={biome} at={at} sound={sound} />
           ) : (

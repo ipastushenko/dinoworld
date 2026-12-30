@@ -1,6 +1,8 @@
-import { Vector3 } from 'three';
+import { CanvasTexture, Vector3, type BufferGeometry } from 'three';
 
 import type { Builder, RGB } from '@/components/jungle/plantShapes';
+
+export const IRON: RGB = [0.22, 0.22, 0.24];
 
 /**
  * Small building blocks for the showcases' models, on the plant shapes' Builder (vertex colours,
@@ -123,4 +125,68 @@ export function crystal(
   b.tri(foot, s2, s1);
   b.tri(foot, s3, s2);
   b.tri(foot, s0, s3);
+}
+
+/** Colour `a` moved towards `b` by `k`. */
+export const mix = (a: RGB, b: RGB, k: number): RGB => [
+  a[0] + (b[0] - a[0]) * k,
+  a[1] + (b[1] - a[1]) * k,
+  a[2] + (b[2] - a[2]) * k,
+];
+
+export const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+/** Faceted light: every triangle its own normal. */
+export function faceted(b: Builder): BufferGeometry {
+  const g = b.geometry(false).toNonIndexed();
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A small iron lantern cage round where its flame is. */
+export function cage(b: Builder, at: Vector3) {
+  block(b, at.x, at.y - 0.17, at.z, 0.24, 0.04, 0.24, IRON);
+  block(b, at.x, at.y + 0.17, at.z, 0.26, 0.05, 0.26, IRON);
+  b.tube([at.clone().setY(at.y + 0.19), at.clone().setY(at.y + 0.3)], 0.1, 0.02, 4, IRON, 1);
+  for (const [dx, dz] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ] as const)
+    beam(
+      b,
+      at.clone().add(V(dx * 0.11, -0.16, dz * 0.11)),
+      at.clone().add(V(dx * 0.11, 0.16, dz * 0.11)),
+      0.012,
+      IRON,
+    );
+}
+
+/** A soft round puff for the smoke and the glow. */
+export function puffTexture(warm: boolean): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  if (g) {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (warm) {
+      r.addColorStop(0, 'rgba(255,220,160,1)');
+      r.addColorStop(0.25, 'rgba(255,170,80,0.5)');
+      r.addColorStop(1, 'rgba(255,140,40,0)');
+    } else {
+      r.addColorStop(0, 'rgba(255,255,255,0.9)');
+      r.addColorStop(0.5, 'rgba(255,255,255,0.35)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+    }
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new CanvasTexture(c);
 }

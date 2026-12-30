@@ -5,7 +5,6 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
-  CanvasTexture,
   Color,
   ConeGeometry,
   DynamicDrawUsage,
@@ -32,7 +31,7 @@ import type { City } from '@/game/world3d/landmarks';
 import type { SoundScape } from '../biomes/sound';
 import type { BiomeId } from '../biomes/world';
 
-import { beam, block } from './build';
+import { beam, block, cage, faceted, IRON, mix, puffTexture, smooth, V } from './build';
 import { show } from './show';
 import { clickSound, crackleSound, whooshSound } from './sounds';
 import { CAMP_END } from './things';
@@ -154,29 +153,10 @@ const SIGN: Record<TentTab, string> = {
 };
 
 const ROPE: RGB = [0.78, 0.7, 0.52];
-const IRON: RGB = [0.22, 0.22, 0.24];
 const STONE: RGB = [0.52, 0.5, 0.47];
 const SNOW: RGB = [0.94, 0.96, 1];
 const HELI: RGB = [0.18, 0.54, 0.35];
 const HELI_DARK: RGB = [0.12, 0.22, 0.17];
-
-const mix = (a: RGB, b: RGB, k: number): RGB => [
-  a[0] + (b[0] - a[0]) * k,
-  a[1] + (b[1] - a[1]) * k,
-  a[2] + (b[2] - a[2]) * k,
-];
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
-
-/** Faceted light: every triangle its own normal. */
-function faceted(b: Builder): BufferGeometry {
-  const g = b.geometry(false).toNonIndexed();
-  g.computeVertexNormals();
-  return g;
-}
 
 /** A pointed stake: a slightly crooked log with a cut tip. */
 function stake(b: Builder, x: number, z: number, h: number, r: number, wood: RGB, snow: boolean) {
@@ -318,26 +298,6 @@ function lanternPost(b: Builder, foot: Vector3, look: Look): Vector3 {
   beam(b, at.clone().setY(at.y + 0.47), at.clone().setY(at.y + 0.2), 0.01, IRON);
   cage(b, at);
   return at;
-}
-
-/** A small iron lantern cage round where its flame is. */
-function cage(b: Builder, at: Vector3) {
-  block(b, at.x, at.y - 0.17, at.z, 0.24, 0.04, 0.24, IRON);
-  block(b, at.x, at.y + 0.17, at.z, 0.26, 0.05, 0.26, IRON);
-  b.tube([at.clone().setY(at.y + 0.19), at.clone().setY(at.y + 0.3)], 0.1, 0.02, 4, IRON, 1);
-  for (const [dx, dz] of [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ] as const)
-    beam(
-      b,
-      at.clone().add(V(dx * 0.11, -0.16, dz * 0.11)),
-      at.clone().add(V(dx * 0.11, 0.16, dz * 0.11)),
-      0.012,
-      IRON,
-    );
 }
 
 /** The watchtower: four legs with braces, a floor with a rail, a roof, a ladder and a lantern. */
@@ -703,29 +663,6 @@ function bunting(b: Builder, a: Vector3, e: Vector3, n: number) {
     ].map((q) => b.vertex(q.x, q.y, q.z, col, 1));
     b.tri(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
   }
-}
-
-/** A soft round puff for the smoke and the glow. */
-function puffTexture(warm: boolean): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext('2d');
-  if (g) {
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    if (warm) {
-      r.addColorStop(0, 'rgba(255,220,160,1)');
-      r.addColorStop(0.25, 'rgba(255,170,80,0.5)');
-      r.addColorStop(1, 'rgba(255,140,40,0)');
-    } else {
-      r.addColorStop(0, 'rgba(255,255,255,0.9)');
-      r.addColorStop(0.5, 'rgba(255,255,255,0.35)');
-      r.addColorStop(1, 'rgba(255,255,255,0)');
-    }
-    g.fillStyle = r;
-    g.fillRect(0, 0, 64, 64);
-  }
-  return new CanvasTexture(c);
 }
 
 interface Lamp {

@@ -8,8 +8,10 @@ export const CHOP_END = 19;
 export const MINE_END = 12;
 /** How long lighting the camp's lamps runs, seconds. */
 export const CAMP_END = 8;
+/** How long freeing the little dinosaur at the Dark Town runs, seconds. */
+export const DARK_END = 10;
 
-export const LOOK_THINGS = ['chop', 'mine', 'camp'] as const;
+export const LOOK_THINGS = ['chop', 'mine', 'camp', 'dark'] as const;
 export type LookThing = (typeof LOOK_THINGS)[number];
 export const isThing = (s: string | null): s is LookThing =>
   (LOOK_THINGS as readonly string[]).includes(s ?? '');
@@ -73,6 +75,18 @@ export const THINGS: Record<LookThing, Thing> = {
       fire: { dx: 3.4, dz: 0.9, up: 1.8, ax: 0.6, az: 0, aim: 0.5 },
       tower: { dx: -2.5, dz: 1, up: 1.6, ax: 5.4, az: 5.4, aim: 3 },
       'from-air': { dx: 15, dz: 15, up: 13, ax: 0, az: 0, aim: 0 },
+    },
+  },
+  dark: {
+    stage: 34,
+    end: DARK_END,
+    biomes: ['swamp', 'rocks', 'volcano', 'desert'],
+    views: {
+      far: { dx: -22, dz: 42, up: 2.5, ax: 0, az: 0, aim: 12 },
+      gate: { dx: -21, dz: 5, up: 1.7, ax: -12, az: 0, aim: 3 },
+      camp: { dx: -17, dz: 3.8, up: 2.2, ax: -23.5, az: 0.5, aim: 0.6 },
+      street: { dx: -10, dz: 1.3, up: 1.7, ax: 4, az: -0.5, aim: 4 },
+      'from-air': { dx: -34, dz: 30, up: 30, ax: -3, az: 0, aim: 2 },
     },
   },
 };
