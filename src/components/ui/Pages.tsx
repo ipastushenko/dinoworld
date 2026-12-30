@@ -10,6 +10,8 @@ const GAP = 28;
 interface PagesProps extends HTMLAttributes<HTMLDivElement> {
   /** How wide a column is at least (CSS px): cards want narrow ones, text wider. */
   column?: number;
+  /** One page that is never cut into columns (a puzzle on its board). */
+  whole?: boolean;
   children?: ReactNode;
 }
 
@@ -19,7 +21,14 @@ interface PagesProps extends HTMLAttributes<HTMLDivElement> {
  * in the page (nothing is cut or hidden from search); a click on something further on turns
  * to it by itself.
  */
-export function Pages({ column = 260, className, children, style, ...rest }: PagesProps) {
+export function Pages({
+  column = 260,
+  whole = false,
+  className,
+  children,
+  style,
+  ...rest
+}: PagesProps) {
   const { t } = useText();
   const flow = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(1);
@@ -66,15 +75,15 @@ export function Pages({ column = 260, className, children, style, ...rest }: Pag
   });
 
   return (
-    <div className={`pages ${className ?? ''}`} {...rest}>
+    <div className={`pages ${whole ? 'pages-whole' : ''} ${className ?? ''}`} {...rest}>
       <div
         ref={flow}
         className="pages-flow"
-        style={{ ...style, columnWidth: column, columnGap: GAP }}
+        style={whole ? style : { ...style, columnWidth: column, columnGap: GAP }}
       >
         {children}
       </div>
-      {count > 1 && (
+      {count > 1 && !whole && (
         <nav className="pages-bar" aria-label={t('ui.pages.of', { n: page + 1, total: count })}>
           <PlankButton
             className="pages-prev"

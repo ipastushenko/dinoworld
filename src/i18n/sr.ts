@@ -81,7 +81,7 @@ export const sr: Dict = {
     'msg.meat': 'Našao si meso 🍖 — hrana za mesojede',
     'msg.trap.placed': '🪤 Mreža je postavljena. Čekaj da biljojed prođe pored nje!',
     'msg.city.enter':
-      '🏕️ Dobro došao u istraživački kamp! Ovde je pet šatora: zadaci, prodavnica, gnezdo, posao i Dinopedija.',
+      '🏕️ Dobro došao u istraživački kamp! Ovde je pet šatora: zagonetke, zadaci, prodavnica, gnezdo i Dinopedija.',
     'msg.shop.noCoins': 'Nemaš dovoljno novčića: treba 🪙{price}. Reši zagonetku!',
     'msg.outfit.bought': 'Nova odeća! Izgledaš odlično 😎',
     'msg.outfit.wear': 'Presvukao si se 👕',
@@ -939,7 +939,7 @@ export const sr: Dict = {
     'quest.hatch': 'Izlegni bebu iz jajeta 🥚',
     'quest.hatchMany': 'Izlegni bebu iz jajeta 🥚 ×{n}',
     'quest.build': 'Napravi na farmi: {item:emoji} {item:lc}',
-    'quest.puzzle': 'Reši zagonetke na poslu 🧩 ×{n}',
+    'quest.puzzle': 'Reši zagonetke u šatoru 🧩 ×{n}',
     'quest.visitors': 'Dočekaj posetioce na farmi 🎟️ ×{n}',
     'quest.happy': 'Usreći 😍 {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} (sreća {score}+)',
     'msg.camp.empty': '⛺ Logor je prazan: krivolovci su pobegli. Dinosaurusi odavde su slobodni!',
@@ -1241,7 +1241,7 @@ export const sr: Dict = {
     'ui.outfit.pack.dino': 'Dino ranac',
     'ui.outfit.pack.rocket': 'Ranac-raketa (samo za lepotu)',
     'ui.outfit.pack.golden': 'Zlatni ranac',
-    'ui.shop.short': 'nedostaje 🪙{n} — zaradi na Poslu 🧩',
+    'ui.shop.short': 'nedostaje 🪙{n} — zaradi na Zagonetkama 🧩',
     'ui.shop.landMax': 'farma je već najveća',
     'ui.shop.landLocked': 'prodaje se od {stars} ⭐',
     'ui.quests.hint':

@@ -69,6 +69,36 @@ test.describe('the look of the interface (pictures)', () => {
     await snap(page, 'gallery-ui');
   });
 
+  for (const size of [SIZES[0], SIZES[2]])
+    test(`the puzzles, ${size?.name}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      if (!size) return;
+      await page.setViewportSize(size);
+      await openGame(page, { quality: 'low' });
+      await setLanguage(page, 'Русский');
+      await dispatch(page, { type: 'enterCity', tab: 'work' });
+      const tooBig: string[] = [];
+      for (const kind of [
+        'slide',
+        'pairs',
+        'volcano',
+        'wires',
+        'lock',
+        'dna',
+        'stars',
+        'oddEgg',
+        'dig',
+      ]) {
+        await dispatch(page, { type: 'startPuzzle', kind, difficulty: 'easy' });
+        await snap(page, `puzzle-${kind}-${size.name}`);
+        tooBig.push(...(await scrolls(page, `puzzle-${kind}-${size.name}`)));
+      }
+      (await nodeFs()).writeFileSync(
+        `${DIR}/scroll-puzzles-${size.name}.txt`,
+        tooBig.join('\n') + '\n',
+      );
+    });
+
   /** Long windows turn in pages: a picture of the second page too, then back to the first. */
   const pageTwo = async (page: Page, name: string) => {
     const next = page.locator('.pages-next');

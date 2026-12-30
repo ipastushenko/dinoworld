@@ -79,11 +79,12 @@ export function CityView({ state, dispatch }: CityViewProps) {
           ))}
         </nav>
       )}
-      {/* Puzzles stay whole; lists turn in pages. */}
+      {/* Lists turn in pages; a puzzle being played stays whole on one page. */}
       <Pages
         key={state.cityTab}
-        className={`city-page ${state.cityTab === 'work' || inLab ? 'whole' : ''}`}
-        column={state.cityTab === 'work' || inLab ? 4000 : 300}
+        className="city-page"
+        whole={(state.cityTab === 'work' && state.puzzle !== null) || inLab}
+        column={state.cityTab === 'work' ? 4000 : 300}
       >
         {state.cityTab === 'nest' && (
           <Nest
