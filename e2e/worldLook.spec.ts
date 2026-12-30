@@ -21,6 +21,7 @@ const ALL = ['forest', 'taiga', 'meadow', 'swamp', 'lake', 'desert', 'rocks', 's
 const OWN: Record<string, string[]> = {
   mine: ['rocks', 'snow', 'volcano', 'desert'],
   dark: ['swamp', 'rocks', 'volcano', 'desert'],
+  farm: ['meadow', 'forest', 'lake', 'swamp'],
   camp: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
 };
 const BIOMES = (process.env.LOOK_BIOMES ?? (OWN[THING] ?? ALL).join(','))
@@ -66,6 +67,16 @@ const MOMENTS: Record<string, [string, number, string, string?][]> = {
     ['16-street-night', 0, 'street', 'night'],
     ['17-far-sunset', 0, 'far', 'sunset'],
     ['18-white-night', 9, 'far', 'night'],
+  ],
+  farm: [
+    ['10-hay', 0.75, 'diplos'],
+    ['11-meat', 1.5, 'rex'],
+    ['12-egg-rocks', 4.4, 'nest'],
+    ['13-hatching', 5.35, 'nest'],
+    ['14-little-one', 7, 'nest'],
+    ['15-night', 9, 'gate', 'night'],
+    ['16-barn-sunset', 9, 'barn', 'sunset'],
+    ['17-nest-night', 9, 'nest', 'night'],
   ],
 };
 /** The moment the views are shown at (the camp is shown with its lamps lit). */

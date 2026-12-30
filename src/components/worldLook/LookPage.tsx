@@ -17,6 +17,8 @@ import { CampShow } from './camp';
 import { ChopShow } from './chop';
 import { DarkShow } from './dark';
 import { darkRecipe } from './darkLook';
+import { FarmShow } from './farm';
+import { farmRecipe, farmWorld } from './farmPlan';
 import { MineShow } from './mine';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
@@ -66,8 +68,10 @@ export function LookPage() {
   const spec = THINGS[thing];
   const recipe = useMemo<BiomeRecipe | null>(() => {
     if (!base) return null;
-    const dressed = thing === 'dark' ? darkRecipe(base) : base;
-    return { ...dressed, world: stageWorld(base.world, spec.stage) };
+    const dressed =
+      thing === 'dark' ? darkRecipe(base) : thing === 'farm' ? farmRecipe(base) : base;
+    const world = stageWorld(base.world, spec.stage);
+    return { ...dressed, world: thing === 'farm' ? farmWorld(world) : world };
   }, [base, spec, thing]);
   const [made] = useState(() => {
     if (recipe) prepare(recipe, workerName(biome, spec.stage));
@@ -165,6 +169,8 @@ function LookScene({
         extra={
           thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
+          ) : thing === 'farm' ? (
+            <FarmShow at={at} sound={sound} />
           ) : thing === 'dark' ? (
             <DarkShow at={at} sound={sound} />
           ) : thing === 'camp' ? (
