@@ -3,16 +3,16 @@
 
     python3 scripts/ui-vines.py            # writes src/assets/ui/ui-vine-<place>.svg
 
-A thin green liana wound round the wooden frame, not hanging down from it: along an edge it
-goes round and round the frame's bar, so from the front each turn is a slanted band across the
-edge that disappears behind the wood at the inner side and comes back over the outer edge.
-Two strands, the second half a turn behind. Small leaves grow out over the outer edge, here and
-there a curl (the family chose: thin and green, no flowers, small leaves, wound round, not
-sliding down).
+A thin green liana as in the wild, not wire: it comes from behind the board, winds two or three
+uneven turns round the frame's edge (each turn a loop over the face that goes round the edge and
+behind the plank), then lies loosely along the frame and thins out to its tip. The stem is drawn
+round (shadow, dark rim, its colour, a lit side, a gloss), thick at the base and thin at the
+tip; leaves of different sizes grow in small clusters, a side shoot curls off. The family chose:
+thin and green, no flowers, small leaves, a few turns, nothing hanging down.
 
 Places (CSS pixels without the PAD margin all round; CSS places the picture so that the frame's
-outer corner is at CORNER):
-- corner: round the top edge of a window and down its left edge, from its top left corner;
+outer corner lands where the edge line turns):
+- corner: round a window's top left corner (along the top edge and down the left one);
 - corner2: a shorter one for the top right corner (mirrored by CSS);
 - board: up the right edge of the resource board from its bottom right corner.
 Nothing goes on the minimap's ring: its edge is for the far places' signs.
@@ -25,18 +25,20 @@ import random
 PAD = 24
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'ui')
 
-STEM = ('#3f6a1f', '#6fa83a', '#a8d46a')  # back, front, light
-GREENS = ['#4f9a30', '#62ad3c', '#3f8526', '#71b845']
-PITCH = 34.0  # pixels along the edge per turn
-BAR = 14.0  # how far over the frame (inwards) a turn reaches
-WIDTH = 3.0
+RIM, BASE, LIT, GLOSS = '#1c3a0b', '#3d7a22', '#69ab3c', '#c2e88a'
+GREENS = ['#4a9530', '#5aa83a', '#3c8626', '#6cb646', '#579f34']
+STEP = 0.7
 
-# Each place: the frame's outer edge as a line (the inside of the frame on the right-hand side
-# of the direction of travel), and the picture's size.
+# The frame's outer edge as a line (the frame lies on the right-hand side of the direction), the
+# base of the vine (where it comes from behind the board), where the turns start and how many, and
+# where the tip ends — all as distances along the edge.
 PLACES = {
-    'corner': dict(w=250, h=270, edge=[(250, 20), (26, 20), (26, 262)]),
-    'corner2': dict(w=160, h=170, edge=[(160, 20), (26, 20), (26, 160)]),
-    'board': dict(w=64, h=250, edge=[(40, 236), (40, 12)]),
+    'corner': dict(w=260, h=280, edge=[(260, 20), (26, 20), (26, 272)],
+                   base=380, turns_at=300, turns=3, tip=46),
+    'corner2': dict(w=170, h=180, edge=[(170, 20), (26, 20), (26, 170)],
+                    base=270, turns_at=200, turns=2, tip=40),
+    'board': dict(w=64, h=250, edge=[(40, 236), (40, 12)],
+                  base=0, turns_at=26, turns=2, tip=205),
 }
 
 
@@ -48,19 +50,14 @@ def d_of(pts):
     return 'M' + 'L'.join(f'{f(x)} {f(y)}' for x, y in pts)
 
 
-def along(edge, step=0.7, round_r=9.0):
-    """Points along the edge with rounded corners: (x, y, inward normal)."""
+def along(edge, round_r=10.0):
+    """Points every STEP pixels along the edge, corners rounded: (x, y, inward normal)."""
     pts = []
-    for i in range(len(edge) - 1):
-        a, b = edge[i], edge[i + 1]
-        ln = math.dist(a, b)
-        n = int(ln / step)
-        for k in range(n):
-            t = k / n
-            pts.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+    for a, b in zip(edge, edge[1:]):
+        n = int(math.dist(a, b) / STEP)
+        pts += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
     pts.append(edge[-1])
-    # Smooth the corners a little (a moving average over about round_r pixels).
-    win = int(round_r / step)
+    win = int(round_r / STEP)
     sm = []
     for i in range(len(pts)):
         lo, hi = max(0, i - win), min(len(pts), i + win + 1)
@@ -70,7 +67,6 @@ def along(edge, step=0.7, round_r=9.0):
         a, b = sm[max(0, i - 2)], sm[min(len(sm) - 1, i + 2)]
         dx, dy = b[0] - a[0], b[1] - a[1]
         ln = math.hypot(dx, dy) or 1
-        # Inward: the right-hand side of the direction (y grows downwards).
         out.append((x, y, (dy / ln, -dx / ln)))
     return out
 
@@ -83,24 +79,13 @@ def leaf(x, y, ang, size, col, kind):
     shape = HEART if kind == 'heart' else LONG
     end = 18 if kind == 'heart' else 22
     return (f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)}) scale({f(size)})">'
-            f'<path d="M-4 0L1 0" stroke="{STEM[0]}" stroke-width="1.6" stroke-linecap="round"/>'
-            f'<path d="{shape}" fill="{col}" stroke="#173a0c" stroke-width="1" stroke-opacity="0.6"/>'
-            f'<path d="M2 -1C8 -6 14 -7 {end - 3} -3" stroke="#fff" stroke-opacity="0.25" stroke-width="2" '
-            'fill="none" stroke-linecap="round"/>'
-            f'<path d="M1 0Q{end / 2} 1 {end} 0" stroke="#1f4a12" stroke-width="0.9" stroke-opacity="0.6" '
-            'fill="none"/></g>')
-
-
-def coil(x, y, ang, size, col, width=1.3, turns=1.5):
-    pts = []
-    r, a = 8 * size, 0.0
-    while a < turns * 2 * math.pi:
-        pts.append((math.cos(a) * r, math.sin(a) * r))
-        a += 0.35
-        r *= 0.92
-    pts = [(-8 * size, 0)] + [(px, py) for px, py in pts]
-    return (f'<path d="{d_of(pts)}" transform="translate({f(x)} {f(y)}) rotate({f(ang)})" '
-            f'stroke="{col}" stroke-width="{f(width)}" fill="none" stroke-linecap="round"/>')
+            f'<path d="{shape}" fill="#000" fill-opacity="0.22" transform="translate(1.6 2.6)"/>'
+            f'<path d="M-5 0L1 0" stroke="{BASE}" stroke-width="1.8" stroke-linecap="round"/>'
+            f'<path d="{shape}" fill="{col}" stroke="#163509" stroke-width="1" stroke-opacity="0.65"/>'
+            f'<path d="M3 -1C8 -6 14 -7 {end - 3} -3" stroke="#fff" stroke-opacity="0.28" '
+            'stroke-width="2.4" fill="none" stroke-linecap="round"/>'
+            f'<path d="M1 0Q{end / 2} 1.5 {end} 0" stroke="#1f4a12" stroke-width="0.9" '
+            'stroke-opacity="0.55" fill="none"/></g>')
 
 
 def draw(place, seed):
@@ -108,70 +93,114 @@ def draw(place, seed):
     rnd = random.Random(seed)
     W, H = P['w'] + 2 * PAD, P['h'] + 2 * PAD
     edge = along([(x + PAD, y + PAD) for x, y in P['edge']])
-    acc = [0.0]
-    for a, b in zip(edge, edge[1:]):
-        acc.append(acc[-1] + math.dist(a[:2], b[:2]))
-    total = acc[-1]
-    back, front, light = STEM
 
-    shadows, bands, tucks, outs = [], [], [], []
-    for k, (phase, width) in enumerate(((0.0, WIDTH), (math.pi * 0.9, WIDTH * 0.7))):
-        # Across the bar: from just over the outer edge (-2) to BAR inside, and back behind it.
-        run, runs = [], []
-        for i, (x, y, (nx, ny)) in enumerate(edge):
-            ph = 2 * math.pi * (acc[i] / PITCH + 0.18 * math.sin(acc[i] / 53)) + phase
-            u = -2 + (BAR + 2) * (1 - math.cos(ph)) / 2
-            # The front pass runs from the outer edge in; the way back is behind the wood.
-            seen = math.sin(ph) > -0.05
-            p = (x + nx * u, y + ny * u)
-            if seen:
-                run.append(p)
-            elif run:
-                runs.append(run)
-                run = []
-        if run:
-            runs.append(run)
-        for r in runs:
-            if len(r) < 2:
-                continue
-            d = d_of(r)
-            shadows.append(f'<path d="{d}" stroke="#000" stroke-opacity="0.28" stroke-width="{f(width + 2)}" '
-                           'fill="none" stroke-linecap="round" transform="translate(1.5 2.5)"/>')
-            bands.append(f'<path d="{d}" stroke="#1d3a0c" stroke-width="{f(width + 1.6)}" fill="none" '
-                         'stroke-linecap="round"/>'
-                         f'<path d="{d}" stroke="{front if k == 0 else back}" stroke-width="{f(width)}" '
-                         'fill="none" stroke-linecap="round"/>'
-                         f'<path d="{d}" stroke="{light}" stroke-width="{f(max(0.8, width * 0.3))}" '
-                         'fill="none" stroke-linecap="round" transform="translate(-0.4 -0.6)"/>')
-            # Where it goes behind the wood: a darker end, as if in the shade of the plank.
-            tx, ty = r[-1]
-            tucks.append(f'<circle cx="{f(tx)}" cy="{f(ty)}" r="{f(width * 0.55)}" fill="#1d3a0c" '
-                         'fill-opacity="0.7"/>')
-            # Over the outer edge: the bend round the bar, a lit dot.
-            ox, oy = r[0]
-            outs.append(f'<circle cx="{f(ox)}" cy="{f(oy)}" r="{f(width * 0.4)}" fill="{light}" '
-                        'fill-opacity="0.8"/>')
+    def at(s, u):
+        i = max(0, min(len(edge) - 1, int(round(s / STEP))))
+        x, y, (nx, ny) = edge[i]
+        return x + nx * u, y + ny * u, (nx, ny)
 
-    # Small leaves growing out over the outer edge, now and then a curl.
-    leaves, curls = [], []
-    s = rnd.uniform(4, 12)
-    while s < total - 6:
-        i = min(range(len(acc)), key=lambda j: abs(acc[j] - s))
-        x, y, (nx, ny) = edge[i]
-        out_ang = math.degrees(math.atan2(-ny, -nx))  # pointing away from the frame
-        for _ in range(rnd.randint(1, 2)):
-            leaves.append(leaf(x - nx * 1.5, y - ny * 1.5, out_ang + rnd.uniform(-55, 55),
-                               rnd.uniform(0.48, 0.62), rnd.choice(GREENS), rnd.choice(['heart', 'heart', 'long'])))
-        if rnd.random() < 0.18:
-            curls.append(coil(x - nx * 3, y - ny * 3, out_ang + rnd.choice([-40, 40]), 0.7, front))
-        s += PITCH * rnd.uniform(1.1, 2.0)
-    # Both ends finish in a curl.
-    for i in (0, len(edge) - 1):
-        x, y, (nx, ny) = edge[i]
-        curls.append(coil(x - nx * 2, y - ny * 2, math.degrees(math.atan2(-ny, -nx)) + 30, 0.8, front, 1.6))
+    base, tip = P['base'], P['tip']
+    way = 1 if tip > base else -1
+    length = abs(tip - base)
+
+    def thick(s):  # thick at the base, thin at the tip
+        k = abs(s - base) / length
+        return 5.2 - 3.0 * k
+
+    # The vine as (s, u) runs; u = how far onto the frame's face, < 0 means round the edge.
+    runs = []
+    # From behind the board onto the face, then loosely along it to where the turns start.
+    loose = []
+    s = base
+    while (s - P['turns_at']) * way < 0:
+        k = abs(s - base) / max(1, abs(P['turns_at'] - base))
+        u = -3 + min(1, k * 3) * (9 + 2.5 * math.sin(s / 13 + 1))
+        loose.append((s, u))
+        s += way * 1.5
+    runs.append(loose)
+    # Two or three uneven turns round the edge: a loop over the face, round the edge, behind.
+    for t in range(P['turns']):
+        span = rnd.uniform(22, 30)
+        depth = rnd.uniform(11, 16)
+        loop = []
+        for k in range(int(span / 1.2) + 1):
+            q = k / int(span / 1.2)
+            # Skewed: it climbs onto the face fast and comes back slowly.
+            loop.append((s + way * span * q, -3 + (depth + 3) * math.sin(math.pi * q ** 0.8)))
+        runs.append(loop)
+        s += way * (span + rnd.uniform(7, 11))  # the part behind the plank is not seen
+    # Out again and loosely along the frame to the thin tip, wandering a little.
+    trail = []
+    wob = rnd.uniform(0, 6)
+    start = s
+    while (tip - s) * way > 0:
+        k = abs(s - start) / max(1, abs(tip - start))
+        u = -3 + min(1, k * 4) * (8 + 3 * math.sin(s / 17 + wob) + 1.5 * math.sin(s / 7.3))
+        trail.append((s, u))
+        s += way * 1.5
+    runs.append(trail)
+
+    # The round stem: every layer of every run together, so the runs join without seams.
+    def layer(color, scale, dx, dy, opacity=1.0, extra=0.0):
+        out = []
+        for run in runs:
+            for a, b in zip(run, run[1:]):
+                x1, y1, _ = at(*a)
+                x2, y2, _ = at(*b)
+                w = thick(a[0]) * scale + extra
+                out.append(f'<path d="M{f(x1 + dx)} {f(y1 + dy)}L{f(x2 + dx)} {f(y2 + dy)}" '
+                           f'stroke-width="{f(w)}"/>')
+        return (f'<g stroke="{color}" stroke-opacity="{opacity}" stroke-linecap="round" fill="none">'
+                + ''.join(out) + '</g>')
+
+    stem = [layer('#000', 1, 2, 3, 0.25, 1.5), layer(RIM, 1, 0, 0, 1, 1.8), layer(BASE, 1, 0, 0),
+            layer(LIT, 0.55, -0.6, -0.8), layer(GLOSS, 0.2, -1.0, -1.3, 0.85)]
+    # Where each turn goes round the edge: the stem's own side, darker.
+    edges = []
+    for run in runs[1:-1]:
+        for s0, _ in (run[0], run[-1]):
+            x1, y1, _ = at(s0, -3)
+            x2, y2, _ = at(s0, -4.5)
+            edges.append(f'<path d="M{f(x1)} {f(y1)}L{f(x2)} {f(y2)}" stroke="{RIM}" '
+                         f'stroke-width="{f(thick(s0) + 1)}" stroke-linecap="round"/>')
+
+    # Leaves: small clusters at uneven places, different sizes, leaning out and along.
+    leaves = []
+    s = base + way * rnd.uniform(18, 30)
+    while (tip - s) * way > 8:
+        x, y, (nx, ny) = at(s, 6)
+        out_ang = math.degrees(math.atan2(-ny, -nx))
+        grow = 0.75 + 0.35 * (1 - abs(s - base) / length)
+        for _ in range(rnd.choice([1, 1, 2, 2, 3])):
+            lean = rnd.uniform(-70, 70) + (30 * way if rnd.random() < 0.5 else 0)
+            leaves.append(leaf(x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 2), out_ang + lean,
+                               rnd.uniform(0.42, 0.78) * grow, rnd.choice(GREENS),
+                               rnd.choice(['heart', 'heart', 'long'])))
+        s += way * rnd.uniform(16, 38)
+    # A side shoot from the trail: a thin curl with a leaf.
+    s = tip - way * length * rnd.uniform(0.25, 0.4)
+    x, y, (nx, ny) = at(s, 7)
+    out_ang = math.atan2(-ny, -nx) + way * 0.6
+    pts, r, a = [], 13.0, 0.0
+    while a < 2.4 * math.pi:
+        pts.append((x + math.cos(out_ang) * (1 - math.cos(a)) * r * 0.5 - math.sin(out_ang) * math.sin(a) * r * 0.5,
+                    y + math.sin(out_ang) * (1 - math.cos(a)) * r * 0.5 + math.cos(out_ang) * math.sin(a) * r * 0.5))
+        a += 0.3
+        r *= 0.9
+    shoot = (f'<path d="{d_of(pts)}" stroke="{RIM}" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+             f'<path d="{d_of(pts)}" stroke="{LIT}" stroke-width="1.3" fill="none" stroke-linecap="round"/>')
+    # The tip ends in a small curl.
+    x, y, (nx, ny) = at(tip, 6)
+    ang = math.atan2(0, way) if abs(nx) < 0.5 else math.atan2(way, 0)
+    tp, r, a = [], 7.0, 0.0
+    while a < 1.6 * 2 * math.pi:
+        tp.append((x + math.cos(ang + a) * r, y + math.sin(ang + a) * r))
+        a += 0.35
+        r *= 0.9
+    curl = f'<path d="{d_of([(x, y)] + tp)}" stroke="{BASE}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
 
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
-            + ''.join(shadows + bands + tucks + outs + curls + leaves) + '</svg>\n')
+            + ''.join(edges + stem) + shoot + curl + ''.join(leaves) + '</svg>\n')
 
 
 def main():
@@ -181,7 +210,7 @@ def main():
             os.remove(os.path.join(OUT, old))
     for j, place in enumerate(PLACES):
         with open(os.path.join(OUT, f'ui-vine-{place}.svg'), 'w') as fh:
-            fh.write(draw(place, seed=17 * j + 5))
+            fh.write(draw(place, seed=17 * j + 11))
     print('ui vines written to', os.path.normpath(OUT))
 
 
