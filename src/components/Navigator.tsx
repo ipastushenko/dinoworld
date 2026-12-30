@@ -181,41 +181,20 @@ function drawMap(
   dpr: number,
   world: World,
   sim: SimState,
-  terrain: { canvas: HTMLCanvasElement; center: Vec2 },
+  terrain: { canvas: HTMLCanvasElement; center: Vec2; key: string },
   t: Text['t'],
   freed: readonly number[],
   stolen: readonly number[],
   seek: Species | null,
   found: Found,
+  last: { key: string },
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.save();
-  ctx.clearRect(0, 0, MAP_PX, MAP_PX);
-  ctx.beginPath();
-  ctx.arc(half, half, half - 1, 0, Math.PI * 2);
-  ctx.clip();
-  const offX = (hero.x - terrain.center.x) / SCALE;
-  const offY = -(hero.z - terrain.center.z) / SCALE;
-  const size = terrain.canvas.width;
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(terrain.canvas, half - size / 2 + offX, half - size / 2 - offY);
-
   const toScreen = (p: Vec2) => ({
     x: half - (p.x - hero.x) / SCALE,
     y: half - (p.z - hero.z) / SCALE,
   });
-  ctx.fillStyle = '#5b4a3a';
-  for (const chunk of world.chunksNear(hero, MAP_PX)) {
-    for (const b of chunk.buildings) {
-      const s = toScreen(b);
-      if (Math.abs(s.x - half) > half || Math.abs(s.y - half) > half) continue;
-      ctx.fillRect(s.x - b.w / SCALE / 2, s.y - b.d / SCALE / 2, b.w / SCALE, b.d / SCALE);
-    }
-  }
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
   const max = half - 16;
   const signs = markers(world, sim, freed, stolen, seek, found).map((m) => {
     const s = toScreen(m.at);
@@ -229,6 +208,41 @@ function drawMap(
     signs.filter((m) => m.d >= UNDER_FOOT),
     getHidden(),
   ).sort((a, b) => b.d - a.d);
+  // Nothing on the map moved by half a pixel (standing, reading, looking around): the picture
+  // stays as it is and nothing over the 3D view is painted again.
+  const step = (v: number) => Math.round(v * 2);
+  const key = [
+    terrain.key,
+    step(hero.x / SCALE),
+    step(hero.z / SCALE),
+    Math.round(hero.angle * 40),
+    t('ui.compass.n'),
+    ...shownSigns.map((m) => `${m.icon}${m.done ? 1 : 0}${step(m.dx)},${step(m.dy)}`),
+  ].join('|');
+  if (key === last.key) return;
+  last.key = key;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.save();
+  ctx.clearRect(0, 0, MAP_PX, MAP_PX);
+  ctx.beginPath();
+  ctx.arc(half, half, half - 1, 0, Math.PI * 2);
+  ctx.clip();
+  const offX = (hero.x - terrain.center.x) / SCALE;
+  const offY = -(hero.z - terrain.center.z) / SCALE;
+  const size = terrain.canvas.width;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(terrain.canvas, half - size / 2 + offX, half - size / 2 - offY);
+
+  ctx.fillStyle = '#5b4a3a';
+  for (const chunk of world.chunksNear(hero, MAP_PX)) {
+    for (const b of chunk.buildings) {
+      const s = toScreen(b);
+      if (Math.abs(s.x - half) > half || Math.abs(s.y - half) > half) continue;
+      ctx.fillRect(s.x - b.w / SCALE / 2, s.y - b.d / SCALE / 2, b.w / SCALE, b.d / SCALE);
+    }
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   for (const m of shownSigns) {
     // Far places stay on the edge of the map, pointing the way.
     const k = m.far ? max / m.px : 1;
@@ -329,10 +343,15 @@ export function Navigator({
 
   useEffect(() => {
     let terrain: { canvas: HTMLCanvasElement; center: Vec2; key: string } | null = null;
+    // Props changed (a new sign, the lens): draw once more even if nothing moved.
+    const last = { key: '' };
     const draw = () => {
       const sim = simRef.current;
-      const map = mapRef.current?.getContext('2d');
-      if (!sim || !map) return;
+      const el = mapRef.current;
+      // Hidden (Z, a window over the valley): nothing to draw.
+      if (!sim || !el || el.offsetParent === null) return;
+      const map = el.getContext('2d');
+      if (!map) return;
       const snapped = {
         x: Math.round(sim.hero.x / SNAP) * SNAP,
         z: Math.round(sim.hero.z / SNAP) * SNAP,
@@ -343,7 +362,7 @@ export function Navigator({
       }
       const { t } = textFor(getLang());
       const found = { flasks, diary, places, track, sniff, marks, digs };
-      drawMap(map, dpr, world, sim, terrain, t, freed, stolen, seek, found);
+      drawMap(map, dpr, world, sim, terrain, t, freed, stolen, seek, found, last);
     };
     draw();
     const timer = window.setInterval(draw, 100);
