@@ -4,6 +4,7 @@ import { desert } from './desert';
 import { forest } from './forest';
 import { lake } from './lake';
 import { meadow } from './meadow';
+import { rocks } from './rocks';
 import { swamp } from './swamp';
 import { taiga } from './taiga';
 
@@ -15,4 +16,5 @@ export const WORLDS: Partial<Record<BiomeId, BiomeWorld>> = {
   swamp,
   lake,
   desert,
+  rocks,
 };

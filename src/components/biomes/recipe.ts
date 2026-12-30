@@ -66,29 +66,34 @@ export function biomeHerd(world: BiomeWorld, feed?: FeedStyle): HerdSetup {
     herd.feedStyle = feed;
     herd.plantFeedTrees(herd.herd, diplo);
 
-    const f = world.flock;
     const h = world.land.heightAt;
-    const seats = f.seats.map((s) => ({
-      x: s.x,
-      z: s.z,
-      y: s.abs ? s.y : h(s.x, s.z) + s.y,
-      heading: s.heading,
-    }));
+    const plans = [world.flock, ...(world.flocks ?? [])];
+    const all = plans.map((f) =>
+      f.seats.map((s) => ({
+        x: s.x,
+        z: s.z,
+        y: s.abs ? s.y : h(s.x, s.z) + s.y,
+        heading: s.heading,
+      })),
+    );
+    const seats = all.flat();
     herd.seats = seats;
     herd.pteroGround = (x, z) => {
       for (const s of seats) if ((x - s.x) ** 2 + (z - s.z) ** 2 < 1.6) return s.y;
       return h(x, z);
     };
-    herd.flocks.push(
-      herd.flock(
-        ptero,
-        seats,
-        [...f.colorings],
-        0,
-        { cx: f.cx, cz: f.cz, height: f.height },
-        50,
-        45,
-      ),
-    );
+    plans.forEach((f, k) => {
+      herd.flocks.push(
+        herd.flock(
+          ptero,
+          all[k] ?? [],
+          [...f.colorings],
+          k * 4,
+          { cx: f.cx, cz: f.cz, height: f.height },
+          50 + k * 12,
+          45 + k * 20,
+        ),
+      );
+    });
   };
 }

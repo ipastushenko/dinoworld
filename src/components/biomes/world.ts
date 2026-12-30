@@ -58,6 +58,8 @@ export interface BiomeWorld {
   /** The colouring of the animals here (the child's choice: one per kind of land). */
   coloring: number;
   flock: FlockPlan;
+  /** More flocks (the rocks' pterosaurs soaring over the pillars). */
+  flocks?: readonly FlockPlan[];
   /** Spots for the pictures: the eye there, looking at a point (`aim`: height of it). */
   views: readonly ViewSpot[];
   /** Big crowns not among the plants (a landmark tree): their shade, top above the ground. */

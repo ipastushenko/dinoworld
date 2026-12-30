@@ -188,3 +188,29 @@ export const duck: Call = (ctx, out, volume) => {
     o.stop(at + 0.18);
   }
 };
+
+/** A pterosaur's cry far off, echoing: a harsh falling screech, then its echo. */
+export const screech: Call = (ctx, out, volume) => {
+  for (const [delay, v] of [
+    [0, 1],
+    [0.45, 0.35],
+  ] as const) {
+    const at = ctx.currentTime + 0.02 + delay;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const f0 = 1500 + Math.random() * 400;
+    o.frequency.setValueAtTime(f0, at);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.55, at + 0.5);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1800;
+    f.Q.value = 2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(volume * 0.07 * v, at + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+    o.connect(f).connect(g).connect(out);
+    o.start(at);
+    o.stop(at + 0.6);
+  }
+};
