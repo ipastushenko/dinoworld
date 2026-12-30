@@ -12,8 +12,10 @@ export const CAMP_END = 8;
 export const DARK_END = 10;
 /** How long feeding and the hatching on the farm runs, seconds. */
 export const FARM_END = 9;
+/** How long exploring the places runs, seconds. */
+export const PLACES_END = 8;
 
-export const LOOK_THINGS = ['chop', 'mine', 'camp', 'dark', 'farm'] as const;
+export const LOOK_THINGS = ['chop', 'mine', 'camp', 'dark', 'farm', 'places'] as const;
 export type LookThing = (typeof LOOK_THINGS)[number];
 export const isThing = (s: string | null): s is LookThing =>
   (LOOK_THINGS as readonly string[]).includes(s ?? '');
@@ -104,6 +106,22 @@ export const THINGS: Record<LookThing, Thing> = {
       garden: { dx: -15, dz: 25, up: 2.2, ax: -24, az: 14, aim: 0.6 },
       aviary: { dx: -6, dz: -25, up: 2, ax: 0, az: -41, aim: 7 },
       'from-air': { dx: 48, dz: 66, up: 50, ax: 0, az: -6, aim: 0 },
+    },
+  },
+  places: {
+    stage: 34,
+    end: PLACES_END,
+    biomes: ['forest', 'desert', 'rocks', 'meadow'],
+    views: {
+      all: { dx: 2, dz: 31, up: 9, ax: 0, az: -1, aim: 0 },
+      lab: { dx: -9, dz: -3, up: 1.7, ax: -14, az: -11, aim: 1.4 },
+      'old-camp': { dx: 10, dz: -4, up: 1.7, ax: 15, az: -11, aim: 0.8 },
+      dig: { dx: 4.5, dz: 4.5, up: 3.4, ax: 0, az: -2, aim: 0.3 },
+      stones: { dx: -10, dz: 15, up: 1.8, ax: -17, az: 9, aim: 1.4 },
+      bones: { dx: 12, dz: 14, up: 2, ax: 17, az: 8, aim: 0.4 },
+      nest: { dx: 4, dz: 21, up: 1.8, ax: 7, az: 17, aim: 0.3 },
+      bridge: { dx: 3, dz: 19, up: 2, ax: -4, az: 24, aim: 0.6 },
+      ruins: { dx: 9, dz: -15, up: 1.9, ax: 0, az: -27, aim: 2 },
     },
   },
 };

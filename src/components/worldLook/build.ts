@@ -190,3 +190,42 @@ export function puffTexture(warm: boolean): CanvasTexture {
   }
   return new CanvasTexture(c);
 }
+
+/** A whole egg standing on its blunt end at `at`, `size` metres tall (a turned shape). */
+export function egg(b: Builder, at: Vector3, size: number, c: RGB, tilt = 0) {
+  const rows = [
+    [0, 0.04],
+    [0.1, 0.22],
+    [0.25, 0.3],
+    [0.45, 0.3],
+    [0.65, 0.24],
+    [0.82, 0.14],
+    [0.95, 0.05],
+    [1, 0],
+  ] as const;
+  const sides = 10;
+  const ct = Math.cos(tilt);
+  const st = Math.sin(tilt);
+  let prev: number[] = [];
+  for (const [y, r] of rows) {
+    const ring: number[] = [];
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * Math.PI * 2;
+      const px = Math.cos(a) * r * size;
+      const py = y * size;
+      ring.push(
+        b.vertex(
+          at.x + px * ct - py * st,
+          at.y + px * st + py * ct,
+          at.z + Math.sin(a) * r * size,
+          c,
+          0.8 + 0.2 * y,
+        ),
+      );
+    }
+    if (prev.length)
+      for (let k = 0; k < sides; k++)
+        b.quad(prev[k] ?? 0, prev[(k + 1) % sides] ?? 0, ring[k] ?? 0, ring[(k + 1) % sides] ?? 0);
+    prev = ring;
+  }
+}

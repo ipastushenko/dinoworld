@@ -20,6 +20,7 @@ import { darkRecipe } from './darkLook';
 import { FarmShow } from './farm';
 import { farmRecipe, farmWorld } from './farmPlan';
 import { MineShow } from './mine';
+import { PlacesShow } from './places';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
 import { isThing, LOOK_THINGS, THINGS, type LookThing, type Thing } from './things';
@@ -169,6 +170,8 @@ function LookScene({
         extra={
           thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
+          ) : thing === 'places' ? (
+            <PlacesShow biome={biome} at={at} sound={sound} />
           ) : thing === 'farm' ? (
             <FarmShow at={at} sound={sound} />
           ) : thing === 'dark' ? (
