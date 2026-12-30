@@ -19,6 +19,7 @@ import { DarkShow } from './dark';
 import { darkRecipe } from './darkLook';
 import { FarmShow } from './farm';
 import { farmRecipe, farmWorld } from './farmPlan';
+import { HeroShow } from './hero';
 import { MineShow } from './mine';
 import { PlacesShow } from './places';
 import { freeze, play, show } from './show';
@@ -163,13 +164,15 @@ function LookScene({
         recipe={recipe}
         sound={sound}
         loading={t('look.loading')}
-        noDinos={thing === 'dark'}
+        noDinos={thing === 'dark' || thing === 'hero'}
         onBiome={(id) => {
           go({ biome: id });
         }}
         extra={
           thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
+          ) : thing === 'hero' ? (
+            <HeroShow biome={biome} at={at} sound={sound} />
           ) : thing === 'places' ? (
             <PlacesShow biome={biome} at={at} sound={sound} />
           ) : thing === 'farm' ? (

@@ -229,3 +229,76 @@ export function egg(b: Builder, at: Vector3, size: number, c: RGB, tilt = 0) {
     prev = ring;
   }
 }
+
+export interface LatheOpts {
+  /** Squash across (x) and front-back (z). */
+  sx?: number;
+  sz?: number;
+  /** Only part of the way round (radians, 0 = +x, going towards +z). */
+  from?: number;
+  to?: number;
+  /** Shade per row: 0..1 of the height. */
+  shade?: (k: number) => number;
+}
+
+/** A turned shape round a vertical axis through `at`: rows of [height, radius]. */
+export function lathe(
+  b: Builder,
+  at: Vector3,
+  rows: readonly (readonly [number, number])[],
+  sides: number,
+  c: RGB | ((k: number) => RGB),
+  o: LatheOpts = {},
+) {
+  const sx = o.sx ?? 1;
+  const sz = o.sz ?? 1;
+  const from = o.from ?? 0;
+  const to = o.to ?? Math.PI * 2;
+  const full = o.from === undefined && o.to === undefined;
+  const n = full ? sides : sides + 1;
+  let prev: number[] = [];
+  rows.forEach(([y, r], i) => {
+    const k = rows.length > 1 ? i / (rows.length - 1) : 0;
+    const col = typeof c === 'function' ? c(k) : c;
+    const ring: number[] = [];
+    for (let j = 0; j < n; j++) {
+      const a = from + ((to - from) * j) / sides;
+      ring.push(
+        b.vertex(
+          at.x + Math.cos(a) * r * sx,
+          at.y + y,
+          at.z + Math.sin(a) * r * sz,
+          col,
+          o.shade ? o.shade(k) : 0.85 + 0.15 * k,
+        ),
+      );
+    }
+    if (prev.length)
+      for (let j = 0; j < sides; j++) {
+        const j1 = full ? (j + 1) % sides : j + 1;
+        b.quad(prev[j] ?? 0, prev[j1] ?? 0, ring[j] ?? 0, ring[j1] ?? 0);
+      }
+    prev = ring;
+  });
+}
+
+/** An egg-smooth ball: radii across, up and front-back. */
+export function ball(
+  b: Builder,
+  at: Vector3,
+  rx: number,
+  ry: number,
+  rz: number,
+  c: RGB | ((k: number) => RGB),
+  sides = 10,
+  o: Omit<LatheOpts, 'sx' | 'sz'> & { cap?: number } = {},
+) {
+  const n = Math.max(3, Math.round(sides / 2));
+  const rows: [number, number][] = [];
+  const cap = o.cap ?? 1;
+  for (let i = 0; i <= n; i++) {
+    const p = Math.PI * (1 - cap) + (Math.PI * cap * i) / n;
+    rows.push([-Math.cos(p) * ry, Math.max(1e-4, Math.sin(p)) * rx]);
+  }
+  lathe(b, at, rows, sides, c, { ...o, sx: 1, sz: rz / rx });
+}

@@ -23,6 +23,7 @@ const OWN: Record<string, string[]> = {
   dark: ['swamp', 'rocks', 'volcano', 'desert'],
   farm: ['meadow', 'forest', 'lake', 'swamp'],
   places: ['forest', 'desert', 'rocks', 'meadow'],
+  hero: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'snow', 'rocks', 'volcano'],
   camp: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
 };
 const BIOMES = (process.env.LOOK_BIOMES ?? (OWN[THING] ?? ALL).join(','))
@@ -85,6 +86,13 @@ const MOMENTS: Record<string, [string, number, string, string?][]> = {
     ['12-signs', 6.2, 'stones'],
     ['13-signs-night', 8, 'stones', 'night'],
     ['14-lab-night', 8, 'lab', 'night'],
+  ],
+  hero: [
+    ['10-wave', 1.4, 'parade'],
+    ['11-jump', 4.9, 'parade'],
+    ['12-run', 3, 'buddy'],
+    ['13-night', 8, 'parade', 'night'],
+    ['14-ride-sunset', 8, 'ride', 'sunset'],
   ],
 };
 /** The moment the views are shown at (the camp is shown with its lamps lit). */
