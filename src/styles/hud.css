@@ -536,3 +536,23 @@ main.game.bare
   height: 160px;
   background-image: url('../assets/ui/vine-long.svg');
 }
+
+/* Speed checks (?uiOff=…): one part of the interface at a time. */
+main.game.off-nav .hud-nav,
+main.game.off-notes .notes,
+main.game.off-top .hud-top,
+main.game.off-right .hud-right {
+  display: none;
+}
+
+/* Each part of the interface in a layer of its own: a ticking clock or the minimap redraws only
+   itself, not the shadows and wood around it, and nothing over the 3D view is painted again. */
+.hud-top,
+.hud-nav,
+.hud-right,
+.notes,
+.hud-prompt,
+.hud-target {
+  contain: layout style;
+  will-change: transform;
+}

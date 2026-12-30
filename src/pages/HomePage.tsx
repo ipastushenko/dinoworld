@@ -135,12 +135,20 @@ function useBuildKeys(
   }, [enabled, building, setBuild]);
 }
 
+/** Speed checks: `?uiOff=nav,notes,top,right` hides those parts of the interface. */
+const UI_OFF = (new URLSearchParams(window.location.search).get('uiOff') ?? '')
+  .split(',')
+  .filter(Boolean)
+  .map((p) => `off-${p}`)
+  .join(' ');
+
 /**
  * Z hides the whole interface (to look at the valley or take a picture) and brings it back.
  * In build mode Z still steps through the things to build.
  */
 function useBareKey(enabled: boolean) {
-  const [bare, setBare] = useState(false);
+  // ?bare opens the game with the interface hidden (pictures, speed checks).
+  const [bare, setBare] = useState(() => new URLSearchParams(window.location.search).has('bare'));
   useEffect(() => {
     if (!enabled) return;
     const down = (e: KeyboardEvent) => {
@@ -577,7 +585,7 @@ export function HomePage() {
   };
 
   return (
-    <main className={`game ${pad.connected ? 'pad-mode' : ''} ${bare ? 'bare' : ''}`}>
+    <main className={`game ${pad.connected ? 'pad-mode' : ''} ${bare ? 'bare' : ''} ${UI_OFF}`}>
       {bare && (
         <p className="bare-hint">
           <KeyText text={t('ui.bare.hint')} />
