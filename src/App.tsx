@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 
+import { isBiome } from '@/components/biomes/world';
 import { HomePage } from '@/pages/HomePage';
 
 const ZooPage = lazy(() =>
@@ -7,6 +8,9 @@ const ZooPage = lazy(() =>
 );
 const JunglePage = lazy(() =>
   import('@/components/jungle/JunglePage').then((m) => ({ default: m.JunglePage })),
+);
+const BiomePage = lazy(() =>
+  import('@/components/biomes/BiomePage').then((m) => ({ default: m.BiomePage })),
 );
 const UiGallery = lazy(() =>
   import('@/components/ui/UiGallery').then((m) => ({ default: m.UiGallery })),
@@ -21,6 +25,15 @@ export function App() {
     return (
       <Suspense>
         <JunglePage />
+      </Suspense>
+    );
+  }
+  // The other biomes' showcases (?scene=forest …), made the same way.
+  const biome = new URLSearchParams(location.search).get('scene');
+  if (isBiome(biome)) {
+    return (
+      <Suspense>
+        <BiomePage id={biome} />
       </Suspense>
     );
   }

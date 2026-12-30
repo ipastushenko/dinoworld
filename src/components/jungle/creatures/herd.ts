@@ -34,7 +34,7 @@ import { Dust } from './dust';
 import { Family, Trail, type FamilyOptions, type Member } from './family';
 import { Flight } from './flight';
 import { Footprints } from './footprints';
-import { disposeTree, feedTree } from './leafBranch';
+import { disposeTree, feedTree, type FeedStyle } from './leafBranch';
 import { idleCommand, type Command, type StepEvent } from './motion';
 
 /**
@@ -199,6 +199,8 @@ export class Herd {
   private frameNo = 0;
   flocks: Flock[] = [];
   seats: Seat[] = [];
+  /** The feed trees' own look in a biome scene (the jungle's when not set). */
+  feedStyle: FeedStyle | undefined;
   private readonly bodies: Body[] = [];
   private disposed = false;
   /** For pictures: everyone holds still (the pose stays as it is). */
@@ -309,7 +311,7 @@ export class Herd {
         }
         const leaves = new Vector3(lx, ground(lx, lz) + head[1] * 1.3, lz);
         const foot = ground(tx, tz);
-        const tree = feedTree(19, leaves.y - 1 - foot, 2.5);
+        const tree = feedTree(19, leaves.y - 1 - foot, 2.5, this.feedStyle);
         tree.position.set(tx, foot - 0.2, tz);
         tree.rotation.y = Math.atan2(-ux, -uz);
         this.trees.push(tree);

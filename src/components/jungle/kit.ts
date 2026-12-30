@@ -3,7 +3,7 @@ import { heightAt, PLOT, START } from './jungleLayout';
 /**
  * What the shared parts of the scene (the land in pieces, its maps, the camera) need to know
  * about the place they show. The jungle's by default; a biome scene (src/components/biomes) puts
- * its own in with `useKit` before its page is drawn, so the same land, maps and camera serve it.
+ * its own in with `setKit` before its page is drawn, so the same land, maps and camera serve it.
  */
 export interface SceneKit {
   id: string;
@@ -13,6 +13,8 @@ export interface SceneKit {
   /** Half the size of the plot one may walk or fly over, metres. */
   plot: number;
   start: { x: number; z: number; yaw: number };
+  /** How thick the air is on the ground and in flight (FogExp2 density); the jungle's if not given. */
+  fog?: readonly [number, number];
 }
 
 export const kit: SceneKit = {
@@ -23,6 +25,6 @@ export const kit: SceneKit = {
   start: START,
 };
 
-export function useKit(k: SceneKit): void {
+export function setKit(k: SceneKit): void {
   Object.assign(kit, k);
 }

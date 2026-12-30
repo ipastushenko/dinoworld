@@ -110,7 +110,7 @@ export default tseslint.config(
   },
   {
     // React Three Fiber elements take three.js props (position, args, intensity…).
-    files: ['src/components/three/**', 'src/components/jungle/**'],
+    files: ['src/components/three/**', 'src/components/jungle/**', 'src/components/biomes/**'],
     rules: { 'react/no-unknown-property': 'off' },
   },
   {
