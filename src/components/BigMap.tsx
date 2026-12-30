@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -11,11 +12,17 @@ import { canvasFont } from '@/components/three/sprites';
 import { SNIFF_ICON, type SniffWhat } from '@/game/buddy';
 import { pageWaits, type Diary } from '@/game/diary';
 import {
+  bit,
+  blockBits,
+  blockCorner,
+  EXPLORE_BLOCK,
   EXPLORE_CELL,
   EXPLORE_GRID,
-  EXPLORE_HALF,
+  exploredBlocks,
+  exploredReach,
   exploredShare,
   isExplored,
+  type FarExplored,
   MARK_ICONS,
   MAX_MARKS,
   type MapMark,
@@ -48,20 +55,25 @@ import { BIOME_COLORS, ROAD_COLOR, WATER_COLOR } from './mapColors';
 
 /** The canvas size (it is shrunk by CSS on small screens). */
 const MAP_PX = 640;
-/** Metres per pixel of the painted land (painted once per world; 320×320 noise looks). */
+/** Metres per pixel of the painted land (painted once per block of the world). */
 const PAINT = 16;
-/** Zoom levels: metres per map pixel. */
-const ZOOMS = [1, 2, 4, 8] as const;
+/** Zoom levels: metres per map pixel. The far ones open as the explored land grows. */
+const ZOOMS = [1, 2, 4, 8, 16, 32, 64] as const;
+/** Zooms always open, however little is explored. */
+const ZOOM_OPEN = 3;
 const FOG = '#d9ccaa';
 const FOG_DOT = 'rgba(140, 110, 60, 0.35)';
 
-const painted = new Map<number, HTMLCanvasElement>();
+const painted = new Map<string, HTMLCanvasElement>();
 
-/** The whole land around home, one pixel per PAINT metres (north up, east to the right). */
-function paintLand(world: World): HTMLCanvasElement {
-  const have = painted.get(world.seed);
+/** One block of land, one pixel per PAINT metres (north up, east to the right). */
+function paintBlock(world: World, key: string): HTMLCanvasElement {
+  const id = `${world.seed}:${key}`;
+  const have = painted.get(id);
   if (have) return have;
-  const size = (EXPLORE_HALF * 2) / PAINT;
+  const size = EXPLORE_BLOCK / PAINT;
+  const c = blockCorner(key);
+  const top = { x: c.x + EXPLORE_BLOCK, z: c.z + EXPLORE_BLOCK };
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -69,8 +81,8 @@ function paintLand(world: World): HTMLCanvasElement {
   if (ctx) {
     for (let py = 0; py < size; py++)
       for (let px = 0; px < size; px++) {
-        const x = EXPLORE_HALF - (px + 0.5) * PAINT;
-        const z = EXPLORE_HALF - (py + 0.5) * PAINT;
+        const x = top.x - (px + 0.5) * PAINT;
+        const z = top.z - (py + 0.5) * PAINT;
         const h = world.height(x, z);
         ctx.fillStyle = h < WATER_LEVEL ? WATER_COLOR : BIOME_COLORS[world.biome(x, z, h)];
         ctx.fillRect(px, py, 1, 1);
@@ -80,15 +92,50 @@ function paintLand(world: World): HTMLCanvasElement {
     for (const road of world.landmarks.roads) {
       ctx.beginPath();
       road.forEach((p, i) => {
-        const px = (EXPLORE_HALF - p.x) / PAINT;
-        const py = (EXPLORE_HALF - p.z) / PAINT;
+        const px = (top.x - p.x) / PAINT;
+        const py = (top.z - p.z) / PAINT;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       });
       ctx.stroke();
     }
   }
-  painted.set(world.seed, canvas);
+  painted.set(id, canvas);
+  return canvas;
+}
+
+/** A block's land where it is explored, see-through elsewhere (the fog shows there). */
+const landShown = new Map<string, { bits: string; canvas: HTMLCanvasElement }>();
+
+function exploredLand(world: World, key: string, bits: string): HTMLCanvasElement {
+  const id = `${world.seed}:${key}`;
+  const have = landShown.get(id);
+  if (have?.bits === bits) return have.canvas;
+  const land = paintBlock(world, key);
+  const mask = document.createElement('canvas');
+  mask.width = EXPLORE_GRID;
+  mask.height = EXPLORE_GRID;
+  const m = mask.getContext('2d');
+  const canvas = document.createElement('canvas');
+  canvas.width = land.width;
+  canvas.height = land.height;
+  const ctx = canvas.getContext('2d');
+  if (m && ctx) {
+    m.fillStyle = '#000';
+    for (let n = 0; n < EXPLORE_GRID * EXPLORE_GRID; n++)
+      if (bit(bits, n))
+        m.fillRect(
+          EXPLORE_GRID - 1 - (n % EXPLORE_GRID),
+          EXPLORE_GRID - 1 - Math.floor(n / EXPLORE_GRID),
+          1,
+          1,
+        );
+    ctx.drawImage(land, 0, 0);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(mask, 0, 0, canvas.width, canvas.height);
+  }
+  landShown.set(id, { bits, canvas });
   return canvas;
 }
 
@@ -108,6 +155,7 @@ export interface BigMapProps {
   world: World;
   simRef: { current: SimState | null };
   explored: string;
+  exploredFar: FarExplored;
   mapSeen: Readonly<Record<string, MapSeen>>;
   marks: readonly MapMark[];
   freed: readonly number[];
@@ -126,8 +174,8 @@ export interface BigMapProps {
 }
 
 function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
-  const { world, explored } = p;
-  const seen = (at: Vec2) => isExplored(explored, at.x, at.z);
+  const { world, explored, exploredFar } = p;
+  const seen = (at: Vec2) => isExplored(explored, at.x, at.z, exploredFar);
   const { home, dark, camps, farm, museum } = world.landmarks;
   const list: Sign[] = [
     { at: home, icon: '🏕️', group: 'home' },
@@ -177,7 +225,7 @@ function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
 
 /** The big map (M): the land explored so far, what was found there, and own marks. */
 export function BigMap(props: BigMapProps) {
-  const { world, simRef, explored, marks, onAddMark, onRemoveMark, onClose } = props;
+  const { world, simRef, explored, exploredFar, marks, onAddMark, onRemoveMark, onClose } = props;
   const { t } = useText();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -189,6 +237,10 @@ export function BigMap(props: BigMapProps) {
   const drag = useRef<{ x: number; y: number; moved: boolean; from: Vec2 } | null>(null);
   const mpp = ZOOMS[zoom] ?? 4;
   const half = MAP_PX / 2;
+  // The farthest zoom shows all the explored land: the map grows with every trip.
+  const reach = useMemo(() => exploredReach(explored, exploredFar), [explored, exploredFar]);
+  const fits = ZOOMS.findIndex((m) => m * half >= reach * 1.15);
+  const maxZoom = Math.max(ZOOM_OPEN, fits < 0 ? ZOOMS.length - 1 : fits);
   const look = useCallback((): Vec2 => {
     if (center) return center;
     const h = simRef.current?.hero;
@@ -201,10 +253,13 @@ export function BigMap(props: BigMapProps) {
     },
     [look, mpp, half],
   );
-  const toWorld = (sx: number, sy: number): Vec2 => {
-    const c = look();
-    return { x: c.x - (sx - half) * mpp, z: c.z - (sy - half) * mpp };
-  };
+  const toWorld = useCallback(
+    (sx: number, sy: number): Vec2 => {
+      const c = look();
+      return { x: c.x - (sx - half) * mpp, z: c.z - (sy - half) * mpp };
+    },
+    [look, mpp, half],
+  );
 
   const signs = useRef<Sign[]>([]);
   useEffect(() => {
@@ -212,31 +267,38 @@ export function BigMap(props: BigMapProps) {
       const ctx = canvasRef.current?.getContext('2d');
       const sim = simRef.current;
       if (!ctx || !sim) return;
-      const land = paintLand(world);
       ctx.fillStyle = FOG;
       ctx.fillRect(0, 0, MAP_PX, MAP_PX);
-      const corner = toScreen({ x: EXPLORE_HALF, z: EXPLORE_HALF });
-      const side = (EXPLORE_HALF * 2) / mpp;
-      ctx.imageSmoothingEnabled = mpp >= PAINT;
-      ctx.drawImage(land, corner.x, corner.y, side, side);
-      // Fog over every cell not explored yet.
+      // A faint hatching on the fog: old parchment where nobody has been yet.
       const cell = EXPLORE_CELL / mpp;
-      ctx.fillStyle = FOG;
-      for (let j = 0; j < EXPLORE_GRID; j++)
-        for (let i = 0; i < EXPLORE_GRID; i++) {
-          const x = -EXPLORE_HALF + (i + 0.5) * EXPLORE_CELL;
-          const z = -EXPLORE_HALF + (j + 0.5) * EXPLORE_CELL;
-          if (isExplored(explored, x, z)) continue;
-          const s = toScreen({ x, z });
-          if (s.x < -cell || s.y < -cell || s.x > MAP_PX + cell || s.y > MAP_PX + cell) continue;
-          ctx.fillRect(s.x - cell / 2 - 0.5, s.y - cell / 2 - 0.5, cell + 1, cell + 1);
-          // A faint hatching: old parchment where nobody has been yet.
-          if (cell >= 10 && (i + j) % 2 === 0) {
-            ctx.fillStyle = FOG_DOT;
-            ctx.fillRect(s.x - 1, s.y - 1, 2, 2);
-            ctx.fillStyle = FOG;
+      if (cell >= 10) {
+        ctx.fillStyle = FOG_DOT;
+        const from = toWorld(MAP_PX, MAP_PX);
+        const to = toWorld(0, 0);
+        const i0 = Math.floor(from.x / EXPLORE_CELL);
+        const j0 = Math.floor(from.z / EXPLORE_CELL);
+        for (let j = j0; j * EXPLORE_CELL <= to.z; j++)
+          for (let i = i0; i * EXPLORE_CELL <= to.x; i++) {
+            if ((i + j) % 2 !== 0) continue;
+            const p = toScreen({ x: (i + 0.5) * EXPLORE_CELL, z: (j + 0.5) * EXPLORE_CELL });
+            ctx.fillRect(p.x - 1, p.y - 1, 2, 2);
           }
-        }
+      }
+      // The land, block by block, where the explorer has been.
+      ctx.imageSmoothingEnabled = mpp >= PAINT;
+      const side = EXPLORE_BLOCK / mpp;
+      for (const key of exploredBlocks(explored, exploredFar)) {
+        const c = blockCorner(key);
+        const p = toScreen({ x: c.x + EXPLORE_BLOCK, z: c.z + EXPLORE_BLOCK });
+        if (p.x > MAP_PX || p.y > MAP_PX || p.x + side < 0 || p.y + side < 0) continue;
+        ctx.drawImage(
+          exploredLand(world, key, blockBits(explored, exploredFar, key)),
+          p.x,
+          p.y,
+          side,
+          side,
+        );
+      }
       // Signs.
       const list = signsFor(props, sim.hero).filter((x) => shown(hidden, x.group));
       signs.current = list;
@@ -283,7 +345,7 @@ export function BigMap(props: BigMapProps) {
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, explored, toScreen, mpp, half, props, t, hidden]);
+  }, [world, simRef, explored, exploredFar, toScreen, toWorld, mpp, half, props, t, hidden]);
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -291,13 +353,13 @@ export function BigMap(props: BigMapProps) {
         e.preventDefault();
         onClose();
       } else if (e.key === '+' || e.key === '=') setZoom((z) => Math.max(0, z - 1));
-      else if (e.key === '-') setZoom((z) => Math.min(ZOOMS.length - 1, z + 1));
+      else if (e.key === '-') setZoom((z) => Math.min(maxZoom, z + 1));
     };
     window.addEventListener('keydown', down);
     return () => {
       window.removeEventListener('keydown', down);
     };
-  }, [onClose]);
+  }, [onClose, maxZoom]);
 
   const local = (e: PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -354,9 +416,7 @@ export function BigMap(props: BigMapProps) {
               onPointerMove={onMove}
               onPointerUp={onUp}
               onWheel={(e) => {
-                setZoom((z) =>
-                  Math.max(0, Math.min(ZOOMS.length - 1, z + (e.deltaY > 0 ? 1 : -1))),
-                );
+                setZoom((z) => Math.max(0, Math.min(maxZoom, z + (e.deltaY > 0 ? 1 : -1))));
               }}
             />
             <div className="big-map-zoom">
@@ -373,7 +433,7 @@ export function BigMap(props: BigMapProps) {
                 type="button"
                 className="zoom-out"
                 onClick={() => {
-                  setZoom((z) => Math.min(ZOOMS.length - 1, z + 1));
+                  setZoom((z) => Math.min(maxZoom, z + 1));
                 }}
               >
                 ➖

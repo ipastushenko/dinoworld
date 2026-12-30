@@ -49,9 +49,10 @@ export function useExplore(
             s.explored,
             hero.x + Math.sin(a) * REVEAL * 0.8,
             hero.z + Math.cos(a) * REVEAL * 0.8,
+            s.exploredFar,
           ),
       );
-      if (seen.length > 0 || around || !isExplored(s.explored, hero.x, hero.z))
+      if (seen.length > 0 || around || !isExplored(s.explored, hero.x, hero.z, s.exploredFar))
         dispatch({ type: 'explore', at: { x: hero.x, z: hero.z }, seen });
     };
     tick();

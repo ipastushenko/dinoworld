@@ -663,6 +663,7 @@ export function HomePage() {
           world={world}
           simRef={simRef}
           explored={state.explored}
+          exploredFar={state.exploredFar}
           mapSeen={state.mapSeen}
           marks={state.marks}
           freed={freed}
