@@ -393,33 +393,7 @@ main.game:has(.notes.in-window) .overlay {
   width: min(1240px, 100%);
 }
 
-/* ---------- jungle vines over the wood (src/assets/ui/vine-*.svg) ---------- */
-
-/* Windows that cut what does not fit still let the vines hang over their frame. */
+/* Windows that cut what does not fit still let the UI vines (uiVines.css) hang over their frame. */
 .overlay > .panel {
   overflow-clip-margin: 48px;
-}
-
-.overlay > .panel::before,
-.overlay > .panel::after {
-  content: '';
-  position: absolute;
-  z-index: 3;
-  top: -26px;
-  width: 60px;
-  pointer-events: none;
-  background: no-repeat top center / 100% 100%;
-}
-
-.overlay > .panel::before {
-  left: -30px;
-  height: 190px;
-  background-image: url('../assets/ui/vine-long.svg');
-}
-
-.overlay > .panel::after {
-  right: -30px;
-  height: 110px;
-  background-image: url('../assets/ui/vine-short.svg');
-  transform: scaleX(-1);
 }

@@ -513,31 +513,6 @@ main.game.bare
   }
 }
 
-/* Jungle vines: one hangs from the top board, one winds down the map's ring. */
-.hud-top::before,
-.hud-nav::before {
-  content: '';
-  position: absolute;
-  z-index: 1;
-  width: 48px;
-  pointer-events: none;
-  background: no-repeat top center / 100% 100%;
-}
-
-.hud-top::before {
-  top: 30px;
-  right: -12px;
-  height: 92px;
-  background-image: url('../assets/ui/vine-short.svg');
-}
-
-.hud-nav::before {
-  top: 18px;
-  left: -22px;
-  height: 160px;
-  background-image: url('../assets/ui/vine-long.svg');
-}
-
 /* Speed checks (?uiOff=…): one part of the interface at a time. */
 main.game.off-nav .hud-nav,
 main.game.off-notes .notes,

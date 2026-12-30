@@ -1,78 +1,57 @@
-/* UI vines (лианы для интерфейса): still pictures from scripts/ui-vines.py, drawn once by the
-   browser and never animated, so they cost no frames. Each picture has a 24px margin all round
-   (no leaf is cut); the offsets below put its stem on the wooden frame. */
+/*
+ * UI vines (лианы для интерфейса): three green twining lianas crossing at a corner of the wood —
+ * one bowing round the corner, one along the top edge, one down the side — every end seen past
+ * the crossing. Still pictures from scripts/ui-vines.py: the browser draws them once, nothing
+ * moves, so they cost no frames. In each picture the frame's outer corner is 44px from its top
+ * and left edges. None on the minimap's ring: its edge is for the far places' signs.
+ */
 
-.uv {
+.overlay > .panel::before,
+.overlay > .panel::after,
+.hud-top::before,
+.hud-status::before,
+.hud-prompt::before {
+  content: '';
   position: absolute;
   z-index: 3;
   pointer-events: none;
-  user-select: none;
+  background: no-repeat top left / 100% 100%;
 }
 
-/* Wound round the top edge and the left edge of a window, from its top left corner. */
-.uv-corner {
+/* Windows: both top corners, a different picture on each. */
+.overlay > .panel::before {
   top: -44px;
-  left: -50px;
+  left: -44px;
+  width: 350px;
+  height: 388px;
+  background-image: url('../assets/ui/ui-vine-corner.svg');
 }
 
-/* A shorter one round the top right corner (the picture mirrored). */
-.uv-corner2 {
+.overlay > .panel::after {
   top: -44px;
-  right: -50px;
+  right: -44px;
+  width: 350px;
+  height: 388px;
+  background-image: url('../assets/ui/ui-vine-corner-2.svg');
   transform: scaleX(-1);
 }
 
-/* Wound up the right edge of the resource board from its bottom right corner. */
-.uv-board-vine {
-  top: calc(100% - 260px);
-  left: calc(100% - 64px);
+/* The resource board: its bottom right corner (the small picture turned round). */
+.hud-top::before {
+  right: -44px;
+  bottom: -44px;
+  width: 232px;
+  height: 253px;
+  background-image: url('../assets/ui/ui-vine-small.svg');
+  transform: rotate(180deg);
 }
 
-/* ---------- the showcase (?gallery=ui) ---------- */
-.uv-looks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px;
-  padding: 90px 70px 40px;
-  background: linear-gradient(180deg, #8fc2e8, #cfe6c0 55%, #6d9b4a);
-}
-
-.uv-window {
-  height: 220px;
-  padding: 28px;
-}
-
-.uv-sheet {
-  padding: 12px 16px;
-}
-
-.uv-hud {
-  display: flex;
-  gap: 50px;
-  align-items: flex-start;
-  margin-top: 70px;
-  padding-bottom: 150px;
-}
-
-.uv-board {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 92px;
-  padding: 12px 10px;
-  font: 800 17px var(--font-ui);
-}
-
-.uv-board hr {
-  width: 100%;
-  border: 0;
-  border-top: 3px solid var(--wood-dark);
-}
-
-.uv-zoom {
-  position: relative;
-  width: 300px;
-  height: 260px;
-  margin-left: 30px;
-  zoom: 1.6;
+/* The farm's sign and the action sign: their top left corner. */
+.hud-status::before,
+.hud-prompt::before {
+  top: -44px;
+  left: -44px;
+  width: 232px;
+  height: 253px;
+  background-image: url('../assets/ui/ui-vine-small.svg');
 }

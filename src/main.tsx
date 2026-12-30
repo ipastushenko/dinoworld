@@ -8,6 +8,7 @@ import '@/styles/wood.css';
 import '@/styles/hud.css';
 import '@/styles/windows.css';
 import '@/styles/puzzles.css';
+import '@/styles/uiVines.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');

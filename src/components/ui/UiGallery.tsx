@@ -4,54 +4,6 @@ import { Meter, Paper, PlankButton, Rope, SignTabs, WoodPanel } from '@/componen
 import { LANGS } from '@/i18n/index';
 import { textFor } from '@/i18n/lang';
 import '@/styles/wood.css';
-import '@/styles/uiVines.css';
-
-/** The UI vines' pictures (scripts/ui-vines.py), by place: ui-vine-<place>. */
-const VINES = import.meta.glob<string>('../../assets/ui/ui-vine-*.svg', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-});
-const vine = (place: string) => VINES[`../../assets/ui/ui-vine-${place}.svg`] ?? '';
-
-/**
- * The UI vines on a window and the resource board, and one close up. The minimap's ring has
- * none: its edge is for the far places' signs.
- */
-function VineLooks() {
-  return (
-    <div className="uv-looks">
-      {[0, 1].map((n) => (
-        <section key={n} className="uv-look">
-          <div className="uv-window w-wood w-nailed">
-            <img className="uv uv-corner" src={vine('corner')} alt="" />
-            <img className="uv uv-corner2" src={vine('corner2')} alt="" />
-            <Paper className="uv-sheet">
-              <p>{textFor('ru').t('guide.rare')}</p>
-            </Paper>
-          </div>
-          <div className="uv-hud">
-            <div className="uv-board w-wood w-thin">
-              <img className="uv uv-board-vine" src={vine('board')} alt="" />
-              <span>🎒 ❓</span>
-              <span>⚙️</span>
-              <hr />
-              <span>🪙 999</span>
-              <span>💉 20</span>
-              <span>🪵 120</span>
-              <span>🔩 40</span>
-            </div>
-            {n === 0 ? (
-              <div className="uv-zoom w-wood">
-                <img className="uv uv-corner" src={vine('corner')} alt="" />
-              </div>
-            ) : null}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
 
 const TABS = [
   { id: 'quests', label: '📋' },
@@ -69,7 +21,6 @@ export function UiGallery() {
   const title = (lang: (typeof LANGS)[number]['lang']) => textFor(lang).t('ui.city.title');
   return (
     <div className="ui-gallery">
-      <VineLooks />
       <WoodPanel
         className="ui-gallery-board"
         title={title('en')}
