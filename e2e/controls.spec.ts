@@ -240,6 +240,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'M',
     'J',
     'L',
+    'N',
     'F1',
   ];
   const PAD_TESTED = [
@@ -312,6 +313,19 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await page.keyboard.press('KeyM');
   await expect(page.locator('.big-map')).toHaveCount(0);
   await page.locator('.world-canvas canvas').click();
+
+  // N takes the newest note off the rope.
+  const notes = page.locator('.notes .note');
+  await page.evaluate(() => {
+    (window.__dino?.dispatch as (x: unknown) => void)({
+      type: 'note',
+      message: { key: 'msg.diary.found', params: { n: 1, total: 16, title: '…' } },
+    });
+  });
+  await expect(page.locator('.hud-message')).toContainText('📖', { timeout: 30_000 });
+  const before = await notes.count();
+  await page.keyboard.press('KeyN');
+  await expect(notes).toHaveCount(before - 1);
 
   // J opens the journal, Escape closes it.
   await page.keyboard.press('KeyJ');

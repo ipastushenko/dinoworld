@@ -18,7 +18,8 @@
 /* ---------- the board top left ---------- */
 .hud-top {
   position: absolute;
-  z-index: 3;
+  /* Above the notes: the ⚙️ menu drops down over them. */
+  z-index: 6;
   top: 12px;
   left: 12px;
   display: flex;
@@ -346,8 +347,107 @@
   text-align: center;
 }
 
-/* ---------- notes ---------- */
-.hud-message {
-  top: 96px;
-  left: 18px;
+/* ---------- notes on the rope (src/components/Notes.tsx) ---------- */
+.notes {
+  position: absolute;
+  z-index: 4;
+  top: 92px;
+  left: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(400px, 32vw);
+  pointer-events: none;
+}
+
+.notes-rope {
+  position: absolute;
+  top: -14px;
+  bottom: 12px;
+  left: 14px;
+}
+
+.notes .note {
+  margin-left: 12px;
+  padding: 12px 18px 12px 20px;
+  font: 700 18px/1.38 var(--font-ui);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: note-in 0.3s ease-out;
+}
+
+/* An ordinary note fades out at the end of its time (--life, set per note). */
+.notes .note:not(.important) {
+  animation:
+    note-in 0.3s ease-out,
+    note-life var(--life, 7s) linear forwards;
+}
+
+.notes .note.older {
+  font-size: 16px;
+}
+
+.notes .note.important {
+  padding-right: 30px;
+}
+
+/* The clothes peg on the rope. */
+.note-clip {
+  position: absolute;
+  top: 16px;
+  left: -16px;
+  width: 20px;
+  height: 10px;
+  background: linear-gradient(#e7cf9a, #a98244);
+  border-radius: 3px;
+  box-shadow: 0 2px 2px rgb(0 0 0 / 35%);
+}
+
+.note-x {
+  position: absolute;
+  top: 4px;
+  right: 9px;
+  font:
+    900 20px/1 'Nunito',
+    sans-serif;
+  color: var(--ink-soft);
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes note-life {
+  0%,
+  88% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Over a window (or in the camp): only the newest note, at the bottom in the middle. */
+.notes.in-window {
+  top: auto;
+  bottom: 18px;
+  left: 50%;
+  width: min(640px, 80vw);
+  translate: -50% 0;
+}
+
+.notes.in-window .note {
+  margin-left: 0;
+  text-align: center;
+  /* Clicks go to the window underneath. */
+  pointer-events: none;
+}
+
+.notes.in-window .note.older,
+.notes.in-window .note-clip {
+  display: none;
 }

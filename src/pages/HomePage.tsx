@@ -15,6 +15,7 @@ import { LogPanel } from '@/components/LogPanel';
 import { MuseumView } from '@/components/MuseumView';
 import { Navigator } from '@/components/Navigator';
 import { NewKindCard } from '@/components/NewKind';
+import { Notes } from '@/components/Notes';
 import { PadBadge, PadNote } from '@/components/PadNote';
 import { ScreenFeel } from '@/components/ScreenFeel';
 import { Settings } from '@/components/Settings';
@@ -546,14 +547,13 @@ export function HomePage() {
     },
     [dispatch],
   );
-  const { t, rt } = useText();
+  const { t } = useText();
   useEffect(() => {
     setControls(pad.connected ? 'pad' : 'keys');
   }, [pad.connected]);
   const newGame = () => {
     if (window.confirm(t('ui.newGameConfirm'))) restart();
   };
-  const message = state.message ? rt(state.message) : '';
 
   return (
     <main className={`game ${pad.connected ? 'pad-mode' : ''}`}>
@@ -657,11 +657,12 @@ export function HomePage() {
           onClose={closeMap}
         />
       )}
-      {message && (
-        <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
-          <KeyText text={message} />
-        </p>
-      )}
+      <Notes
+        message={state.message}
+        inWindow={!inForest || overlay}
+        keys={inForest && !overlay}
+        pad={pad.connected}
+      />
       <PadNote />
       {inForest && <GpuNote />}
       {photo.on && (

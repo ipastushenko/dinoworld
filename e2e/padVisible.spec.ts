@@ -25,6 +25,7 @@ test('the gamepad is easy to see: a note, a 🎮 sign and real buttons in hints'
   await page.keyboard.press('KeyH');
   // A hint with a key in it shows the button, not the letter E.
   await note(page, 'prompt.box');
+  await expect(page.locator('.hud-message')).toContainText('📦', { timeout: 30_000 });
   await expect(page.locator('.hud-message kbd.btn-a')).toHaveText('A', { timeout: 30_000 });
   await shot(page, 'padvis-01-connected');
 
@@ -62,6 +63,7 @@ test('the gamepad is easy to see: a note, a 🎮 sign and real buttons in hints'
   await expect(page.locator('.hud-help kbd.key').first()).toHaveText('WASD');
   await page.keyboard.press('KeyH');
   await note(page, 'prompt.debris');
+  await expect(page.locator('.hud-message')).toContainText('🪵', { timeout: 30_000 });
   await expect(page.locator('.hud-message kbd.key')).toHaveText('E', { timeout: 30_000 });
   await shot(page, 'padvis-04-keys');
 

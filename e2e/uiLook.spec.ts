@@ -55,6 +55,13 @@ test.describe('the look of the interface (pictures)', () => {
         await page.keyboard.press('KeyL');
         await snap(page, `lens-${tag}`);
         await page.keyboard.press('KeyL');
+        for (const message of [
+          { key: 'msg.grown', params: { species: 'trex' } },
+          { key: 'msg.diary.found', params: { n: 5, total: 16, title: '…' } },
+          { key: 'msg.star', params: { stars: 2 } },
+        ])
+          await dispatch(page, { type: 'note', message });
+        await snap(page, `notes-${tag}`);
         await page.keyboard.press('KeyH');
         await snap(page, `help-${tag}`);
         await page.keyboard.press('KeyH');

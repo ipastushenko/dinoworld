@@ -107,7 +107,7 @@ export function Hud({
             {helpGroups(
               t(pad ? 'ui.help.pad' : 'ui.help.keys'),
               pad,
-              pad ? [] : [t('ui.help.lens'), t('ui.help.graphics')],
+              pad ? [] : [t('ui.help.lens'), t('ui.help.note'), t('ui.help.graphics')],
             ).map(({ group, items }, i) => (
               <Paper key={group} className="help-group" tilt={i % 2 ? 0.8 : -0.8}>
                 <h3 className="w-title">{t(GROUP_TITLE[group])}</h3>
