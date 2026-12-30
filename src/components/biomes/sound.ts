@@ -163,3 +163,28 @@ export const bubbles: Call = (ctx, out, volume) => {
     o.stop(at + 0.09);
   }
 };
+
+/** A duck far off on the water: two or three short nasal quacks. */
+export const duck: Call = (ctx, out, volume) => {
+  const t0 = ctx.currentTime + 0.02;
+  const n = 2 + Math.floor(Math.random() * 3);
+  const base = 300 + Math.random() * 80;
+  for (let i = 0; i < n; i++) {
+    const at = t0 + i * (0.22 + Math.random() * 0.08);
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(base * 1.1, at);
+    o.frequency.exponentialRampToValueAtTime(base * 0.8, at + 0.14);
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1100;
+    f.Q.value = 3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(volume * 0.12, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+    o.connect(f).connect(g).connect(out);
+    o.start(at);
+    o.stop(at + 0.18);
+  }
+};
