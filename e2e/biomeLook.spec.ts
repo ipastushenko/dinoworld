@@ -91,7 +91,8 @@ async function dino(
   const d = await page.evaluate((n) => window.__biome?.dinos().find((a) => a.name === n), who);
   if (!d) return;
   await page.evaluate(() => window.__biome?.pauseDinos(true));
-  const a = d.heading + 0.9;
+  // Ahead of it along its way, a little to the side: the way is kept open of trees.
+  const a = d.heading + 0.3;
   const x = d.x + Math.sin(a) * dist;
   const z = d.z + Math.cos(a) * dist;
   await look(page, dir, name, { x, z, at: [d.x, d.z], eyeY: d.y + up, aimY: d.y + aim }, 'day');
@@ -144,8 +145,8 @@ test.describe('the biome scenes (pictures and speed)', () => {
         await look(page, dir, `${String(i + 1).padStart(2, '0')}-${v.name}-sunset`, v, 'sunset');
         await look(page, dir, `${String(i + 1).padStart(2, '0')}-${v.name}-night`, v, 'night');
       }
-      await dino(page, dir, '20-rex', 'rex', 16, 3, 3);
-      await dino(page, dir, '21-diplodocus', 'diplodocus', 30, 9, 6);
+      await dino(page, dir, '20-rex', 'rex', 12, 2.5, 2.5);
+      await dino(page, dir, '21-diplodocus', 'diplodocus', 24, 10, 6);
       await page.evaluate(() => window.__biome?.perchFlock());
       await page.waitForTimeout(600);
       await dino(page, dir, '22-ptero', 'ptero-0', 9, 1.5, 0.5);

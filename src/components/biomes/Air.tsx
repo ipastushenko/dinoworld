@@ -46,6 +46,8 @@ export interface AirSpec {
   night: number;
   /** Opacity. */
   alpha?: number;
+  /** Fade out closer than this to the eye, metres (big puffs); default 1.5. */
+  near?: number;
   /** Blinks (fireflies). */
   blink?: boolean;
 }
@@ -57,6 +59,7 @@ uniform float uTime;
 uniform vec3 uEye;
 uniform vec4 uBox; // half, height, below, size
 uniform vec4 uMove; // fall, windX, windZ, sway
+uniform float uNear;
 uniform float uSwaySpeed;
 uniform float uPixel;
 varying vec3 vColor;
@@ -81,7 +84,7 @@ void main() {
   gl_PointSize = uBox.w * uPixel / max(dist, 0.5);
   // Thin out near the box's walls (no popping) and very close to the eye.
   vec3 e = min(w - base, base + size - w) / size;
-  vFade = smoothstep(0.0, 0.12, min(min(e.x, e.z), e.y)) * smoothstep(0.4, 1.5, dist);
+  vFade = smoothstep(0.0, 0.12, min(min(e.x, e.z), e.y)) * smoothstep(uNear * 0.3, uNear, dist);
   vColor = aColor;
   vTurn = t * (0.6 + aSeed.x) + aSeed.z * 6.28;
   vBlink = 0.5 + 0.5 * sin(t * (1.1 + aSeed.y) + aSeed.x * 20.0);
@@ -107,7 +110,7 @@ void main() {
       : shape === 'flake'
         ? `float r = length(q); a = (1.0 - smoothstep(0.35, 0.9, r));`
         : shape === 'puff'
-          ? `float r = length(q); a = (1.0 - smoothstep(0.0, 1.0, r)) * 0.5;`
+          ? `q.y *= 3.0; float r2 = dot(q, q); a = exp(-r2 * 3.0) * (1.0 - smoothstep(0.5, 1.0, r2));`
           : shape === 'streak'
             ? `a = (1.0 - smoothstep(0.1, 0.25, abs(q.x))) * (1.0 - smoothstep(0.5, 1.0, abs(q.y)));`
             : `float r = length(q); a = 1.0 - smoothstep(0.2, 1.0, r);`
@@ -145,6 +148,7 @@ function airPoints(spec: AirSpec): { points: Points; material: ShaderMaterial } 
       uBox: { value: [spec.half, spec.height, spec.below ?? 2, spec.size] },
       uMove: { value: [spec.fall, spec.wind[0], spec.wind[1], spec.sway] },
       uSwaySpeed: { value: spec.swaySpeed },
+      uNear: { value: spec.near ?? 1.5 },
       uPixel: { value: 600 },
       uShow: { value: 1 },
       uAlpha: { value: spec.alpha ?? 1 },

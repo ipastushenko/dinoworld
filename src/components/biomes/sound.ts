@@ -6,7 +6,53 @@ import { CALLS_PER_SECOND, layerCall, makeLoop, type Loop } from '@/game/audio/s
 export interface BiomeSound {
   day: Partial<Record<Layer, number>>;
   night: Partial<Record<Layer, number>>;
+  /** The biome's own calls (a woodpecker, a lark...): how often a second, by day and at night. */
+  calls?: readonly { play: Call; day: number; night: number }[];
 }
+
+export type Call = (ctx: AudioContext, out: AudioNode, volume: number) => void;
+
+let noise: AudioBuffer | null = null;
+function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+  if (noise?.sampleRate === ctx.sampleRate) return noise;
+  const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  noise = b;
+  return b;
+}
+
+/** A short knock of noise through a band (wood, a stone, a drop). */
+function knock(
+  ctx: AudioContext,
+  out: AudioNode,
+  at: number,
+  freq: number,
+  volume: number,
+  length = 0.03,
+) {
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuffer(ctx);
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = 6;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(volume, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  s.connect(f).connect(g).connect(out);
+  s.start(at, Math.random() * 0.5);
+  s.stop(at + length + 0.02);
+}
+
+/** A woodpecker drumming on a trunk far off: a quick roll of knocks, fading. */
+export const woodpecker: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.02;
+  const n = 10 + Math.floor(Math.random() * 8);
+  const freq = 900 + Math.random() * 500;
+  for (let i = 0; i < n; i++)
+    knock(ctx, out, t + i * 0.055, freq, volume * 0.5 * (1 - (i / n) * 0.6));
+};
 
 /**
  * The scene's sound, made from the game's WebAudio synth (no files). It starts on the first
@@ -61,6 +107,10 @@ export class SoundScape {
     for (const [layer, rate] of Object.entries(CALLS_PER_SECOND) as [Layer, number][]) {
       const v = this.level(layer);
       if (v > 0.01 && Math.random() < rate * v * dt) layerCall(ctx, out, layer, 0.6 + v);
+    }
+    for (const c of this.sound.calls ?? []) {
+      const rate = c.day + (c.night - c.day) * live.night;
+      if (Math.random() < rate * dt) c.play(ctx, out, 0.8);
     }
   }
 
