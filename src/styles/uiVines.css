@@ -9,7 +9,7 @@
   user-select: none;
 }
 
-/* Along the top edge and round the top left corner of a window. */
+/* Wound round the top edge and the left edge of a window, from its top left corner. */
 .uv-corner {
   top: -44px;
   left: -50px;
@@ -17,15 +17,15 @@
 
 /* A shorter one round the top right corner (the picture mirrored). */
 .uv-corner2 {
-  top: -42px;
-  right: -48px;
+  top: -44px;
+  right: -50px;
   transform: scaleX(-1);
 }
 
-/* Hanging from the bottom right corner of the resource board. */
+/* Wound up the right edge of the resource board from its bottom right corner. */
 .uv-board-vine {
-  top: calc(100% - 30px);
-  left: calc(100% - 44px);
+  top: calc(100% - 260px);
+  left: calc(100% - 64px);
 }
 
 /* ---------- the showcase (?gallery=ui) ---------- */
@@ -33,13 +33,8 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
-  padding: 70px 50px 40px;
+  padding: 90px 70px 40px;
   background: linear-gradient(180deg, #8fc2e8, #cfe6c0 55%, #6d9b4a);
-}
-
-.uv-look > h2 {
-  margin: 0 0 56px;
-  color: #3a2510;
 }
 
 .uv-window {
@@ -75,9 +70,9 @@
 }
 
 .uv-zoom {
+  position: relative;
   width: 300px;
-  min-width: 0;
-  margin-top: -40px;
-  background: #8a5a2b;
-  border-radius: 12px;
+  height: 260px;
+  margin-left: 30px;
+  zoom: 1.6;
 }

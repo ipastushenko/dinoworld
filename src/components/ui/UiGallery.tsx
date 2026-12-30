@@ -6,38 +6,33 @@ import { textFor } from '@/i18n/lang';
 import '@/styles/wood.css';
 import '@/styles/uiVines.css';
 
-/** The UI vines' pictures (scripts/ui-vines.py), by name: ui-vine-<look>-<place>. */
+/** The UI vines' pictures (scripts/ui-vines.py), by place: ui-vine-<place>. */
 const VINES = import.meta.glob<string>('../../assets/ui/ui-vine-*.svg', {
   eager: true,
   query: '?url',
   import: 'default',
 });
-const vine = (look: string, place: string) =>
-  VINES[`../../assets/ui/ui-vine-${look}-${place}.svg`] ?? '';
-const LOOKS = ['twist', 'woody'] as const;
+const vine = (place: string) => VINES[`../../assets/ui/ui-vine-${place}.svg`] ?? '';
 
 /**
- * The looks of the UI vines side by side on a window and the resource board. The minimap's
- * ring has none: its edge is for the far places' signs.
+ * The UI vines on a window and the resource board, and one close up. The minimap's ring has
+ * none: its edge is for the far places' signs.
  */
 function VineLooks() {
   return (
     <div className="uv-looks">
-      {LOOKS.map((look, i) => (
-        <section key={look} className="uv-look" data-look={look}>
-          <h2 className="w-title">
-            {i + 1} · {look}
-          </h2>
+      {[0, 1].map((n) => (
+        <section key={n} className="uv-look">
           <div className="uv-window w-wood w-nailed">
-            <img className="uv uv-corner" src={vine(look, 'corner')} alt="" />
-            <img className="uv uv-corner2" src={vine(look, 'corner2')} alt="" />
+            <img className="uv uv-corner" src={vine('corner')} alt="" />
+            <img className="uv uv-corner2" src={vine('corner2')} alt="" />
             <Paper className="uv-sheet">
               <p>{textFor('ru').t('guide.rare')}</p>
             </Paper>
           </div>
           <div className="uv-hud">
             <div className="uv-board w-wood w-thin">
-              <img className="uv uv-board-vine" src={vine(look, 'board')} alt="" />
+              <img className="uv uv-board-vine" src={vine('board')} alt="" />
               <span>🎒 ❓</span>
               <span>⚙️</span>
               <hr />
@@ -46,7 +41,11 @@ function VineLooks() {
               <span>🪵 120</span>
               <span>🔩 40</span>
             </div>
-            <img className="uv-zoom" src={vine(look, 'corner')} alt="" />
+            {n === 0 ? (
+              <div className="uv-zoom w-wood">
+                <img className="uv uv-corner" src={vine('corner')} alt="" />
+              </div>
+            ) : null}
           </div>
         </section>
       ))}
