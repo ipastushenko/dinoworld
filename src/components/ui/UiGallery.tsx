@@ -14,9 +14,12 @@ const VINES = import.meta.glob<string>('../../assets/ui/ui-vine-*.svg', {
 });
 const vine = (look: string, place: string) =>
   VINES[`../../assets/ui/ui-vine-${look}-${place}.svg`] ?? '';
-const LOOKS = ['light', 'jungle', 'bloom'] as const;
+const LOOKS = ['twist', 'woody', 'bloom'] as const;
 
-/** The three looks of the UI vines side by side on a window, the resource board and the ring. */
+/**
+ * The three looks of the UI vines side by side on a window and the resource board. The minimap's
+ * ring has none: its edge is for the far places' signs.
+ */
 function VineLooks() {
   return (
     <div className="uv-looks">
@@ -43,10 +46,7 @@ function VineLooks() {
               <span>🪵 120</span>
               <span>🔩 40</span>
             </div>
-            <div className="uv-ring w-wood">
-              <img className="uv uv-ring-vine" src={vine(look, 'ring')} alt="" />
-              <div className="uv-map" />
-            </div>
+            <img className="uv-zoom" src={vine(look, 'corner')} alt="" />
           </div>
         </section>
       ))}

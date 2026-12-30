@@ -3,12 +3,18 @@
 
     python3 scripts/ui-vines.py            # writes src/assets/ui/ui-vine-<look>-<place>.svg
 
-Looks: light (thin, few leaves), jungle (thick, monstera, a few flowers), bloom (many flowers,
-lighter greens). Places (sizes in CSS pixels without the PAD margin all round; CSS places them):
-- corner: winds along a window's top edge and round its top left corner, then hangs down;
+A liana, not a twig: two or three woody strands twist round each other (each piece of a strand
+is drawn in depth order, so they really go over and under), the vine is wrapped round the
+frame at a few points and sags in loops between them, leaves grow in clusters at the knots,
+thin aerial roots hang down, and the end curls.
+
+Looks: twist (two thin green-brown strands), woody (three thick brown strands, big leaves),
+bloom (two strands with flower clusters). Places (CSS pixels without the PAD margin all round;
+CSS places the picture):
+- corner: wrapped along a window's top edge, round its top left corner, then hanging down;
 - corner2: a shorter one for the top right corner (mirrored by CSS);
-- board: hangs from the bottom right corner of the resource board;
-- ring: winds down the left side of the minimap's wooden ring (radius 144) and hangs below.
+- board: wrapped round the bottom right corner of the resource board, hanging down.
+Nothing goes on the minimap's ring: its edge is for the far places' signs.
 """
 
 import math
@@ -19,42 +25,31 @@ PAD = 24
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'ui')
 
 LOOKS = {
-    'light': dict(stem=3.0, leaf_every=26, leaf_size=0.8, monstera=0.0, flowers=0.06, buds=0.05,
-                  tendrils=3, greens=['#6aa83a', '#7cbc48', '#5b9a30'], stem_col=('#3f6c22', '#86b850'),
-                  petals=['#ffd9ec', '#fff3b0']),
-    'jungle': dict(stem=5.0, leaf_every=15, leaf_size=1.05, monstera=0.28, flowers=0.08, buds=0.06,
-                   tendrils=4, greens=['#3f8a2a', '#4f9c31', '#2f7424', '#5aa83a'],
-                   stem_col=('#3a5a1c', '#7d9e42'), petals=['#ff7aa8', '#ffd24a']),
-    'bloom': dict(stem=4.0, leaf_every=19, leaf_size=0.92, monstera=0.08, flowers=0.38, buds=0.18,
-                  tendrils=3, greens=['#7cc04a', '#93cf5e', '#6ab23d'], stem_col=('#4d7a28', '#a2c866'),
-                  petals=['#ff9ccb', '#ffe27a', '#ffffff', '#c9a7ff']),
+    'twist': dict(strands=2, width=3.0, twist=78, bark=('#4b5a26', '#7f9446', '#a9bd6a'),
+                  knot=46, leaves=(2, 3), leaf=0.95, flowers=0.0, roots=2,
+                  greens=['#4f9a30', '#62ad3c', '#3f8526']),
+    'woody': dict(strands=3, width=3.8, twist=92, bark=('#4a3018', '#7a5530', '#a98458'),
+                  knot=52, leaves=(2, 4), leaf=1.2, flowers=0.0, roots=3,
+                  greens=['#3d8a2a', '#4f9c31', '#2f7424', '#5aa83a']),
+    'bloom': dict(strands=2, width=3.2, twist=80, bark=('#4d4a22', '#86894a', '#b3b878'),
+                  knot=40, leaves=(1, 3), leaf=0.95, flowers=0.6, roots=1,
+                  greens=['#5aa83a', '#6db847', '#4b962f'],
+                  petals=['#ff8fc0', '#ffd24a', '#ffffff', '#c9a7ff']),
 }
 
-
-def ring_path():
-    """Down the left of a circle of radius 144 whose centre is at (170, 150), then hanging."""
-    cx, cy, r = 170.0, 150.0, 141.0
-    pts = []
-    for deg in range(118, 246, 12):
-        a = math.radians(deg)
-        pts.append((cx + r * math.cos(a), cy - r * math.sin(a)))
-    x, y = pts[-1]
-    pts += [(x + 6, y + 34), (x + 2, y + 70), (x + 8, y + 104)]
-    return pts
-
-
+# Each place: the attach points (where the vine is wrapped round the frame) and how far the vine
+# sags between them; after the last one, the free hanging part.
 PLACES = {
-    'corner': dict(w=230, h=270, pts=[(230, 24), (170, 18), (110, 27), (58, 18), (24, 30), (30, 74),
-                                      (20, 120), (31, 170), (24, 215), (30, 258)]),
-    'corner2': dict(w=150, h=160, pts=[(150, 22), (104, 17), (60, 26), (26, 22), (28, 62), (20, 104),
-                                       (28, 148)]),
-    'board': dict(w=64, h=190, pts=[(14, 0), (22, 30), (14, 66), (26, 102), (18, 140), (28, 180)]),
-    'ring': dict(w=110, h=400, pts=ring_path()),
+    'corner': dict(w=240, h=280, wraps=[(240, 22), (172, 22), (100, 22), (30, 26), (26, 92)],
+                   sag=13, hang=[(32, 140), (22, 190), (30, 236), (26, 272)]),
+    'corner2': dict(w=150, h=170, wraps=[(150, 22), (84, 22), (26, 26)],
+                    sag=11, hang=[(30, 74), (22, 118), (28, 162)]),
+    'board': dict(w=70, h=200, wraps=[(16, 4)], sag=0,
+                  hang=[(24, 44), (14, 86), (24, 128), (16, 168), (22, 196)]),
 }
 
 
-def catmull(pts, step=3.0):
-    """A smooth curve through the points, as dense points about `step` pixels apart."""
+def catmull(pts, step=2.0):
     out = []
     ext = [pts[0]] + pts + [pts[-1]]
     for i in range(1, len(ext) - 2):
@@ -74,159 +69,189 @@ def f(v):
     return f'{v:.1f}'.rstrip('0').rstrip('.')
 
 
-def path_d(pts):
-    return 'M' + ' '.join(f'{f(x)} {f(y)}' for x, y in pts)
+def d_of(pts):
+    return 'M' + 'L'.join(f'{f(x)} {f(y)}' for x, y in pts)
 
 
-# Leaf shapes along +x from the stem (0,0), about 24 long.
-HEART = 'M0 0C3 -9 14 -13 21 -8C27 -3 25 6 18 9C12 12 5 7 0 0Z'
-LONG = 'M0 0C6 -7 18 -8 27 0C18 8 6 7 0 0Z'
-ROUND = 'M0 0C2 -10 17 -12 21 -3C24 5 13 12 6 8C3 6 1 3 0 0Z'
+HEART = 'M0 0C2 -8 12 -12 19 -7C25 -2 23 7 16 9C10 11 4 6 0 0Z'
+LONG = 'M0 0C6 -6 17 -7 25 0C17 7 6 6 0 0Z'
 
 
-def monstera():
-    """A split monstera leaf: a heart with three notches on each side."""
-    return ('M0 0C2 -6 7 -12 13 -13L14 -8L17 -14C21 -14 25 -12 27 -9L23 -6L28 -5C30 -2 30 2 28 5'
-            'L23 5L27 9C25 12 21 14 17 14L14 8L13 13C7 12 2 6 0 0Z')
-
-
-def leaf(x, y, ang, size, col, kind, rnd):
-    hi = '#ffffff'
-    shape = {'heart': HEART, 'long': LONG, 'round': ROUND, 'monstera': monstera()}[kind]
-    s = size * (1.25 if kind == 'monstera' else 1.0)
-    vein_end = 22 if kind != 'heart' else 18
-    g = [f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)}) scale({f(s)})">',
-         # A short stalk, the leaf with a dark rim, a lit half and the vein.
-         f'<path d="{shape}" fill="{col}" stroke="#1f4410" stroke-width="0.9" stroke-opacity="0.55"/>',
-         f'<path d="{shape}" fill="{hi}" fill-opacity="0.16" clip-path="inset(0 0 50% 0)"/>',
-         f'<path d="M1 0Q{vein_end / 2} {f(rnd.uniform(-1.5, 1.5))} {vein_end} 0" stroke="#24501a" '
-         f'stroke-width="1" fill="none" stroke-opacity="0.7"/>']
-    if kind != 'long':
-        for t in (0.35, 0.6):
-            vx = vein_end * t
-            g.append(f'<path d="M{f(vx)} 0l4 -4M{f(vx)} 0l4 4" stroke="#24501a" stroke-width="0.7" '
-                     'stroke-opacity="0.5" fill="none"/>')
-    g.append('</g>')
-    return ''.join(g)
+def leaf(x, y, ang, size, col, kind):
+    shape = HEART if kind == 'heart' else LONG
+    end = 18 if kind == 'heart' else 22
+    return (f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)}) scale({f(size)})">'
+            f'<path d="M-5 0L1 0" stroke="#3a4a1a" stroke-width="1.4" stroke-linecap="round"/>'
+            f'<path d="{shape}" fill="{col}" stroke="#173a0c" stroke-width="0.9" stroke-opacity="0.6"/>'
+            f'<path d="M2 -1C8 -6 14 -7 {end - 3} -3" stroke="#fff" stroke-opacity="0.22" stroke-width="2" '
+            'fill="none" stroke-linecap="round"/>'
+            f'<path d="M1 0Q{end / 2} 1 {end} 0M{f(end * 0.35)} 0l4 -4M{f(end * 0.35)} 0l4 4'
+            f'M{f(end * 0.62)} 0l3 -3M{f(end * 0.62)} 0l3 3" stroke="#1f4a12" stroke-width="0.8" '
+            'stroke-opacity="0.6" fill="none"/></g>')
 
 
 def flower(x, y, size, col, rnd):
-    r = 4.2 * size
+    r = 4.4 * size
     rot = rnd.uniform(0, 72)
-    parts = [f'<g transform="translate({f(x)} {f(y)}) rotate({f(rot)})">']
+    out = [f'<g transform="translate({f(x)} {f(y)}) rotate({f(rot)})">']
     for k in range(5):
-        a = math.radians(k * 72)
-        px, py = math.cos(a) * r * 0.9, math.sin(a) * r * 0.9
-        parts.append(f'<ellipse cx="{f(px)}" cy="{f(py)}" rx="{f(r * 0.75)}" ry="{f(r * 0.5)}" '
-                     f'transform="rotate({f(k * 72)} {f(px)} {f(py)})" fill="{col}" stroke="#8a3d5a" '
-                     'stroke-width="0.5" stroke-opacity="0.5"/>')
-    parts.append(f'<circle r="{f(r * 0.45)}" fill="#ffc93a" stroke="#b5741a" stroke-width="0.6"/></g>')
-    return ''.join(parts)
+        out.append(f'<ellipse cx="{f(r)}" cy="0" rx="{f(r * 0.8)}" ry="{f(r * 0.55)}" '
+                   f'transform="rotate({k * 72})" fill="{col}" stroke="#7a3550" stroke-width="0.5" '
+                   'stroke-opacity="0.45"/>')
+    out.append(f'<circle r="{f(r * 0.5)}" fill="#ffc93a" stroke="#b5741a" stroke-width="0.6"/></g>')
+    return ''.join(out)
 
 
-def bud(x, y, ang, col):
-    return (f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)})"><path d="M0 0L6 0" '
-            f'stroke="#3f6c22" stroke-width="1.2"/><ellipse cx="9" cy="0" rx="4" ry="2.8" fill="{col}" '
-            'stroke="#8a3d5a" stroke-width="0.5" stroke-opacity="0.6"/></g>')
-
-
-def tendril(x, y, ang, size, col):
-    """A curling tendril: a spiral of shrinking quarter turns."""
+def coil(x, y, ang, size, col, width=1.4, turns=1.6):
+    """A tendril curling in on itself."""
     pts = []
-    r, a = 9 * size, 0.0
-    for _ in range(26):
-        pts.append((math.cos(a) * r, math.sin(a) * r - 9 * size))
-        a += 0.42
-        r *= 0.92
-    return (f'<g transform="translate({f(x)} {f(y)}) rotate({f(ang)})"><path d="M0 0{"".join(f"L{f(px)} {f(py)}" for px, py in pts)}" '
-            f'stroke="{col}" stroke-width="1.3" fill="none" stroke-linecap="round"/></g>')
+    r, a = 10 * size, 0.0
+    while a < turns * 2 * math.pi:
+        pts.append((math.cos(a) * r - 10 * size, math.sin(a) * r))
+        a += 0.35
+        r *= 0.93
+    pts = [(0, 0)] + [(px + 10 * size, py) for px, py in pts]
+    return (f'<path d="{d_of(pts)}" transform="translate({f(x)} {f(y)}) rotate({f(ang)})" '
+            f'stroke="{col}" stroke-width="{f(width)}" fill="none" stroke-linecap="round" '
+            'stroke-linejoin="round"/>')
 
 
 def draw(look, place, seed):
     L, P = LOOKS[look], PLACES[place]
     rnd = random.Random(seed)
-    # A margin all round, so leaves and flowers are never cut at the picture's edge (CSS places
-    # the picture PAD pixels further up and left).
-    curve = catmull([(x + PAD, y + PAD) for x, y in P['pts']])
     W, H = P['w'] + 2 * PAD, P['h'] + 2 * PAD
-    # Along the curve: length, direction.
+
+    def sh(p):
+        return p[0] + PAD, p[1] + PAD
+
+    # The vine's middle line: sagging loops between the wraps, then hanging free.
+    wraps = [sh(p) for p in P['wraps']]
+    guide = []
+    for a, b in zip(wraps, wraps[1:]):
+        guide.append(a)
+        if abs(b[0] - a[0]) > abs(b[1] - a[1]):
+            guide.append(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + P['sag'] * rnd.uniform(0.8, 1.2)))
+        else:
+            guide.append(((a[0] + b[0]) / 2 + P['sag'] * 0.6, (a[1] + b[1]) / 2))
+    guide.append(wraps[-1])
+    guide += [sh(p) for p in P['hang']]
+    line = catmull(guide)
     acc = [0.0]
-    for a, b in zip(curve, curve[1:]):
+    for a, b in zip(line, line[1:]):
         acc.append(acc[-1] + math.dist(a, b))
     total = acc[-1]
+
+    def frame(i):
+        a = line[max(0, i - 1)]
+        b = line[min(len(line) - 1, i + 1)]
+        ang = math.atan2(b[1] - a[1], b[0] - a[0])
+        return ang, (-math.sin(ang), math.cos(ang))
+
+    dark, mid, light = L['bark']
+    K, wid = L['strands'], L['width']
+    spread = wid * (1.25 if K == 2 else 1.35)
+    # The strands. Each is cut where it passes from behind the others to in front of them: all
+    # the stretches behind are drawn first, then those in front, so they cross over and under.
+    back, front = [], []
+    for k in range(K):
+        run, side = [], None
+        for i, (x, y) in enumerate(line):
+            s = acc[i]
+            ph = 2 * math.pi * s / L['twist'] + 2 * math.pi * k / K
+            thin = 1.0 - 0.45 * (s / total)  # thinner towards the end
+            _, (nx, ny) = frame(i)
+            o = math.sin(ph) * spread * thin
+            p = (x + nx * o, y + ny * o)
+            now = math.cos(ph) > 0
+            if side is not None and now != side:
+                run.append(p)
+                (front if side else back).append((run, thin))
+                run = [run[-2]] if len(run) > 1 else []
+            run.append(p)
+            side = now
+        if len(run) > 1:
+            (front if side else back).append((run, thin))
+    body = []
+    # The shadow on the wood: the whole vine once, offset and see-through (no blur).
+    body.append(f'<path d="{d_of(line)}" stroke="#000" stroke-opacity="0.25" stroke-width="{f(wid * 2.6)}" '
+                'fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(2 3)"/>')
+    for runs, col, lit in ((back, dark, False), (front, mid, True)):
+        for pts, thin in runs:
+            w = wid * thin
+            d = d_of(pts)
+            body.append(f'<path d="{d}" stroke="#2a1a08" stroke-width="{f(w + 1.8)}" fill="none" '
+                        'stroke-linecap="round" stroke-linejoin="round"/>')
+            body.append(f'<path d="{d}" stroke="{col}" stroke-width="{f(w)}" fill="none" '
+                        'stroke-linecap="round" stroke-linejoin="round"/>')
+            if lit:
+                body.append(f'<path d="{d}" stroke="{light}" stroke-width="{f(max(0.8, w * 0.3))}" '
+                            'fill="none" stroke-linecap="round" transform="translate(-0.5 -0.7)"/>')
+
+    # Wrapped round the frame: turns crossing the frame's edge.
+    wraps_svg = []
+    for wx, wy in (wraps[1:-1] if len(wraps) > 2 else wraps[:1]):
+        for t in range(K):
+            off = (t - (K - 1) / 2) * wid * 1.5
+            band = (f'M{f(wx + off - 3)} {f(wy - wid * 1.6)}Q{f(wx + off + 2)} {f(wy - wid * 0.2)} '
+                    f'{f(wx + off + 3)} {f(wy + wid * 1.6)}')
+            wraps_svg.append(f'<path d="{band}" stroke="#2a1a08" stroke-width="{f(wid + 1.6)}" fill="none" '
+                             'stroke-linecap="round"/>'
+                             f'<path d="{band}" stroke="{mid}" stroke-width="{f(wid)}" fill="none" '
+                             'stroke-linecap="round"/>'
+                             f'<path d="{band}" stroke="{light}" stroke-width="1" fill="none" '
+                             'stroke-linecap="round" transform="translate(-0.6 -0.4)"/>')
 
     def at(s):
         for i in range(1, len(acc)):
             if acc[i] >= s:
-                a, b = curve[i - 1], curve[i]
-                k = (s - acc[i - 1]) / max(1e-6, acc[i] - acc[i - 1])
-                ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-                return a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, ang
-        x, y = curve[-1]
-        return x, y, 90.0
+                ang, _ = frame(i)
+                return line[i][0], line[i][1], math.degrees(ang)
+        ang, _ = frame(len(line) - 1)
+        return line[-1][0], line[-1][1], math.degrees(ang)
 
-    dark, light = L['stem_col']
-    body = []
-    # A soft shadow on the wood (no blur: an offset copy, see-through).
-    body.append(f'<path d="{path_d(curve)}" stroke="#000" stroke-opacity="0.22" stroke-width="{f(L["stem"] + 1)}" '
-                'fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(2 3)"/>')
-    # The stem thins towards its end: three pieces, each thinner.
-    n = len(curve)
-    for k, part in enumerate((curve[: n // 2 + 1], curve[n // 2: n * 4 // 5 + 1], curve[n * 4 // 5:])):
-        w = L['stem'] * (1.0, 0.8, 0.6)[k]
-        body.append(f'<path d="{path_d(part)}" stroke="{dark}" stroke-width="{f(w)}" fill="none" '
-                    'stroke-linecap="round" stroke-linejoin="round"/>')
-        body.append(f'<path d="{path_d(part)}" stroke="{light}" stroke-width="{f(max(0.8, w * 0.3))}" '
-                    'fill="none" stroke-linecap="round" transform="translate(-0.6 -0.6)" stroke-opacity="0.9"/>')
-    # A second, thinner stem winding round the first one (for the thicker looks).
-    if L['stem'] >= 4:
-        wind = []
-        for i, (x, y) in enumerate(curve):
-            s = acc[i]
-            _, _, ang = at(s)
-            nx, ny = -math.sin(math.radians(ang)), math.cos(math.radians(ang))
-            o = math.sin(s / 11) * L['stem'] * 0.9
-            wind.append((x + nx * o, y + ny * o))
-        body.append(f'<path d="{path_d(wind[: int(len(wind) * 0.7)])}" stroke="{dark}" stroke-width="1.6" '
-                    'fill="none" stroke-linecap="round" stroke-opacity="0.85"/>')
-
-    leaves, blooms = [], []
-    s = rnd.uniform(4, 10)
-    side = 1
-    while s < total - 4:
-        x, y, ang = at(s)
-        side = -side
-        grow = 1.0 - 0.35 * (s / total)  # smaller towards the end
-        r = rnd.random()
-        if r < L['flowers']:
-            blooms.append(flower(x + side * 5, y, rnd.uniform(0.9, 1.25) * grow,
-                                 rnd.choice(L['petals']), rnd))
-        elif r < L['flowers'] + L['buds']:
-            blooms.append(bud(x, y, ang + side * rnd.uniform(50, 80), rnd.choice(L['petals'])))
-        else:
-            kind = 'monstera' if rnd.random() < L['monstera'] else rnd.choice(['heart', 'long', 'round', 'heart'])
-            leaves.append(leaf(x, y, ang + side * rnd.uniform(35, 75), L['leaf_size'] * rnd.uniform(0.8, 1.15) * grow,
-                               rnd.choice(L['greens']), kind, rnd))
-        s += L['leaf_every'] * rnd.uniform(0.75, 1.25)
-    tendrils = []
-    for k in range(L['tendrils']):
-        x, y, ang = at(total * (0.2 + 0.7 * (k + rnd.random() * 0.5) / L['tendrils']))
-        tendrils.append(tendril(x, y, ang + rnd.choice([-1, 1]) * 70, rnd.uniform(0.7, 1.0), light))
-    # The end of the vine: a curl and a last young leaf.
+    leaves, extras, roots = [], [], []
+    # Knots along the vine: a cluster of leaves hanging down (and flowers for "bloom").
+    s = rnd.uniform(10, 22)
+    while s < total - 10:
+        x, y, _ = at(s)
+        grow = 1.0 - 0.3 * (s / total)
+        n = rnd.randint(*L['leaves'])
+        for j in range(n):
+            # Leaves droop: their direction leans towards straight down (90°).
+            down = 90 + (j - (n - 1) / 2) * 38 + rnd.uniform(-12, 12)
+            leaves.append(leaf(x + rnd.uniform(-2, 2), y + rnd.uniform(-1, 3), down,
+                               L['leaf'] * rnd.uniform(0.8, 1.1) * grow, rnd.choice(L['greens']),
+                               rnd.choice(['heart', 'heart', 'long'])))
+        if rnd.random() < L['flowers']:
+            for _ in range(rnd.randint(1, 3)):
+                extras.append(flower(x + rnd.uniform(-7, 7), y + rnd.uniform(2, 12),
+                                     rnd.uniform(0.85, 1.15) * grow, rnd.choice(L['petals']), rnd))
+        elif rnd.random() < 0.35:
+            extras.append(coil(x, y, rnd.choice([-60, 60, 200, -200]), rnd.uniform(0.6, 0.9), light, 1.3))
+        s += L['knot'] * rnd.uniform(0.7, 1.3)
+    # Aerial roots: thin strands hanging straight down from the loops.
+    for _ in range(L['roots']):
+        x, y, _ = at(total * rnd.uniform(0.12, 0.6))
+        ln = rnd.uniform(18, 38)
+        sway = rnd.uniform(-4, 4)
+        roots.append(f'<path d="M{f(x)} {f(y)}q{f(sway)} {f(ln / 2)} {f(sway * 0.4)} {f(ln)}" stroke="{dark}" '
+                     'stroke-width="1.3" fill="none" stroke-linecap="round" stroke-opacity="0.9"/>')
+    # The end of the vine curls.
     x, y, ang = at(total)
-    tendrils.append(tendril(x, y, ang, 0.8, light))
+    extras.append(coil(x, y, ang, 0.9, mid, wid * 0.5, 1.8))
 
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-           f'viewBox="0 0 {W} {H}">' + ''.join(body + tendrils + leaves + blooms) + '</svg>\n')
-    return svg
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">'
+            + ''.join(roots + body + wraps_svg + leaves + extras) + '</svg>\n')
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    for old in os.listdir(OUT):
+        if old.startswith('ui-vine-'):
+            os.remove(os.path.join(OUT, old))
     for i, look in enumerate(LOOKS):
         for j, place in enumerate(PLACES):
-            name = os.path.join(OUT, f'ui-vine-{look}-{place}.svg')
-            with open(name, 'w') as fh:
+            with open(os.path.join(OUT, f'ui-vine-{look}-{place}.svg'), 'w') as fh:
                 fh.write(draw(look, place, seed=1000 * i + 17 * j + 5))
     print('ui vines written to', os.path.normpath(OUT))
 

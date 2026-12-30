@@ -28,16 +28,10 @@
   left: calc(100% - 44px);
 }
 
-/* Down the left side of the minimap's ring (296px across with its border) and below it. */
-.uv-ring-vine {
-  top: -26px;
-  left: -46px;
-}
-
 /* ---------- the showcase (?gallery=ui) ---------- */
 .uv-looks {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 40px;
   padding: 70px 50px 40px;
   background: linear-gradient(180deg, #8fc2e8, #cfe6c0 55%, #6d9b4a);
@@ -59,7 +53,7 @@
 
 .uv-hud {
   display: flex;
-  gap: 90px;
+  gap: 50px;
   align-items: flex-start;
   margin-top: 70px;
   padding-bottom: 150px;
@@ -80,15 +74,10 @@
   border-top: 3px solid var(--wood-dark);
 }
 
-.uv-ring {
-  padding: 11px;
-  border-radius: 50%;
-}
-
-.uv-map {
-  width: 260px;
-  height: 260px;
-  background: radial-gradient(circle at 40% 40%, #8fc069, #5f8f3e 60%, #3f7fbf 61%, #3b8fd0);
-  border: 3px solid var(--wood-dark);
-  border-radius: 50%;
+.uv-zoom {
+  width: 300px;
+  min-width: 0;
+  margin-top: -40px;
+  background: #8a5a2b;
+  border-radius: 12px;
 }
