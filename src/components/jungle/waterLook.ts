@@ -6,7 +6,13 @@ import { light as sceneLight } from './jungleLight';
 import { state } from './jungleState';
 import { live } from './timeOfDay';
 
-const SHALLOW = new Color('#46c2b0');
+const JUNGLE_SHALLOW = '#46c2b0';
+const SHALLOW = new Color(JUNGLE_SHALLOW);
+
+/** The shallows' colour by day: the jungle's clear turquoise unless a biome scene sets its own. */
+export function setShallowWater(hex: string = JUNGLE_SHALLOW): void {
+  SHALLOW.set(hex);
+}
 const tmp = new Color();
 
 /** Feeds the shared uniforms: the baked patterns once, the time and the colours every frame. */

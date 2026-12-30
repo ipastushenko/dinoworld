@@ -34,7 +34,7 @@ import { Dust } from './dust';
 import { Family, Trail, type FamilyOptions, type Member } from './family';
 import { Flight } from './flight';
 import { Footprints } from './footprints';
-import { disposeTree, feedTree } from './leafBranch';
+import { disposeTree, feedTree, type FeedStyle } from './leafBranch';
 import { idleCommand, type Command, type StepEvent } from './motion';
 
 /**
@@ -55,12 +55,28 @@ import { idleCommand, type Command, type StepEvent } from './motion';
  */
 
 const g = newGround();
-const ground = (x: number, z: number) => heightAt(x, z);
-/** Wet mud by the water: prints sink deeper there, steps splash mud. */
-const wetAt = (x: number, z: number) => {
-  sample(x, z, g);
-  return Math.max(0, Math.min(1, 1 - g.water / 4));
+
+/**
+ * The ground the animals walk on: its height, and how wet it is (wet mud by the water: prints
+ * sink deeper there, steps splash mud). The jungle's by default; a biome scene puts in its own
+ * with `setHerdPlace` before its herd is made.
+ */
+export interface HerdPlace {
+  height: (x: number, z: number) => number;
+  wet: (x: number, z: number) => number;
+}
+const place: HerdPlace = {
+  height: (x, z) => heightAt(x, z),
+  wet: (x, z) => {
+    sample(x, z, g);
+    return Math.max(0, Math.min(1, 1 - g.water / 4));
+  },
 };
+export function setHerdPlace(p: HerdPlace): void {
+  Object.assign(place, p);
+}
+const ground = (x: number, z: number) => place.height(x, z);
+const wetAt = (x: number, z: number) => place.wet(x, z);
 
 /** The soft shadow's size: length, width, and how far forward its middle is. */
 interface Size {
@@ -172,23 +188,25 @@ export class Herd {
   readonly root = new Group();
   readonly footprints = new Footprints(ground, wetAt);
   readonly dust = new Dust();
-  private families: Family[] = [];
+  families: Family[] = [];
   /** Everyone on foot, all families. */
   private walkers: Member[] = [];
-  private herd: Family | null = null;
-  private fliers: Flier[] = [];
+  herd: Family | null = null;
+  fliers: Flier[] = [];
   private shadows: InstancedMesh | null = null;
-  private trees: Group[] = [];
+  trees: Group[] = [];
   private time = 0;
   private frameNo = 0;
-  private flocks: Flock[] = [];
-  private seats: Seat[] = [];
+  flocks: Flock[] = [];
+  seats: Seat[] = [];
+  /** The feed trees' own look in a biome scene (the jungle's when not set). */
+  feedStyle: FeedStyle | undefined;
   private readonly bodies: Body[] = [];
   private disposed = false;
   /** For pictures: everyone holds still (the pose stays as it is). */
   paused = false;
 
-  constructor() {
+  constructor(private readonly setup: HerdSetup = jungleHerd) {
     this.root.add(this.footprints.mesh);
     this.root.add(this.dust.mesh);
   }
@@ -202,40 +220,9 @@ export class Herd {
       loadCreature('trex-young'),
     ]);
     if (this.disposed) return;
-    const rex = trex.desc.gait.speed;
-    this.families.push(
-      this.family(
-        new Trail(REX_TRAIL),
-        [
-          ['rex-stream', trex, 0, false],
-          ['rex-young', trexYoung, 0, true],
-        ],
-        { speed: rex, eats: false, roars: true, shy: false, margin: 4 },
-        0.35,
-      ),
-      this.family(
-        new Trail(LAVA_TRAIL),
-        [['rex-volcano', trex, 2, false]],
-        { speed: rex, eats: false, roars: true, shy: false, margin: 4 },
-        0.35,
-      ),
-    );
-    this.herd = this.family(
-      new Trail(DIPLO_TRAIL),
-      [
-        ['diplodocus', diplo, 0, false],
-        ['diplodocus-young-1', diploYoung, 0, true],
-        ['diplodocus-2', diplo, 0, false],
-        ['diplodocus-young-2', diploYoung, 0, true],
-        ['diplodocus-3', diplo, 0, false],
-      ],
-      { speed: diplo.desc.gait.speed, eats: true, roars: false, shy: true, margin: 3 },
-      0.62,
-    );
-    this.families.push(this.herd);
-    this.plantFeedTrees(this.herd, diplo);
+    this.setup(this, { trex, diplo, ptero, diploYoung, trexYoung });
     this.walkers = this.families.flatMap((f) => f.members);
-    this.makeFlocks(ptero);
+    this.fliers = this.flocks.flatMap((f) => f.fliers);
     for (const w of this.walkers) this.root.add(w.c.group);
     for (const f of this.fliers) this.root.add(f.c.group);
     this.shadows = shadowMesh(this.walkers.length + this.fliers.length);
@@ -247,7 +234,7 @@ export class Herd {
    * A family on its trail, first to last: the leader `start` of the way along, facing on, the
    * others behind it in line.
    */
-  private family(
+  family(
     trail: Trail,
     who: [string, CreatureAsset, number, boolean][],
     o: FamilyOptions,
@@ -292,7 +279,7 @@ export class Herd {
    * The herd's feeding trees: at each end of the trail, one beyond the end for the leader there
    * and one beside the trail for each grown one stopping behind it (the young graze).
    */
-  private plantFeedTrees(fam: Family, asset: CreatureAsset): void {
+  plantFeedTrees(fam: Family, asset: CreatureAsset): void {
     const head = asset.desc.joints.find((j) => j.name === 'head')?.at ?? [0, 1, 1];
     const trail = fam.trail;
     for (const dir of [1, -1] as const) {
@@ -324,7 +311,7 @@ export class Herd {
         }
         const leaves = new Vector3(lx, ground(lx, lz) + head[1] * 1.3, lz);
         const foot = ground(tx, tz);
-        const tree = feedTree(19, leaves.y - 1 - foot, 2.5);
+        const tree = feedTree(19, leaves.y - 1 - foot, 2.5, this.feedStyle);
         tree.position.set(tx, foot - 0.2, tz);
         tree.rotation.y = Math.atan2(-ux, -uz);
         this.trees.push(tree);
@@ -334,47 +321,7 @@ export class Herd {
     }
   }
 
-  /**
-   * Two flocks of four: one circles over the clearing and sits on the rock arch, the other
-   * circles over the river and sits on the giant tree's branches.
-   */
-  private makeFlocks(asset: CreatureAsset): void {
-    // The arch's top, found by casting down onto its shape.
-    const arch = new Mesh(archGeometry());
-    const ray = new Raycaster();
-    const ca = Math.cos(ARCH.yaw);
-    const sa = Math.sin(ARCH.yaw);
-    const archSeats: Seat[] = [];
-    for (let k = 0; k < 4; k++) {
-      const along = (k - 1.5) * 1.9;
-      const depth = (k % 2 ? 0.6 : -0.6) * 1.5;
-      const x = ARCH.x + along * ca + depth * sa;
-      const z = ARCH.z - along * sa + depth * ca;
-      ray.set(_p.set(x, 400, z), _n.set(0, -1, 0));
-      const hit = ray.intersectObject(arch)[0];
-      archSeats.push({
-        x,
-        z,
-        y: hit ? hit.point.y : heightAt(x, z) + 60,
-        heading: ARCH.yaw + Math.PI / 2,
-      });
-    }
-    arch.geometry.dispose();
-    const treeSeats = giantSeats(4);
-    this.seats = [...archSeats, ...treeSeats];
-    const seats = this.seats;
-    this.pteroGround = (x: number, z: number) => {
-      for (const s of seats) if ((x - s.x) ** 2 + (z - s.z) ** 2 < 1.6) return s.y;
-      return heightAt(x, z);
-    };
-    this.flocks.push(
-      this.flock(asset, archSeats, [2, 0, 2, 0], 0, { cx: 40, cz: 10, height: 30 }, 55, 40),
-      this.flock(asset, treeSeats, [0, 0, 2, 0], 4, { cx: 0, cz: 178, height: 26 }, 45, 50),
-    );
-    this.fliers = this.flocks.flatMap((f) => f.fliers);
-  }
-
-  private flock(
+  flock(
     asset: CreatureAsset,
     seats: Seat[],
     colorings: number[],
@@ -398,7 +345,7 @@ export class Herd {
         seed: (first + k) * 1.7,
       });
       // Seen circling when the scene opens, spread round the circle.
-      f.cruiseNow(heightAt, k * 1.6);
+      f.cruiseNow(ground, k * 1.6);
       return {
         name: `ptero-${first + k}`,
         c,
@@ -415,7 +362,7 @@ export class Herd {
     return { fliers, mode: 'circle', t: 0, circle, sit };
   }
 
-  private pteroGround: (x: number, z: number) => number = ground;
+  pteroGround: (x: number, z: number) => number = ground;
 
   /** For the look test: the flocks sit on their perches at once. */
   perchNow(): void {
@@ -561,11 +508,7 @@ export class Herd {
     if (!sh) return;
     const { len, wide, mid } = a.size;
     // Lying on the slope.
-    _n.set(
-      heightAt(x - 1, z) - heightAt(x + 1, z),
-      2,
-      heightAt(x, z - 1) - heightAt(x, z + 1),
-    ).normalize();
+    _n.set(ground(x - 1, z) - ground(x + 1, z), 2, ground(x, z - 1) - ground(x, z + 1)).normalize();
     _q.setFromUnitVectors(UP, _n);
     _q2.setFromAxisAngle(UP, heading);
     _q.multiply(_q2);
@@ -607,7 +550,7 @@ export class Herd {
         f.delay -= dt;
         if (f.delay < 0) fl.takeOff(f.c.rig.x, f.c.rig.groundY, f.c.rig.z, f.c.rig.heading);
       }
-      if (fl.update(dt, heightAt, f.c.rig.jointWorld(0, _p).y)) f.c.rig.land(this.pteroGround);
+      if (fl.update(dt, ground, f.c.rig.jointWorld(0, _p).y)) f.c.rig.land(this.pteroGround);
       if (fl.state !== 'ground') {
         cmd.crouch = fl.crouch;
         cmd.air = fl.flying ? fl.pose : null;
@@ -652,4 +595,95 @@ export class Herd {
     this.dust.dispose();
     this.shadows?.geometry.dispose();
   }
+}
+
+/** The ready bodies a herd is made of. */
+export interface HerdAssets {
+  trex: CreatureAsset;
+  diplo: CreatureAsset;
+  ptero: CreatureAsset;
+  diploYoung: CreatureAsset;
+  trexYoung: CreatureAsset;
+}
+
+/** Puts a place's families, herd and flocks into a herd (see `jungleHerd`). */
+export type HerdSetup = (herd: Herd, a: HerdAssets) => void;
+
+/** The jungle's animals (described above the class). */
+export function jungleHerd(
+  herd: Herd,
+  { trex, diplo, ptero, diploYoung, trexYoung }: HerdAssets,
+): void {
+  const rex = trex.desc.gait.speed;
+  herd.families.push(
+    herd.family(
+      new Trail(REX_TRAIL),
+      [
+        ['rex-stream', trex, 0, false],
+        ['rex-young', trexYoung, 0, true],
+      ],
+      { speed: rex, eats: false, roars: true, shy: false, margin: 4 },
+      0.35,
+    ),
+    herd.family(
+      new Trail(LAVA_TRAIL),
+      [['rex-volcano', trex, 2, false]],
+      { speed: rex, eats: false, roars: true, shy: false, margin: 4 },
+      0.35,
+    ),
+  );
+  herd.herd = herd.family(
+    new Trail(DIPLO_TRAIL),
+    [
+      ['diplodocus', diplo, 0, false],
+      ['diplodocus-young-1', diploYoung, 0, true],
+      ['diplodocus-2', diplo, 0, false],
+      ['diplodocus-young-2', diploYoung, 0, true],
+      ['diplodocus-3', diplo, 0, false],
+    ],
+    { speed: diplo.desc.gait.speed, eats: true, roars: false, shy: true, margin: 3 },
+    0.62,
+  );
+  herd.families.push(herd.herd);
+  herd.plantFeedTrees(herd.herd, diplo);
+  jungleFlocks(herd, ptero);
+}
+
+/**
+ * Two flocks of four: one circles over the clearing and sits on the rock arch, the other
+ * circles over the river and sits on the giant tree's branches.
+ */
+function jungleFlocks(herd: Herd, asset: CreatureAsset): void {
+  // The arch's top, found by casting down onto its shape.
+  const arch = new Mesh(archGeometry());
+  const ray = new Raycaster();
+  const ca = Math.cos(ARCH.yaw);
+  const sa = Math.sin(ARCH.yaw);
+  const archSeats: Seat[] = [];
+  for (let k = 0; k < 4; k++) {
+    const along = (k - 1.5) * 1.9;
+    const depth = (k % 2 ? 0.6 : -0.6) * 1.5;
+    const x = ARCH.x + along * ca + depth * sa;
+    const z = ARCH.z - along * sa + depth * ca;
+    ray.set(_p.set(x, 400, z), _n.set(0, -1, 0));
+    const hit = ray.intersectObject(arch)[0];
+    archSeats.push({
+      x,
+      z,
+      y: hit ? hit.point.y : ground(x, z) + 60,
+      heading: ARCH.yaw + Math.PI / 2,
+    });
+  }
+  arch.geometry.dispose();
+  const treeSeats = giantSeats(4);
+  herd.seats = [...archSeats, ...treeSeats];
+  const seats = herd.seats;
+  herd.pteroGround = (x: number, z: number) => {
+    for (const s of seats) if ((x - s.x) ** 2 + (z - s.z) ** 2 < 1.6) return s.y;
+    return ground(x, z);
+  };
+  herd.flocks.push(
+    herd.flock(asset, archSeats, [2, 0, 2, 0], 0, { cx: 40, cz: 10, height: 30 }, 55, 40),
+    herd.flock(asset, treeSeats, [0, 0, 2, 0], 4, { cx: 0, cz: 178, height: 26 }, 45, 50),
+  );
 }

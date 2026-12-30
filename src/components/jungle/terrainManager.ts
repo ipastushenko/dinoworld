@@ -11,6 +11,7 @@ import {
 } from 'three';
 
 import { frameQueue } from './frameQueue';
+import { kit } from './kit';
 import type { WorkerJob } from './terrain.worker';
 import {
   nodeIndices,
@@ -80,7 +81,7 @@ export class TerrainManager {
 
   start(): void {
     for (let i = 0; i < WORKERS; i++) {
-      const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
+      const w = kit.makeWorker();
       w.onmessage = (e: MessageEvent<{ kind: 'node'; data: NodeData }>) => {
         const data = e.data.data;
         frameQueue.push(() => {

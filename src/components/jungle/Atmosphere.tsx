@@ -13,6 +13,7 @@ import {
 } from 'three';
 
 import { state } from './jungleState';
+import { kit } from './kit';
 import { blendLook, live, TIME_CHANGE } from './timeOfDay';
 
 const SKY_VERT = /* glsl */ `
@@ -69,7 +70,9 @@ function applyLook(scene: Scene, cam: Vector3, dt: number, p: Parts) {
   blendLook(state.timeFrom, state.time, state.timeBlend, live);
   if (scene.fog !== p.fog) scene.fog = p.fog;
   p.fog.color.copy(live.fog);
-  p.fog.density = FOG_WALK + (FOG_FLY - FOG_WALK) * state.view.air;
+  const walk = kit.fog?.[0] ?? FOG_WALK;
+  const fly = kit.fog?.[1] ?? FOG_FLY;
+  p.fog.density = walk + (fly - walk) * state.view.air;
   scene.background = live.fog;
   const sky = p.sky;
   setUniform(sky, 'uTop', live.skyTop);

@@ -13,12 +13,37 @@ const LIMB: RGB = [0.5, 0.41, 0.32];
  * trunks and many-lobed crowns with their wind, flutter and per-tree greens, so the tree it
  * feeds on looks like every other tree in the jungle. A few draws (trunk, bough, crowns).
  */
-function parts(height = 0): {
+/**
+ * A feed tree of another place (a biome scene): its own leaves (shape and colour already in
+ * the geometry) and program key, without the jungle's per-tree crown colours.
+ */
+export interface FeedStyle {
+  key: string;
+  crown: () => BufferGeometry;
+}
+
+function parts(
+  height = 0,
+  style?: FeedStyle,
+): {
   bark: Material;
   leaves: Material;
   trunk: BufferGeometry;
   crown: BufferGeometry;
 } {
+  if (style) {
+    return {
+      bark: plantMaterial({ key: `${style.key}-trunk`, wind: 0, windHeight: 1 }).material,
+      leaves: plantMaterial({
+        ...crownLook(`${style.key}-crown`),
+        windHeight: height,
+        lift: 0,
+        crown: false,
+      }).material,
+      trunk: trunkGeometry(8, 0),
+      crown: style.crown(),
+    };
+  }
   return {
     bark: plantMaterial({ key: 'feed-trunk', wind: 0, windHeight: 1 }).material,
     // A whole tree in one piece sways from its foot (a crown alone, from its middle).
@@ -85,8 +110,8 @@ export function leafBranch(size: number): Group {
  * leaves it plucks. The origin is the trunk's foot. Two draws: the bark (trunk and bough) and
  * the leaves (crown and the bough's tuft), merged; the wind sways it from its foot, gently.
  */
-export function feedTree(height: number, low: number, reach: number): Group {
-  const p = parts(height);
+export function feedTree(height: number, low: number, reach: number, style?: FeedStyle): Group {
+  const p = parts(height, style);
   const g = new Group();
   const d = trunkRadius(height, 1) * 2;
   const trunk = new Mesh(p.trunk, p.bark);

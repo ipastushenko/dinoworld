@@ -1,4 +1,7 @@
-import { LAND, newGround, sample } from './jungleLayout';
+import { LAND, newGround, sample, type Ground } from './jungleLayout';
+
+/** How a place answers "what is the land here" (the jungle's by default). */
+export type Sampler = (x: number, z: number, out: Ground) => Ground;
 
 /**
  * The land is drawn in square pieces ("nodes") of a quadtree: big and coarse far away, small and
@@ -39,7 +42,7 @@ const SKIRT = 4 * (GRID + 1);
 export const NODE_VERTS = VERTS + SKIRT;
 
 /** Builds the vertices of one node: heights and normals (the ground shader paints it). */
-export function buildNode(n: NodeId): NodeData {
+export function buildNode(n: NodeId, at: Sampler = sample): NodeData {
   const size = nodeSize(n.level);
   const step = size / GRID;
   const x0 = nodeMinX(n);
@@ -51,7 +54,7 @@ export function buildNode(n: NodeId): NodeData {
   for (let j = 0; j < W; j++) {
     for (let i = 0; i < W; i++) {
       const c = j * W + i;
-      hs[c] = sample(x0 + (i - 1) * step, z0 + (j - 1) * step, g).h;
+      hs[c] = at(x0 + (i - 1) * step, z0 + (j - 1) * step, g).h;
     }
   }
   const positions = new Float32Array(NODE_VERTS * 3);

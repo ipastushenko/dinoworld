@@ -96,7 +96,7 @@ export interface Polyline {
 }
 const GROUP = 12;
 
-function polyline(points: readonly P[], step: number): Polyline {
+export function polyline(points: readonly P[], step: number): Polyline {
   const d = densify(points, step);
   const xs = new Float64Array(d.length);
   const zs = new Float64Array(d.length);
@@ -266,7 +266,7 @@ export const PATH_HALF = 1.3;
  * The ground of a water bed: deepest in the middle, at the water's edge a little above it,
  * then a gentle bank. `half` is the half width, `depth` how deep below the water.
  */
-function bed(d: number, half: number, depth: number, bank: number): number {
+export function bed(d: number, half: number, depth: number, bank: number): number {
   if (d < half) {
     const t = d / half;
     return WATER_Y + 0.35 - (depth + 0.35) * (1 - t * t);
@@ -278,7 +278,7 @@ function bed(d: number, half: number, depth: number, bank: number): number {
  * Lays a water bed into the land: fully near the water, fading out towards `far` (so the land
  * far from water is untouched and there is no step where the bed's reach ends).
  */
-function carve(h: number, d: number, far: number, bedH: number, k: number): number {
+export function carve(h: number, d: number, far: number, bedH: number, k: number): number {
   const w = 1 - smoothstep(far * 0.5, far, d);
   return w > 0 ? lerp(h, smin(h, bedH, k), w) : h;
 }

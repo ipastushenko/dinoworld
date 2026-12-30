@@ -1,5 +1,6 @@
 import { frameQueue } from './frameQueue';
 import { masksState, setMasks } from './groundMaterial';
+import { kit } from './kit';
 import { NEAR_MASK, PLOT_MASK, type MaskData } from './maskBuild';
 import type { WorkerJob } from './terrain.worker';
 
@@ -10,7 +11,7 @@ import type { WorkerJob } from './terrain.worker';
 export function loadMasks(): () => void {
   let left = 2;
   const workers = [NEAR_MASK, PLOT_MASK].map((region) => {
-    const w = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
+    const w = kit.makeWorker();
     w.onmessage = (e: MessageEvent<{ kind: 'masks'; data: MaskData }>) => {
       const data = e.data.data;
       frameQueue.push(() => {

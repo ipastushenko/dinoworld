@@ -41,6 +41,8 @@ export interface PlantLook {
   canopy?: boolean;
   /** Leaves part before the eye (one walks through them), metres. */
   push?: number;
+  /** Waves of wind running over the plants (a meadow's grass), metres of bend at the crest. */
+  gusts?: number;
 }
 
 /** The forest crowns' look: a gentle sway high up, leaf flutter, the per-tree greens. */
@@ -110,6 +112,15 @@ export function plantMaterial(o: PlantLook): PlantMaterial {
        float plantNear = length(plantAway);
        plantW.xyz += plantAway / max(plantNear, 0.001) * max(${f(o.push)} - plantNear, 0.0) * 0.9;`
     : '';
+  // A wave runs across the field: the grass bends with it and shows its lighter side.
+  const gusts = o.gusts
+    ? `float plantGust = pow(0.5 + 0.5 * sin(dot(plantO.xz, vec2(0.055, 0.03)) - uTime * 1.5), 4.0);
+       plantGust *= 0.6 + 0.4 * sin(dot(plantO.xz, vec2(-0.011, 0.017)) + uTime * 0.2);
+       plantW.x += plantGust * plantH * ${f(o.gusts)};
+       plantW.z += plantGust * plantH * ${f(o.gusts * 0.55)};
+       plantW.y -= plantGust * plantH * ${f(o.gusts * 0.25)};
+       vColor.rgb *= 1.0 + plantGust * 0.35 * min(plantH, 1.0);`
+    : '';
   const crown = o.crown
     ? `vColor.rgb *= crownTint(plantSeed);
        float bloom = step(0.955, fract(plantSeed * 17.31));
@@ -150,6 +161,7 @@ ${o.crown ? CROWN_GLSL : ''}`,
   plantW.x += (sin(plantPh) + 0.35 * sin(plantPh * 2.7 + 1.0)) * plantSway;
   plantW.z += cos(plantPh * 0.83 + 2.0) * 0.6 * plantSway;
   plantW.y += sin(uTime * 4.3 + dot(plantW.xz, vec2(1.7, 2.3))) * ${f(o.flutter ?? 0)} * min(plantH, 1.0);
+  ${gusts}
   ${crown}
   vJWorld = plantW.xyz;
   vec4 mvPosition = viewMatrix * plantW;
