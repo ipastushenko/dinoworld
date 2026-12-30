@@ -12,6 +12,9 @@ const JunglePage = lazy(() =>
 const BiomePage = lazy(() =>
   import('@/components/biomes/BiomePage').then((m) => ({ default: m.BiomePage })),
 );
+const LookPage = lazy(() =>
+  import('@/components/worldLook/LookPage').then((m) => ({ default: m.LookPage })),
+);
 const UiGallery = lazy(() =>
   import('@/components/ui/UiGallery').then((m) => ({ default: m.UiGallery })),
 );
@@ -34,6 +37,14 @@ export function App() {
     return (
       <Suspense>
         <BiomePage id={biome} />
+      </Suspense>
+    );
+  }
+  // The world's showcases (?look=chop&biome=forest …): new models for the next release.
+  if (new URLSearchParams(location.search).has('look')) {
+    return (
+      <Suspense>
+        <LookPage />
       </Suspense>
     );
   }

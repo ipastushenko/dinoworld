@@ -13,7 +13,7 @@ export interface BiomeSound {
 export type Call = (ctx: AudioContext, out: AudioNode, volume: number) => void;
 
 let noise: AudioBuffer | null = null;
-function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
+export function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
   if (noise?.sampleRate === ctx.sampleRate) return noise;
   const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = b.getChannelData(0);
@@ -23,7 +23,7 @@ function noiseBuffer(ctx: BaseAudioContext): AudioBuffer {
 }
 
 /** A short knock of noise through a band (wood, a stone, a drop). */
-function knock(
+export function knock(
   ctx: AudioContext,
   out: AudioNode,
   at: number,
@@ -112,6 +112,13 @@ export class SoundScape {
       const rate = c.day + (c.night - c.day) * live.night;
       if (Math.random() < rate * dt) c.play(ctx, out, 0.8);
     }
+  }
+
+  /** A one-off sound now (a showcase's axe, a falling tree...), if the sound is on. */
+  play(call: Call, volume = 1): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.out || ctx.state !== 'running') return;
+    call(ctx, this.out, volume);
   }
 
   dispose(): void {

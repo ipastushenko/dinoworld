@@ -1,6 +1,8 @@
 import type { MaskRegion } from '@/components/jungle/maskBuild';
 import { buildNode, type NodeId } from '@/components/jungle/terrainBuild';
 
+import { showcaseWorld } from '../worldLook/stage';
+
 import { buildBiomeMasks } from './biomeMasks';
 import { buildBiomeCanopy } from './canopyBuild';
 import { scatter } from './scatter';
@@ -20,7 +22,12 @@ interface Scope {
   postMessage(message: unknown, transfer: Transferable[]): void;
 }
 const scope = self as unknown as Scope;
-const world = isBiome(scope.name) ? WORLDS[scope.name] : undefined;
+// A showcase's place: "look:<biome>:<stage radius>" (see worldLook/stage.ts).
+const world = scope.name.startsWith('look:')
+  ? showcaseWorld(scope.name)
+  : isBiome(scope.name)
+    ? WORLDS[scope.name]
+    : undefined;
 
 scope.onmessage = (e) => {
   if (!world) return;
