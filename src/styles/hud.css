@@ -135,17 +135,27 @@
   z-index: 4;
   top: calc(100% + 22px);
   right: 0;
-  width: 330px;
-  max-height: calc(100vh - var(--map-size) - 80px);
-  padding: 18px 14px 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  width: 420px;
+  padding: 16px 14px 12px;
 }
 
 .hud-lens ul {
+  display: grid;
+  gap: 2px 10px;
   margin: 6px 0 10px;
   padding: 0;
   list-style: none;
+}
+
+/* Small screens: one column does not fit under the map, so two side by side (no scrolling). */
+@media (height <= 760px) {
+  .hud-lens {
+    width: 580px;
+  }
+
+  .hud-lens ul {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .hud-lens button.lens-toggle,
@@ -161,6 +171,9 @@
   background: none;
   border: none;
   border-radius: 8px;
+  box-shadow: none;
+  opacity: 1;
+  filter: none;
 }
 
 .hud-lens button.lens-toggle:hover:not(:disabled) {
@@ -450,4 +463,76 @@
 .notes.in-window .note.older,
 .notes.in-window .note-clip {
   display: none;
+}
+
+/* ---------- Z: the interface hidden, only the valley ---------- */
+main.game.bare
+  :is(
+    .hud-top,
+    .hud-nav,
+    .hud-right,
+    .notes,
+    .hud-prompt,
+    .hud-target,
+    .hud-help,
+    .hud-log,
+    .crosshair,
+    .camera-hint,
+    .build-bar,
+    .pad-note
+  ) {
+  display: none;
+}
+
+/* How to get it back: shows for a moment, then melts away. */
+.bare-hint {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  z-index: 5;
+  padding: 8px 18px;
+  margin: 0;
+  font: 700 1rem var(--font-ui);
+  color: #fff;
+  pointer-events: none;
+  background: rgb(40 24 10 / 55%);
+  border-radius: 12px;
+  transform: translateX(-50%);
+  animation: bare-hint 4s ease-in forwards;
+}
+
+@keyframes bare-hint {
+  0%,
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Jungle vines: one hangs from the top board, one winds down the map's ring. */
+.hud-top::before,
+.hud-nav::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  width: 48px;
+  pointer-events: none;
+  background: no-repeat top center / 100% 100%;
+}
+
+.hud-top::before {
+  top: 30px;
+  right: -12px;
+  height: 92px;
+  background-image: url('../assets/ui/vine-short.svg');
+}
+
+.hud-nav::before {
+  top: 18px;
+  left: -22px;
+  height: 160px;
+  background-image: url('../assets/ui/vine-long.svg');
 }

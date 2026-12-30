@@ -241,6 +241,7 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'J',
     'L',
     'N',
+    'Z',
     'F1',
   ];
   const PAD_TESTED = [
@@ -326,6 +327,16 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   const before = await notes.count();
   await page.keyboard.press('KeyN');
   await expect(notes).toHaveCount(before - 1);
+
+  // Z hides the whole interface (only the valley stays) and brings it back.
+  await page.keyboard.press('KeyZ');
+  await expect(page.locator('main.game.bare')).toHaveCount(1);
+  await expect(page.locator('.hud-top')).toBeHidden();
+  await expect(page.locator('.hud-minimap')).toBeHidden();
+  await expect(page.locator('.bare-hint')).toBeVisible();
+  await page.keyboard.press('KeyZ');
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await expect(page.locator('.bare-hint')).toHaveCount(0);
 
   // J opens the journal, Escape closes it.
   await page.keyboard.press('KeyJ');
@@ -700,8 +711,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await dispatch(page, { type: 'enterCity' });
   await expect(page.locator('.city')).toBeVisible();
   const tab = (name: string) => page.locator('.tabs button', { hasText: name });
-  // Keyboard: Tab until the "Work" tab has the focus, then Enter.
-  const work = tab('Work');
+  // Keyboard: Tab until the "Puzzles" tab has the focus, then Enter.
+  const work = tab('Puzzles');
   for (let k = 0; k < 30 && !(await work.evaluate((el) => el === document.activeElement)); k++)
     await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
@@ -720,10 +731,10 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await page.keyboard.press('Enter');
   await expect(page.locator('.city')).toBeHidden();
 
-  // ---------- Every puzzle at work, with the gamepad only ----------
+  // ---------- Every puzzle in the puzzle tent, with the gamepad only ----------
   await dispatch(page, { type: 'enterCity' });
-  await padClick(page, tab('Work'));
-  await expect(tab('Work')).toHaveAttribute('aria-pressed', 'true');
+  await padClick(page, tab('Puzzles'));
+  await expect(tab('Puzzles')).toHaveAttribute('aria-pressed', 'true');
   const cards = page.locator('.puzzle-card');
   const kinds = await cards.count();
   for (let k = 0; k < kinds; k++) {

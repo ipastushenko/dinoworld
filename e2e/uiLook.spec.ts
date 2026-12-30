@@ -2,6 +2,11 @@ import { test, type Page } from '@playwright/test';
 
 import { openGame, setLanguage, waitForChunks } from './helpers';
 
+interface Fs {
+  writeFileSync: (path: string, text: string) => void;
+}
+const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as Fs;
+
 declare const process: { env: Record<string, string | undefined> };
 
 /**
@@ -15,6 +20,7 @@ const DIR = `notes/ui/${process.env.UI_TAG ?? 'now'}`;
 
 const SIZES = [
   { name: 'small', width: 1280, height: 720 },
+  { name: 'test', width: 1280, height: 800 },
   { name: 'wide', width: 1707, height: 827 },
 ];
 const LANGS = [
@@ -25,6 +31,27 @@ const LANGS = [
 
 const snap = (page: Page, name: string) =>
   page.waitForTimeout(600).then(() => page.screenshot({ path: `${DIR}/${name}.png` }));
+
+/** Windows that do not fit: anything inside the open window that scrolls. */
+const scrolls = (page: Page, name: string) =>
+  page
+    .evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.overlay *, .overlay')]
+        .filter((e) => {
+          const o = getComputedStyle(e).overflowY;
+          // A window, its pages and the map's side cut what does not fit: that is a miss too.
+          const cuts =
+            (o === 'hidden' || o === 'clip') && e.matches('.panel, .pages-flow, .big-map-side');
+          return (o === 'auto' || o === 'scroll' || cuts) && e.scrollHeight > e.clientHeight + 2;
+        })
+        .map((e) => `${e.className} +${e.scrollHeight - e.clientHeight}px`),
+    )
+    .then((list) => (list.length ? [`${name}: ${list.join(', ')}`] : []));
+
+const give = (page: Page, part: object) =>
+  page.evaluate((p) => {
+    (window.__dino?.give as (x: object) => void)(p);
+  }, part);
 
 const dispatch = (page: Page, action: object) =>
   page.evaluate((a) => {
@@ -42,44 +69,107 @@ test.describe('the look of the interface (pictures)', () => {
     await snap(page, 'gallery-ui');
   });
 
-  for (const size of SIZES) {
-    test(`the game's screens, ${size.name}`, async ({ page }) => {
-      test.setTimeout(240_000);
-      await page.setViewportSize(size);
-      await openGame(page, { quality: 'high' });
-      await waitForChunks(page);
-      for (const [lang, label] of LANGS) {
-        if (lang !== 'en') await setLanguage(page, label);
-        const tag = `${size.name}-${lang}`;
-        await snap(page, `hud-${tag}`);
-        await page.keyboard.press('KeyL');
-        await snap(page, `lens-${tag}`);
-        await page.keyboard.press('KeyL');
-        for (const message of [
-          { key: 'msg.grown', params: { species: 'trex' } },
-          { key: 'msg.diary.found', params: { n: 5, total: 16, title: '…' } },
-          { key: 'msg.star', params: { stars: 2 } },
-        ])
-          await dispatch(page, { type: 'note', message });
-        await snap(page, `notes-${tag}`);
-        await page.keyboard.press('KeyH');
-        await snap(page, `help-${tag}`);
-        await page.keyboard.press('KeyH');
-        await dispatch(page, { type: 'enterCity', tab: 'quests' });
-        await snap(page, `camp-quests-${tag}`);
-        await dispatch(page, { type: 'cityTab', tab: 'shop' });
-        await snap(page, `camp-shop-${tag}`);
-        await dispatch(page, { type: 'leaveCity' });
-        await page.keyboard.press('KeyJ');
-        await snap(page, `bag-${tag}`);
-        await page.keyboard.press('Escape');
-        await page.keyboard.press('KeyM');
-        await snap(page, `map-${tag}`);
-        await page.keyboard.press('Escape');
-        await page.locator('.settings-button').click();
-        await snap(page, `settings-${tag}`);
-        await page.keyboard.press('Escape');
-      }
-    });
-  }
+  /** Long windows turn in pages: a picture of the second page too, then back to the first. */
+  const pageTwo = async (page: Page, name: string) => {
+    const next = page.locator('.pages-next');
+    if ((await next.count()) === 0 || (await next.isDisabled())) return;
+    await next.click();
+    await page.waitForTimeout(400);
+    await snap(page, `${name}-p2`);
+    await page.locator('.pages-prev').click();
+  };
+
+  for (const size of SIZES)
+    for (const [lang, label] of LANGS)
+      test(`the game's screens, ${size.name}, ${lang}`, async ({ page }) => {
+        test.setTimeout(480_000);
+        await page.setViewportSize(size);
+        await openGame(page, { quality: 'high' });
+        await waitForChunks(page);
+        const tooBig: string[] = [];
+        {
+          if (lang !== 'en') await setLanguage(page, label);
+          const tag = `${size.name}-${lang}`;
+          await snap(page, `hud-${tag}`);
+          await page.keyboard.press('KeyL');
+          await snap(page, `lens-${tag}`);
+          await page.keyboard.press('KeyL');
+          for (const message of [
+            { key: 'msg.grown', params: { species: 'trex' } },
+            { key: 'msg.diary.found', params: { n: 5, total: 16, title: '…' } },
+            { key: 'msg.star', params: { stars: 2 } },
+          ])
+            await dispatch(page, { type: 'note', message });
+          await snap(page, `notes-${tag}`);
+          await page.keyboard.press('KeyH');
+          await snap(page, `help-${tag}`);
+          await page.keyboard.press('KeyH');
+          await dispatch(page, { type: 'enterCity', tab: 'quests' });
+          for (const tab of ['quests', 'shop', 'nest', 'work', 'pedia']) {
+            await dispatch(page, { type: 'cityTab', tab });
+            await snap(page, `camp-${tab}-${tag}`);
+            await pageTwo(page, `camp-${tab}-${tag}`);
+            tooBig.push(...(await scrolls(page, `camp-${tab}-${tag}`)));
+          }
+          await dispatch(page, { type: 'leaveCity' });
+          await page.keyboard.press('KeyJ');
+          for (const tab of await page.locator('.journal-tabs button').all()) {
+            await tab.click();
+            const id = (await tab.getAttribute('data-tab')) ?? '?';
+            await snap(page, `journal-${id}-${tag}`);
+            await pageTwo(page, `journal-${id}-${tag}`);
+            tooBig.push(...(await scrolls(page, `journal-${id}-${tag}`)));
+          }
+          await page.keyboard.press('Escape');
+          await page.keyboard.press('KeyM');
+          await snap(page, `map-${tag}`);
+          tooBig.push(...(await scrolls(page, `map-${tag}`)));
+          await page.keyboard.press('Escape');
+          await page.locator('.settings-button').click();
+          await snap(page, `settings-${tag}`);
+          await page.keyboard.press('Escape');
+          await dispatch(page, { type: 'farmMenu', menu: { kind: 'board' } });
+          await page.locator('.overlay.farm-menu').waitFor();
+          await snap(page, `farm-board-${tag}`);
+          tooBig.push(...(await scrolls(page, `farm-board-${tag}`)));
+          await dispatch(page, { type: 'farmMenu', menu: null });
+          // Cards and shows are off in tests; these pictures want them.
+          await page.evaluate(() => {
+            (window.__dino as Record<string, unknown>).noShows = false;
+          });
+          await give(page, { newKinds: [{ species: 'trex', color: 'gold' }] });
+          await page.locator('.overlay.new-kind').waitFor();
+          await snap(page, `new-kind-${tag}`);
+          tooBig.push(...(await scrolls(page, `new-kind-${tag}`)));
+          await dispatch(page, { type: 'seenNewKind' });
+          await page.locator('.overlay.new-kind').waitFor({ state: 'detached' });
+          await page.evaluate(() => {
+            (window.__dino as Record<string, unknown>).noShows = true;
+          });
+          // Z hides the whole interface, and brings it back.
+          await page.keyboard.press('KeyZ');
+          await page.locator('main.game.bare').waitFor();
+          await snap(page, `bare-${tag}`);
+          await page.keyboard.press('KeyZ');
+        }
+        // The trophy screen at the very end (after its show).
+        if (lang === 'en')
+          await page.evaluate(() => {
+            const d = window.__dino;
+            (d as Record<string, unknown>).noShows = false;
+            const st = (d?.state as () => { poachers: Record<string, unknown> })();
+            (d?.give as (p: unknown) => void)({
+              poachers: { ...st.poachers, won: true, finale: true },
+            });
+          });
+        if (lang === 'en') {
+          await page.locator('.overlay.finale').waitFor({ timeout: 20_000 });
+          await snap(page, `finale-${size.name}`);
+          tooBig.push(...(await scrolls(page, `finale-${size.name}`)));
+        }
+        (await nodeFs()).writeFileSync(
+          `${DIR}/scroll-${size.name}-${lang}.txt`,
+          tooBig.join('\n') + '\n',
+        );
+      });
 });

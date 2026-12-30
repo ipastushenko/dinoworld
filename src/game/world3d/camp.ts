@@ -3,7 +3,7 @@ import type { City } from '@/game/world3d/landmarks';
 
 /** What each tent of the research camp holds (a tab of the camp window). */
 export type TentTab = 'shop' | 'quests' | 'nest' | 'work' | 'pedia';
-export const TENT_TABS: readonly TentTab[] = ['quests', 'shop', 'nest', 'work', 'pedia'];
+export const TENT_TABS: readonly TentTab[] = ['work', 'quests', 'shop', 'nest', 'pedia'];
 
 export interface Tent {
   tab: TentTab;

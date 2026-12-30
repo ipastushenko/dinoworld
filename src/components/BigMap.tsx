@@ -342,22 +342,23 @@ export function BigMap(props: BigMapProps) {
           {t('ui.bigMap.close')}
         </button>
         <div className="big-map-body">
-          <canvas
-            ref={canvasRef}
-            className="big-map-canvas"
-            width={MAP_PX}
-            height={MAP_PX}
-            data-zoom={mpp}
-            aria-label={t('ui.bigMap')}
-            onPointerDown={onDown}
-            onPointerMove={onMove}
-            onPointerUp={onUp}
-            onWheel={(e) => {
-              setZoom((z) => Math.max(0, Math.min(ZOOMS.length - 1, z + (e.deltaY > 0 ? 1 : -1))));
-            }}
-          />
-          <div className="big-map-side">
-            <p className="big-map-explored">{t('ui.bigMap.explored', { n: share })}</p>
+          <div className="big-map-view">
+            <canvas
+              ref={canvasRef}
+              className="big-map-canvas"
+              width={MAP_PX}
+              height={MAP_PX}
+              data-zoom={mpp}
+              aria-label={t('ui.bigMap')}
+              onPointerDown={onDown}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onWheel={(e) => {
+                setZoom((z) =>
+                  Math.max(0, Math.min(ZOOMS.length - 1, z + (e.deltaY > 0 ? 1 : -1))),
+                );
+              }}
+            />
             <div className="big-map-zoom">
               <button
                 type="button"
@@ -387,6 +388,9 @@ export function BigMap(props: BigMapProps) {
                 {t('ui.bigMap.toHero')}
               </button>
             </div>
+          </div>
+          <div className="big-map-side">
+            <p className="big-map-explored">{t('ui.bigMap.explored', { n: share })}</p>
             <h3>{t('ui.bigMap.marks', { n: marks.length, max: MAX_MARKS })}</h3>
             <p className="big-map-hint">{t('ui.bigMap.markHint')}</p>
             <div className="big-map-icons">

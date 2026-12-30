@@ -6,6 +6,7 @@ import { startEarlyFrameCheck } from '@/game/gpuCheck';
 import '@/styles/global.css';
 import '@/styles/wood.css';
 import '@/styles/hud.css';
+import '@/styles/windows.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');

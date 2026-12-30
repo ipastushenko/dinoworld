@@ -135,6 +135,26 @@ function useBuildKeys(
   }, [enabled, building, setBuild]);
 }
 
+/**
+ * Z hides the whole interface (to look at the valley or take a picture) and brings it back.
+ * In build mode Z still steps through the things to build.
+ */
+function useBareKey(enabled: boolean) {
+  const [bare, setBare] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.code !== 'KeyZ' || e.ctrlKey || e.metaKey || e.altKey) return;
+      setBare((b) => !b);
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [enabled]);
+  return bare;
+}
+
 const CAMERA_NAME = {
   normal: 'ui.camera.normal',
   close: 'ui.camera.close',
@@ -297,6 +317,7 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(outside && !overlay, build !== null, setBuild);
   useRideKey(outside && build === null && !overlay, dispatch);
+  const bare = useBareKey(outside && build === null && !overlay);
   // In the museum too: the same views and looking around as in the valley.
   const camera = useCameraControls(inForest && !overlay);
   useMapKey(outside && !overlay && build === null, setBigMap);
@@ -556,7 +577,12 @@ export function HomePage() {
   };
 
   return (
-    <main className={`game ${pad.connected ? 'pad-mode' : ''}`}>
+    <main className={`game ${pad.connected ? 'pad-mode' : ''} ${bare ? 'bare' : ''}`}>
+      {bare && (
+        <p className="bare-hint">
+          <KeyText text={t('ui.bare.hint')} />
+        </p>
+      )}
       <Scene
         key={state.worldSeed}
         world={world}

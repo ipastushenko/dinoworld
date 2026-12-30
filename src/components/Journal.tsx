@@ -12,6 +12,7 @@ import { FindsBook } from './FindsBook';
 import { BagList, DiaryBook, GameKeys, MapNotes, NatureNotes } from './journalParts';
 import { KeyLine } from './KeyText';
 import { Trophies } from './Trophies';
+import { Pages } from './ui/Pages';
 
 /**
  * The explorer's journal: one window with tabs for the backpack, the books, the Dinopedia, the
@@ -78,7 +79,12 @@ export function Journal({
         <p className="journal-keys">
           <KeyLine text={t(pad ? 'ui.journal.keys.pad' : 'ui.journal.keys')} />
         </p>
-        <div className="journal-page" data-page-tab={tab}>
+        <Pages
+          key={`${tab}-${reading ?? ''}`}
+          className="journal-page"
+          data-page-tab={tab}
+          column={tab === 'books' ? 340 : 300}
+        >
           {tab === 'bag' && (
             <>
               <h3>{t('ui.bag')}</h3>
@@ -107,7 +113,7 @@ export function Journal({
           {tab === 'finds' && <FindsBook state={state} />}
           {tab === 'photos' && <Album photos={state.photos} onDelete={onDeletePhoto} />}
           {tab === 'trophies' && <Trophies state={state} />}
-        </div>
+        </Pages>
       </div>
     </div>
   );

@@ -70,8 +70,14 @@ export function Notes({ message, inWindow, keys, pad }: NotesProps) {
     };
   }, [keys]);
 
-  if (notes.length === 0) return null;
-  const newestFirst = [...notes].reverse();
+  // Over a window only what came while it is open: old news stays on the rope outside.
+  const lastId = notes.at(-1)?.id ?? 0;
+  const [since, setSince] = useState({ inWindow, id: 0 });
+  if (since.inWindow !== inWindow) setSince({ inWindow, id: inWindow ? lastId : 0 });
+  const shown = inWindow ? notes.filter((n) => n.id > since.id) : notes;
+
+  if (shown.length === 0) return null;
+  const newestFirst = [...shown].reverse();
   return (
     <div className={`notes ${inWindow ? 'in-window' : ''}`} aria-live="polite">
       {!inWindow && <Rope vertical className="notes-rope" />}
