@@ -5,13 +5,13 @@
  */
 
 :root {
-  --map-size: 260px;
+  --map-size: 320px;
 }
 
 /* Small screens: a smaller map, so the right column still fits. */
 @media (height <= 760px) {
   :root {
-    --map-size: 200px;
+    --map-size: 240px;
   }
 }
 
@@ -33,10 +33,13 @@
     'help set'
     'pad pad'
     'inv inv';
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a wide line never pushes the buttons off the board. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 6px;
   justify-items: center;
-  width: var(--board-w);
+  /* As wide as its longest line (Windows' emoji are wider), never narrower than the plank. */
+  width: max-content;
+  min-width: var(--board-w);
   padding: 17px 8px 16px;
 }
 
@@ -67,31 +70,50 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   padding: 2px 0;
   font: 900 21px var(--font-ui);
+  font-variant-numeric: tabular-nums;
   color: #fff7e6;
   text-shadow: 0 2px 0 rgb(60 28 8 / 75%);
   background: none;
-  border: 2px solid transparent;
+  border: 0;
   border-radius: 10px;
+  /* No light edge like other buttons have, and no glow under the mouse: it is part of the board. */
+  box-shadow: none;
   cursor: pointer;
 }
 
-.hud-top button.inventory:hover,
+.hud-top button.inventory:hover {
+  background: none;
+  box-shadow: none;
+}
+
+/* Only the keyboard or the gamepad shows where it is, with a ring inside. */
+
 .hud-top button.inventory:focus-visible {
-  background: rgb(255 240 210 / 12%);
-  border-color: rgb(255 228 180 / 55%);
+  outline: 2px solid rgb(255 228 180 / 70%);
+  outline-offset: -2px;
 }
 
 /* One thing a line: its picture on the left, how many on the right. */
 .hud-top .inv-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 3px 6px;
   white-space: nowrap;
+}
+
+.hud-top .inv-icon {
+  flex: none;
+}
+
+/* How many: always at the right edge, the digits under each other. */
+.hud-top .inv-n {
+  margin-left: auto;
 }
 
 .hud-top .inv-item + .inv-item {
@@ -106,7 +128,6 @@
   font-size: 26px;
   text-align: center;
   border-bottom: 3px solid rgb(60 28 8 / 55%);
-  box-shadow: 0 2px 0 rgb(255 228 180 / 25%);
 }
 
 .hud-top .settings-button,
@@ -165,7 +186,8 @@
 }
 
 .hud-nav-ring {
-  padding: 11px;
+  /* A thin wooden ring: the map is what matters, the signs sit on its own edge. */
+  padding: 5px;
   border-radius: 50%;
 }
 
@@ -173,7 +195,7 @@
   display: block;
   width: var(--map-size);
   height: var(--map-size);
-  border: 3px solid var(--wood-dark);
+  border: 2px solid var(--wood-dark);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -286,7 +308,7 @@
 .hud-right {
   position: absolute;
   z-index: 2;
-  top: calc(var(--map-size) + 56px);
+  top: calc(var(--map-size) + 42px);
   right: 16px;
   display: flex;
   flex-direction: column;

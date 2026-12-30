@@ -14,7 +14,8 @@ export function Inventory({ onOpen, ...state }: InventoryProps & { onOpen: () =>
         .filter((x) => x.always || x.n > 0)
         .map((x) => (
           <span key={x.id} className="inv-item" data-item={x.id} title={t(x.name)}>
-            {x.emoji} {x.n}
+            <span className="inv-icon">{x.emoji}</span>
+            <span className="inv-n">{x.n}</span>
           </span>
         ))}
       <span className="inv-journal" aria-hidden="true">

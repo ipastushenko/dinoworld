@@ -722,6 +722,7 @@ export const sr: Dict = {
     'ui.dig.shovel': 'Lopata',
     'ui.dig.lens': 'Lupa',
     'ui.dig.strength': '💪 Snaga: {n} od {max}',
+    'ui.dig.info': 'Kako se kopa',
     'ui.dig.tip':
       'Četkica (1) skida jedan sloj i ništa ne lomi. Lopata (2) skida dva sloja odjednom i pomera kamenje, ali lomi nalaz ako do njega stigne! Otvoreno polje pokazuje koliko polja sa nalazima ima pored njega.',
     'ui.dig.rockCell': 'Kamen (pomera ga samo lopata)',

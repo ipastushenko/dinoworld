@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { findEmoji } from '@/game/finds';
 import {
@@ -35,8 +35,15 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
   const name = useFindName();
   const over = isDigOver(board);
   const n = board.size * board.size;
+  // The rules wait under ℹ️ (I), so the field and the tools get the room.
+  const [rules, setRules] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (e.code === 'KeyI') {
+        e.preventDefault();
+        setRules((x) => !x);
+        return;
+      }
       const tool = TOOLS.find((x) => x.key === e.code);
       if (!tool || over) return;
       e.preventDefault();
@@ -58,60 +65,119 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
   const hidden = board.finds.filter((f) => !f.broken && !isOut(board, f)).length;
   return (
     <div className="dig">
-      <div className="dig-tools">
-        {TOOLS.filter((x) => x.tool !== 'lens' || board.lens > 0).map((x) => (
-          <button
-            key={x.tool}
-            type="button"
-            className="dig-tool"
-            data-tool={x.tool}
-            aria-pressed={board.tool === x.tool}
-            disabled={over}
-            onClick={() => {
-              onMove(toolIndex(board.size, x.tool));
-            }}
-          >
-            {x.emoji} {t(x.text)}
-            {x.tool === 'lens' ? ` ×${board.lens}` : ''}
-          </button>
-        ))}
-      </div>
-      <div className="dig-strength" data-strength={board.strength}>
-        <span>{t('ui.dig.strength', { n: board.strength, max: board.strengthMax })}</span>
-        <span className="dig-bar" aria-hidden="true">
-          <span style={{ width: `${(100 * board.strength) / board.strengthMax}%` }} />
-        </span>
-      </div>
-      {!over && (
-        <div className="dig-count" data-hidden={hidden}>
-          <span className="dig-dots" aria-hidden="true">
-            {board.finds.map((f) => (
-              <span key={f.id} className={f.broken ? 'broken' : isOut(board, f) ? 'out' : 'hidden'}>
-                {f.broken ? '💥' : isOut(board, f) ? '●' : '○'}
-              </span>
-            ))}
-          </span>
-          <strong>
-            {hidden === 0
-              ? t('ui.dig.allOut')
-              : t(
-                  dugOut.length > 0 || board.finds.some((f) => f.broken)
-                    ? 'ui.dig.hiddenMore'
-                    : 'ui.dig.hidden',
-                  {
-                    n: hidden,
-                  },
-                )}
-          </strong>
-          {dugOut.length > 0 && (
-            <span className="dig-dug">
-              {t('ui.dig.dugOut')}{' '}
-              {dugOut.map((f) => `${findEmoji(f.id)} ${name(f.id)}`).join(', ')}
-            </span>
-          )}
+      <div className="dig-side">
+        <div className="dig-tools">
+          {TOOLS.filter((x) => x.tool !== 'lens' || board.lens > 0).map((x) => (
+            <button
+              key={x.tool}
+              type="button"
+              className="dig-tool"
+              data-tool={x.tool}
+              aria-pressed={board.tool === x.tool}
+              disabled={over}
+              onClick={() => {
+                onMove(toolIndex(board.size, x.tool));
+              }}
+            >
+              {x.emoji} {t(x.text)}
+              {x.tool === 'lens' ? ` ×${board.lens}` : ''}
+            </button>
+          ))}
         </div>
-      )}
-      <p className="dig-tip">{t('ui.dig.tip')}</p>
+        <button
+          type="button"
+          className="dig-info"
+          aria-expanded={rules}
+          onClick={() => {
+            setRules((x) => !x);
+          }}
+        >
+          ℹ️ {t('ui.dig.info')} <kbd className="key">I</kbd>
+        </button>
+        <div className="dig-strength" data-strength={board.strength}>
+          <span>{t('ui.dig.strength', { n: board.strength, max: board.strengthMax })}</span>
+          <span className="dig-bar" aria-hidden="true">
+            <span style={{ width: `${(100 * board.strength) / board.strengthMax}%` }} />
+          </span>
+        </div>
+        {!over && (
+          <div className="dig-count" data-hidden={hidden}>
+            <span className="dig-dots" aria-hidden="true">
+              {board.finds.map((f) => (
+                <span
+                  key={f.id}
+                  className={f.broken ? 'broken' : isOut(board, f) ? 'out' : 'hidden'}
+                >
+                  {f.broken ? '💥' : isOut(board, f) ? '●' : '○'}
+                </span>
+              ))}
+            </span>
+            <strong>
+              {hidden === 0
+                ? t('ui.dig.allOut')
+                : t(
+                    dugOut.length > 0 || board.finds.some((f) => f.broken)
+                      ? 'ui.dig.hiddenMore'
+                      : 'ui.dig.hidden',
+                    {
+                      n: hidden,
+                    },
+                  )}
+            </strong>
+            {dugOut.length > 0 && (
+              <span className="dig-dug">
+                {t('ui.dig.dugOut')}{' '}
+                {dugOut.map((f) => `${findEmoji(f.id)} ${name(f.id)}`).join(', ')}
+              </span>
+            )}
+          </div>
+        )}
+        {lastText && !over && (
+          <p className={`dig-last-text dig-${board.last?.what}`}>{t(lastText)}</p>
+        )}
+        {lastOut && !over && (
+          <p className="dig-last-text dig-out">
+            {t('ui.dig.out', { name: `${findEmoji(lastOut.id)} ${name(lastOut.id)}` })}
+          </p>
+        )}
+        {result && (
+          <div className="dig-result">
+            {result.found.length > 0 && (
+              <>
+                <h4>{t('ui.dig.found')}</h4>
+                <ul>
+                  {result.found.map((f) => (
+                    <li key={f} data-find={f}>
+                      {findEmoji(f)} {name(f)}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {result.broken.length > 0 && (
+              <>
+                <h4>{t('ui.dig.brokenList')}</h4>
+                <ul className="dig-lost">
+                  {result.broken.map((f) => (
+                    <li key={f}>💥 {name(f)}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {result.left.length > 0 && (
+              <>
+                <h4>{t('ui.dig.leftList')}</h4>
+                <ul className="dig-lost">
+                  {result.left.map((f) => (
+                    <li key={f}>⛰️ {name(f)}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {rules && <p className="dig-tip">{t('ui.dig.tip')}</p>}
       <div
         className="p-grid dig-grid"
         style={{ gridTemplateColumns: `repeat(${board.size}, var(--p-cell))` }}
@@ -159,50 +225,6 @@ export function DigCells({ board, onMove }: { board: DigPuzzle; onMove: (i: numb
           );
         })}
       </div>
-      {lastText && !over && (
-        <p className={`dig-last-text dig-${board.last?.what}`}>{t(lastText)}</p>
-      )}
-      {lastOut && !over && (
-        <p className="dig-last-text dig-out">
-          {t('ui.dig.out', { name: `${findEmoji(lastOut.id)} ${name(lastOut.id)}` })}
-        </p>
-      )}
-      {result && (
-        <div className="dig-result">
-          {result.found.length > 0 && (
-            <>
-              <h4>{t('ui.dig.found')}</h4>
-              <ul>
-                {result.found.map((f) => (
-                  <li key={f} data-find={f}>
-                    {findEmoji(f)} {name(f)}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {result.broken.length > 0 && (
-            <>
-              <h4>{t('ui.dig.brokenList')}</h4>
-              <ul className="dig-lost">
-                {result.broken.map((f) => (
-                  <li key={f}>💥 {name(f)}</li>
-                ))}
-              </ul>
-            </>
-          )}
-          {result.left.length > 0 && (
-            <>
-              <h4>{t('ui.dig.leftList')}</h4>
-              <ul className="dig-lost">
-                {result.left.map((f) => (
-                  <li key={f}>⛰️ {name(f)}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }

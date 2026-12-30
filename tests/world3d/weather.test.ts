@@ -16,12 +16,12 @@ describe('weather', () => {
     expect(a).not.toBe(b);
   });
 
-  it('is clear most of the time, with every kind of weather now and then', () => {
+  it('is clear most of the time, with clouds and morning fog now and then', () => {
     const kinds = times.map((t) => weatherAt(2024, t).kind);
     const clear = kinds.filter((k) => k === 'clear').length / kinds.length;
     expect(clear).toBeGreaterThan(0.5);
     expect(clear).toBeLessThan(0.85);
-    for (const k of ['cloudy', 'rain', 'storm', 'fog'] as const) expect(kinds).toContain(k);
+    for (const k of ['cloudy', 'fog'] as const) expect(kinds).toContain(k);
   });
 
   it('fog lies only in the morning, and a spell comes and goes softly', () => {
@@ -39,31 +39,13 @@ describe('weather', () => {
     expect(weatherAt(7919, SPELL * 7).strength).toBeLessThan(0.05);
   });
 
-  it('rain is rare and never comes back soon', () => {
+  it('never rains, never storms, so no rainbow either (the family turned rain off)', () => {
     for (const seed of [1, 42, 7919]) {
-      const kinds = Array.from(
-        { length: 10000 },
-        (_, i) => weatherAt(seed, (i + 0.5) * SPELL).kind,
-      );
-      const wet = kinds.map((k) => k === 'rain' || k === 'storm');
-      const share = wet.filter(Boolean).length / kinds.length;
-      expect(share).toBeGreaterThan(0.05);
-      expect(share).toBeLessThan(0.1);
-      wet.forEach((w, i) => {
-        if (w) for (let j = i + 1; j <= i + 3 && j < wet.length; j++) expect(wet[j]).toBe(false);
-      });
-    }
-  });
-
-  it('a rainbow only comes after rain, while the sun is up', () => {
-    const seen = times.filter((t) => weatherAt(1, t).rainbow > 0.5);
-    expect(seen.length).toBeGreaterThan(0);
-    for (const t of seen) {
-      const before = weatherAt(1, (Math.floor(t / SPELL) - 0.5) * SPELL).kind;
-      expect(['rain', 'storm']).toContain(before);
-      const h = hourAt(t);
-      expect(h).toBeGreaterThan(7);
-      expect(h).toBeLessThan(19);
+      for (let i = 0; i < 10000; i++) {
+        const w = weatherAt(seed, (i + 0.5) * SPELL);
+        expect(w.kind === 'rain' || w.kind === 'storm').toBe(false);
+        expect(w.rainbow).toBe(0);
+      }
     }
   });
 

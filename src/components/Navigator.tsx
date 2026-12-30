@@ -33,7 +33,7 @@ import { BIOME_COLORS } from './mapColors';
 import { Paper, PlankButton } from './ui/Wood';
 
 /** The minimap's size on the page (CSS pixels); it draws sharper on dense screens. */
-const MAP_PX = 260;
+const MAP_PX = 320;
 /** Metres per minimap pixel. */
 const SCALE = 2;
 const SAMPLE = 6;
