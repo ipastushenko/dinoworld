@@ -313,7 +313,9 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
         <ViewRig />
         <Probe />
         <Sound sound={sound} />
-        {quality !== 'low' && <Grade samples={quality === 'ultra' ? 4 : 2} />}
+        {quality !== 'low' && (
+          <Grade samples={quality === 'ultra' ? 4 : 2} shimmer={recipe.shimmer ?? 0} />
+        )}
       </Canvas>
 
       <div className="jungle-bar">

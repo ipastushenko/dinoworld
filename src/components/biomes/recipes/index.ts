@@ -1,6 +1,7 @@
 import type { BiomeRecipe } from '../recipe';
 import type { BiomeId } from '../world';
 
+import { desertRecipe } from './desert';
 import { forestRecipe } from './forest';
 import { lakeRecipe } from './lake';
 import { meadowRecipe } from './meadow';
@@ -14,4 +15,5 @@ export const RECIPES: Partial<Record<BiomeId, BiomeRecipe>> = {
   meadow: meadowRecipe,
   swamp: swampRecipe,
   lake: lakeRecipe,
+  desert: desertRecipe,
 };

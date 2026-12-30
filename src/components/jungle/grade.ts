@@ -31,9 +31,20 @@ uniform sampler2D tScene;
 uniform vec3 uTint;
 uniform vec3 uLift;
 uniform float uSaturation;
+#ifdef SHIMMER
+uniform float uTime;
+uniform float uShimmer;
+#endif
 varying vec2 vUv;
 void main() {
+#ifdef SHIMMER
+  // Heat shimmer: the picture wavers a little in a band round the horizon.
+  float band = smoothstep(0.3, 0.46, vUv.y) * (1.0 - smoothstep(0.5, 0.6, vUv.y));
+  vec2 wob = vec2(sin(vUv.y * 260.0 + uTime * 7.0) + 0.5 * sin(vUv.y * 610.0 - uTime * 11.0), 0.0);
+  vec3 c = texture2D(tScene, vUv + wob * band * uShimmer).rgb;
+#else
   vec3 c = texture2D(tScene, vUv).rgb;
+#endif
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uSaturation) * uTint;
   c += uLift * (1.0 - smoothstep(0.0, 0.35, l));
@@ -51,7 +62,8 @@ export class GradePass {
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new Vector2();
 
-  constructor(samples: number) {
+  /** `shimmer`: heat shimmer strength (a desert's); 0 leaves the shader as it was. */
+  constructor(samples: number, shimmer = 0) {
     this.target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples });
     this.material = new ShaderMaterial({
       vertexShader: VERT,
@@ -61,7 +73,10 @@ export class GradePass {
         uTint: { value: new Color() },
         uLift: { value: new Color() },
         uSaturation: { value: 1 },
+        uTime: { value: 0 },
+        uShimmer: { value: shimmer },
       },
+      defines: shimmer > 0 ? { SHIMMER: '' } : {},
       depthTest: false,
       depthWrite: false,
     });
@@ -79,6 +94,7 @@ export class GradePass {
     (un.uTint?.value as Color).copy(live.tint);
     (un.uLift?.value as Color).copy(live.lift);
     if (un.uSaturation) un.uSaturation.value = live.saturation;
+    if (un.uTime) un.uTime.value = (performance.now() / 1000) % 600;
     // Counts both renders as one frame (the speed counter reads them).
     gl.info.autoReset = false;
     gl.info.reset();

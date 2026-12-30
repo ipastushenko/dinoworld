@@ -22,6 +22,8 @@ export interface BiomeRecipe {
   ground: GroundPalette;
   /** The shallow water's colour by day (the jungle's turquoise if not given). */
   shallow?: string;
+  /** Heat shimmer in the air (a desert's), strength. */
+  shimmer?: number;
   /** Fog density walking and flying. */
   fog: readonly [number, number];
   kinds: () => KindDraw[];
