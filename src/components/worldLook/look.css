@@ -1,0 +1,13 @@
+/* The line over a showcase (the day the young tree is growing...). */
+.look-label {
+  position: fixed;
+  left: 50%;
+  top: 4.5rem;
+  transform: translateX(-50%);
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.6rem;
+  background: rgb(20 30 20 / 72%);
+  color: #f4f0e0;
+  font-size: 1.25rem;
+  pointer-events: none;
+}

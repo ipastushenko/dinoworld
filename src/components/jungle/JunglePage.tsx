@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { SceneSwitch } from '@/components/scenes/SceneSwitch';
 import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
@@ -204,6 +205,7 @@ function JungleScene() {
       </Canvas>
 
       <div className="jungle-bar">
+        <SceneSwitch current="scene:jungle" />
         <button
           type="button"
           onClick={() => {

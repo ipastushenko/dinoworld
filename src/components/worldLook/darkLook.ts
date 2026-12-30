@@ -1,0 +1,135 @@
+import { JUNGLE_LOOKS } from '@/components/jungle/timeOfDay';
+
+import type { BiomeRecipe } from '../biomes/recipe';
+
+import { bellSound, crowSound } from './sounds';
+
+/**
+ * The Dark Town's own air, laid over a biome's land: grey-violet gloom and thick fog by day, a
+ * blood-red sunset, a deep purple night; bats circling and ash drifting down, embers at night;
+ * the wind's moan, a crow now and then and a far bell.
+ */
+export function darkRecipe(base: BiomeRecipe): BiomeRecipe {
+  return {
+    ...base,
+    fog: [0.0065, 0.0035],
+    looks: {
+      day: {
+        ...JUNGLE_LOOKS.day,
+        elevation: 0.35,
+        azimuth: 0.9,
+        sun: '#c8b8d8',
+        sunIntensity: 2.1,
+        skyTop: '#3a3448',
+        skyHorizon: '#7a6a80',
+        hemiSky: '#6a6478',
+        hemiGround: '#3a3040',
+        hemiIntensity: 1.7,
+        fog: '#6a6276',
+        glow: 0.25,
+        disc: 0.2,
+        water: '#2a2830',
+        gloom: '#2a2030',
+        shafts: 0.1,
+        lowFog: 0.55,
+        saturation: 0.72,
+        tint: '#e8e0f0',
+        lift: '#161022',
+      },
+      sunset: {
+        ...JUNGLE_LOOKS.sunset,
+        sun: '#d84a34',
+        skyTop: '#2a1a2a',
+        skyHorizon: '#8a2a30',
+        hemiSky: '#5a3a4a',
+        hemiGround: '#3a1a1a',
+        fog: '#5a2a34',
+        lowFog: 0.55,
+        saturation: 0.85,
+      },
+      night: {
+        ...JUNGLE_LOOKS.night,
+        skyTop: '#08060c',
+        skyHorizon: '#2a0c18',
+        hemiSky: '#2a2238',
+        hemiGround: '#2a0c10',
+        fog: '#1a1018',
+        water: '#1a1018',
+        lowFog: 0.55,
+      },
+    },
+    ground: {
+      ...base.ground,
+      key: 'dark-town',
+      grassA: 'vec3(0.32, 0.34, 0.26)',
+      grassB: 'vec3(0.38, 0.38, 0.3)',
+      grassDeep: 'vec3(0.24, 0.26, 0.2)',
+      litterA: 'vec3(0.32, 0.3, 0.3)',
+      litterB: 'vec3(0.38, 0.35, 0.35)',
+      moss: 'vec3(0.22, 0.25, 0.18)',
+      earthA: 'vec3(0.3, 0.27, 0.27)',
+      earthB: 'vec3(0.36, 0.33, 0.33)',
+      mud: 'vec3(0.16, 0.14, 0.14)',
+    },
+    air: [
+      {
+        key: 'dark-bats',
+        count: 36,
+        half: 40,
+        height: 26,
+        below: -6,
+        colors: ['#141016', '#1e1820'],
+        size: 0.45,
+        fall: 0,
+        wind: [0.6, 0.2],
+        sway: 3,
+        swaySpeed: 1.3,
+        shape: 'leaf',
+        day: 0.7,
+        night: 1,
+      },
+      {
+        key: 'dark-ash',
+        count: 320,
+        half: 24,
+        height: 12,
+        colors: ['#8a8090', '#6a6070', '#a098a8'],
+        size: 0.06,
+        fall: 0.3,
+        wind: [0.25, 0.1],
+        sway: 0.4,
+        swaySpeed: 0.7,
+        shape: 'flake',
+        alpha: 0.6,
+        day: 1,
+        night: 0.6,
+      },
+      {
+        key: 'dark-embers',
+        count: 70,
+        half: 30,
+        height: 14,
+        below: 1,
+        colors: ['#ff4a30', '#ff7a40'],
+        size: 0.09,
+        fall: -0.4,
+        wind: [0.3, 0.1],
+        sway: 0.8,
+        swaySpeed: 0.6,
+        shape: 'dot',
+        glow: true,
+        blink: true,
+        day: 0,
+        night: 1,
+      },
+    ],
+    sound: {
+      day: { wind: 0.55, howl: 0.25, fire: 0.15 },
+      night: { wind: 0.45, howl: 0.4, fire: 0.25, crickets: 0.08 },
+      calls: [
+        { play: crowSound, day: 0.07, night: 0.03 },
+        { play: bellSound, day: 0.02, night: 0.03 },
+      ],
+    },
+  };
+}

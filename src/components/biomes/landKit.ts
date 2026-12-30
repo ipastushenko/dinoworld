@@ -26,6 +26,8 @@ export interface Mound {
   r: number;
   /** Height; below 0 a hollow. */
   h: number;
+  /** A glade levelled wholly flat (a showcase's stage), not just mostly. */
+  flat?: boolean;
 }
 
 export interface Stream {
@@ -119,7 +121,9 @@ export function makeLand(spec: LandSpec): Land {
       const d = Math.sqrt((x - m.x) ** 2 + (z - m.z) ** 2);
       const w = 1 - smoothstep(m.r * 0.7, m.r * 1.3, d);
       if (w > 0) {
-        h = lerp(h, m.h + fbm(x / 9, z / 9, 2, seed + 7) * 0.12, w * 0.85);
+        h = m.flat
+          ? lerp(h, m.h, w)
+          : lerp(h, m.h + fbm(x / 9, z / 9, 2, seed + 7) * 0.12, w * 0.85);
         glade = Math.max(glade, w);
       }
     }

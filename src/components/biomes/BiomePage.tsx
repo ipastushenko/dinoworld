@@ -1,13 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Object3D } from 'three';
 
 import { Atmosphere } from '@/components/jungle/Atmosphere';
 import { Dinosaurs } from '@/components/jungle/creatures/Dinosaurs';
-import { herdRef, herdState, setHerdPlace } from '@/components/jungle/creatures/herd';
+import { herdRef, herdState } from '@/components/jungle/creatures/herd';
 import { Grade } from '@/components/jungle/Grade';
 import { masksState } from '@/components/jungle/groundMaterial';
-import { newGround } from '@/components/jungle/jungleLayout';
 import {
   changed,
   changeVersion,
@@ -17,7 +16,6 @@ import {
   state,
   type View,
 } from '@/components/jungle/jungleState';
-import { setKit } from '@/components/jungle/kit';
 import {
   counter,
   frame,
@@ -28,12 +26,12 @@ import {
 } from '@/components/jungle/perf';
 import { Terrain } from '@/components/jungle/Terrain';
 import { terrainInfo } from '@/components/jungle/terrainManager';
-import { setLooks, TIMES, type TimeName } from '@/components/jungle/timeOfDay';
-import { startTour, stopTour, touring, TOURS, type Stop } from '@/components/jungle/tours';
-import { clearTrunks } from '@/components/jungle/trunks';
+import { TIMES, type TimeName } from '@/components/jungle/timeOfDay';
+import { startTour, stopTour, touring } from '@/components/jungle/tours';
 import { ViewRig } from '@/components/jungle/ViewRig';
 import { Water } from '@/components/jungle/Water';
-import { setShallowWater } from '@/components/jungle/waterLook';
+import { type SceneKey } from '@/components/scenes/sceneLinks';
+import { SceneSwitch } from '@/components/scenes/SceneSwitch';
 import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 import '@/components/jungle/jungle.css';
@@ -42,6 +40,7 @@ import { Air } from './Air';
 import { BiomePlants } from './BiomePlants';
 import { biomePlantsState } from './biomeState';
 import { fieldInfo } from './plantField';
+import { prepare } from './prepare';
 import type { BiomeRecipe } from './recipe';
 import { biomeHerd } from './recipe';
 import { RECIPES } from './recipes';
@@ -79,65 +78,7 @@ declare global {
   }
 }
 
-const wetProbe = newGround();
-
-/** The trips for measuring: the path on foot, then circles at 18 and 40 m and a landing. */
-function setTours(w: BiomeRecipe['world']): void {
-  const p = w.land.path;
-  const walk: Stop[] = [];
-  if (p)
-    for (let i = 0; i < p.xs.length; i += 4)
-      walk.push({ x: p.xs[i] ?? 0, z: p.zs[i] ?? 0, mode: 'walk' });
-  const circle = (r: number, n: number, flyHeight: number): Stop[] =>
-    Array.from({ length: n + 1 }, (_, i) => {
-      const a = (i / n) * Math.PI * 2;
-      return { x: Math.cos(a) * r, z: Math.sin(a) * r, mode: 'fly' as const, flyHeight };
-    });
-  const plot = w.land.plot;
-  TOURS.walk = walk;
-  TOURS.fly = [
-    ...circle(plot * 0.5, 12, 18),
-    ...circle(plot * 0.8, 10, 40),
-    { x: w.start.x, z: w.start.z - 30, mode: 'walk' },
-  ];
-}
-
-/** Puts the biome's place into the shared parts (land, maps, camera, light, animals). */
-function prepare(r: BiomeRecipe): void {
-  const w = r.world;
-  setKit({
-    id: w.id,
-    makeWorker: () =>
-      new Worker(new URL('./biome.worker.ts', import.meta.url), { type: 'module', name: w.id }),
-    heightAt: w.land.heightAt,
-    plot: w.land.plot,
-    start: w.start,
-    fog: r.fog,
-  });
-  setLooks(r.looks);
-  setShallowWater(r.shallow);
-  setHerdPlace({
-    height: w.land.heightAt,
-    wet: (x, z) => {
-      const g = w.land.sample(x, z, wetProbe);
-      return Math.max(0, Math.min(1, 1 - g.water / 4));
-    },
-  });
-  clearTrunks();
-  setTours(w);
-  Object.assign(state.view, {
-    x: w.start.x,
-    z: w.start.z,
-    y: w.land.heightAt(w.start.x, w.start.z) + 1.7,
-    yaw: w.start.yaw,
-    pitch: -0.05,
-    mode: 'walk',
-    air: 0,
-  });
-  state.ready = false;
-}
-
-function Probe() {
+function Probe({ herd }: { herd: boolean }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
@@ -155,7 +96,7 @@ function Probe() {
       terrainInfo.shown > 0 &&
       masksState.ready &&
       biomePlantsState.ready &&
-      herdState.ready
+      (herdState.ready || !herd)
     ) {
       compiling.current = true;
       void gl.compileAsync(scene, camera).then(() => {
@@ -217,7 +158,25 @@ export function BiomePage({ id }: { id: BiomeId }) {
   return <BiomeScene recipe={recipe} />;
 }
 
-function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
+/** What a showcase built on a biome's scene adds (see worldLook/LookPage.tsx). */
+export interface SceneExtras {
+  /** More things in the 3D scene. */
+  extra?: ReactNode;
+  /** More controls at the end of the bar. */
+  bar?: ReactNode;
+  /** The loading line instead of the biome's own. */
+  loading?: string;
+  /** Without the three dinosaurs. */
+  noDinos?: boolean;
+  /** The sound to play (default: the biome's own). */
+  sound?: SoundScape;
+  /** Choosing the place's look in the bar (a showcase); without it, the scene switch does. */
+  onBiome?: (id: string) => void;
+  /** Which scene the switch shows as chosen (default: this biome's scene). */
+  scene?: SceneKey;
+}
+
+export function BiomeScene({ recipe, ...more }: { recipe: BiomeRecipe } & SceneExtras) {
   const { t } = useText();
   useScene();
   const w = recipe.world;
@@ -227,7 +186,8 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
   });
   const [showCounter, setShowCounter] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
-  const sound = useMemo(() => new SoundScape(recipe.sound), [recipe]);
+  const own = more.sound;
+  const sound = useMemo(() => own ?? new SoundScape(recipe.sound), [recipe, own]);
   const setup = useMemo(() => biomeHerd(w, recipe.feed), [w, recipe]);
   const level = LEVELS[quality];
   const v = state.view;
@@ -281,12 +241,6 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
     };
   }, [w]);
 
-  const go = (to: string) => {
-    const u = new URL(location.href);
-    u.searchParams.set('scene', to);
-    location.href = u.toString();
-  };
-
   return (
     <div className="jungle-page">
       <Canvas
@@ -308,10 +262,11 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
         <Water />
         <Landmark make={recipe.landmark} />
         <BiomePlants kinds={recipe.kinds} world={w} />
-        <Dinosaurs setup={setup} />
+        {!more.noDinos && <Dinosaurs setup={setup} />}
+        {more.extra}
         <Air specs={recipe.air} />
         <ViewRig />
-        <Probe />
+        <Probe herd={!more.noDinos} />
         <Sound sound={sound} />
         {quality !== 'low' && (
           <Grade samples={quality === 'ultra' ? 4 : 2} shimmer={recipe.shimmer ?? 0} />
@@ -319,20 +274,22 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
       </Canvas>
 
       <div className="jungle-bar">
-        <select
-          aria-label={t('biome.choose')}
-          value={w.id}
-          onChange={(e) => {
-            go(e.target.value);
-          }}
-        >
-          <option value="jungle">{t('biome.name.jungle')}</option>
-          {BIOME_IDS.filter((b) => RECIPES[b]).map((b) => (
-            <option key={b} value={b}>
-              {t(`biome.name.${b}`)}
-            </option>
-          ))}
-        </select>
+        <SceneSwitch current={more.scene ?? `scene:${w.id}`} biome={w.id} />
+        {more.onBiome && (
+          <select
+            aria-label={t('biome.choose')}
+            value={w.id}
+            onChange={(e) => {
+              more.onBiome?.(e.target.value);
+            }}
+          >
+            {BIOME_IDS.filter((b) => RECIPES[b]).map((b) => (
+              <option key={b} value={b}>
+                {t(`biome.name.${b}`)}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -378,13 +335,16 @@ function BiomeScene({ recipe }: { recipe: BiomeRecipe }) {
         >
           {t('jungle.counter')}
         </button>
+        {more.bar}
         {v.mode === 'fly' && (
           <span className="jungle-height">{t('jungle.height', { n: v.flyHeight })}</span>
         )}
       </div>
       {showCounter && <Counter />}
       <div className="jungle-keys">{t('jungle.keys')}</div>
-      {!state.ready && <div className="jungle-loading">{t(`biome.loading.${w.id}`)}</div>}
+      {!state.ready && (
+        <div className="jungle-loading">{more.loading ?? t(`biome.loading.${w.id}`)}</div>
+      )}
     </div>
   );
 }
