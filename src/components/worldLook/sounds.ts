@@ -73,3 +73,37 @@ export const pickSound: Call = (ctx, out, volume) => {
   knock(ctx, out, t, 2400 + Math.random() * 400, volume * 0.6, 0.12);
   rush(ctx, out, t, { type: 'highpass', freq: 3000, length: 0.25, volume: volume * 0.08 });
 };
+
+/** A fire catching: a soft rush of air going up. */
+export const whooshSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  rush(ctx, out, t, { type: 'bandpass', freq: 300, to: 1400, length: 0.9, volume: volume * 0.35 });
+  rush(ctx, out, t + 0.1, {
+    type: 'lowpass',
+    freq: 400,
+    to: 120,
+    length: 1.2,
+    volume: volume * 0.3,
+  });
+};
+
+/** Wood in a fire: a few small cracks. */
+export const crackleSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  for (let k = 0; k < 5; k++)
+    knock(
+      ctx,
+      out,
+      t + Math.random() * 0.5,
+      1800 + Math.random() * 2400,
+      volume * (0.1 + Math.random() * 0.15),
+      0.02,
+    );
+};
+
+/** A lantern's little door shutting on its lit wick. */
+export const clickSound: Call = (ctx, out, volume) => {
+  const t = ctx.currentTime + 0.01;
+  knock(ctx, out, t, 2600, volume * 0.2, 0.025);
+  knock(ctx, out, t + 0.06, 1900, volume * 0.12, 0.02);
+};

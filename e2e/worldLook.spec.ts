@@ -18,14 +18,17 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
 
 const THING = process.env.LOOK_WORLD ?? '';
 const ALL = ['forest', 'taiga', 'meadow', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'];
-const OWN: Record<string, string[]> = { mine: ['rocks', 'snow', 'volcano', 'desert'] };
+const OWN: Record<string, string[]> = {
+  mine: ['rocks', 'snow', 'volcano', 'desert'],
+  camp: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
+};
 const BIOMES = (process.env.LOOK_BIOMES ?? (OWN[THING] ?? ALL).join(','))
   .split(',')
   .filter(Boolean);
 const QUALITY = process.env.LOOK_QUALITY ?? 'ultra';
 
-/** Moments of each show worth a picture: [name, seconds, view]. */
-const MOMENTS: Record<string, [string, number, string][]> = {
+/** Moments of each show worth a picture: [name, seconds, view, time of day]. */
+const MOMENTS: Record<string, [string, number, string, string?][]> = {
   chop: [
     ['10-blow', 1.37, 'close'],
     ['11-leaning', 4.3, 'front'],
@@ -43,7 +46,18 @@ const MOMENTS: Record<string, [string, number, string][]> = {
     ['13-ore-in-cart', 4.2, 'hall'],
     ['14-vein-grows', 8, 'hall'],
   ],
+  camp: [
+    ['10-dark', 0, 'inside', 'night'],
+    ['11-fire-caught', 1.6, 'inside', 'night'],
+    ['12-lanterns', 4, 'inside', 'night'],
+    ['13-lit', 8, 'inside', 'night'],
+    ['14-fire-night', 8, 'fire', 'night'],
+    ['15-gate-night', 8, 'gate', 'night'],
+    ['16-sunset', 8, 'inside', 'sunset'],
+  ],
 };
+/** The moment the views are shown at (the camp is shown with its lamps lit). */
+const OPEN: Record<string, number> = { camp: 8 };
 
 interface Recorded {
   fps: number;
@@ -94,12 +108,12 @@ test.describe('the world showcases (pictures and speed)', () => {
 
       const views = await page.evaluate(() => window.__look?.views() ?? []);
       for (const [i, v] of views.entries())
-        await shot(page, `${dir}/0${i + 1}-${v}.png`, v, 'day', 0);
+        await shot(page, `${dir}/0${i + 1}-${v}.png`, v, 'day', OPEN[THING] ?? 0);
       const first = views[0] ?? 'front';
-      await shot(page, `${dir}/01-${first}-sunset.png`, first, 'sunset', 0);
-      await shot(page, `${dir}/01-${first}-night.png`, first, 'night', 0);
-      for (const [name, at, view] of MOMENTS[THING] ?? [])
-        await shot(page, `${dir}/${name}.png`, view, 'day', at);
+      await shot(page, `${dir}/01-${first}-sunset.png`, first, 'sunset', OPEN[THING] ?? 0);
+      await shot(page, `${dir}/01-${first}-night.png`, first, 'night', OPEN[THING] ?? 0);
+      for (const [name, at, view, time] of MOMENTS[THING] ?? [])
+        await shot(page, `${dir}/${name}.png`, view, time ?? 'day', at);
 
       if (process.env.LOOK_PERF !== '0') {
         await page.evaluate((v) => {

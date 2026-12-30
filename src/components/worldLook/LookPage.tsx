@@ -13,6 +13,7 @@ import { RECIPES } from '../biomes/recipes';
 import { SoundScape } from '../biomes/sound';
 import { isBiome, type BiomeId } from '../biomes/world';
 
+import { CampShow } from './camp';
 import { ChopShow } from './chop';
 import { MineShow } from './mine';
 import { freeze, play, show } from './show';
@@ -116,7 +117,7 @@ function LookScene({
 
   useEffect(() => {
     view(Object.keys(spec.views)[0] ?? '');
-    freeze(0);
+    freeze(spec.open ?? 0);
     window.__look = {
       thing,
       biome,
@@ -160,6 +161,8 @@ function LookScene({
         extra={
           thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
+          ) : thing === 'camp' ? (
+            <CampShow biome={biome} at={at} sound={sound} />
           ) : (
             <ChopShow style={recipe.feed} at={at} sound={sound} />
           )

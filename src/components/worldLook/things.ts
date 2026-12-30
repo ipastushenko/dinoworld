@@ -6,8 +6,10 @@ import type { BiomeId } from '../biomes/world';
 export const CHOP_END = 19;
 /** How long the digging show in the mine runs, seconds. */
 export const MINE_END = 12;
+/** How long lighting the camp's lamps runs, seconds. */
+export const CAMP_END = 8;
 
-export const LOOK_THINGS = ['chop', 'mine'] as const;
+export const LOOK_THINGS = ['chop', 'mine', 'camp'] as const;
 export type LookThing = (typeof LOOK_THINGS)[number];
 export const isThing = (s: string | null): s is LookThing =>
   (LOOK_THINGS as readonly string[]).includes(s ?? '');
@@ -17,6 +19,8 @@ export interface Thing {
   stage: number;
   /** How long its show runs, seconds. */
   end: number;
+  /** The show's moment the page opens at (default 0). */
+  open?: number;
   /** The biomes it belongs in (the first is the default). */
   biomes: readonly BiomeId[];
   /** Camera spots round it: the eye (offset from the stage, up from the ground) and the aim. */
@@ -56,6 +60,19 @@ export const THINGS: Record<LookThing, Thing> = {
       tunnel: { dx: 0.2, dz: -1, up: 1.6, ax: -2.5, az: -11, aim: 1.4, floor: true },
       hall: { dx: -2.4, dz: -13.9, up: 1.7, ax: -6.2, az: -17.4, aim: 1.1, floor: true },
       'from-air': { dx: 26, dz: 26, up: 24, ax: 0, az: -10, aim: 3 },
+    },
+  },
+  camp: {
+    stage: 17,
+    end: CAMP_END,
+    open: CAMP_END,
+    biomes: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
+    views: {
+      gate: { dx: 13, dz: 3.5, up: 1.7, ax: 0, az: 0, aim: 1.4 },
+      inside: { dx: 5.2, dz: -1.2, up: 1.7, ax: -5, az: 0.5, aim: 1 },
+      fire: { dx: 3.4, dz: 0.9, up: 1.8, ax: 0.6, az: 0, aim: 0.5 },
+      tower: { dx: -2.5, dz: 1, up: 1.6, ax: 5.4, az: 5.4, aim: 3 },
+      'from-air': { dx: 15, dz: 15, up: 13, ax: 0, az: 0, aim: 0 },
     },
   },
 };
