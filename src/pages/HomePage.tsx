@@ -15,6 +15,7 @@ import { LogPanel } from '@/components/LogPanel';
 import { MuseumView } from '@/components/MuseumView';
 import { Navigator } from '@/components/Navigator';
 import { NewKindCard } from '@/components/NewKind';
+import { Notes } from '@/components/Notes';
 import { PadBadge, PadNote } from '@/components/PadNote';
 import { ScreenFeel } from '@/components/ScreenFeel';
 import { Settings } from '@/components/Settings';
@@ -23,6 +24,7 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from '@/components/three/f
 import { frameState } from '@/components/three/frameState';
 import type { CampScene } from '@/components/three/Places';
 import { World3D, type HudInfo } from '@/components/three/World3D';
+import { PlankButton } from '@/components/ui/Wood';
 import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
 import { sitesWanted } from '@/game/arch';
@@ -131,6 +133,34 @@ function useBuildKeys(
       window.removeEventListener('keydown', down);
     };
   }, [enabled, building, setBuild]);
+}
+
+/** Speed checks: `?uiOff=nav,notes,top,right` hides those parts of the interface. */
+const UI_OFF = (new URLSearchParams(window.location.search).get('uiOff') ?? '')
+  .split(',')
+  .filter(Boolean)
+  .map((p) => `off-${p}`)
+  .join(' ');
+
+/**
+ * Z hides the whole interface (to look at the valley or take a picture) and brings it back.
+ * In build mode Z still steps through the things to build.
+ */
+function useBareKey(enabled: boolean) {
+  // ?bare opens the game with the interface hidden (pictures, speed checks).
+  const [bare, setBare] = useState(() => new URLSearchParams(window.location.search).has('bare'));
+  useEffect(() => {
+    if (!enabled) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat || e.code !== 'KeyZ' || e.ctrlKey || e.metaKey || e.altKey) return;
+      setBare((b) => !b);
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [enabled]);
+  return bare;
 }
 
 const CAMERA_NAME = {
@@ -295,6 +325,7 @@ export function HomePage() {
   // Their keys stay with them: B and R do nothing behind a cage's lock.
   useBuildKeys(outside && !overlay, build !== null, setBuild);
   useRideKey(outside && build === null && !overlay, dispatch);
+  const bare = useBareKey(outside && build === null && !overlay);
   // In the museum too: the same views and looking around as in the valley.
   const camera = useCameraControls(inForest && !overlay);
   useMapKey(outside && !overlay && build === null, setBigMap);
@@ -461,7 +492,7 @@ export function HomePage() {
     const name = params.get('name') ?? 'bench';
     void import('@/dev/bench').then((m) => m.runBench(params.get('bench') ?? '', name));
   }, []);
-  const { learned, showAll } = useLearned(inForest && !overlay);
+  const { help, setHelp } = useLearned(inForest && !overlay);
 
   // The farm for the 3D loop: walls, things to use, and what B would build.
   const farmRef = useRef<FarmLive | null>(null);
@@ -545,17 +576,21 @@ export function HomePage() {
     },
     [dispatch],
   );
-  const { t, rt } = useText();
+  const { t } = useText();
   useEffect(() => {
     setControls(pad.connected ? 'pad' : 'keys');
   }, [pad.connected]);
   const newGame = () => {
     if (window.confirm(t('ui.newGameConfirm'))) restart();
   };
-  const message = state.message ? rt(state.message) : '';
 
   return (
-    <main className={`game ${pad.connected ? 'pad-mode' : ''}`}>
+    <main className={`game ${pad.connected ? 'pad-mode' : ''} ${bare ? 'bare' : ''} ${UI_OFF}`}>
+      {bare && (
+        <p className="bare-hint">
+          <KeyText text={t('ui.bare.hint')} />
+        </p>
+      )}
       <Scene
         key={state.worldSeed}
         world={world}
@@ -594,7 +629,7 @@ export function HomePage() {
         />
       )}
 
-      <div className="hud-top">
+      <div className="hud-top w-wood w-nailed">
         <h1>DinoWorld</h1>
         <Inventory
           {...state}
@@ -603,6 +638,20 @@ export function HomePage() {
           }}
         />
         <PadBadge />
+        {outside && (
+          <PlankButton
+            round
+            className="help-button"
+            aria-expanded={help}
+            aria-label={t('ui.help.open')}
+            title={t('ui.help.open')}
+            onClick={() => {
+              setHelp((v) => !v);
+            }}
+          >
+            ❓<span className="w-key help-key">H</span>
+          </PlankButton>
+        )}
         <Settings onNewGame={newGame} />
       </div>
       {bag && (
@@ -622,6 +671,7 @@ export function HomePage() {
           world={world}
           simRef={simRef}
           explored={state.explored}
+          exploredFar={state.exploredFar}
           mapSeen={state.mapSeen}
           marks={state.marks}
           freed={freed}
@@ -642,11 +692,12 @@ export function HomePage() {
           onClose={closeMap}
         />
       )}
-      {message && (
-        <p key={message} className={`hud-message ${inForest ? '' : 'in-city'}`} aria-live="polite">
-          <KeyText text={message} />
-        </p>
-      )}
+      <Notes
+        message={state.message}
+        inWindow={!inForest || overlay}
+        keys={inForest && !overlay}
+        pad={pad.connected}
+      />
       <PadNote />
       {inForest && <GpuNote />}
       {photo.on && (
@@ -681,8 +732,10 @@ export function HomePage() {
             raid={state.poachers.raid !== null}
             pad={pad.connected}
             goal={goal}
-            learned={learned}
-            showAll={showAll}
+            help={help}
+            onHelpClose={() => {
+              setHelp(false);
+            }}
           />
           {build && (
             <BuildBar
@@ -721,6 +774,7 @@ export function HomePage() {
             track={state.track}
             sniff={state.sniff}
             marks={state.marks}
+            keys={!overlay}
           />
         </>
       )}

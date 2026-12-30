@@ -150,3 +150,44 @@ export function helpLine(full: string, more: string, pad: boolean, learned: Lear
   const line = [...kept, more.replace(/^🎮 /, '')].join(' · ');
   return pad ? `🎮 ${line}` : line;
 }
+
+/** The groups of the "Buttons" window (H). */
+export type HelpGroup = 'move' | 'hunt' | 'do' | 'more';
+export const HELP_GROUPS: readonly HelpGroup[] = ['move', 'hunt', 'do', 'more'];
+
+const GROUP_OF: Record<LearnAction, HelpGroup> = {
+  walk: 'move',
+  run: 'move',
+  ride: 'move',
+  camera: 'move',
+  look: 'move',
+  dart: 'hunt',
+  cloud: 'hunt',
+  net: 'hunt',
+  action: 'do',
+  build: 'do',
+};
+
+/**
+ * The hints of the help line sorted into the window's groups: walking, catching, doing, and
+ * the rest (photos, map, journal and `extra` like the lens and the graphics).
+ */
+export function helpGroups(
+  full: string,
+  pad: boolean,
+  extra: readonly string[] = [],
+): { group: HelpGroup; items: string[] }[] {
+  const order = pad ? PAD_HINTS : KEY_HINTS;
+  const parts = full.split(' · ');
+  const first = parts[0] ?? '';
+  if (first.startsWith('🎮 ')) parts[0] = first.slice(3);
+  const items = new Map<HelpGroup, string[]>(HELP_GROUPS.map((g) => [g, []]));
+  parts.forEach((part, i) => {
+    const action = order[i];
+    items.get(action ? GROUP_OF[action] : 'more')?.push(part);
+  });
+  items.get('more')?.push(...extra);
+  return HELP_GROUPS.map((group) => ({ group, items: items.get(group) ?? [] })).filter(
+    (g) => g.items.length > 0,
+  );
+}

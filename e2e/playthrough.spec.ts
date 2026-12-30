@@ -178,7 +178,7 @@ test('playthrough tour: the first minutes with real keys, then every star of the
   await teleport(page, gate.x + 2, gate.z, facing({ x: gate.x + 2, z: gate.z }, gate), 800);
   await page.keyboard.press('KeyE');
   await expect(page.locator('.city')).toBeVisible({ timeout: 30_000 });
-  for (const tab of ['Quests', 'Shop', 'Nest', 'Work', 'Dinopedia']) {
+  for (const tab of ['Puzzles', 'Quests', 'Shop', 'Nest', 'Dinopedia']) {
     await page.locator('.tabs button', { hasText: tab }).click();
     await page.waitForTimeout(600);
     await step(`town-${tab.toLowerCase()}`);

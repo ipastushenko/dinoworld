@@ -1,0 +1,425 @@
+/*
+ * The "wooden camp" windows: every `.overlay > .panel` is a sheet of paper in a frame of
+ * planks with a nail in each corner; tabs hang as signs from a rope; titles are bold and warm.
+ * The world behind is only darkened (no blur: expensive on big screens). Loaded last.
+ */
+
+.overlay {
+  background: rgb(30 18 6 / 45%);
+}
+
+.overlay > .panel {
+  --n: radial-gradient(
+    circle,
+    #fffaf0 0 1px,
+    #b9ada0 2px,
+    #6d6257 3.5px,
+    #2d241c 5px,
+    transparent 5.5px
+  );
+
+  position: relative;
+  color: var(--ink);
+  border: 16px solid transparent;
+  border-radius: 22px;
+  background:
+    var(--n) left 1px top 1px / 14px 14px no-repeat border-box,
+    var(--n) right 1px top 1px / 14px 14px no-repeat border-box,
+    var(--n) left 1px bottom 1px / 14px 14px no-repeat border-box,
+    var(--n) right 1px bottom 1px / 14px 14px no-repeat border-box,
+    repeating-linear-gradient(180deg, transparent 0 27px, rgb(120 90 40 / 8%) 27px 28px) padding-box,
+    radial-gradient(120% 90% at 30% 20%, #fffaea, var(--paper) 55%, var(--paper-lo)) padding-box,
+    var(--grain) border-box,
+    linear-gradient(180deg, var(--wood-hi), var(--wood) 55%, var(--wood-lo)) border-box;
+  box-shadow:
+    0 0 0 3px var(--wood-dark),
+    0 8px 0 3px var(--wood-edge),
+    0 18px 30px rgb(0 0 0 / 40%);
+  animation: w-drop-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay > .panel {
+    animation: none;
+  }
+}
+
+.overlay .panel h2 {
+  font: 900 1.7rem var(--font-ui);
+  color: var(--ink-title);
+}
+
+.overlay .panel h3 {
+  font-family: var(--font-ui);
+  font-weight: 900;
+  color: var(--ink-title);
+}
+
+.overlay .panel p,
+.overlay .panel li {
+  font-size: 1.08rem;
+  line-height: 1.45;
+}
+
+/* Tabs: little signs hanging from a rope. */
+.overlay .tabs {
+  position: relative;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.8rem;
+  margin-top: 0.9rem;
+  padding-top: 18px;
+}
+
+.overlay .tabs::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    60deg,
+    var(--rope) 0 5px,
+    var(--rope-lo) 5px 7px,
+    #e6c890 7px 10px
+  );
+  box-shadow: 0 2px 2px rgb(0 0 0 / 25%);
+}
+
+.overlay .tabs > button {
+  position: relative;
+  color: #fff7e6;
+  text-shadow: 0 2px 0 rgb(60 28 8 / 70%);
+  background:
+    var(--grain), linear-gradient(180deg, var(--wood-hi), var(--wood) 60%, var(--wood-lo));
+  border: 3px solid var(--wood-dark);
+  box-shadow:
+    inset 0 2px 0 rgb(255 228 180 / 45%),
+    0 4px 0 var(--wood-edge);
+}
+
+/* The two strings of each sign. */
+.overlay .tabs > button::before,
+.overlay .tabs > button::after {
+  content: '';
+  position: absolute;
+  top: -15px;
+  width: 3px;
+  height: 13px;
+  background: var(--rope-lo);
+}
+
+.overlay .tabs > button::before {
+  left: 22%;
+}
+
+.overlay .tabs > button::after {
+  right: 22%;
+}
+
+.overlay .tabs > button[aria-pressed='true'] {
+  color: #4a2a0c;
+  text-shadow: 0 1px 0 #ffe9b0;
+  background: var(--grain), linear-gradient(180deg, #ffd46e, var(--gold) 60%, #c98a1d);
+  border-color: #7a4f0e;
+  transform: translateY(4px);
+}
+
+/* The main thing to do in a window: a green plank. */
+.overlay .panel .primary,
+.overlay .panel button.claim {
+  color: #fff;
+  text-shadow: 0 1px 0 rgb(30 60 10 / 70%);
+  background: linear-gradient(180deg, #8fc152, var(--moss) 60%, var(--moss-lo));
+  border-color: #345417;
+  box-shadow:
+    inset 0 2px 0 rgb(230 255 190 / 50%),
+    0 3px 0 #263f10;
+}
+
+/* Gamepad and keyboard: the chosen button is easy to see. */
+.overlay button:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px rgb(242 181 58 / 35%);
+}
+
+/* How tall a window may be; a note under it takes some room. */
+.overlay {
+  --panel-h: calc(100vh - 110px);
+}
+
+main.game:has(.notes.in-window) .overlay {
+  --panel-h: calc(100vh - 200px);
+
+  padding-bottom: 104px;
+}
+
+.overlay > .panel {
+  width: min(980px, 100%);
+  max-height: var(--panel-h);
+}
+
+/* The camp, the journal and the big map are wide: more fits on each page. */
+.overlay > .panel:has(.city, .big-map-body) {
+  width: min(1240px, 100%);
+}
+
+/* ---------- pages instead of scrolling (src/components/ui/Pages.tsx) ---------- */
+.overlay > .panel:has(.pages) {
+  display: flex;
+  flex-direction: column;
+  height: var(--panel-h);
+  overflow: clip;
+}
+
+.overlay > .panel:has(.pages) > section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 10px;
+}
+
+.pages-flow {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  column-fill: auto;
+}
+
+/* Cards, lines and pictures stay whole; a heading stays with what follows it. */
+.pages-flow :is(li, .card, .quest-card, figure, .album-photo, .diary-page, p) {
+  break-inside: avoid;
+}
+
+.pages-flow :is(h3, h4, header) {
+  break-after: avoid;
+}
+
+/* Grids of cards flow down the columns instead (the columns are the grid now). */
+.pages-flow
+  :is(
+    .quests,
+    .shop,
+    .pedia-grid,
+    .bag-list,
+    .diary-pages,
+    .album-grid,
+    .finds-cards,
+    .finds-skeletons,
+    .collections,
+    .nest,
+    .farm-panel
+  ) {
+  display: block;
+}
+
+.pages-flow
+  :is(
+    .quests,
+    .shop,
+    .pedia-grid,
+    .bag-list,
+    .diary-pages,
+    .album-grid,
+    .finds-cards,
+    .finds-skeletons,
+    .collections,
+    .nest,
+    .farm-panel
+  )
+  > * {
+  margin-bottom: 12px;
+}
+
+/* In pages a card is a line: the big picture on the left, the words and the button beside it. */
+.pages-flow .card {
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  row-gap: 0;
+  column-gap: 12px;
+  align-items: center;
+  justify-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.pages-flow .card > * {
+  grid-column: 2;
+  margin: 1px 0;
+}
+
+.pages-flow .card > .big {
+  grid-row: 1 / span 12;
+  grid-column: 1;
+  justify-self: center;
+  align-self: center;
+}
+
+.pages-bar {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  padding-top: 10px;
+}
+
+.pages-bar .w-btn {
+  min-width: 64px;
+  padding: 6px 14px 7px;
+}
+
+.pages-count {
+  font: 800 1.05rem var(--font-ui);
+  color: var(--ink-soft);
+}
+
+/* ---------- the big map: as high as the window, nothing to scroll ---------- */
+.overlay > .panel.big-map {
+  display: flex;
+  flex-direction: column;
+  height: var(--panel-h);
+  overflow: clip;
+}
+
+.big-map .big-map-body {
+  flex: 1;
+  flex-wrap: nowrap;
+  gap: 22px;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.big-map-view {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 1;
+  height: 100%;
+  max-width: 60%;
+}
+
+.big-map .big-map-canvas {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 6px solid var(--wood-dark);
+}
+
+/* Zoom buttons lie on the map itself, at its bottom left. */
+.big-map-view .big-map-zoom {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+}
+
+.big-map .big-map-side {
+  flex: 1;
+  min-width: 0;
+}
+
+.big-map .big-map-side h3 {
+  margin: 0.6rem 0 0.2rem;
+}
+
+.big-map .big-map-legend {
+  display: block;
+  columns: 2;
+  column-gap: 12px;
+}
+
+.big-map .big-map-legend li {
+  margin-bottom: 4px;
+  break-inside: avoid;
+}
+
+/* A small screen: the side flows in two columns, the list going on into the second. */
+@media (height <= 760px) {
+  .big-map .big-map-side {
+    overflow: hidden;
+    columns: 2;
+    column-gap: 22px;
+    column-fill: auto;
+  }
+
+  .big-map .big-map-legend {
+    columns: 1;
+  }
+
+  .big-map .big-map-side :is(h3, p, .big-map-icons) {
+    break-inside: avoid;
+  }
+
+  .big-map .big-map-side h3 {
+    break-after: avoid;
+  }
+}
+
+/* The journal is as wide as the camp: more fits on each page. */
+.overlay > .panel.journal {
+  max-width: none;
+  width: min(1240px, 100%);
+}
+
+/* ---------- the trophy screen and the farm board: wide enough to fit whole ---------- */
+.overlay.finale > .panel {
+  width: min(880px, 100%);
+  max-width: none;
+  max-height: var(--panel-h);
+  overflow: clip;
+}
+
+.finale .trophies ul {
+  columns: 2;
+  column-gap: 24px;
+}
+
+.finale .trophies li {
+  break-inside: avoid;
+}
+
+.overlay.farm-menu > .panel {
+  width: min(1240px, 100%);
+}
+
+/* ---------- jungle vines over the wood (src/assets/ui/vine-*.svg) ---------- */
+
+/* Windows that cut what does not fit still let the vines hang over their frame. */
+.overlay > .panel {
+  overflow-clip-margin: 48px;
+}
+
+.overlay > .panel::before,
+.overlay > .panel::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  top: -26px;
+  width: 60px;
+  pointer-events: none;
+  background: no-repeat top center / 100% 100%;
+}
+
+.overlay > .panel::before {
+  left: -30px;
+  height: 190px;
+  background-image: url('../assets/ui/vine-long.svg');
+}
+
+.overlay > .panel::after {
+  right: -30px;
+  height: 110px;
+  background-image: url('../assets/ui/vine-short.svg');
+  transform: scaleX(-1);
+}

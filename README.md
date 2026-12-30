@@ -83,3 +83,7 @@ off again. Wild predators leave a rider alone.
 `src/assets/fonts/dino-emoji.woff2` holds eleven emoji (🪙 🪵 🪤 🪺 🪖 🦤 🦫 🪏 🪨 🪶 🪰) and three flags (🇬🇧 🇷🇺 🇷🇸) cut out of
 [Noto Color Emoji](https://github.com/google/fonts/tree/main/ofl/notocoloremoji) by Google, under the
 SIL Open Font License (`src/assets/fonts/OFL.txt`). Older computers lack these emoji, and Windows shows flags as letters, so the game brings them (`scripts/emoji-font.sh` rebuilds it).
+
+The interface letters are [Nunito](https://github.com/googlefonts/nunito) by The Nunito Project Authors, under the
+SIL Open Font License (`src/assets/fonts/OFL-Nunito.txt`): `src/assets/fonts/nunito-*.woff2`, one file per alphabet
+(Latin, Latin Extended for Serbian, Cyrillic), from Google Fonts.

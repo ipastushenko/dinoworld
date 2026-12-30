@@ -85,3 +85,32 @@ test('the big map: fog, signs and own marks', async ({ page }) => {
   await shot(page, 'bigMap-3-compass');
   expect(errors).toEqual([]);
 });
+
+test('the big map has no end: far trips open the far zooms', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await page.locator('.world-canvas canvas').click();
+  const zoomOutAll = async () => {
+    const map = page.locator('.big-map');
+    for (let k = 0; k < 8; k++) await map.locator('.zoom-out').click();
+    return map.locator('.big-map-canvas').getAttribute('data-zoom');
+  };
+  // Little explored: the farthest zoom is 8 m a dot.
+  await page.keyboard.press('KeyM');
+  expect(await zoomOutAll()).toBe('8');
+  await page.keyboard.press('Escape');
+  // A long trip to the west, past the block around home (2.5 km): the fog lifts all the way.
+  await page.evaluate(() => {
+    const dispatch = window.__dino?.dispatch as (a: unknown) => void;
+    for (let x = 0; x <= 6000; x += 100) dispatch({ type: 'explore', at: { x, z: 300 }, seen: [] });
+  });
+  const far = await page.evaluate(() =>
+    Object.keys((window.__dino?.state as () => { exploredFar: object })().exploredFar),
+  );
+  expect(far.length).toBeGreaterThan(0);
+  await page.keyboard.press('KeyM');
+  expect(await zoomOutAll()).toBe('32');
+  await page.waitForTimeout(600);
+  await shot(page, 'bigMap-4-far');
+  expect(errors).toEqual([]);
+});

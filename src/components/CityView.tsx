@@ -15,12 +15,14 @@ import type { TentTab } from '@/game/world3d/camp';
 import { useText } from '@/i18n/lang';
 import type { TextKey } from '@/i18n/msg';
 
+import { Pages } from './ui/Pages';
+
 /** The five tents of the research camp, as small buttons to go from one to another. */
 const TABS: { tab: TentTab; label: TextKey }[] = [
+  { tab: 'work', label: 'ui.tab.work' },
   { tab: 'quests', label: 'ui.tab.quests' },
   { tab: 'shop', label: 'ui.tab.shop' },
   { tab: 'nest', label: 'ui.tab.nest' },
-  { tab: 'work', label: 'ui.tab.work' },
   { tab: 'pedia', label: 'ui.tab.pedia' },
 ];
 
@@ -77,69 +79,77 @@ export function CityView({ state, dispatch }: CityViewProps) {
           ))}
         </nav>
       )}
-      {state.cityTab === 'nest' && (
-        <Nest
-          eggs={state.eggs}
-          dinos={state.dinos}
-          hybrids={state.lab.hybrids}
-          feasts={state.feasts}
-          onFeed={(dinoId) => {
-            dispatch({ type: 'feed', dinoId });
-          }}
-          onFeast={(dinoId) => {
-            dispatch({ type: 'feast', dinoId });
-          }}
-        />
-      )}
-      {state.cityTab === 'shop' && (
-        <Shop
-          state={state}
-          priceFactor={HOME_PRICE_FACTOR}
-          onBuy={(item) => {
-            dispatch({ type: 'buy', item });
-          }}
-          onWear={(part, id) => {
-            dispatch({ type: 'wear', part, id });
-          }}
-          onLook={(look) => {
-            dispatch({ type: 'look', ...look });
-          }}
-        />
-      )}
-      {state.cityTab === 'pedia' && (
-        <Dinopedia
-          pedia={state.dinopedia}
-          hybrids={state.lab.hybrids}
-          claimed={state.collections}
-          worldSeed={state.worldSeed}
-          labsOpened={openedCount(state)}
-          skeletons={wholeSkeletons(state.arch.museum)}
-          seen={state.seen}
-        />
-      )}
-      {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
-      {state.cityTab === 'quests' && (
-        <QuestBoard
-          state={state}
-          onClaim={(id) => {
-            dispatch({ type: 'claimQuest', id });
-          }}
-        />
-      )}
-      {state.cityTab === 'work' && (
-        <PuzzleBoard
-          puzzle={state.puzzle}
-          onStart={(kind, difficulty) => {
-            dispatch({ type: 'startPuzzle', kind, difficulty });
-          }}
-          onMove={(index) => {
-            dispatch({ type: 'puzzleMove', index });
-          }}
-          onClose={() => {
-            dispatch({ type: 'closePuzzle' });
-          }}
-        />
-      )}
+      {/* Lists turn in pages; a puzzle being played stays whole on one page. */}
+      <Pages
+        key={state.cityTab}
+        className="city-page"
+        whole={(state.cityTab === 'work' && state.puzzle !== null) || inLab}
+        column={state.cityTab === 'work' ? 4000 : 300}
+      >
+        {state.cityTab === 'nest' && (
+          <Nest
+            eggs={state.eggs}
+            dinos={state.dinos}
+            hybrids={state.lab.hybrids}
+            feasts={state.feasts}
+            onFeed={(dinoId) => {
+              dispatch({ type: 'feed', dinoId });
+            }}
+            onFeast={(dinoId) => {
+              dispatch({ type: 'feast', dinoId });
+            }}
+          />
+        )}
+        {state.cityTab === 'shop' && (
+          <Shop
+            state={state}
+            priceFactor={HOME_PRICE_FACTOR}
+            onBuy={(item) => {
+              dispatch({ type: 'buy', item });
+            }}
+            onWear={(part, id) => {
+              dispatch({ type: 'wear', part, id });
+            }}
+            onLook={(look) => {
+              dispatch({ type: 'look', ...look });
+            }}
+          />
+        )}
+        {state.cityTab === 'pedia' && (
+          <Dinopedia
+            pedia={state.dinopedia}
+            hybrids={state.lab.hybrids}
+            claimed={state.collections}
+            worldSeed={state.worldSeed}
+            labsOpened={openedCount(state)}
+            skeletons={wholeSkeletons(state.arch.museum)}
+            seen={state.seen}
+          />
+        )}
+        {state.cityTab === 'lab' && <LabPanel state={state} dispatch={dispatch} />}
+        {state.cityTab === 'quests' && (
+          <QuestBoard
+            state={state}
+            onClaim={(id) => {
+              dispatch({ type: 'claimQuest', id });
+            }}
+          />
+        )}
+        {state.cityTab === 'work' && (
+          <PuzzleBoard
+            puzzle={state.puzzle}
+            onStart={(kind, difficulty) => {
+              dispatch({ type: 'startPuzzle', kind, difficulty });
+            }}
+            onMove={(index) => {
+              dispatch({ type: 'puzzleMove', index });
+            }}
+            onClose={() => {
+              dispatch({ type: 'closePuzzle' });
+            }}
+          />
+        )}
+      </Pages>
     </section>
   );
 }

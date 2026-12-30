@@ -1,9 +1,22 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 import { canvasFont } from '@/components/three/sprites';
 import { SNIFF_ICON, type SniffWhat } from '@/game/buddy';
 import { pageWaits, type Diary } from '@/game/diary';
 import type { MapMark } from '@/game/explore';
+import {
+  getHidden,
+  LEGEND,
+  LENS_GROUPS,
+  LOCKED,
+  minimapSigns,
+  onHidden,
+  ONLY_MAIN,
+  setHidden,
+  shown,
+  toggleGroup,
+  type MapGroup,
+} from '@/game/mapFilter';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
@@ -17,20 +30,22 @@ import type { World } from '@/game/world3d/world';
 import { getLang, textFor, useText, type Text } from '@/i18n/lang';
 
 import { BIOME_COLORS } from './mapColors';
+import { Paper, PlankButton } from './ui/Wood';
 
-const MAP_PX = 180;
+/** The minimap's size on the page (CSS pixels); it draws sharper on dense screens. */
+const MAP_PX = 260;
 /** Metres per minimap pixel. */
 const SCALE = 2;
 const SAMPLE = 6;
 const SNAP = 24;
-const COMPASS_W = 460;
-const COMPASS_H = 46;
-/** Pixels per radian on the compass strip. */
-const PX_PER_RAD = 150;
+/** Signs this near the hero sit under the arrow: no need to show them. */
+const UNDER_FOOT = 8;
 
 interface Marker {
   at: Vec2;
   icon: string;
+  /** Its group on the 🔍 lens (and on the big map's legend). */
+  group: MapGroup;
   /** A freed camp: drawn pale, with a tick. */
   done?: boolean;
   /** A camp holding one of our own dinosaurs: drawn larger, in gold. */
@@ -72,47 +87,59 @@ function markers(
 ): Marker[] {
   const { home, dark, camps } = world.landmarks;
   const list: Marker[] = [
-    { at: home, icon: '🏕️' },
-    { at: world.landmarks.farm, icon: '🌾' },
-    { at: dark, icon: '🏯' },
-    ...camps.map((c) =>
+    { at: home, icon: '🏕️', group: 'home' },
+    { at: world.landmarks.farm, icon: '🌾', group: 'farm' },
+    { at: dark, icon: '🏯', group: 'dark' },
+    ...camps.map((c): Marker =>
       stolen.includes(c.id)
-        ? { at: c, icon: '⛺🦖', hot: true }
-        : { at: c, icon: '⛺', done: freed.includes(c.id) },
+        ? { at: c, icon: '⛺🦖', hot: true, group: 'camp' }
+        : { at: c, icon: '⛺', done: freed.includes(c.id), group: 'camp' },
     ),
   ];
   // Lost labs: an opened one stays on the map, a closed one shows up when the hero is near.
   for (const lab of world.labs()) {
-    if (found.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true });
-    else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪' });
+    if (found.flasks[flaskId(lab)]) list.push({ at: lab, icon: '🧪', done: true, group: 'lab' });
+    else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪', group: 'lab' });
   }
-  for (const d of found.digs) list.push({ at: d, icon: '⛏️' });
+  for (const d of found.digs) list.push({ at: d, icon: '⛏️', group: 'dig' });
   // Mystery places show up when the hero is near (the giant bones are only to look at).
   for (const m of world.mysteries()) {
     if (dist(m, sim.hero) >= MYSTERY_SEEN || m.kind === 'bones') continue;
     const done =
       found.places[placeKey(m.id, m.kind, false)] === true &&
       (m.kind !== 'stones' || found.places[placeKey(m.id, m.kind, true)] === true);
-    list.push({ at: m, icon: MYSTERY_ICON[m.kind], done });
+    list.push({ at: m, icon: MYSTERY_ICON[m.kind], done, group: 'mystery' });
   }
   // A page of the old diary shows up when the hero is near.
   for (const chunk of world.chunksNear(sim.hero, PAGE_SEEN)) {
     for (const p of chunk.pages) {
       if (dist(p, sim.hero) < PAGE_SEEN && pageWaits(found.diary, p.id))
-        list.push({ at: p, icon: '📖' });
+        list.push({ at: p, icon: '📖', group: 'page' });
     }
   }
   if (found.sniff)
-    list.push({ at: found.sniff, icon: `🐾${SNIFF_ICON[found.sniff.what]}`, goal: true });
+    list.push({
+      at: found.sniff,
+      icon: `🐾${SNIFF_ICON[found.sniff.what]}`,
+      goal: true,
+      group: 'goal',
+    });
   if (found.track) {
-    list.push({ at: found.track, icon: `🎯🐾${SPECIES[found.track.species].emoji}`, goal: true });
+    list.push({
+      at: found.track,
+      icon: `🎯🐾${SPECIES[found.track.species].emoji}`,
+      goal: true,
+      group: 'goal',
+    });
   }
   if (seek) {
     const at = nearestSpotFor(world.seed, seek, sim.hero);
-    if (at) list.push({ at, icon: `🎯${SPECIES[seek].emoji}`, goal: true });
+    if (at) list.push({ at, icon: `🎯${SPECIES[seek].emoji}`, goal: true, group: 'goal' });
   }
-  for (const d of sim.hunt.wild) if (d.raid !== undefined) list.push({ at: d, icon: '🦹' });
-  for (const m of found.marks) list.push({ at: m, icon: m.icon });
+  // A poacher on the way to the farm: always shown, like the goal.
+  for (const d of sim.hunt.wild)
+    if (d.raid !== undefined) list.push({ at: d, icon: '🦹', goal: true, group: 'goal' });
+  for (const m of found.marks) list.push({ at: m, icon: m.icon, group: 'mark' });
   return list;
 }
 
@@ -151,6 +178,7 @@ function paintTerrain(world: World, center: Vec2): HTMLCanvasElement {
 
 function drawMap(
   ctx: CanvasRenderingContext2D,
+  dpr: number,
   world: World,
   sim: SimState,
   terrain: { canvas: HTMLCanvasElement; center: Vec2 },
@@ -162,6 +190,7 @@ function drawMap(
 ) {
   const { hero } = sim;
   const half = MAP_PX / 2;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.save();
   ctx.clearRect(0, 0, MAP_PX, MAP_PX);
   ctx.beginPath();
@@ -170,6 +199,7 @@ function drawMap(
   const offX = (hero.x - terrain.center.x) / SCALE;
   const offY = -(hero.z - terrain.center.z) / SCALE;
   const size = terrain.canvas.width;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(terrain.canvas, half - size / 2 + offX, half - size / 2 - offY);
 
   const toScreen = (p: Vec2) => ({
@@ -184,28 +214,52 @@ function drawMap(
       ctx.fillRect(s.x - b.w / SCALE / 2, s.y - b.d / SCALE / 2, b.w / SCALE, b.d / SCALE);
     }
   }
-  ctx.font = canvasFont('16px');
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  for (const m of markers(world, sim, freed, stolen, seek, found)) {
+  const max = half - 16;
+  const signs = markers(world, sim, freed, stolen, seek, found).map((m) => {
     const s = toScreen(m.at);
     const dx = s.x - half;
     const dy = s.y - half;
-    const d = Math.hypot(dx, dy);
-    const max = half - 12;
+    const px = Math.hypot(dx, dy);
+    return { ...m, dx, dy, px, far: px > max, d: px * SCALE };
+  });
+  // The nearest drawn last, on top.
+  const shownSigns = minimapSigns(
+    signs.filter((m) => m.d >= UNDER_FOOT),
+    getHidden(),
+  ).sort((a, b) => b.d - a.d);
+  for (const m of shownSigns) {
     // Far places stay on the edge of the map, pointing the way.
-    const k = d > max ? max / d : 1;
+    const k = m.far ? max / m.px : 1;
+    const x = half + m.dx * k;
+    const y = half + m.dy * k;
     ctx.globalAlpha = m.done ? 0.45 : 1;
-    ctx.fillText(m.icon, half + dx * k, half + dy * k);
+    ctx.font = canvasFont(m.hot ? '21px' : '18px');
+    ctx.fillText(m.done ? `${m.icon}✓` : m.icon, x, y);
+    // The way home and the goal also say how far they are.
+    if (m.far && LOCKED.includes(m.group)) {
+      const label =
+        m.d >= 1000
+          ? t('ui.km', { n: (m.d / 1000).toFixed(1) })
+          : t('ui.m', { n: Math.round(m.d) });
+      ctx.font = canvasFont('bold 11px');
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(40, 22, 6, 0.85)';
+      const ly = y + (y > half ? -15 : 15);
+      ctx.strokeText(label, x, ly);
+      ctx.fillStyle = m.goal ? '#c9f5a0' : '#fff3d6';
+      ctx.fillText(label, x, ly);
+    }
     ctx.globalAlpha = 1;
   }
   ctx.translate(half, half);
   ctx.rotate(-hero.angle);
   ctx.beginPath();
-  ctx.moveTo(0, -9);
-  ctx.lineTo(6, 7);
-  ctx.lineTo(0, 3);
-  ctx.lineTo(-6, 7);
+  ctx.moveTo(0, -11);
+  ctx.lineTo(7, 8);
+  ctx.lineTo(0, 4);
+  ctx.lineTo(-7, 8);
   ctx.closePath();
   ctx.fillStyle = '#ff4d4d';
   ctx.strokeStyle = '#fff';
@@ -213,90 +267,15 @@ function drawMap(
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-  ctx.beginPath();
-  ctx.arc(half, half, half - 1, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.fillStyle = '#fff';
-  ctx.font = canvasFont('bold 13px');
-  ctx.fillText(t('ui.compass.n'), half, 10);
-}
-
-const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-
-function drawCompass(
-  ctx: CanvasRenderingContext2D,
-  world: World,
-  sim: SimState,
-  t: Text['t'],
-  freed: readonly number[],
-  stolen: readonly number[],
-  seek: Species | null,
-  found: Found,
-) {
-  const { hero } = sim;
-  ctx.clearRect(0, 0, COMPASS_W, COMPASS_H);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.beginPath();
-  ctx.roundRect(0, 0, COMPASS_W, COMPASS_H, 12);
-  ctx.fill();
-  const mid = COMPASS_W / 2;
-  const xFor = (bearing: number) => mid - wrapAngle(bearing - hero.angle) * PX_PER_RAD;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  // Directions: north is +z, east is -x (the hero turns left with A).
-  const sides: [string, number][] = [
-    [t('ui.compass.n'), 0],
-    [t('ui.compass.e'), -Math.PI / 2],
-    [t('ui.compass.s'), Math.PI],
-    [t('ui.compass.w'), Math.PI / 2],
-  ];
-  ctx.fillStyle = '#fff';
   ctx.font = canvasFont('bold 15px');
-  for (const [label, b] of sides) {
-    const x = xFor(b);
-    if (x > 10 && x < COMPASS_W - 10) ctx.fillText(label, x, 14);
-  }
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  for (let i = 0; i < 16; i++) {
-    const x = xFor((i * Math.PI) / 8);
-    if (x > 4 && x < COMPASS_W - 4) ctx.fillRect(x - 0.5, 26, 1, 5);
-  }
-  // Nearest first; a farther sign that would sit on top of a nearer one shows no distance.
-  const placed: number[] = [];
-  const list = markers(world, sim, freed, stolen, seek, found)
-    .map((m) => ({ m, d: Math.hypot(m.at.x - hero.x, m.at.z - hero.z) }))
-    .filter(({ d }) => d >= 8)
-    .sort((a, b) => a.d - b.d);
-  for (const { m, d } of list) {
-    const angle = Math.atan2(m.at.x - hero.x, m.at.z - hero.z);
-    const x = Math.max(14, Math.min(COMPASS_W - 14, xFor(angle)));
-    const crowded = placed.some((p) => Math.abs(p - x) < 34);
-    ctx.globalAlpha = m.done ? 0.45 : 1;
-    ctx.fillStyle = m.hot ? '#ffd23a' : m.goal ? '#9ef59e' : '#fff';
-    ctx.font = canvasFont(m.hot ? '17px' : crowded ? '12px' : '15px');
-    ctx.fillText(m.done ? `${m.icon}✓` : m.icon, x, crowded ? 30 : 31);
-    if (!crowded) {
-      ctx.font = canvasFont('bold 12px');
-      ctx.fillText(
-        d >= 1000 ? t('ui.km', { n: (d / 1000).toFixed(1) }) : t('ui.m', { n: Math.round(d) }),
-        x,
-        42,
-      );
-      placed.push(x);
-    }
-    ctx.globalAlpha = 1;
-  }
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(40, 22, 6, 0.85)';
+  ctx.strokeText(t('ui.compass.n'), half, 12);
   ctx.fillStyle = '#ffd23a';
-  ctx.beginPath();
-  ctx.moveTo(mid - 6, 0);
-  ctx.lineTo(mid + 6, 0);
-  ctx.lineTo(mid, 7);
-  ctx.fill();
+  ctx.fillText(t('ui.compass.n'), half, 12);
 }
 
-/** Minimap (top-down, north up) and a compass strip with arrows to important places. */
+/** The minimap (top-down, north up) in a wooden ring, with the 🔍 lens. */
 interface NavigatorProps {
   world: World;
   simRef: RefObject<SimState | null>;
@@ -320,7 +299,13 @@ interface NavigatorProps {
   marks: readonly MapMark[];
   /** Open dig sites. */
   digs: readonly DigPoint[];
+  /** Keys work (walking in the world, no window open): L opens the lens. */
+  keys: boolean;
 }
+
+const LENS_LABEL = new Map(
+  LEGEND.flatMap(([sign, key, group]) => (group ? [[group, { sign, key }] as const] : [])),
+);
 
 export function Navigator({
   world,
@@ -335,17 +320,19 @@ export function Navigator({
   sniff,
   marks,
   digs,
+  keys,
 }: NavigatorProps) {
   const mapRef = useRef<HTMLCanvasElement>(null);
-  const compassRef = useRef<HTMLCanvasElement>(null);
+  const [dpr] = useState(() => Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
+  const [lens, setLens] = useState(false);
+  const hidden = useSyncExternalStore(onHidden, getHidden);
 
   useEffect(() => {
     let terrain: { canvas: HTMLCanvasElement; center: Vec2; key: string } | null = null;
     const draw = () => {
       const sim = simRef.current;
       const map = mapRef.current?.getContext('2d');
-      const compass = compassRef.current?.getContext('2d');
-      if (!sim) return;
+      if (!sim || !map) return;
       const snapped = {
         x: Math.round(sim.hero.x / SNAP) * SNAP,
         z: Math.round(sim.hero.z / SNAP) * SNAP,
@@ -356,34 +343,103 @@ export function Navigator({
       }
       const { t } = textFor(getLang());
       const found = { flasks, diary, places, track, sniff, marks, digs };
-      if (map) drawMap(map, world, sim, terrain, t, freed, stolen, seek, found);
-      if (compass) drawCompass(compass, world, sim, t, freed, stolen, seek, found);
+      drawMap(map, dpr, world, sim, terrain, t, freed, stolen, seek, found);
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
     };
-  }, [world, simRef, freed, stolen, seek, flasks, diary, places, track, sniff, marks, digs]);
+  }, [world, simRef, dpr, freed, stolen, seek, flasks, diary, places, track, sniff, marks, digs]);
+
+  useEffect(() => {
+    if (!keys) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.code === 'KeyL') setLens((v) => !v);
+      else if (e.code === 'Escape') setLens(false);
+    };
+    window.addEventListener('keydown', down);
+    return () => {
+      window.removeEventListener('keydown', down);
+    };
+  }, [keys]);
 
   const { t } = useText();
   return (
-    <>
-      <canvas
-        ref={compassRef}
-        className="hud-compass"
-        data-seek={seek ?? ''}
-        width={COMPASS_W}
-        height={COMPASS_H}
-        aria-label={t('ui.compass')}
-      />
-      <canvas
-        ref={mapRef}
-        className="hud-minimap"
-        width={MAP_PX}
-        height={MAP_PX}
-        aria-label={t('ui.map')}
-      />
-    </>
+    <div className="hud-nav">
+      <div className="hud-nav-ring w-wood">
+        <canvas
+          ref={mapRef}
+          className="hud-minimap"
+          data-seek={seek ?? ''}
+          width={MAP_PX * dpr}
+          height={MAP_PX * dpr}
+          aria-label={t('ui.map')}
+        />
+      </div>
+      <PlankButton
+        round
+        className="hud-lens-button"
+        aria-expanded={lens}
+        aria-label={t('ui.lens.open')}
+        title={t('ui.lens.open')}
+        onClick={() => {
+          setLens((v) => !v);
+        }}
+      >
+        🔍
+      </PlankButton>
+      {lens && (
+        <Paper pin="nail" className="hud-lens w-appear">
+          <h3 className="w-caps">🔍 {t('ui.lens')}</h3>
+          <ul>
+            {LENS_GROUPS.map((g) => {
+              const label = LENS_LABEL.get(g);
+              const locked = LOCKED.includes(g);
+              return (
+                <li key={g}>
+                  <button
+                    type="button"
+                    className="lens-toggle"
+                    data-group={g}
+                    aria-pressed={shown(hidden, g)}
+                    disabled={locked}
+                    title={locked ? t('ui.lens.locked') : undefined}
+                    onClick={() => {
+                      setHidden(toggleGroup(hidden, g));
+                    }}
+                  >
+                    <span className="lens-check" aria-hidden="true">
+                      {locked ? '🔒' : shown(hidden, g) ? '✔' : ''}
+                    </span>
+                    <span className="lens-sign">{label && Array.from(label.sign)[0]}</span>
+                    {label && t(label.key)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hud-lens-all">
+            <PlankButton
+              className="lens-all"
+              onClick={() => {
+                setHidden([]);
+              }}
+            >
+              {t('ui.lens.all')}
+            </PlankButton>
+            <PlankButton
+              className="lens-main"
+              onClick={() => {
+                setHidden(ONLY_MAIN);
+              }}
+            >
+              {t('ui.lens.main')}
+            </PlankButton>
+          </div>
+        </Paper>
+      )}
+    </div>
   );
 }

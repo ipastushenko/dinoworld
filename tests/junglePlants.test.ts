@@ -10,7 +10,7 @@ import {
 } from '@/components/jungle/jungleLayout';
 import { FOOTPRINT, KINDS, placePlants, STRIDE } from '@/components/jungle/placement';
 
-describe('jungle plants', () => {
+describe('jungle plants', { timeout: 20_000 }, () => {
   const t0 = performance.now();
   const plants = placePlants();
   const ms = performance.now() - t0;

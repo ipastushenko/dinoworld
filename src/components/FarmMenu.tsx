@@ -11,6 +11,7 @@ import { useText } from '@/i18n/lang';
 import type { TextKey } from '@/i18n/msg';
 
 import { DinoLine, FarmPanel, MoveButtons } from './FarmPanel';
+import { Pages } from './ui/Pages';
 
 interface FarmMenuProps {
   menu: Menu;
@@ -156,14 +157,16 @@ export function FarmMenu({ menu, state, dispatch, onBuild }: FarmMenuProps) {
         {menu.kind === 'board' ? (
           <>
             <h2>{t('ui.farmMenu.board')}</h2>
-            <FarmPanel
-              state={state}
-              dispatch={dispatch}
-              onBuild={(kind) => {
-                dispatch({ type: 'farmMenu', menu: null });
-                onBuild(kind);
-              }}
-            />
+            <Pages column={340}>
+              <FarmPanel
+                state={state}
+                dispatch={dispatch}
+                onBuild={(kind) => {
+                  dispatch({ type: 'farmMenu', menu: null });
+                  onBuild(kind);
+                }}
+              />
+            </Pages>
           </>
         ) : (
           <DinoCard id={menu.id} state={state} dispatch={dispatch} />

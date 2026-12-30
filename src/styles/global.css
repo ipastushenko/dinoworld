@@ -21,7 +21,7 @@
 
 body {
   margin: 0;
-  font-family: 'Dino Emoji', system-ui, sans-serif;
+  font-family: var(--font-ui);
   color: #1f2a1c;
   background: #eef3e6;
 }
@@ -93,58 +93,10 @@ main.game {
   background: rgb(220 232 244 / 10%);
 }
 
-.hud-top,
-.hud-message,
-.hud-right,
-.hud-prompt,
-.hud-help,
 .hud-rivals,
 .hud-log {
   position: absolute;
   z-index: 2;
-}
-
-.hud-top {
-  top: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.4rem 0.9rem;
-  background: rgba(255, 255, 255, 0.82);
-  border-radius: 16px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
-}
-
-.hud-top h1 {
-  margin: 0;
-  font-size: 1.4rem;
-}
-
-.hud-message {
-  z-index: 4;
-  /* On the left, under the coins and darts: the middle of the screen stays free. */
-  top: 76px;
-  left: 12px;
-  width: max-content;
-  max-width: min(380px, 30vw);
-  margin: 0;
-  padding: 0.65rem 1rem 0.7rem 0.95rem;
-  font-size: 1.1rem;
-  font-weight: 600;
-  line-height: 1.38;
-  text-align: left;
-  color: #3a2c17;
-  /* A page torn from the explorer's notebook, with a coloured edge. */
-  background: linear-gradient(rgba(255, 251, 238, 0.96), rgba(250, 242, 220, 0.96));
-  border: 1px solid rgba(160, 120, 60, 0.35);
-  border-left: 6px solid #e0a43a;
-  border-radius: 6px 14px 14px 6px;
-  box-shadow:
-    0 6px 16px rgba(0, 0, 0, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  pointer-events: none;
-  animation: toast 7s ease-in forwards;
 }
 
 @keyframes toast {
@@ -163,21 +115,6 @@ main.game {
   }
 }
 
-.overlay ~ .hud-message,
-main.game:has(.overlay) .hud-message {
-  animation: none;
-}
-
-.hud-right {
-  top: 12px;
-  right: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  max-width: 300px;
-  font-weight: 700;
-}
-
 .graphics-info {
   display: flex;
   flex-direction: column;
@@ -193,7 +130,7 @@ main.game:has(.overlay) .hud-message {
 }
 
 .graphics-info strong {
-  font-family: 'Dino Emoji', system-ui, sans-serif;
+  font-family: var(--font-ui);
   font-size: 0.95rem;
 }
 
@@ -226,31 +163,6 @@ main.game:has(.overlay) .hud-message {
   border-radius: 6px;
 }
 
-.hud-prompt {
-  bottom: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.7rem 1.3rem;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #fff;
-  background: rgba(31, 42, 28, 0.82);
-  border-radius: 14px;
-  animation: pop 0.25s ease-out;
-}
-
-.hud-help {
-  bottom: 14px;
-  left: 14px;
-  /* Leaves room for the log button on the right; a long line wraps upwards. */
-  max-width: calc(100vw - 340px);
-  padding: 0.35rem 0.8rem;
-  line-height: 1.7;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.45);
-  border-radius: 10px;
-}
-
 .hud-rivals {
   top: 72px;
   left: 12px;
@@ -278,7 +190,6 @@ main.game:has(.overlay) .hud-message {
   place-items: center;
   padding: 80px 16px 16px;
   background: rgba(20, 30, 20, 0.35);
-  backdrop-filter: blur(3px);
 }
 
 .panel {
@@ -293,27 +204,44 @@ main.game:has(.overlay) .hud-message {
 
 h1 {
   margin: 0 0 0.5rem;
-  color: #2f6b1f;
+  color: #8a5a2c;
 }
 
+/* A light plank: every button of the game unless it has a look of its own. */
 button {
   font: inherit;
   font-size: 1.1rem;
+  font-weight: 700;
   padding: 0.5rem 1rem;
-  border: 2px solid #2f6b1f;
+  border: 2px solid #9c6a35;
   border-radius: 12px;
-  background: #fff;
-  color: #1f2a1c;
+  background: linear-gradient(180deg, #f7e2b8, #e8c48a);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 60%),
+    0 3px 0 #8a5a2c;
   cursor: pointer;
 }
 
-button:hover {
-  background: #e3f0d5;
+button:not(.w-btn):hover {
+  filter: brightness(1.05);
 }
 
-button[aria-pressed='true'] {
-  background: #2f6b1f;
-  color: #fff;
+button:not(.w-btn):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a5a2c;
+}
+
+button:not(.w-btn)[aria-pressed='true'] {
+  color: #4a2a0c;
+  background: linear-gradient(180deg, #ffd46e, var(--gold) 60%, #d99a2b);
+  border-color: #7a4f0e;
+}
+
+button:disabled {
+  cursor: default;
+  filter: grayscale(0.6);
+  opacity: 0.75;
 }
 
 .inventory,
@@ -432,14 +360,14 @@ button[aria-pressed='true'] {
   gap: 0.35rem;
   width: 170px;
   padding: 1rem;
-  background: #fff;
+  background: #fffdf6;
   border: 3px solid #c9dbb5;
   border-radius: 16px;
   text-align: center;
 }
 
 .card.adult {
-  border-color: #2f6b1f;
+  border-color: #8a5a2c;
 }
 
 .big {
@@ -724,7 +652,7 @@ button:disabled {
 }
 
 .p-cell.calm {
-  background: #d8ecd0;
+  background: #fbe6a6;
 }
 
 .p-cell.down {
@@ -732,7 +660,7 @@ button:disabled {
 }
 
 .p-cell.matched {
-  background: #d8ecd0;
+  background: #fbe6a6;
 }
 
 .p-cell:disabled {
@@ -773,7 +701,7 @@ button:disabled {
   width: 64px;
   height: 64px;
   font-size: 2.2rem;
-  background: #fff;
+  background: #fffdf6;
   border: 3px solid #5b3a1e;
   border-radius: 12px;
 }
@@ -806,36 +734,6 @@ button:disabled {
   margin-top: 0.5rem;
 }
 
-.hud-compass,
-.hud-minimap,
-.hud-newgame {
-  position: absolute;
-  z-index: 2;
-}
-
-.hud-compass {
-  top: 70px;
-  left: 50%;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.hud-minimap {
-  bottom: 92px;
-  left: 14px;
-  border-radius: 50%;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
-  pointer-events: none;
-}
-
-.hud-right .clock {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  font-size: 1.1rem;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-}
-
 .newgame {
   padding: 0.3rem 0.7rem;
   font-size: 0.9rem;
@@ -844,29 +742,6 @@ button:disabled {
   border-radius: 10px;
   background: #f0e6d0;
   cursor: pointer;
-}
-
-.hud-right .courage {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 12px;
-}
-
-.hud-target {
-  position: absolute;
-  z-index: 2;
-  bottom: 130px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0.45rem 1rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(90, 40, 140, 0.78);
-  border-radius: 12px;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 .color-badge {
@@ -949,13 +824,6 @@ button:disabled {
   opacity: 0.3;
 }
 
-.hud-right .farm-stars {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  background: rgba(255, 249, 225, 0.92);
-  border-radius: 12px;
-}
-
 /* Build mode (B): the list of farm buildings along the bottom. */
 .build-bar {
   position: absolute;
@@ -990,8 +858,8 @@ button:disabled {
   padding: 0.3rem 0.2rem;
   font-size: 0.72rem;
   line-height: 1.15;
-  background: #fff;
-  border: 2px solid #d9e6c9;
+  background: #fffdf6;
+  border: 2px solid #e3cf9f;
   border-radius: 10px;
   cursor: pointer;
 }
@@ -1015,9 +883,9 @@ button:disabled {
 
 .build-item[aria-pressed='true'] {
   color: #1f3d14;
-  background: #d8f0bf;
-  border-color: #2f6b1f;
-  box-shadow: 0 0 0 2px #2f6b1f;
+  background: #fbe6a6;
+  border-color: #8a5a2c;
+  box-shadow: 0 0 0 2px #8a5a2c;
 }
 
 .build-item.locked {
@@ -1045,15 +913,15 @@ button:disabled {
   font-weight: 700;
   color: #2f4a22;
   background: rgba(255, 255, 255, 0.88);
-  border: 2px solid #d9e6c9;
+  border: 2px solid #e3cf9f;
   border-radius: 12px 12px 6px 6px;
   cursor: pointer;
 }
 
 .build-tab[aria-pressed='true'] {
   color: #fff;
-  background: #2f6b1f;
-  border-color: #2f6b1f;
+  background: #8a5a2c;
+  border-color: #8a5a2c;
 }
 
 .build-status {
@@ -1107,13 +975,13 @@ button:disabled {
 }
 
 .goals li.done {
-  color: #2f6b1f;
+  color: #8a5a2c;
 }
 
 .pen-card {
   padding: 0.6rem 0.8rem;
-  background: #fff;
-  border: 2px solid #d9e6c9;
+  background: #fffdf6;
+  border: 2px solid #e3cf9f;
   border-radius: 14px;
 }
 
@@ -1154,15 +1022,6 @@ button:disabled {
   background: #f0a23a;
 }
 
-/* In the city the message sits in the middle above the panel. */
-.hud-message.in-city {
-  top: 24px;
-  left: 50%;
-  translate: -50% 0;
-  max-width: min(560px, 62vw);
-  text-align: center;
-}
-
 /* Stage 4: jobs, visitors, quests, riding. */
 .farm-dino .job {
   display: block;
@@ -1174,15 +1033,6 @@ button:disabled {
   padding: 0.4rem 0.8rem;
   font-weight: 700;
   background: #fff6dc;
-  border-radius: 12px;
-}
-
-.hud-right .riding {
-  align-self: flex-end;
-  padding: 0.3rem 0.8rem;
-  font-weight: 700;
-  color: #fff;
-  background: rgba(196, 98, 30, 0.88);
   border-radius: 12px;
 }
 
@@ -1286,18 +1136,9 @@ button:disabled {
 }
 
 .lang-switch button[aria-pressed='true'] {
-  background: #fff;
-  border-color: #2f6b1f;
+  background: #fffdf6;
+  border-color: #8a5a2c;
   opacity: 1;
-}
-
-.hud-right .raid {
-  padding: 0.35rem 0.7rem;
-  font-weight: 800;
-  color: #fff;
-  background: #7a1f2b;
-  border-radius: 10px;
-  animation: raid-blink 1.2s ease-in-out infinite;
 }
 
 @keyframes raid-blink {
@@ -1366,7 +1207,7 @@ button:disabled {
   width: 3rem;
   height: 3rem;
   font-size: 1.8rem;
-  background: #fff;
+  background: #fffdf6;
   border: 3px dashed #b9a77f;
   border-radius: 10px;
 }
@@ -1514,16 +1355,6 @@ main.pad-mode .build-bar button:focus {
   outline-offset: 2px;
   box-shadow: 0 0 0 9px rgba(255, 210, 31, 0.45);
   transform: scale(1.05);
-}
-
-/* The next goal, under the farm stars. */
-.hud-right .goal-line {
-  padding: 0.4rem 0.8rem;
-  background: rgba(232, 246, 214, 0.95);
-  border: 2px solid #8bc34a;
-  border-radius: 12px;
-  font-weight: 600;
-  line-height: 1.35;
 }
 
 /* Kinds the farm does not have yet, and where they live. */
@@ -1748,8 +1579,8 @@ main.pad-mode .build-bar button:focus {
   margin: 0;
   padding: 0.4rem 0.8rem;
   list-style: none;
-  background: #fff;
-  border: 2px solid #d9e6c9;
+  background: #fffdf6;
+  border: 2px solid #e3cf9f;
   border-radius: 14px;
 }
 
@@ -1772,7 +1603,7 @@ main.pad-mode .build-bar button:focus {
 
 .move-to:hover,
 .move-to:focus-visible {
-  background: #d8f0bf;
+  background: #fbe6a6;
 }
 
 /* "Needs help": what the farm wants from the child now. */
@@ -1856,24 +1687,7 @@ main.pad-mode .build-bar button:focus {
   opacity: 0.85;
 }
 
-/* Top bar counters: a button that opens the backpack; a new counter hops in. */
-button.inventory {
-  padding: 0.15rem 0.5rem;
-  color: inherit;
-  font: inherit;
-  font-size: 1.15rem;
-  font-weight: 600;
-  background: transparent;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-button.inventory:hover,
-button.inventory:focus-visible {
-  border-color: #8bc34a;
-}
-
+/* A new counter on the top board hops in. */
 .inv-item {
   display: inline-block;
   animation: inv-pop 0.5s ease-out;
@@ -1999,27 +1813,9 @@ button.inventory:focus-visible {
   margin-top: 0.5rem;
 }
 
-/* ⚙️ settings: language and a new game (the open menu sits above the compass). */
-.hud-top {
-  z-index: 3;
-}
-
+/* ⚙️ settings: language and a new game. */
 .settings {
   position: relative;
-}
-
-.settings-button {
-  padding: 0.2rem 0.45rem;
-  font-size: 1.3rem;
-  line-height: 1;
-  background: rgba(255, 255, 255, 0.85);
-  border: 2px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.settings-button[aria-expanded='true'] {
-  border-color: #2f6b1f;
 }
 
 .settings-menu {
@@ -2032,7 +1828,7 @@ button.inventory:focus-visible {
   gap: 0.6rem;
   min-width: 240px;
   padding: 0.8rem 1rem;
-  background: #fff;
+  background: #fffdf6;
   border-radius: 14px;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
@@ -2046,16 +1842,6 @@ button.inventory:focus-visible {
   gap: 0.6rem;
   align-items: center;
   justify-content: space-between;
-}
-
-/* The right column: cards of one width, long texts wrap instead of being cut. */
-.hud-right {
-  width: 300px;
-}
-
-.hud-right > div {
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 /* The lock: the colour legend on top, the tries as a big table "try → answer". */
@@ -2177,12 +1963,12 @@ button.inventory:focus-visible {
   font-size: 0.9rem;
   border: 2px solid transparent;
   border-radius: 8px;
-  background: #f0f4ea;
+  background: #fbf3dd;
   cursor: pointer;
 }
 
 .quality-choices button[aria-pressed='true'] {
-  border-color: #2f6b1f;
+  border-color: #8a5a2c;
 }
 
 .sound-picker {
@@ -2199,9 +1985,9 @@ button.inventory:focus-visible {
 .sound-toggle {
   padding: 0.25rem 0.5rem;
   font-size: 0.9rem;
-  border: 2px solid #2f6b1f;
+  border: 2px solid #8a5a2c;
   border-radius: 8px;
-  background: #f0f4ea;
+  background: #fbf3dd;
   cursor: pointer;
 }
 
@@ -2212,7 +1998,7 @@ button.inventory:focus-visible {
 
 .sound-volume,
 .sound-ambience {
-  accent-color: #2f6b1f;
+  accent-color: #8a5a2c;
   width: 100%;
 }
 
@@ -2524,7 +2310,7 @@ button.inventory:focus-visible {
   z-index: 4;
   inset: 0;
   pointer-events: none;
-  background: #fff;
+  background: #fffdf6;
   animation: photo-flash 0.45s ease-out forwards;
 }
 
@@ -2566,7 +2352,7 @@ button.inventory:focus-visible {
 .album-photo {
   width: 100%;
   padding: 3px;
-  background: #fff;
+  background: #fffdf6;
   border: 1px solid #c6d6ea;
   border-radius: 8px;
 }
@@ -2757,7 +2543,7 @@ button.inventory:focus-visible {
   font: inherit;
   color: #233;
   cursor: pointer;
-  background: #fff;
+  background: #fffdf6;
   border: none;
   border-radius: 10px;
 }
@@ -2840,42 +2626,6 @@ button.inventory:focus-visible {
   opacity: 0.8;
 }
 
-.journal-page {
-  max-height: calc(100vh - 14rem);
-  overflow-y: auto;
-}
-
-/* The top right: the farm's stars and the clock side by side. */
-.hud-status {
-  display: flex;
-  gap: 0.4rem;
-  align-self: flex-end;
-  align-items: center;
-}
-
-.hud-status .clock,
-.hud-status .farm-stars {
-  align-self: auto;
-}
-
-/* The egg detector in one row: its words, then the thermometer. */
-.hud-right .heat {
-  display: flex;
-  gap: 0.6rem;
-  align-items: center;
-  padding: 0.35rem 0.7rem;
-}
-
-.hud-right .heat .heat-bar {
-  flex: 0 0 4rem;
-  margin: 0;
-}
-
-.inv-journal {
-  padding-left: 0.5rem;
-  border-left: 1px solid rgba(0, 0, 0, 0.15);
-}
-
 /* The legend of the big map: each line switches its signs on and off. */
 .legend-toggle {
   padding: 0.1rem 0.4rem;
@@ -2884,6 +2634,7 @@ button.inventory:focus-visible {
   background: none;
   border: 1px solid transparent;
   border-radius: 8px;
+  box-shadow: none;
   cursor: pointer;
 }
 
@@ -2897,10 +2648,10 @@ button.inventory:focus-visible {
   border-color: #b98a2e;
 }
 
-.legend-toggle[aria-pressed='true'] {
+button.legend-toggle[aria-pressed='true'] {
   color: inherit;
-  background: #eef6e4;
-  border-color: #b7d6a2;
+  background: #fbf0d2;
+  border-color: #e0c48a;
 }
 
 /* The dig: earth, rock, finds and the tools. */

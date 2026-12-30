@@ -1,0 +1,181 @@
+/*
+ * Puzzles in the wooden camp: every board is a tray in a wooden frame, its cells are tiles
+ * that sink when pressed, and the rules lie beside it on a sheet of paper. Only the look:
+ * the boards and their rules are the same (PuzzleBoard, FieldPuzzle, PlacePuzzles, DigCells,
+ * Nest).
+ */
+
+/* The tray: sunk into a wooden frame. */
+.p-grid,
+.puzzle .dna,
+.puzzle .lock {
+  width: fit-content;
+  padding: 14px;
+  margin: 14px;
+  background: #e9d6a6;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 4px 10px rgb(80 50 10 / 35%),
+    0 0 0 10px var(--wood),
+    0 0 0 12px var(--wood-edge),
+    0 10px 16px 6px rgb(40 20 0 / 30%);
+}
+
+/* A tile: light, with a thick lower edge; it sinks when pressed. (No class weight, so every
+   puzzle's own cell colours still win.) */
+button:where(.p-cell) {
+  color: var(--ink);
+  background: radial-gradient(120% 90% at 30% 20%, #fffaea, #f6e8c6);
+  border: none;
+  box-shadow:
+    0 4px 0 #bfa269,
+    0 6px 6px rgb(0 0 0 / 15%);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+button:where(.p-cell):active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #bfa269;
+}
+
+/* Wooden number tiles (the sliding puzzle). */
+.p-cell.tile {
+  color: #fff4dc;
+  text-shadow: 0 2px 0 rgb(60 30 5 / 55%);
+  background:
+    repeating-linear-gradient(95deg, rgb(255 255 255 / 0%) 0 9px, rgb(90 50 20 / 12%) 9px 11px),
+    linear-gradient(#d9a066, #b0703f);
+  box-shadow:
+    0 4px 0 var(--wood-dark),
+    0 6px 6px rgb(0 0 0 / 20%);
+}
+
+/* A hole: where nothing stands. */
+.p-cell.gap {
+  background: #cdb47c;
+  border: none;
+  box-shadow: inset 0 4px 8px rgb(60 35 5 / 40%);
+}
+
+/* Lit: a warm glow. */
+.p-cell.lit {
+  background: radial-gradient(circle, #fff6c4, #ffd56a);
+  box-shadow:
+    0 4px 0 #c9902a,
+    0 0 16px rgb(255 200 60 / 70%);
+}
+
+/* Calm, matched or done: soft green. */
+.p-cell.calm,
+.p-cell.matched {
+  background: radial-gradient(circle at 30% 25%, #f6ffe6, #cfe8a8);
+  box-shadow:
+    0 4px 0 #8fae5e,
+    0 6px 6px rgb(0 0 0 / 12%);
+}
+
+.p-cell.down {
+  background: radial-gradient(circle at 30% 25%, #a9d07a, #6f9d4f);
+  box-shadow: 0 4px 0 #4d7535;
+}
+
+/* The rules: a sheet of paper on a pin. */
+.puzzle > .about,
+.field-puzzle .about,
+.dig-tip {
+  position: relative;
+  max-width: 560px;
+  padding: 14px 18px 12px 22px;
+  margin: 6px 0;
+  color: var(--ink);
+  background: radial-gradient(120% 90% at 30% 20%, #fffaea, var(--paper) 55%, var(--paper-lo));
+  border-radius: 4px 6px 5px 3px;
+  box-shadow:
+    0 1px 0 #d8c18a,
+    0 6px 10px rgb(40 20 0 / 25%);
+  transform: rotate(-0.6deg);
+}
+
+.puzzle > .about::before,
+.field-puzzle .about::before,
+.dig-tip::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 35% 35%, #ff8a7a, #c8321e 60%, #7d1a0c);
+  border-radius: 50%;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 35%);
+  transform: translateX(-50%);
+}
+
+/* The move counter: a small wooden tag. */
+.puzzle > p:not(.about) {
+  padding: 4px 12px;
+  font-weight: 800;
+  color: #fff4dc;
+  background: linear-gradient(#c98a52, #9a5f31);
+  border-radius: 8px;
+  box-shadow: 0 3px 0 var(--wood-dark);
+}
+
+/* ---------- a puzzle being played: the board on the left, its rules beside it ---------- */
+.puzzle {
+  display: grid;
+  grid-template-columns: auto minmax(260px, 440px);
+  grid-auto-flow: row dense;
+  column-gap: 34px;
+  row-gap: 10px;
+  align-items: start;
+  justify-content: start;
+}
+
+.puzzle > :is(h3, p, .row) {
+  grid-column: 2;
+}
+
+.puzzle > :not(h3, p, .row) {
+  grid-row: 1 / span 8;
+  grid-column: 1;
+}
+
+.puzzle > p:not(.about) {
+  justify-self: start;
+}
+
+/* Smaller tiles on a small screen, so the whole board fits. */
+@media (height <= 760px) {
+  .p-grid {
+    --p-cell: 52px;
+  }
+
+  .dig-grid {
+    --p-cell: 42px;
+  }
+}
+
+/* A dig: its field on the left, the tools, strength and tip beside it. */
+.puzzle .dig {
+  display: grid;
+  grid-template-columns: auto minmax(220px, 340px);
+  column-gap: 26px;
+  row-gap: 8px;
+  align-items: start;
+}
+
+.puzzle .dig > * {
+  grid-column: 2;
+}
+
+.puzzle .dig > .dig-grid {
+  grid-row: 1 / span 10;
+  grid-column: 1;
+}
+
+.puzzle:has(.dig) {
+  grid-template-columns: auto minmax(220px, 340px);
+}

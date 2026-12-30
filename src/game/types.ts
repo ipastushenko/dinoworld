@@ -274,8 +274,11 @@ export interface GameState {
   track: { species: Species; x: number; z: number } | null;
   /** The farm dinosaur that walks along with the hero (see buddy.ts). */
   buddy: number | null;
-  /** The big map: explored 40 m cells (hex bits), what was seen on the way, own marks. */
+  /** The big map: explored 40 m cells (hex bits) of the block around home, what was seen on
+   * the way, own marks. */
   explored: string;
+  /** Explored blocks further away, by "i,j" (the valley has no end; see explore.ts). */
+  exploredFar: Record<string, string>;
   mapSeen: Record<string, MapSeen>;
   marks: MapMark[];
   /** What the photos in the album show (the pictures are in the browser's storage). */

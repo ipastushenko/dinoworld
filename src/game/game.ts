@@ -181,6 +181,7 @@ export const newParts = () => ({
   sniff: null as GameState['sniff'],
   photos: [] as Photo[],
   explored: noneExplored(),
+  exploredFar: {} as Record<string, string>,
   mapSeen: {} as GameState['mapSeen'],
   marks: [] as MapMark[],
   seen: {} as Partial<Record<Species, true>>,

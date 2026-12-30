@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EXPLORE_HALF,
+  exploredBlocks,
+  exploredReach,
   exploredShare,
   isExplored,
   MAX_MARKS,
@@ -20,15 +22,29 @@ describe('the big map', () => {
   it('lifts the fog around the hero and keeps it lifted', () => {
     const none = noneExplored();
     expect(isExplored(none, 0, 0)).toBe(false);
-    const one = reveal(none, 100, -200);
+    const one = reveal(none, {}, 100, -200).home;
     expect(isExplored(one, 100, -200)).toBe(true);
     expect(isExplored(one, 140, -200)).toBe(true);
     expect(isExplored(one, 400, -200)).toBe(false);
-    expect(reveal(one, 100, -200)).toBe(one);
+    expect(reveal(one, {}, 100, -200).home).toBe(one);
     expect(exploredShare(one)).toBeGreaterThan(0);
-    // Far outside the grid: nothing to lift, nothing breaks.
-    expect(reveal(one, EXPLORE_HALF * 3, 0)).toBe(one);
-    expect(isExplored(one, EXPLORE_HALF * 3, 0)).toBe(false);
+  });
+
+  it('has no end: far away the fog lifts in a block of its own, home stays the same', () => {
+    const none = noneExplored();
+    const x = EXPLORE_HALF * 3 + 100;
+    const far = reveal(none, {}, x, -EXPLORE_HALF * 5 + 300);
+    expect(far.home).toBe(none);
+    expect(Object.keys(far.far)).toEqual(['2,-2']);
+    expect(isExplored(none, x, -EXPLORE_HALF * 5 + 300, far.far)).toBe(true);
+    expect(isExplored(none, x + 400, -EXPLORE_HALF * 5 + 300, far.far)).toBe(false);
+    expect(exploredBlocks(none, far.far)).toEqual(['2,-2']);
+    expect(exploredReach(none, far.far)).toBeGreaterThan(EXPLORE_HALF * 4.8);
+    // On the border of two blocks both get their part.
+    const edge = reveal(none, {}, EXPLORE_HALF, 0);
+    expect(isExplored(edge.home, EXPLORE_HALF - 30, 0, edge.far)).toBe(true);
+    expect(isExplored(edge.home, EXPLORE_HALF + 30, 0, edge.far)).toBe(true);
+    expect(Object.keys(edge.far)).toEqual(['1,0']);
   });
 
   it('remembers ruins and pages seen on the way, once', () => {
@@ -69,10 +85,12 @@ describe('the big map', () => {
     const sim = createSim(createWorld(3));
     const old = JSON.parse(encodeSave(newGame(3), sim, 0)) as { game: Record<string, unknown> };
     delete old.game.explored;
+    delete old.game.exploredFar;
     delete old.game.mapSeen;
     delete old.game.marks;
     const back = decodeSave(JSON.stringify(old));
     expect(back?.game.explored).toBe(noneExplored());
+    expect(back?.game.exploredFar).toEqual({});
     expect(back?.game.mapSeen).toEqual({});
     expect(back?.game.marks).toEqual([]);
   });

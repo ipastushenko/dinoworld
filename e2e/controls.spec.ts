@@ -6,6 +6,7 @@ import {
   findOpen,
   landmarks,
   openGame,
+  openHelp,
   setPad,
   shot,
   teleport,
@@ -238,11 +239,15 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'P',
     'M',
     'J',
+    'L',
+    'N',
+    'Z',
+    'F1',
   ];
   const PAD_TESTED = [
-    '🎮 Stick',
-    '🎮 Стик',
-    '🎮 Palica',
+    'Stick',
+    'Стик',
+    'Palica',
     'LT',
     'RT',
     'A',
@@ -258,29 +263,80 @@ test('controls: every key and gamepad button does what the help says', async ({ 
     'LB',
     'L3',
   ];
+  // The Buttons window (H): one line per button, "keys — what they do".
   const helpKeys = async () =>
-    (await page.locator('.hud-help').innerText())
-      .split('·')
-      .map((part) => part.split('—')[0]?.trim() ?? '');
+    (await page.locator('.hud-help li').allInnerTexts()).map(
+      (line) => line.split('—')[0]?.trim() ?? '',
+    );
   for (const [lang, flag] of [
     ['en', 'English'],
     ['ru', 'Русский'],
     ['sr', 'Srpski'],
   ] as const) {
     await setLanguage(page, flag);
+    await openHelp(page);
     await expect(page.locator('.hud-help')).toContainText('🎮', { timeout: 30_000 });
     for (const k of await helpKeys()) expect(PAD_TESTED, `${lang} pad: ${k}`).toContain(k);
     await shot(page, `controls-help-pad-${lang}`);
     await page.evaluate(() => {
       window.__pad = null;
     });
+    await openHelp(page);
     await expect(page.locator('.hud-help')).not.toContainText('🎮', { timeout: 30_000 });
     for (const k of await helpKeys()) expect(KEYS_TESTED, `${lang} keys: ${k}`).toContain(k);
     await shot(page, `controls-help-keys-${lang}`);
     await setPad(page, []);
   }
   await setLanguage(page, 'English');
+  await expect(page.locator('.hud-help')).toHaveCount(0);
+
+  // L opens the 🔍 lens: what the map shows. Its choice is the big map's too; the way home
+  // and the goal stay on.
   await page.locator('.world-canvas canvas').click();
+  await page.keyboard.press('KeyL');
+  const lens = page.locator('.hud-lens');
+  await expect(lens).toBeVisible({ timeout: 30_000 });
+  await lens.locator('.lens-toggle[data-group="page"]').click();
+  await expect(lens.locator('.lens-toggle[data-group="page"]')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(lens.locator('.lens-toggle[data-group="home"]')).toBeDisabled();
+  await shot(page, 'controls-lens');
+  await page.keyboard.press('KeyL');
+  await expect(lens).toHaveCount(0);
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.legend-toggle[data-group="page"]')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.locator('.legend-toggle[data-group="page"]').click();
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('.big-map')).toHaveCount(0);
+  await page.locator('.world-canvas canvas').click();
+
+  // N takes the newest note off the rope.
+  const notes = page.locator('.notes .note');
+  await page.evaluate(() => {
+    (window.__dino?.dispatch as (x: unknown) => void)({
+      type: 'note',
+      message: { key: 'msg.diary.found', params: { n: 1, total: 16, title: '…' } },
+    });
+  });
+  await expect(page.locator('.hud-message')).toContainText('📖', { timeout: 30_000 });
+  const before = await notes.count();
+  await page.keyboard.press('KeyN');
+  await expect(notes).toHaveCount(before - 1);
+
+  // Z hides the whole interface (only the valley stays) and brings it back.
+  await page.keyboard.press('KeyZ');
+  await expect(page.locator('main.game.bare')).toHaveCount(1);
+  await expect(page.locator('.hud-top')).toBeHidden();
+  await expect(page.locator('.hud-minimap')).toBeHidden();
+  await expect(page.locator('.bare-hint')).toBeVisible();
+  await page.keyboard.press('KeyZ');
+  await expect(page.locator('.hud-top')).toBeVisible();
+  await expect(page.locator('.bare-hint')).toHaveCount(0);
 
   // J opens the journal, Escape closes it.
   await page.keyboard.press('KeyJ');
@@ -655,8 +711,8 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await dispatch(page, { type: 'enterCity' });
   await expect(page.locator('.city')).toBeVisible();
   const tab = (name: string) => page.locator('.tabs button', { hasText: name });
-  // Keyboard: Tab until the "Work" tab has the focus, then Enter.
-  const work = tab('Work');
+  // Keyboard: Tab until the "Puzzles" tab has the focus, then Enter.
+  const work = tab('Puzzles');
   for (let k = 0; k < 30 && !(await work.evaluate((el) => el === document.activeElement)); k++)
     await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
@@ -675,10 +731,10 @@ test('controls: every key and gamepad button does what the help says', async ({ 
   await page.keyboard.press('Enter');
   await expect(page.locator('.city')).toBeHidden();
 
-  // ---------- Every puzzle at work, with the gamepad only ----------
+  // ---------- Every puzzle in the puzzle tent, with the gamepad only ----------
   await dispatch(page, { type: 'enterCity' });
-  await padClick(page, tab('Work'));
-  await expect(tab('Work')).toHaveAttribute('aria-pressed', 'true');
+  await padClick(page, tab('Puzzles'));
+  await expect(tab('Puzzles')).toHaveAttribute('aria-pressed', 'true');
   const cards = page.locator('.puzzle-card');
   const kinds = await cards.count();
   for (let k = 0; k < kinds; k++) {
