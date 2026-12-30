@@ -1,7 +1,8 @@
 import type { BiomeId, BiomeWorld } from '../world';
 
 import { forest } from './forest';
+import { meadow } from './meadow';
 import { taiga } from './taiga';
 
 /** Every biome's place (pure: the land worker uses it too). */
-export const WORLDS: Partial<Record<BiomeId, BiomeWorld>> = { forest, taiga };
+export const WORLDS: Partial<Record<BiomeId, BiomeWorld>> = { forest, taiga, meadow };

@@ -121,3 +121,24 @@ export class SoundScape {
     this.ctx = null;
   }
 }
+
+/** A lark high up: a long quick warble of high notes going up and down. */
+export const lark: Call = (ctx, out, volume) => {
+  const t0 = ctx.currentTime + 0.02;
+  const n = 14 + Math.floor(Math.random() * 14);
+  let f = 3200 + Math.random() * 800;
+  for (let i = 0; i < n; i++) {
+    const at = t0 + i * 0.075;
+    f = Math.min(5600, Math.max(2600, f + (Math.random() - 0.5) * 1400));
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(f, at);
+    o.frequency.linearRampToValueAtTime(f * (Math.random() < 0.5 ? 1.15 : 0.88), at + 0.06);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(volume * 0.05, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.065);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + 0.07);
+  }
+};

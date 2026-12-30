@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 
 import { frameQueue } from '@/components/jungle/frameQueue';
 import { setCanopy } from '@/components/jungle/jungleLight';
-import { state } from '@/components/jungle/jungleState';
 import { kit } from '@/components/jungle/kit';
 import { addCanopy, addTrunk } from '@/components/jungle/trunks';
 
@@ -52,7 +51,10 @@ export function BiomePlants({ kinds, world }: { kinds: () => KindDraw[]; world: 
   }, [kinds, world]);
 
   useFrame((root, dt) => {
-    field?.update(root.camera, dt, state.view.air);
+    // How high the eye is over the ground (not the mode): low flight still shows the grass.
+    const c = root.camera.position;
+    const air = Math.min(1, Math.max(0, (c.y - kit.heightAt(c.x, c.z) - 6) / 12));
+    field?.update(root.camera, dt, air);
   });
 
   return field ? <primitive object={field.group} /> : null;
