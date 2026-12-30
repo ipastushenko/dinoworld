@@ -81,13 +81,17 @@
   background: none;
   border: 0;
   border-radius: 10px;
+  /* No light edge like other buttons have, and no glow under the mouse: it is part of the board. */
+  box-shadow: none;
   cursor: pointer;
 }
 
-/* Under the mouse only a soft light, no frame; the keyboard's focus gets a ring inside. */
 .hud-top button.inventory:hover {
-  background: rgb(255 240 210 / 10%);
+  background: none;
+  box-shadow: none;
 }
+
+/* Only the keyboard or the gamepad shows where it is, with a ring inside. */
 
 .hud-top button.inventory:focus-visible {
   outline: 2px solid rgb(255 228 180 / 70%);
@@ -124,7 +128,6 @@
   font-size: 26px;
   text-align: center;
   border-bottom: 3px solid rgb(60 28 8 / 55%);
-  box-shadow: 0 2px 0 rgb(255 228 180 / 25%);
 }
 
 .hud-top .settings-button,
