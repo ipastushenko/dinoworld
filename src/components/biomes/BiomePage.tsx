@@ -33,6 +33,7 @@ import { startTour, stopTour, touring, TOURS, type Stop } from '@/components/jun
 import { clearTrunks } from '@/components/jungle/trunks';
 import { ViewRig } from '@/components/jungle/ViewRig';
 import { Water } from '@/components/jungle/Water';
+import { setShallowWater } from '@/components/jungle/waterLook';
 import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 import '@/components/jungle/jungle.css';
@@ -114,6 +115,7 @@ function prepare(r: BiomeRecipe): void {
     fog: r.fog,
   });
   setLooks(r.looks);
+  setShallowWater(r.shallow);
   setHerdPlace({
     height: w.land.heightAt,
     wet: (x, z) => {

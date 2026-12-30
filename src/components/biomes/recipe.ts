@@ -20,6 +20,8 @@ export interface BiomeRecipe {
   world: BiomeWorld;
   looks: Record<TimeName, Look>;
   ground: GroundPalette;
+  /** The shallow water's colour by day (the jungle's turquoise if not given). */
+  shallow?: string;
   /** Fog density walking and flying. */
   fog: readonly [number, number];
   kinds: () => KindDraw[];

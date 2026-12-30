@@ -142,3 +142,24 @@ export const lark: Call = (ctx, out, volume) => {
     o.stop(at + 0.07);
   }
 };
+
+/** A pool bubbling: a few soft low blips, one after another. */
+export const bubbles: Call = (ctx, out, volume) => {
+  const t0 = ctx.currentTime + 0.02;
+  const n = 2 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < n; i++) {
+    const at = t0 + i * (0.08 + Math.random() * 0.12);
+    const f = 180 + Math.random() * 220;
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, at);
+    o.frequency.exponentialRampToValueAtTime(f * 2.2, at + 0.06);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(volume * 0.18, at + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + 0.09);
+  }
+};

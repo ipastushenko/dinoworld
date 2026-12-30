@@ -16,6 +16,7 @@ import { OLD_PINES, taiga } from '../worlds/taiga';
  */
 export const taigaRecipe: BiomeRecipe = {
   world: taiga,
+  shallow: '#4a8a8c',
   fog: [0.0048, 0.0026],
   looks: {
     day: {

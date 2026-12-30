@@ -146,6 +146,8 @@ export function makeLand(spec: LandSpec): Land {
       water = Math.min(water, Math.max(0, d - pr));
     }
 
+    // Low ground the biome's own shape sank under the water (a swamp's pools) counts as water.
+    water = Math.min(water, Math.max(0, (h - 0.05) * 6));
     out.h = h;
     out.water = water;
     out.path = dp;

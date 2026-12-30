@@ -23,6 +23,8 @@ export interface Scatter {
   steep?: number;
   /** Lowest ground above the water; default 0.25 m. Below 0 it grows in the water (reeds). */
   above?: number;
+  /** Floats on the water (duckweed, lilies): stands at the water level where it is deeper. */
+  float?: boolean;
   /** A trunk one can't walk through and a crown giving shade (per size 1), metres. */
   solid?: { r: number; top: number; spread: number };
 }
@@ -59,7 +61,13 @@ export function scatter(
         if (hash2(i, j, s + 2) >= k.chance(x, z, g, f)) continue;
         if (slope(land, x, z) > (k.steep ?? 0.35)) continue;
         const size = k.size[0] + (k.size[1] - k.size[0]) * hash2(i, j, s + 3);
-        list.push(x, g.h, z, hash2(i, j, s + 4) * Math.PI * 2, size);
+        list.push(
+          x,
+          k.float ? Math.max(g.h, 0.02) : g.h,
+          z,
+          hash2(i, j, s + 4) * Math.PI * 2,
+          size,
+        );
       }
     }
     out[k.name] = new Float32Array(list);
