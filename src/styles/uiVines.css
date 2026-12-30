@@ -31,7 +31,7 @@
 /* ---------- the showcase (?gallery=ui) ---------- */
 .uv-looks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
   padding: 70px 50px 40px;
   background: linear-gradient(180deg, #8fc2e8, #cfe6c0 55%, #6d9b4a);

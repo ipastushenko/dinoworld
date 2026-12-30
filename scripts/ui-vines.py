@@ -8,8 +8,9 @@ is drawn in depth order, so they really go over and under), the vine is wrapped 
 frame at a few points and sags in loops between them, leaves grow in clusters at the knots,
 thin aerial roots hang down, and the end curls.
 
-Looks: twist (two thin green-brown strands), woody (three thick brown strands, big leaves),
-bloom (two strands with flower clusters). Places (CSS pixels without the PAD margin all round;
+Looks: twist (two thin green-brown strands), woody (three thick brown strands); small leaves,
+no flowers (the family: «Цветы точно нет. Листья какие-то большие»).
+Places (CSS pixels without the PAD margin all round;
 CSS places the picture):
 - corner: wrapped along a window's top edge, round its top left corner, then hanging down;
 - corner2: a shorter one for the top right corner (mirrored by CSS);
@@ -26,15 +27,11 @@ OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'ui')
 
 LOOKS = {
     'twist': dict(strands=2, width=3.0, twist=78, bark=('#4b5a26', '#7f9446', '#a9bd6a'),
-                  knot=46, leaves=(2, 3), leaf=0.95, flowers=0.0, roots=2,
+                  knot=30, leaves=(2, 3), leaf=0.6, roots=2,
                   greens=['#4f9a30', '#62ad3c', '#3f8526']),
     'woody': dict(strands=3, width=3.8, twist=92, bark=('#4a3018', '#7a5530', '#a98458'),
-                  knot=52, leaves=(2, 4), leaf=1.2, flowers=0.0, roots=3,
+                  knot=34, leaves=(2, 4), leaf=0.68, roots=3,
                   greens=['#3d8a2a', '#4f9c31', '#2f7424', '#5aa83a']),
-    'bloom': dict(strands=2, width=3.2, twist=80, bark=('#4d4a22', '#86894a', '#b3b878'),
-                  knot=40, leaves=(1, 3), leaf=0.95, flowers=0.6, roots=1,
-                  greens=['#5aa83a', '#6db847', '#4b962f'],
-                  petals=['#ff8fc0', '#ffd24a', '#ffffff', '#c9a7ff']),
 }
 
 # Each place: the attach points (where the vine is wrapped round the frame) and how far the vine
@@ -88,18 +85,6 @@ def leaf(x, y, ang, size, col, kind):
             f'<path d="M1 0Q{end / 2} 1 {end} 0M{f(end * 0.35)} 0l4 -4M{f(end * 0.35)} 0l4 4'
             f'M{f(end * 0.62)} 0l3 -3M{f(end * 0.62)} 0l3 3" stroke="#1f4a12" stroke-width="0.8" '
             'stroke-opacity="0.6" fill="none"/></g>')
-
-
-def flower(x, y, size, col, rnd):
-    r = 4.4 * size
-    rot = rnd.uniform(0, 72)
-    out = [f'<g transform="translate({f(x)} {f(y)}) rotate({f(rot)})">']
-    for k in range(5):
-        out.append(f'<ellipse cx="{f(r)}" cy="0" rx="{f(r * 0.8)}" ry="{f(r * 0.55)}" '
-                   f'transform="rotate({k * 72})" fill="{col}" stroke="#7a3550" stroke-width="0.5" '
-                   'stroke-opacity="0.45"/>')
-    out.append(f'<circle r="{f(r * 0.5)}" fill="#ffc93a" stroke="#b5741a" stroke-width="0.6"/></g>')
-    return ''.join(out)
 
 
 def coil(x, y, ang, size, col, width=1.4, turns=1.6):
@@ -210,7 +195,7 @@ def draw(look, place, seed):
         return line[-1][0], line[-1][1], math.degrees(ang)
 
     leaves, extras, roots = [], [], []
-    # Knots along the vine: a cluster of leaves hanging down (and flowers for "bloom").
+    # Knots along the vine: a cluster of small leaves hanging down, sometimes a curl.
     s = rnd.uniform(10, 22)
     while s < total - 10:
         x, y, _ = at(s)
@@ -222,11 +207,7 @@ def draw(look, place, seed):
             leaves.append(leaf(x + rnd.uniform(-2, 2), y + rnd.uniform(-1, 3), down,
                                L['leaf'] * rnd.uniform(0.8, 1.1) * grow, rnd.choice(L['greens']),
                                rnd.choice(['heart', 'heart', 'long'])))
-        if rnd.random() < L['flowers']:
-            for _ in range(rnd.randint(1, 3)):
-                extras.append(flower(x + rnd.uniform(-7, 7), y + rnd.uniform(2, 12),
-                                     rnd.uniform(0.85, 1.15) * grow, rnd.choice(L['petals']), rnd))
-        elif rnd.random() < 0.35:
+        if rnd.random() < 0.35:
             extras.append(coil(x, y, rnd.choice([-60, 60, 200, -200]), rnd.uniform(0.6, 0.9), light, 1.3))
         s += L['knot'] * rnd.uniform(0.7, 1.3)
     # Aerial roots: thin strands hanging straight down from the loops.
