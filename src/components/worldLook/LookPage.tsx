@@ -24,7 +24,7 @@ import { MineShow } from './mine';
 import { PlacesShow } from './places';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
-import { isThing, LOOK_THINGS, THINGS, type LookThing, type Thing } from './things';
+import { isThing, THINGS, type LookThing, type Thing } from './things';
 
 /**
  * The world's showcases (?look=chop&biome=forest …): one thing of the main world at a time, made
@@ -164,6 +164,7 @@ function LookScene({
         recipe={recipe}
         sound={sound}
         loading={t('look.loading')}
+        scene={`look:${thing}`}
         noDinos={thing === 'dark' || thing === 'hero'}
         onBiome={(id) => {
           go({ biome: id });
@@ -187,19 +188,6 @@ function LookScene({
         }
         bar={
           <>
-            <select
-              aria-label={t('look.choose')}
-              value={thing}
-              onChange={(e) => {
-                go({ look: e.target.value });
-              }}
-            >
-              {LOOK_THINGS.map((k) => (
-                <option key={k} value={k}>
-                  {t(`look.thing.${k}`)}
-                </option>
-              ))}
-            </select>
             <button
               type="button"
               onClick={() => {

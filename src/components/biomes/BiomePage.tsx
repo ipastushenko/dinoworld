@@ -30,6 +30,8 @@ import { TIMES, type TimeName } from '@/components/jungle/timeOfDay';
 import { startTour, stopTour, touring } from '@/components/jungle/tours';
 import { ViewRig } from '@/components/jungle/ViewRig';
 import { Water } from '@/components/jungle/Water';
+import { type SceneKey } from '@/components/scenes/sceneLinks';
+import { SceneSwitch } from '@/components/scenes/SceneSwitch';
 import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 import '@/components/jungle/jungle.css';
@@ -168,8 +170,10 @@ export interface SceneExtras {
   noDinos?: boolean;
   /** The sound to play (default: the biome's own). */
   sound?: SoundScape;
-  /** Choosing another biome in the bar (default: go to its scene). */
+  /** Choosing the place's look in the bar (a showcase); without it, the scene switch does. */
   onBiome?: (id: string) => void;
+  /** Which scene the switch shows as chosen (default: this biome's scene). */
+  scene?: SceneKey;
 }
 
 export function BiomeScene({ recipe, ...more }: { recipe: BiomeRecipe } & SceneExtras) {
@@ -237,12 +241,6 @@ export function BiomeScene({ recipe, ...more }: { recipe: BiomeRecipe } & SceneE
     };
   }, [w]);
 
-  const go = (to: string) => {
-    const u = new URL(location.href);
-    u.searchParams.set('scene', to);
-    location.href = u.toString();
-  };
-
   return (
     <div className="jungle-page">
       <Canvas
@@ -276,21 +274,22 @@ export function BiomeScene({ recipe, ...more }: { recipe: BiomeRecipe } & SceneE
       </Canvas>
 
       <div className="jungle-bar">
-        <select
-          aria-label={t('biome.choose')}
-          value={w.id}
-          onChange={(e) => {
-            if (more.onBiome) more.onBiome(e.target.value);
-            else go(e.target.value);
-          }}
-        >
-          {!more.onBiome && <option value="jungle">{t('biome.name.jungle')}</option>}
-          {BIOME_IDS.filter((b) => RECIPES[b]).map((b) => (
-            <option key={b} value={b}>
-              {t(`biome.name.${b}`)}
-            </option>
-          ))}
-        </select>
+        <SceneSwitch current={more.scene ?? `scene:${w.id}`} biome={w.id} />
+        {more.onBiome && (
+          <select
+            aria-label={t('biome.choose')}
+            value={w.id}
+            onChange={(e) => {
+              more.onBiome?.(e.target.value);
+            }}
+          >
+            {BIOME_IDS.filter((b) => RECIPES[b]).map((b) => (
+              <option key={b} value={b}>
+                {t(`biome.name.${b}`)}
+              </option>
+            ))}
+          </select>
+        )}
         <button
           type="button"
           onClick={() => {

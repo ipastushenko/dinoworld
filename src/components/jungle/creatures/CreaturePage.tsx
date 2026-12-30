@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
+import { SceneSwitch } from '@/components/scenes/SceneSwitch';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from '../Atmosphere';
@@ -148,6 +149,7 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
           e.stopPropagation();
         }}
       >
+        <SceneSwitch current={`dino:${id}`} />
         {SPECIES_IDS.map((s) => (
           <button
             key={s}
