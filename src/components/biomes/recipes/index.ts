@@ -9,8 +9,9 @@ import { rocksRecipe } from './rocks';
 import { snowRecipe } from './snow';
 import { swampRecipe } from './swamp';
 import { taigaRecipe } from './taiga';
+import { volcanoRecipe } from './volcano';
 
-/** The biomes made so far. */
+/** Every biome. */
 export const RECIPES: Partial<Record<BiomeId, BiomeRecipe>> = {
   forest: forestRecipe,
   taiga: taigaRecipe,
@@ -20,4 +21,5 @@ export const RECIPES: Partial<Record<BiomeId, BiomeRecipe>> = {
   desert: desertRecipe,
   rocks: rocksRecipe,
   snow: snowRecipe,
+  volcano: volcanoRecipe,
 };
