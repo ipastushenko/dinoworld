@@ -2,6 +2,7 @@ import { crest, horn } from '../addons';
 import { trex, type CreatureDesc } from '../species';
 
 import { eyeOf } from './eye';
+import { FLIERS } from './fliers';
 import { HUNTERS } from './hunters';
 import { LONGNECKS } from './longnecks';
 import { make, paints } from './make';
@@ -54,6 +55,7 @@ export const CATALOG: Record<string, () => CreatureDesc> = {
   ...HUNTERS,
   ...LONGNECKS,
   ...PLANT_EATERS,
+  ...FLIERS,
 };
 
 /** The species by body plan (for the showcase's list and one test file each). */
@@ -61,4 +63,5 @@ export const GROUPS = {
   hunters: ['trex', 'allosaurus', ...Object.keys(HUNTERS)],
   longnecks: ['diplodocus', ...Object.keys(LONGNECKS)],
   plantEaters: Object.keys(PLANT_EATERS),
+  fliers: ['ptero', ...Object.keys(FLIERS)],
 } as const satisfies Record<string, readonly string[]>;
