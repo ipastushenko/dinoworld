@@ -208,8 +208,10 @@ export function warp(d: CreatureDesc, w: Warp): CreatureDesc {
   });
   const joints = d.joints.map((j, i) => ({ ...j, at: v3(frames[i]?.now ?? new Vector3(...j.at)) }));
   // Longer or shorter legs: the body is lifted or lowered so the feet stand where they stood.
-  const low = (js: { at: V3 }[]) => Math.min(...js.map((j) => j.at[1]));
-  const lift = low(d.joints) - low(joints);
+  const toes = new Set(d.gait.legs.map((l) => l.toe));
+  const low = (js: { name: string; at: V3 }[]) =>
+    Math.min(...js.filter((j) => toes.has(j.name)).map((j) => j.at[1]));
+  const lift = toes.size ? low(d.joints) - low(joints) : 0;
   const up = (a: V3): V3 => [a[0], a[1] + lift, a[2]];
   const upP = (q: TubePoint): TubePoint => ({ ...q, at: up(q.at) });
   for (const j of joints) j.at = up(j.at);

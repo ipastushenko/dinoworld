@@ -1,10 +1,11 @@
-import { crest, frill, horn } from '../addons';
-import { diplodocus, trex, type CreatureDesc } from '../species';
+import { crest, horn } from '../addons';
+import { trex, type CreatureDesc } from '../species';
 
 import { eyeOf } from './eye';
 import { HUNTERS } from './hunters';
 import { LONGNECKS } from './longnecks';
 import { make, paints } from './make';
+import { PLANT_EATERS } from './plantEaters';
 
 /**
  * Every species of the game in the new bodies (the jungle's level), made from a few body plans.
@@ -48,69 +49,16 @@ const allosaurus = (): CreatureDesc =>
     ),
   });
 
-const triceratops = (): CreatureDesc =>
-  make({
-    id: 'triceratops',
-    base: diplodocus(),
-    length: 9,
-    shape: {
-      len: {
-        '@neck': 0.2,
-        head: 0.9,
-        '@head': 2.2,
-        '@tail': 0.4,
-        '@front': 0.9,
-        '@hind': 0.95,
-        spine: 0.85,
-        chest: 0.85,
-      },
-      thick: {
-        '@head': [2.3, 2.6, 1.45],
-        '@neck': 1.35,
-        '@tail': 1.1,
-        '@front': 1.05,
-        '@hind': 1.05,
-        pelvis: [0.92, 0.78, 1],
-        spine: [0.95, 0.75, 1],
-        chest: [0.92, 0.78, 1],
-      },
-      pitch: { neck1: -0.75, head: 0.55 },
-    },
-    extras: (d) => {
-      const u = eyeOf(d);
-      return [
-        frill(d, 'head', [0, 1.1 * u, 0.6 * u], 4.2 * u, 4.4 * u, {
-          tilt: 0.45,
-          thick: 0.35 * u,
-          rimSpikes: 9,
-          spikeLen: 0.7 * u,
-        }),
-        horn(d, 'browL', [0, 0.1 * u, 0.2 * u], [0.2, 0.55, 1], 4 * u, 0.45 * u, true),
-        horn(d, 'head', [0, 0.6 * u, 4.6 * u], [0, 1, 0.45], 1.4 * u, 0.45 * u),
-        // A parrot beak at the snout's tip.
-        crest(d, 'head', [
-          [0, -0.4 * u, 5.4 * u, 0.55 * u],
-          [0, -0.9 * u, 5.9 * u, 0.3 * u],
-        ]),
-      ];
-    },
-    colors: paints(
-      ['#5f7a45', '#d8d4a6', '#3d5230', 3, 1.1, '#c8743a', '#9a6a28'],
-      ['#b48452', '#efdcb4', '#7a5432', 1, 0.9, '#d05a34', '#8a5a20'],
-      ['#6a6a70', '#cfc8ba', '#3c3c42', 3, 1, '#d08a3a', '#b08030'],
-    ),
-  });
-
 export const CATALOG: Record<string, () => CreatureDesc> = {
   allosaurus,
   ...HUNTERS,
   ...LONGNECKS,
-  triceratops,
+  ...PLANT_EATERS,
 };
 
 /** The species by body plan (for the showcase's list and one test file each). */
 export const GROUPS = {
   hunters: ['trex', 'allosaurus', ...Object.keys(HUNTERS)],
   longnecks: ['diplodocus', ...Object.keys(LONGNECKS)],
-  plantEaters: ['triceratops'],
+  plantEaters: Object.keys(PLANT_EATERS),
 } as const satisfies Record<string, readonly string[]>;
