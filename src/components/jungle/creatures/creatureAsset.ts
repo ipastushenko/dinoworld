@@ -10,9 +10,10 @@ import {
   Vector3,
 } from 'three';
 
+import { bodyOf, type BodyId } from './allBodies';
 import { unpackCreature, type BakedMesh } from './creatureFile';
 import { Field } from './sdf';
-import { BODIES, type BodyId, type CreatureDesc } from './species';
+import type { CreatureDesc } from './species';
 
 /**
  * A species ready to show: its baked body turned into geometries (near, far, ivory), the eyes
@@ -26,14 +27,16 @@ export interface CreatureAsset {
   eyes: BufferGeometry;
 }
 
-const URLS: Record<BodyId, string> = {
-  trex: new URL('../../../assets/creatures/trex.bin', import.meta.url).href,
-  diplodocus: new URL('../../../assets/creatures/diplodocus.bin', import.meta.url).href,
-  ptero: new URL('../../../assets/creatures/ptero.bin', import.meta.url).href,
-  'diplodocus-young': new URL('../../../assets/creatures/diplodocus-young.bin', import.meta.url)
-    .href,
-  'trex-young': new URL('../../../assets/creatures/trex-young.bin', import.meta.url).href,
-};
+/** Every baked file, by body name (src/assets/creatures/<id>.bin). */
+const URLS: Record<string, string> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../../../assets/creatures/*.bin', {
+      query: '?url',
+      import: 'default',
+      eager: true,
+    }),
+  ).map(([path, url]) => [path.replace(/^.*\/(.+)\.bin$/, '$1'), url]),
+);
 
 export function meshGeometry(m: BakedMesh): BufferGeometry {
   const g = new BufferGeometry();
@@ -162,13 +165,15 @@ const cache = new Map<BodyId, Promise<CreatureAsset>>();
 export function loadCreature(id: BodyId): Promise<CreatureAsset> {
   const hit = cache.get(id);
   if (hit) return hit;
-  const p = fetch(URLS[id])
+  const url = URLS[id];
+  if (!url) return Promise.reject(new Error(`creature ${id}: not baked`));
+  const p = fetch(url)
     .then((r) => {
       if (!r.ok) throw new Error(`creature ${id}: ${r.status}`);
       return r.arrayBuffer();
     })
     .then((buf) => {
-      const desc = BODIES[id];
+      const desc = bodyOf(id);
       const baked = unpackCreature(buf);
       if (baked.joints !== desc.joints.length)
         throw new Error(`${id}: skeleton changed, bake again`);

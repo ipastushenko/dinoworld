@@ -15,6 +15,7 @@ import {
 import { patchLight } from '../jungleLight';
 import { state } from '../jungleState';
 
+import { bodyOf, type BodyId } from './allBodies';
 import { Creature } from './creature';
 import { loadCreature } from './creatureAsset';
 import { syncCreatureLight } from './creatureMaterial';
@@ -23,7 +24,7 @@ import { Flight } from './flight';
 import { Footprints } from './footprints';
 import { leafBranch } from './leafBranch';
 import { idleCommand, type Command, type StepEvent } from './motion';
-import type { SpeciesId } from './species';
+import { extent } from './warp';
 
 /**
  * The dinosaur showcase (?scene=jungle&creature=trex|diplodocus|ptero): one animal close up on
@@ -37,18 +38,39 @@ export type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look
  * What each animal can show: the long-necked one also eats leaves from a branch; the
  * pterodactyls fly (all three of the flock) and preen their wings.
  */
-export const MOTIONS: Record<SpeciesId, readonly Motion[]> = {
+const KNOWN_MOTIONS: Record<string, readonly Motion[]> = {
   trex: ['stand', 'walk', 'roar', 'look'],
   diplodocus: ['stand', 'walk', 'eat', 'roar', 'look'],
   ptero: ['stand', 'walk', 'fly', 'preen', 'roar', 'look'],
 };
 
-/** Per species: how far the camera stands, the walking circle, how big the patch is. */
-export const VIEW: Record<SpeciesId, { dist: number; circle: number; patch: number }> = {
+/** What an animal can show: fliers fly and preen; tall long-necks also eat from a branch. */
+export function motionsOf(id: BodyId): readonly Motion[] {
+  const known = KNOWN_MOTIONS[id];
+  if (known) return known;
+  const d = bodyOf(id);
+  if (d.gait.wings) return ['stand', 'walk', 'fly', 'preen', 'roar', 'look'];
+  const head = d.joints.find((j) => j.name === d.gait.head)?.at[1] ?? 0;
+  const hip = d.joints[0]?.at[1] ?? 1;
+  return head > hip * 1.6 && d.gait.legs.length === 4
+    ? ['stand', 'walk', 'eat', 'roar', 'look']
+    : ['stand', 'walk', 'roar', 'look'];
+}
+
+const KNOWN_VIEW: Record<string, { dist: number; circle: number; patch: number }> = {
   trex: { dist: 17, circle: 9, patch: 16 },
   diplodocus: { dist: 34, circle: 15, patch: 24 },
   ptero: { dist: 3.0, circle: 1.2, patch: 3.3 },
 };
+
+/** How far the camera stands, the walking circle, how big the patch is: by the animal's size. */
+export function viewOf(id: BodyId): { dist: number; circle: number; patch: number } {
+  const known = KNOWN_VIEW[id];
+  if (known) return known;
+  const { length, height } = extent(bodyOf(id));
+  const size = Math.max(length * 0.9, height * 2);
+  return { dist: size * 1.4 + 0.5, circle: size * 0.7, patch: size * 1.3 };
+}
 
 const GRASS = new Color('#5e8f3a');
 const EARTH = new Color('#9b7a52');
@@ -93,7 +115,7 @@ export class Show {
   private readonly bodyAt = new Vector3();
   private readonly flockLook = [new Vector3(), new Vector3()];
   creature: Creature | null = null;
-  species: SpeciesId = 'trex';
+  species: BodyId = 'trex';
   motion: Motion = 'stand';
   coloring = 0;
   time = 0;
@@ -106,7 +128,7 @@ export class Show {
   private groundMesh: Mesh | null = null;
   private readonly cmd: Command = idleCommand();
   /** The camera's circle round the animal: angle, height angle, distance. */
-  readonly orbit = { az: 0.9, el: 0.18, dist: VIEW.trex.dist };
+  readonly orbit = { az: 0.9, el: 0.18, dist: viewOf('trex').dist };
   private readonly lookAt = new Vector3();
   private scale = 1;
 
@@ -124,7 +146,7 @@ export class Show {
 
   /** Wet mud on the east half of the patch. */
   readonly wetAt = (x: number, z: number): number => {
-    const r = Math.hypot(x, z) / (VIEW[this.species].patch * 1.0);
+    const r = Math.hypot(x, z) / (viewOf(this.species).patch * 1.0);
     return Math.max(0, Math.min(1, (x / this.scale) * 0.6)) * (r < 1 ? 1 : 0);
   };
 
@@ -133,7 +155,7 @@ export class Show {
       this.root.remove(this.groundMesh);
       this.groundMesh.geometry.dispose();
     }
-    const patch = VIEW[this.species].patch;
+    const patch = viewOf(this.species).patch;
     // Rings, dense near the animal and sparse far out; wide enough for its edge to hide in
     // the haze.
     const g = polarGrid(Math.max(patch * 40, 700), 110, 160);
@@ -165,11 +187,11 @@ export class Show {
     this.root.add(this.groundMesh);
   }
 
-  async setSpecies(id: SpeciesId, coloring: number): Promise<void> {
+  async setSpecies(id: BodyId, coloring: number): Promise<void> {
     const token = ++this.loading;
     this.species = id;
     this.ready = false;
-    this.orbit.dist = VIEW[id].dist;
+    this.orbit.dist = viewOf(id).dist;
     const asset = await loadCreature(id);
     if (token !== this.loading) return;
     if (this.creature) {
@@ -183,9 +205,9 @@ export class Show {
     this.flock = [];
     this.flights = [];
     // The ptero lives at its own small scale; the land's bumps follow the animal's size.
-    this.scale = VIEW[id].patch / 16;
+    this.scale = viewOf(id).patch / 16;
     this.buildGround();
-    const circle = VIEW[id].circle;
+    const circle = viewOf(id).circle;
     this.creature = new Creature(asset, coloring, { x: 0, z: 0, heading: 0 }, this.ground);
     this.coloring = coloring;
     this.root.add(this.creature.group);
@@ -194,10 +216,12 @@ export class Show {
     this.creature.rig.x = circle;
     this.creature.rig.z = 0;
     this.creature.rig.heading = Math.PI;
-    if (id === 'ptero') {
+    if (asset.desc.gait.wings) {
+      // A flier comes with two more of its kind; their rounds are measured by its size.
+      const k = viewOf(id).patch / 3.3;
       const spots: [number, number][] = [
-        [circle + 0.68, 0.82],
-        [circle - 0.52, -0.9],
+        [circle + 0.68 * k, 0.82 * k],
+        [circle - 0.52 * k, -0.9 * k],
       ];
       this.flock = spots.map(
         ([x, z], i) =>
@@ -216,7 +240,16 @@ export class Show {
         [2.1, 1.2, 4],
       ].map(
         ([radius = 2.7, height = 1.5, seed = 0]) =>
-          new Flight({ cx: 0, cz: 0, radius, height, speed: radius * 1.1, dir: 1, angle: 0, seed }),
+          new Flight({
+            cx: 0,
+            cz: 0,
+            radius: radius * k,
+            height: height * k,
+            speed: radius * k * 1.1,
+            dir: 1,
+            angle: 0,
+            seed,
+          }),
       );
     }
     this.setMotion(this.motion);
@@ -224,7 +257,7 @@ export class Show {
 
   setMotion(m: Motion): void {
     if (m !== this.motion) this.motionStart = this.time;
-    this.motion = MOTIONS[this.species].includes(m) ? m : 'stand';
+    this.motion = motionsOf(this.species).includes(m) ? m : 'stand';
     this.placeBranch();
     // The flock takes off together, and lands together when asked for anything else.
     const all = this.members();
@@ -235,7 +268,7 @@ export class Show {
       else f.land();
     });
     if (this.motion === 'fly')
-      this.orbit.dist = Math.max(this.orbit.dist, VIEW[this.species].dist * 2.4);
+      this.orbit.dist = Math.max(this.orbit.dist, viewOf(this.species).dist * 2.4);
   }
 
   /** The branch hangs up ahead of the head, out of reach until the neck stretches. */
@@ -243,7 +276,7 @@ export class Show {
     const c = this.creature;
     const eat = this.motion === 'eat' && c !== null;
     if (eat && !this.branch) {
-      this.branch = leafBranch(VIEW[this.species].patch / 24);
+      this.branch = leafBranch(viewOf(this.species).patch / 24);
       this.root.add(this.branch);
     }
     if (!this.branch) return;
@@ -260,7 +293,7 @@ export class Show {
     );
     this.branch.position.copy(this.headRest);
     // The lowest leaves just where the stretched head gets to.
-    this.branch.position.y -= VIEW[this.species].patch / 24;
+    this.branch.position.y -= viewOf(this.species).patch / 24;
   }
 
   setOrbit(az: number, el: number, dist?: number): void {
@@ -275,7 +308,7 @@ export class Show {
   }
 
   zoom(out: boolean): void {
-    const base = VIEW[this.species].dist;
+    const base = viewOf(this.species).dist;
     this.orbit.dist = Math.max(
       base * 0.3,
       Math.min(base * 2.5, this.orbit.dist * (out ? 1.1 : 0.9)),
@@ -319,7 +352,7 @@ export class Show {
     out.y -= (d.joints[chest]?.at[1] ?? 1) * 0.1;
     // Coming close, the camera turns from the chest to the face.
     const near =
-      1 - Math.min(1, Math.max(0, (this.orbit.dist / VIEW[this.species].dist - 0.3) / 0.45));
+      1 - Math.min(1, Math.max(0, (this.orbit.dist / viewOf(this.species).dist - 0.3) / 0.45));
     if (near > 0) out.lerp(c.rig.jointWorld(head, this.headAt), near);
     return out;
   }
@@ -362,7 +395,7 @@ export class Show {
     Object.assign(cmd, idleCommand());
     if (this.motion === 'walk') {
       cmd.speed = g.speed;
-      cmd.turn = g.speed / VIEW[this.species].circle;
+      cmd.turn = g.speed / viewOf(this.species).circle;
     } else if (this.motion === 'look') {
       cmd.look = this.lookAt.copy(camera.position);
       cmd.brow = 0.6;

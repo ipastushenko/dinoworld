@@ -725,6 +725,7 @@ export const EN_TEXT = {
   'biome.choose': 'Place',
   'biome.sound.on': '🔊 Sound',
   'biome.sound.off': '🔇 Sound',
+  'jungle.creature.choose': 'Species',
   'jungle.creature.trex': '🦖 T-rex',
   'jungle.creature.diplodocus': '🦕 Diplodocus',
   'jungle.creature.ptero': '🦅 Pterodactyl',

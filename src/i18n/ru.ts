@@ -727,6 +727,7 @@ export const ru: Dict = {
     'biome.choose': 'Место',
     'biome.sound.on': '🔊 Звук',
     'biome.sound.off': '🔇 Звук',
+    'jungle.creature.choose': 'Вид',
     'jungle.creature.trex': '🦖 Тираннозавр',
     'jungle.creature.diplodocus': '🦕 Диплодок',
     'jungle.creature.ptero': '🦅 Птеродактиль',

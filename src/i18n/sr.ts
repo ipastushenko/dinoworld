@@ -717,6 +717,7 @@ export const sr: Dict = {
     'biome.choose': 'Mesto',
     'biome.sound.on': '🔊 Zvuk',
     'biome.sound.off': '🔇 Zvuk',
+    'jungle.creature.choose': 'Vrsta',
     'jungle.creature.trex': '🦖 Tiranosaurus',
     'jungle.creature.diplodocus': '🦕 Diplodokus',
     'jungle.creature.ptero': '🦅 Pterodaktil',

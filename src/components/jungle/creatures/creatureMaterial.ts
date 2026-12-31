@@ -234,7 +234,7 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
     uHead: {
       value: new Vector3(
         (head?.at[2] ?? 0) - d.scaleBig * 0.5,
-        d.id === 'ptero' ? 1 : 0,
+        d.headAccent ? 1 : 0,
         // Limbs end well below the head (the jaw is thin too, but stays as it is).
         (head?.at[1] ?? 1) * 0.8,
       ),
