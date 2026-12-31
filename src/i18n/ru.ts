@@ -734,6 +734,7 @@ export const ru: Dict = {
     'jungle.move.stand': '🧍 Стоять',
     'jungle.move.walk': '🐾 Идти',
     'jungle.move.eat': '🌿 Есть листья',
+    'jungle.move.swim': '🌊 Плыть',
     'jungle.move.fly': '🦅 Летать',
     'jungle.move.preen': '✨ Чистить крылья',
     'jungle.move.roar': '📣 Рычать',

@@ -132,6 +132,11 @@ export interface Gait {
   swish?: number;
   /** Fliers: the wing bones. */
   wings?: Wings;
+  /**
+   * Swimmers: the flipper bones (left, right), front pair first; in the water (an air pose
+   * below the surface) they row one after another and the tail beats side to side.
+   */
+  swim?: { paddles: [string, string][]; tail: number };
 }
 
 export interface Coloring {
@@ -152,6 +157,8 @@ export interface CreatureDesc {
   id: string;
   /** The head in the accent colour (a pterodactyl's bright head). */
   headAccent?: boolean;
+  /** Lives in the water only: it swims and never stands on land. */
+  water?: boolean;
   /** Grid cell of the baked body (m); the far mesh uses twice that. */
   cell: number;
   /** Typical radius and thickness of the body (m), to scale curvature and thinness. */

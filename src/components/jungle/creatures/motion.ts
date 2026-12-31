@@ -151,6 +151,7 @@ export class Rig {
   private readonly jaw: number;
   private readonly brows: number[];
   private readonly tail: number[];
+  private readonly paddles: number[][];
   private readonly tailYaw: Float64Array;
   private readonly child: Int32Array;
   private readonly hipHeight: number;
@@ -204,6 +205,7 @@ export class Rig {
     this.jaw = jointIndex(d, g.jaw);
     this.brows = g.brows.map((s) => jointIndex(d, s));
     this.tail = g.tail.map((s) => jointIndex(d, s));
+    this.paddles = (g.swim?.paddles ?? []).map((pair) => pair.map((n) => jointIndex(d, n)));
     this.tailYaw = new Float64Array(this.tail.length).fill(heading);
     this.browStep = (d.eyes[0]?.r ?? 0.1) * 0.45;
     this.legs = g.legs.map((leg) => {
@@ -461,9 +463,12 @@ export class Rig {
     const tn = this.tail.length;
     let parentYaw = this.heading;
     this.tail.forEach((i, k) => {
+      const swimWave =
+        air && g.swim ? g.swim.tail * air.amp * Math.sin(air.flap - k * 0.8) * ((k + 1) / tn) : 0;
       const wave =
         g.sway * 1.6 * w * Math.sin(this.phase * Math.PI * 2 - k * 0.7) * ((k + 1) / tn) +
-        (g.swish ?? 0.06) * Math.sin(this.time * 0.9 - k * 0.6);
+        (g.swish ?? 0.06) * Math.sin(this.time * 0.9 - k * 0.6) +
+        swimWave;
       const want = parentYaw + wave;
       const cur = this.tailYaw[k] ?? want;
       const next = cur + wrap(want - cur) * ease(9 / (1 + k * 0.7), dt);
@@ -492,6 +497,18 @@ export class Rig {
         this.turnBone(hp?.[k], X_AXIS, 1.25);
         this.turnBone(kn?.[k], X_AXIS, -0.4);
       }
+    }
+
+    // Flippers row in the water, each pair a little after the one in front.
+    if (air && this.paddles.length) {
+      this.paddles.forEach((pair, k) => {
+        const stroke = air.amp * Math.sin(air.flap * 0.5 - k * 1.4);
+        pair.forEach((i, side) => {
+          const sgn = side === 0 ? 1 : -1;
+          this.turnBone(i, Z_AXIS, sgn * stroke * 0.45);
+          this.turnBone(i, UP, sgn * stroke * 0.25);
+        });
+      });
     }
 
     // World transforms down the tree (joints come parent first).

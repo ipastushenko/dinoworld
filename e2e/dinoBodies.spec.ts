@@ -15,7 +15,7 @@ const nodeFs = async () => (await import(/* @vite-ignore */ 'node:' + 'fs')) as 
  */
 const ONLY = (process.env.DINOS_ONLY ?? 'allosaurus,triceratops').split(',');
 
-type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look';
+type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look' | 'swim';
 const set = (page: Page, o: { coloring?: number; motion?: Motion }) =>
   page.evaluate((a) => window.__creature?.set(a), o);
 const orbit = (page: Page, az: number, el: number, dist: number) =>
@@ -60,7 +60,8 @@ test.describe('the new dinosaur bodies (pictures)', () => {
       await shot('5-dry');
       await set(page, { coloring: 2 });
       await shot('6-rocks');
-      await set(page, { coloring: 0, motion: 'walk' });
+      const swims = await page.evaluate(() => (window.__creature?.info().swims ?? 0) > 0);
+      await set(page, { coloring: 0, motion: swims ? 'swim' : 'walk' });
       await orbit(page, 1.2, 0.25, dist * 1.4);
       await shot('7-walk', 2500);
       await set(page, { motion: 'roar' });

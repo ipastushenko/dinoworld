@@ -26,6 +26,11 @@ export interface Warp {
    * (radians): + turns a forward-pointing part up, a backward-pointing one (a tail) down.
    */
   pitch?: Record<string, number>;
+  /**
+   * Turning the bone and all below it round the forward axis (radians), mirrored for the right
+   * side: + swings a left leg out sideways (legs into flippers).
+   */
+  roll?: Record<string, number>;
 }
 
 const GROUPS: Record<string, readonly string[]> = {
@@ -98,17 +103,12 @@ export function warp(d: CreatureDesc, w: Warp): CreatureDesc {
     if (!f) return;
     const p = j.parent === null ? undefined : frames[index.get(j.parent) ?? -1];
     const a = rule(w.pitch, j.name) ?? 0;
-    const own = new Matrix3().set(
-      1,
-      0,
-      0,
-      0,
-      Math.cos(a),
-      Math.sin(a),
-      0,
-      -Math.sin(a),
-      Math.cos(a),
-    );
+    const r = (rule(w.roll, j.name) ?? 0) * (/[a-z0-9]R$/.test(j.name) ? -1 : 1);
+    const own = new Matrix3()
+      .set(1, 0, 0, 0, Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a))
+      .multiply(
+        new Matrix3().set(Math.cos(r), -Math.sin(r), 0, Math.sin(r), Math.cos(r), 0, 0, 0, 1),
+      );
     if (!p) {
       f.now.copy(f.old);
       f.turn.copy(own);

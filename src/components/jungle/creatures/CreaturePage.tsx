@@ -80,7 +80,7 @@ export function CreaturePage({ species }: { species: BodyId }) {
   const pick = (s: BodyId) => {
     setId(s);
     setColoring(0);
-    setMotion((m) => (motionsOf(s).includes(m) ? m : 'stand'));
+    setMotion((m) => (motionsOf(s).includes(m) ? m : (motionsOf(s)[0] ?? 'stand')));
   };
   useEffect(() => {
     show.setColoring(coloring);
@@ -106,6 +106,7 @@ export function CreaturePage({ species }: { species: BodyId }) {
         triangles: counter.triangles,
         prints: show.footprints.made,
         dist: viewOf(show.species).dist,
+        swims: motionsOf(show.species).includes('swim') ? 1 : 0,
       }),
     };
     const timer = window.setInterval(() => {

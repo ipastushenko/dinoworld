@@ -7,6 +7,7 @@ import { HUNTERS } from './hunters';
 import { LONGNECKS } from './longnecks';
 import { make, paints } from './make';
 import { PLANT_EATERS } from './plantEaters';
+import { SEA } from './sea';
 
 /**
  * Every species of the game in the new bodies (the jungle's level), made from a few body plans.
@@ -56,6 +57,7 @@ export const CATALOG: Record<string, () => CreatureDesc> = {
   ...LONGNECKS,
   ...PLANT_EATERS,
   ...FLIERS,
+  ...SEA,
 };
 
 /** The species by body plan (for the showcase's list and one test file each). */
@@ -64,4 +66,5 @@ export const GROUPS = {
   longnecks: ['diplodocus', ...Object.keys(LONGNECKS)],
   plantEaters: Object.keys(PLANT_EATERS),
   fliers: ['ptero', ...Object.keys(FLIERS)],
+  sea: Object.keys(SEA),
 } as const satisfies Record<string, readonly string[]>;

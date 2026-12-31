@@ -732,6 +732,7 @@ export const EN_TEXT = {
   'jungle.move.stand': '🧍 Stand',
   'jungle.move.walk': '🐾 Walk',
   'jungle.move.eat': '🌿 Eat leaves',
+  'jungle.move.swim': '🌊 Swim',
   'jungle.move.fly': '🦅 Fly',
   'jungle.move.preen': '✨ Preen wings',
   'jungle.move.roar': '📣 Roar',

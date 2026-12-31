@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  CircleGeometry,
   Color,
   type Scene,
   type WebGLRenderer,
@@ -33,7 +34,7 @@ import { extent } from './warp';
  * colouring can be switched between its three.
  */
 
-export type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look';
+export type Motion = 'stand' | 'walk' | 'eat' | 'fly' | 'preen' | 'roar' | 'look' | 'swim';
 /**
  * What each animal can show: the long-necked one also eats leaves from a branch; the
  * pterodactyls fly (all three of the flock) and preen their wings.
@@ -49,6 +50,8 @@ export function motionsOf(id: BodyId): readonly Motion[] {
   const known = KNOWN_MOTIONS[id];
   if (known) return known;
   const d = bodyOf(id);
+  if (d.water) return ['swim', 'roar', 'look'];
+  if (d.gait.swim) return ['stand', 'walk', 'swim', 'roar', 'look'];
   if (d.gait.wings) return ['stand', 'walk', 'fly', 'preen', 'roar', 'look'];
   const head = d.joints.find((j) => j.name === d.gait.head)?.at[1] ?? 0;
   const hip = d.joints[0]?.at[1] ?? 1;
@@ -126,6 +129,11 @@ export class Show {
   private readonly focusAt = new Vector3();
   private readonly headAt = new Vector3();
   private groundMesh: Mesh | null = null;
+  /** The pond's surface, for swimmers; and where the swimmer is on its round. */
+  private readonly water: Mesh;
+  private waterY = 0;
+  private swimAngle = 0;
+  private readonly swimPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, flap: 0, amp: 1 };
   private readonly cmd: Command = idleCommand();
   /** The camera's circle round the animal: angle, height angle, distance. */
   readonly orbit = { az: 0.9, el: 0.18, dist: viewOf('trex').dist };
@@ -133,6 +141,18 @@ export class Show {
   private scale = 1;
 
   constructor() {
+    this.water = new Mesh(
+      new CircleGeometry(1, 64).rotateX(-Math.PI / 2),
+      new MeshLambertMaterial({
+        color: '#3a7a9a',
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      }),
+    );
+    this.water.visible = false;
+    this.water.renderOrder = 2;
+    this.root.add(this.water);
     this.footprints = new Footprints(this.ground, this.wetAt);
     this.root.add(this.footprints.mesh);
     this.root.add(this.dust.mesh);
@@ -216,6 +236,12 @@ export class Show {
     this.creature.rig.x = circle;
     this.creature.rig.z = 0;
     this.creature.rig.heading = Math.PI;
+    // Swimmers get a pond: its surface over the patch, deep enough to swim under.
+    const swims = !!asset.desc.gait.swim;
+    this.water.visible = swims;
+    this.waterY = viewOf(id).patch * 0.14;
+    this.water.position.y = this.waterY;
+    this.water.scale.setScalar(viewOf(id).patch * 1.15);
     if (asset.desc.gait.wings) {
       // A flier comes with two more of its kind; their rounds are measured by its size.
       const k = viewOf(id).patch / 3.3;
@@ -257,7 +283,8 @@ export class Show {
 
   setMotion(m: Motion): void {
     if (m !== this.motion) this.motionStart = this.time;
-    this.motion = motionsOf(this.species).includes(m) ? m : 'stand';
+    const can = motionsOf(this.species);
+    this.motion = can.includes(m) ? m : (can[0] ?? 'stand');
     this.placeBranch();
     // The flock takes off together, and lands together when asked for anything else.
     const all = this.members();
@@ -396,6 +423,22 @@ export class Show {
     if (this.motion === 'walk') {
       cmd.speed = g.speed;
       cmd.turn = g.speed / viewOf(this.species).circle;
+    } else if (this.motion === 'swim') {
+      // Round the pond under the surface, rowing; rising and dipping a little.
+      const r = viewOf(this.species).circle;
+      const d = c.asset.desc;
+      this.swimAngle += (dt * g.speed * 1.2) / r;
+      const a = this.swimAngle;
+      const p = this.swimPose;
+      p.x = Math.cos(a) * r;
+      p.z = Math.sin(a) * r;
+      p.y = this.waterY - d.thickRef * 0.9 + Math.sin(this.time * 0.7) * d.thickRef * 0.15;
+      p.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
+      p.pitch = Math.cos(this.time * 0.7) * 0.06;
+      p.roll = -0.12;
+      p.flap = this.time * 3.2;
+      p.amp = 1;
+      cmd.air = p;
     } else if (this.motion === 'look') {
       cmd.look = this.lookAt.copy(camera.position);
       cmd.brow = 0.6;
