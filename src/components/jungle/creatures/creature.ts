@@ -38,6 +38,8 @@ export class Creature {
   private readonly restY: number;
   private readonly sphereY: number;
   coloring: number;
+  /** Beyond this distance (m) the far body is shown; by default a few body lengths. */
+  nearDistance = 0;
 
   constructor(
     asset: CreatureAsset,
@@ -57,7 +59,7 @@ export class Creature {
     // The root bone's resting place is relative to the group (which stands on the ground).
     root.position.set(d.joints[0]?.at[0] ?? 0, d.joints[0]?.at[1] ?? 0, d.joints[0]?.at[2] ?? 0);
     this.near = new SkinnedMesh(asset.near, this.skin.material);
-    this.far = new SkinnedMesh(asset.far, this.skin.material);
+    this.far = new SkinnedMesh(asset.far, this.skin.far);
     this.ivory = new SkinnedMesh(asset.ivory, ivoryMaterial());
     this.near.add(root);
     this.near.updateMatrixWorld(true);
@@ -98,6 +100,11 @@ export class Creature {
     this.eyeLook.set(c);
   }
 
+  /** For a crowd: the far body made much lighter (see coarseMesh). */
+  useCoarseFar(): void {
+    this.far.geometry = this.asset.coarse();
+  }
+
   update(
     dt: number,
     cmd: Command,
@@ -125,9 +132,16 @@ export class Creature {
         if (a) this.rig.jointWorld(j, a).sub(this.group.position);
       });
     }
-    const far = camera.position.distanceTo(_body) > this.length * NEAR_LENGTHS;
+    const far =
+      camera.position.distanceTo(_body) > (this.nearDistance || this.length * NEAR_LENGTHS);
     this.near.visible = !far;
     this.far.visible = far;
+    // Where the near distance is set (a park of many), far away the eyes, teeth and claws are
+    // left out too: too small to see, and one draw instead of three.
+    if (this.nearDistance) {
+      this.eyes.visible = !far;
+      this.ivory.visible = !far;
+    }
     const u = this.eyeLook.uniforms;
     u.uLookAt.value.set(this.rig.eyeLook.yaw, this.rig.eyeLook.pitch);
     u.uLid.value.set(this.rig.blink, 0);
@@ -135,6 +149,7 @@ export class Creature {
 
   dispose(): void {
     this.skin.material.dispose();
+    this.skin.far.dispose();
     this.eyeLook.material.dispose();
     this.near.skeleton.dispose();
   }

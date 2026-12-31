@@ -6,7 +6,7 @@ import { BODIES } from '@/components/jungle/creatures/species';
 
 import { bodyChecks, hills } from './creatureChecks';
 
-bodyChecks('jungle creatures', Object.keys(BODIES));
+bodyChecks('jungle creatures', Object.keys(BODIES), true);
 
 describe('jungle creatures: footprints', () => {
   it('the ring buffer never grows, and prints lie on the ground', () => {

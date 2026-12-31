@@ -25,6 +25,8 @@ export interface CreatureAsset {
   far: BufferGeometry;
   ivory: BufferGeometry;
   eyes: BufferGeometry;
+  /** A much lighter far body (made the first time it is asked for), for crowds. */
+  coarse: () => BufferGeometry;
 }
 
 /** Every baked file, by body name (src/assets/creatures/<id>.bin). */
@@ -59,6 +61,74 @@ export function meshGeometry(m: BakedMesh): BufferGeometry {
   const s = g.boundingSphere ?? new Sphere();
   s.radius *= 1.3;
   return g;
+}
+
+/**
+ * A much lighter copy of a body, for far away in a crowd (the dinosaur park): the vertices in
+ * each cube of `cell` metres are merged into one (their place and normal averaged, the skin
+ * weights of the first), and the triangles that shrink away are dropped.
+ */
+export function coarseMesh(m: BakedMesh, cell: number): BakedMesh {
+  const n = m.positions.length / 3;
+  const ids = new Map<number, number>();
+  const remap = new Int32Array(n);
+  const sum: number[] = [];
+  const nsum: number[] = [];
+  const first: number[] = [];
+  const key = (v: number) => Math.floor(v / cell) + 4096;
+  for (let i = 0; i < n; i++) {
+    const x = m.positions[i * 3] ?? 0;
+    const y = m.positions[i * 3 + 1] ?? 0;
+    const z = m.positions[i * 3 + 2] ?? 0;
+    const k = (key(x) * 8192 + key(y)) * 8192 + key(z);
+    let c = ids.get(k);
+    if (c === undefined) {
+      c = first.length;
+      ids.set(k, c);
+      first.push(i);
+      sum.push(0, 0, 0, 0);
+      nsum.push(0, 0, 0, 0);
+    }
+    remap[i] = c;
+    sum[c * 4] = (sum[c * 4] ?? 0) + x;
+    sum[c * 4 + 1] = (sum[c * 4 + 1] ?? 0) + y;
+    sum[c * 4 + 2] = (sum[c * 4 + 2] ?? 0) + z;
+    sum[c * 4 + 3] = (sum[c * 4 + 3] ?? 0) + 1;
+    for (let k2 = 0; k2 < 4; k2++)
+      nsum[c * 4 + k2] = (nsum[c * 4 + k2] ?? 0) + (m.normals[i * 4 + k2] ?? 0);
+  }
+  const count = first.length;
+  const positions = new Float32Array(count * 3);
+  const normals = new Int8Array(count * 4);
+  const skinIndex = new Uint8Array(count * 4);
+  const skinWeight = new Uint8Array(count * 4);
+  const extra = new Uint8Array(count * 4);
+  for (let c = 0; c < count; c++) {
+    const w = sum[c * 4 + 3] ?? 1;
+    for (let k = 0; k < 3; k++) positions[c * 3 + k] = (sum[c * 4 + k] ?? 0) / w;
+    const nx = nsum[c * 4] ?? 0;
+    const ny = nsum[c * 4 + 1] ?? 0;
+    const nz = nsum[c * 4 + 2] ?? 0;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    normals[c * 4] = Math.round((nx / l) * 127);
+    normals[c * 4 + 1] = Math.round((ny / l) * 127);
+    normals[c * 4 + 2] = Math.round((nz / l) * 127);
+    normals[c * 4 + 3] = Math.round((nsum[c * 4 + 3] ?? 0) / w);
+    const f = first[c] ?? 0;
+    for (let k = 0; k < 4; k++) {
+      skinIndex[c * 4 + k] = m.skinIndex[f * 4 + k] ?? 0;
+      skinWeight[c * 4 + k] = m.skinWeight[f * 4 + k] ?? 0;
+      extra[c * 4 + k] = m.extra[f * 4 + k] ?? 0;
+    }
+  }
+  const index: number[] = [];
+  for (let t = 0; t < m.index.length; t += 3) {
+    const a = remap[m.index[t] ?? 0] ?? 0;
+    const b = remap[m.index[t + 1] ?? 0] ?? 0;
+    const c = remap[m.index[t + 2] ?? 0] ?? 0;
+    if (a !== b && b !== c && a !== c) index.push(a, b, c);
+  }
+  return { positions, normals, skinIndex, skinWeight, extra, index: new Uint32Array(index) };
 }
 
 /** Both eyes and their lids, in the head bone's space; all motion is in the eye shader. */
@@ -181,6 +251,10 @@ export function loadCreature(id: BodyId): Promise<CreatureAsset> {
         desc,
         near: meshGeometry(baked.near),
         far: meshGeometry(baked.far),
+        coarse: (() => {
+          let made: BufferGeometry | null = null;
+          return () => (made ??= meshGeometry(coarseMesh(baked.far, desc.cell * 5)));
+        })(),
         ivory: meshGeometry(baked.ivory),
         eyes: eyeGeometry(desc),
       };

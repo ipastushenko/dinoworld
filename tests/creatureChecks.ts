@@ -63,7 +63,17 @@ function volume(m: BakedMesh): number {
 
 export const hills = (x: number, z: number) => 0.4 * Math.sin(x * 0.2) + 0.3 * Math.cos(z * 0.27);
 
-export function bodyChecks(title: string, ids: readonly string[]): void {
+/** The quick check during work (scripts/check-fast.sh) only asks whether each file is fresh. */
+const QUICK = Boolean(
+  (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CHECK_FAST,
+);
+
+/**
+ * `full`: every check even in the quick run (the jungle's own bodies); the hundred species get
+ * the mesh, weight and walking checks in the full `npm run check` (before a merge).
+ */
+export function bodyChecks(title: string, ids: readonly string[], full = false): void {
+  const all = full || !QUICK;
   describe(`${title}: baked bodies`, () => {
     for (const id of ids) {
       const d = bodyOf(id);
@@ -73,8 +83,9 @@ export function bodyChecks(title: string, ids: readonly string[]): void {
       it(`${id}: the file is fresh and reads exactly`, () => {
         expect(c.hash, 'shape changed: run node scripts/bake-creatures.mjs').toBe(bakeHash(d));
         expect(c.joints).toBe(d.joints.length);
-        expect(new Uint8Array(packCreature(c))).toEqual(new Uint8Array(buf));
+        if (all) expect(new Uint8Array(packCreature(c))).toEqual(new Uint8Array(buf));
       });
+      if (!all) continue;
 
       for (const [name, m, max] of [
         ['near', c.near, 80000],
@@ -109,6 +120,8 @@ export function bodyChecks(title: string, ids: readonly string[]): void {
     }
   });
 
+  // (An empty describe is an error: the walking checks only when they run.)
+  if (!all) return;
   describe(`${title}: motion`, () => {
     for (const id of ids) {
       it(`${id}: walks on hills, steps with every foot, no NaN`, () => {

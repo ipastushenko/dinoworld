@@ -16,8 +16,19 @@ export const FARM_END = 9;
 export const PLACES_END = 8;
 /** How long the explorers' show runs, seconds. */
 export const HERO_END = 8;
+/** How long feeding in the dinosaur park lasts, seconds. */
+export const ZOO_END = 6;
 
-export const LOOK_THINGS = ['chop', 'mine', 'camp', 'dark', 'farm', 'places', 'hero'] as const;
+export const LOOK_THINGS = [
+  'chop',
+  'mine',
+  'camp',
+  'dark',
+  'farm',
+  'places',
+  'hero',
+  'zoo',
+] as const;
 export type LookThing = (typeof LOOK_THINGS)[number];
 export const isThing = (s: string | null): s is LookThing =>
   (LOOK_THINGS as readonly string[]).includes(s ?? '');
@@ -140,6 +151,20 @@ export const THINGS: Record<LookThing, Thing> = {
       ride: { dx: 0, dz: 26, up: 3.2, ax: 9, az: 18, aim: 1.2 },
       critters: { dx: 1, dz: 1, up: 0.9, ax: -4, az: 2.5, aim: 0.2 },
       'from-air': { dx: 0, dz: 32, up: 20, ax: 0, az: 6, aim: 0 },
+    },
+  },
+  zoo: {
+    stage: 110,
+    end: ZOO_END,
+    biomes: ['lake', 'meadow', 'forest'],
+    views: {
+      'from-air': { dx: 0, dz: 95, up: 42, ax: 0, az: 8, aim: 0 },
+      hunters: { dx: 25, dz: 12, up: 3, ax: 55, az: 26, aim: 3 },
+      longnecks: { dx: -10, dz: 27, up: 5, ax: -26, az: 68, aim: 7 },
+      'plant-eaters': { dx: -27, dz: -8, up: 3, ax: -58, az: -18, aim: 2 },
+      neighbours: { dx: 2, dz: -30, up: 1.6, ax: 0, az: -46, aim: 0.5 },
+      fliers: { dx: 21, dz: -21, up: 2, ax: 40, az: -40, aim: 11 },
+      pond: { dx: 0, dz: 32, up: 6, ax: 0, az: 0, aim: 0.5 },
     },
   },
 };
