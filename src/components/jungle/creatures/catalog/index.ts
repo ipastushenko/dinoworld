@@ -3,6 +3,7 @@ import { diplodocus, trex, type CreatureDesc } from '../species';
 
 import { eyeOf } from './eye';
 import { HUNTERS } from './hunters';
+import { LONGNECKS } from './longnecks';
 import { make, paints } from './make';
 
 /**
@@ -103,11 +104,13 @@ const triceratops = (): CreatureDesc =>
 export const CATALOG: Record<string, () => CreatureDesc> = {
   allosaurus,
   ...HUNTERS,
+  ...LONGNECKS,
   triceratops,
 };
 
 /** The species by body plan (for the showcase's list and one test file each). */
 export const GROUPS = {
   hunters: ['trex', 'allosaurus', ...Object.keys(HUNTERS)],
+  longnecks: ['diplodocus', ...Object.keys(LONGNECKS)],
   plantEaters: ['triceratops'],
 } as const satisfies Record<string, readonly string[]>;
