@@ -25,6 +25,7 @@ import { PlacesShow } from './places';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
 import { isThing, THINGS, type LookThing, type Thing } from './things';
+import { ZooShow } from './zoo';
 
 /**
  * The world's showcases (?look=chop&biome=forest …): one thing of the main world at a time, made
@@ -165,12 +166,14 @@ function LookScene({
         sound={sound}
         loading={t('look.loading')}
         scene={`look:${thing}`}
-        noDinos={thing === 'dark' || thing === 'hero'}
+        noDinos={thing === 'dark' || thing === 'hero' || thing === 'zoo'}
         onBiome={(id) => {
           go({ biome: id });
         }}
         extra={
-          thing === 'mine' ? (
+          thing === 'zoo' ? (
+            <ZooShow at={at} />
+          ) : thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
           ) : thing === 'hero' ? (
             <HeroShow biome={biome} at={at} sound={sound} />

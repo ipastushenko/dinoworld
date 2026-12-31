@@ -213,13 +213,53 @@ function bakeIvory(d: CreatureDesc, field: Field): BakedMesh {
   };
 }
 
+/** Edges not shared by exactly two triangles running opposite ways (0: closed and outward). */
+export function openEdges(m: BakedMesh): number {
+  const directed = new Map<number, number>();
+  const n = m.positions.length / 3;
+  for (let t = 0; t < m.index.length; t += 3) {
+    for (let e = 0; e < 3; e++) {
+      const a = m.index[t + e] ?? 0;
+      const b = m.index[t + ((e + 1) % 3)] ?? 0;
+      const k = a * n + b;
+      directed.set(k, (directed.get(k) ?? 0) + 1);
+    }
+  }
+  let bad = 0;
+  for (const [k, c] of directed) {
+    const a = Math.floor(k / n);
+    const b = k % n;
+    if (c !== 1 || directed.get(b * n + a) !== 1) bad++;
+  }
+  return bad;
+}
+
+/**
+ * A body baked closed: where two surfaces pass closer than a cell (a short arm by the chest),
+ * the net can pinch into a few open edges; then the grid is moved a little and baked again.
+ */
+function bakeClosed(d: CreatureDesc, field: Field, h: number): BakedMesh {
+  let best: BakedMesh | null = null;
+  let bestBad = Infinity;
+  for (const k of [1, 1.013, 0.987, 1.027, 0.973, 1.041, 0.959]) {
+    const m = bakeBody(d, field, h * k);
+    const bad = openEdges(m);
+    if (bad === 0) return m;
+    if (bad < bestBad) {
+      best = m;
+      bestBad = bad;
+    }
+  }
+  return best ?? bakeBody(d, field, h);
+}
+
 export function bakeCreature(d: CreatureDesc): BakedCreature {
   const field = new Field(d);
   const out: BakedCreature = {
     hash: bakeHash(d),
     joints: d.joints.length,
-    near: bakeBody(d, field, d.cell),
-    far: bakeBody(d, new Field(d, d.cell * 2.2 * 0.75), d.cell * 2.2),
+    near: bakeClosed(d, field, d.cell),
+    far: bakeClosed(d, new Field(d, d.cell * 2.2 * 0.75, d.cell * 2.2 * 3), d.cell * 2.2),
     ivory: bakeIvory(d, field),
   };
   snapToGrid(out.near);

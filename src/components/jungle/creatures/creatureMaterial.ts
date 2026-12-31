@@ -166,6 +166,7 @@ const SKIN_COLOR = /* glsl */ `
   // Scales: big on the back, small on the belly; faded out where they'd shimmer.
   // Two fixed sizes blended (a size that changes over the skin would squash the cells
   // into stripes and pepper where back meets belly).
+#ifndef J_FAR
   float wBig = smoothstep(0.3, 0.7, dorsal);
   vec4 sB = wBig > 0.01 ? jScales(uLook.z) : vec4(0.0);
   vec4 sS = wBig < 0.99 ? jScales(uLook.w) : vec4(0.0);
@@ -177,6 +178,13 @@ const SKIN_COLOR = /* glsl */ `
   jScaleH = sc4.y;
   col *= 1.0 + (sc4.z - 0.5) * 0.14 * jScaleFade;
   col *= mix(1.0, mix(0.66, 1.0, jScaleEdge), jScaleFade);
+#else
+  // Far away the scales can't be seen (and cost the most): left out.
+  jScaleFade = 0.0;
+  jScaleEdge = 1.0;
+  jScaleBig = 0.0;
+  jScaleH = 0.0;
+#endif
   // Folds where the body bends in.
   col *= mix(0.6, 1.0, smoothstep(0.14, 0.46, vSkin.x));
   // Wing skin: lighter, thin; the mouth: pink inside.
@@ -212,6 +220,8 @@ const SKIN_GLOW = /* glsl */ `
 
 export interface Skin {
   material: MeshPhysicalMaterial;
+  /** The same skin for the far body, without the scales. */
+  far: MeshPhysicalMaterial;
   set: (c: Coloring) => void;
   /**
    * The folded wing (pterodactyl): how folded (0..1), and each side's shoulder, elbow, wrist,
@@ -234,7 +244,7 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
     uHead: {
       value: new Vector3(
         (head?.at[2] ?? 0) - d.scaleBig * 0.5,
-        d.id === 'ptero' ? 1 : 0,
+        d.headAccent ? 1 : 0,
         // Limbs end well below the head (the jaw is thin too, but stays as it is).
         (head?.at[1] ?? 1) * 0.8,
       ),
@@ -251,29 +261,36 @@ export function skinMaterial(d: CreatureDesc, c: Coloring): Skin {
     u.uLook.value.y = k.size;
   };
   set(c);
-  const material = new MeshPhysicalMaterial({
-    roughness: 0.6,
-    metalness: 0,
-    specularIntensity: 0.35,
-  });
-  material.customProgramCacheKey = () => 'jungle-creature-skin';
-  material.onBeforeCompile = (shader) => {
-    patchLight(shader, { canopy: true, physical: true });
-    Object.assign(shader.uniforms, u, creatureLight);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SKIN_PARS_VERT}`)
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvBind = position;\nvBindN = normal;\nvSkin = aSkin;\nvWingSkin = aWingSkin;',
-      )
-      .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${WING_FOLD}`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SKIN_PARS_FRAG}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_COLOR}`)
-      .replace('#include <normal_fragment_maps>', SKIN_NORMAL)
-      .replace('#include <aomap_fragment>', SKIN_GLOW);
+  const make = (far: boolean) => {
+    const material = new MeshPhysicalMaterial({
+      roughness: 0.6,
+      metalness: 0,
+      specularIntensity: 0.35,
+    });
+    if (far) material.defines = { J_FAR: '' };
+    material.customProgramCacheKey = () =>
+      far ? 'jungle-creature-skin-far' : 'jungle-creature-skin';
+    material.onBeforeCompile = (shader) => {
+      patchLight(shader, { canopy: true, physical: true });
+      Object.assign(shader.uniforms, u, creatureLight);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\n${SKIN_PARS_VERT}`)
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvBind = position;\nvBindN = normal;\nvSkin = aSkin;\nvWingSkin = aWingSkin;',
+        )
+        .replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${WING_FOLD}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${SKIN_PARS_FRAG}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${SKIN_COLOR}`)
+        .replace('#include <normal_fragment_maps>', SKIN_NORMAL)
+        .replace('#include <aomap_fragment>', SKIN_GLOW);
+    };
+    return material;
   };
-  return { material, set, fold: u.uFold, arms: u.uArms.value };
+  const material = make(false);
+  const far = make(true);
+  return { material, far, set, fold: u.uFold, arms: u.uArms.value };
 }
 
 /**

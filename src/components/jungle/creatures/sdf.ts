@@ -174,8 +174,12 @@ export class Field {
   private readonly bary: [number, number, number] = [0, 0, 0];
   private readonly pt: [number, number, number] = [0, 0, 0];
 
-  /** `minThick`: thin parts are made at least this thick (a coarse mesh keeps them closed). */
-  constructor(d: CreatureDesc, minThick = 0) {
+  /**
+   * `minThick`: thin parts are made at least this thick (a coarse mesh keeps them closed).
+   * `minSheet`: sheets smaller than this (feathers, little crests) are left out — on a coarse
+   * mesh they would only tangle into holes, and from far away they can't be seen.
+   */
+  constructor(d: CreatureDesc, minThick = 0, minSheet = 0) {
     const bone = (n: string) => {
       const i = d.joints.findIndex((j) => j.name === n);
       if (i < 0) throw new Error(`${d.id}: no bone ${n}`);
@@ -236,6 +240,8 @@ export class Field {
         });
       } else {
         const [a, b, c] = s.tri;
+        const edge = (p: V3, q: V3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        if (Math.max(edge(a.at, b.at), edge(b.at, c.at), edge(c.at, a.at)) < minSheet) continue;
         grow(a.at, s.half);
         grow(b.at, s.half);
         grow(c.at, s.half);

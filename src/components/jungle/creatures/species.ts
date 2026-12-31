@@ -132,6 +132,11 @@ export interface Gait {
   swish?: number;
   /** Fliers: the wing bones. */
   wings?: Wings;
+  /**
+   * Swimmers: the flipper bones (left, right), front pair first; in the water (an air pose
+   * below the surface) they row one after another and the tail beats side to side.
+   */
+  swim?: { paddles: [string, string][]; tail: number };
 }
 
 export interface Coloring {
@@ -148,7 +153,12 @@ export interface Coloring {
 }
 
 export interface CreatureDesc {
-  id: SpeciesId;
+  /** The species (or body) name; the baked file is src/assets/creatures/<id>.bin. */
+  id: string;
+  /** The head in the accent colour (a pterodactyl's bright head). */
+  headAccent?: boolean;
+  /** Lives in the water only: it swims and never stands on land. */
+  water?: boolean;
   /** Grid cell of the baked body (m); the far mesh uses twice that. */
   cell: number;
   /** Typical radius and thickness of the body (m), to scale curvature and thinness. */
@@ -172,7 +182,7 @@ export interface CreatureDesc {
 const flipName = (n: string) => (n.endsWith('L') ? `${n.slice(0, -1)}R` : n);
 const flip = (v: V3): V3 => [-v[0], v[1], v[2]];
 
-function mirrorJoints(js: Joint[]): Joint[] {
+export function mirrorJoints(js: Joint[]): Joint[] {
   const out = [...js];
   for (const j of js) {
     if (!j.name.endsWith('L')) continue;
@@ -181,13 +191,13 @@ function mirrorJoints(js: Joint[]): Joint[] {
   return out;
 }
 
-const mirrorPoint = (p: TubePoint): TubePoint => ({
+export const mirrorPoint = (p: TubePoint): TubePoint => ({
   at: flip(p.at),
   r: p.r,
   bone: flipName(p.bone),
 });
 
-function mirrorShapes(shapes: Shape[]): Shape[] {
+export function mirrorShapes(shapes: Shape[]): Shape[] {
   const out = [...shapes];
   for (const s of shapes) {
     if (s.kind === 'tube' && s.pts.some((p) => p.bone.endsWith('L'))) {
@@ -202,24 +212,24 @@ function mirrorShapes(shapes: Shape[]): Shape[] {
   return out;
 }
 
-const mirrorClaws = (cs: Claw[]): Claw[] => [
+export const mirrorClaws = (cs: Claw[]): Claw[] => [
   ...cs,
   ...cs.map((c) => ({ bone: flipName(c.bone), from: flip(c.from), to: flip(c.to), r: c.r })),
 ];
 
-const mirrorEyes = (es: Eye[]): Eye[] => [
+export const mirrorEyes = (es: Eye[]): Eye[] => [
   ...es,
   ...es.map((e) => ({ bone: flipName(e.bone), at: flip(e.at), r: e.r, dir: flip(e.dir) })),
 ];
 
-const p = (x: number, y: number, z: number, r: number, bone: string): TubePoint => ({
+export const p = (x: number, y: number, z: number, r: number, bone: string): TubePoint => ({
   at: [x, y, z],
   r,
   bone,
 });
 
 /** Three toes fanned forward from a foot, with a claw on each. */
-function toes(
+export function toes(
   bone: string,
   base: V3,
   len: number,
@@ -252,7 +262,7 @@ function toes(
 
 // ---------- T-rex: big head, strong legs, short body; scaly, a little scary, never mean ----------
 
-function trex(): CreatureDesc {
+export function trex(): CreatureDesc {
   // The head is drawn at its real size and then grown around the head joint: a cartoon head.
   const K = 1.22;
   const hs = (x: number, y: number, z: number): V3 => [
@@ -516,7 +526,7 @@ function trex(): CreatureDesc {
 
 // ---------- Diplodocus: a long neck up to the crowns, a whip tail, columns for legs ----------
 
-function diplodocus(): CreatureDesc {
+export function diplodocus(): CreatureDesc {
   // The head is drawn at its old place and size, then moved to the end of the arched neck
   // and grown: a cartoon head with big eyes.
   const K = 1.45;
@@ -826,7 +836,7 @@ function diplodocus(): CreatureDesc {
 
 // ---------- Pterodactyl: small, a long beak with little teeth, skin wings ----------
 
-function ptero(): CreatureDesc {
+export function ptero(): CreatureDesc {
   // A cartoon head: drawn at life size around the head joint, then grown.
   const K = 1.3;
   const HJ: V3 = [0, 0.49, 0.29];
@@ -1010,6 +1020,7 @@ function ptero(): CreatureDesc {
   };
   return {
     id: 'ptero',
+    headAccent: true,
     cell: 0.0065,
     curvRef: 0.03,
     thickRef: 0.06,
@@ -1121,7 +1132,7 @@ function ptero(): CreatureDesc {
 }
 
 /** The same animal k times bigger: every length grows, angles and timings stay. */
-function grown(d: CreatureDesc, k: number): CreatureDesc {
+export function grown(d: CreatureDesc, k: number): CreatureDesc {
   const v = (a: V3): V3 => [a[0] * k, a[1] * k, a[2] * k];
   const pt = (q: TubePoint): TubePoint => ({ ...q, at: v(q.at), r: q.r * k });
   const g = d.gait;

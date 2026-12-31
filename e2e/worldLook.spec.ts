@@ -23,6 +23,7 @@ const OWN: Record<string, string[]> = {
   dark: ['swamp', 'rocks', 'volcano', 'desert'],
   farm: ['meadow', 'forest', 'lake', 'swamp'],
   places: ['forest', 'desert', 'rocks', 'meadow'],
+  zoo: ['lake', 'meadow', 'forest'],
   hero: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'snow', 'rocks', 'volcano'],
   camp: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
 };
@@ -94,6 +95,12 @@ const MOMENTS: Record<string, [string, number, string, string?][]> = {
     ['13-night', 8, 'parade', 'night'],
     ['14-ride-sunset', 8, 'ride', 'sunset'],
   ],
+  zoo: [
+    ['10-feeding', 3, 'hunters'],
+    ['11-feeding-longnecks', 3, 'longnecks'],
+    ['12-night', 6, 'plant-eaters', 'night'],
+    ['13-pond-sunset', 6, 'pond', 'sunset'],
+  ],
 };
 /** The moment the views are shown at (the camp is shown with its lamps lit). */
 const OPEN: Record<string, number> = { camp: 8 };
@@ -143,6 +150,10 @@ test.describe('the world showcases (pictures and speed)', () => {
       await page.goto(`/?look=${THING}&biome=${biome}&quality=${QUALITY}`);
       await expect
         .poll(() => page.evaluate(() => Boolean(window.__look?.ready())), { timeout: 120_000 })
+        .toBe(true);
+      // The dinosaur park opens when every animal has come.
+      await expect
+        .poll(() => page.evaluate(() => window.__zoo?.ready() ?? true), { timeout: 300_000 })
         .toBe(true);
 
       const views = await page.evaluate(() => window.__look?.views() ?? []);

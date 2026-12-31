@@ -1,5 +1,4 @@
 import { BIOME_IDS } from '@/components/biomes/world';
-import { SPECIES_IDS } from '@/components/jungle/creatures/species';
 import { LOOK_THINGS } from '@/components/worldLook/things';
 import { useText } from '@/i18n/lang';
 
@@ -38,11 +37,10 @@ export function SceneSwitch({ current, biome }: { current: SceneKey; biome?: str
         ))}
       </optgroup>
       <optgroup label={t('scene.group.dinos')}>
-        {SPECIES_IDS.map((s) => (
-          <option key={s} value={`dino:${s}`}>
-            {t(`jungle.creature.${s}`)}
-          </option>
-        ))}
+        {/* One species close up: the species is chosen on its own page. */}
+        <option value={current.startsWith('dino:') ? current : 'dino:trex'}>
+          {t('scene.dino.one')}
+        </option>
       </optgroup>
     </select>
   );

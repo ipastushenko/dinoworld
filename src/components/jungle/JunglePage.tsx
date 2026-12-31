@@ -6,10 +6,10 @@ import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
+import { isBody } from './creatures/allBodies';
 import { CreaturePage } from './creatures/CreaturePage';
 import { Dinosaurs } from './creatures/Dinosaurs';
 import { herdRef, herdState } from './creatures/herd';
-import { SPECIES_IDS, type SpeciesId } from './creatures/species';
 import { Grade } from './Grade';
 import { masksState } from './groundMaterial';
 import {
@@ -125,8 +125,8 @@ const useJungle = () => useSyncExternalStore(onChange, changeVersion, changeVers
  */
 export function JunglePage() {
   const creature = new URLSearchParams(location.search).get('creature');
-  if (creature && (SPECIES_IDS as readonly string[]).includes(creature)) {
-    return <CreaturePage species={creature as SpeciesId} />;
+  if (isBody(creature)) {
+    return <CreaturePage species={creature} />;
   }
   return <JungleScene />;
 }

@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { SceneSwitch } from '@/components/scenes/SceneSwitch';
+import { SPECIES as GAME_SPECIES } from '@/game/species';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from '../Atmosphere';
@@ -11,13 +12,13 @@ import { counter, frame, recent } from '../perf';
 import { TIMES, type TimeName } from '../timeOfDay';
 import { updateShared } from '../waterLook';
 
-import { MOTIONS, Show, type Motion } from './showcase';
-import { SPECIES, SPECIES_IDS, type SpeciesId } from './species';
+import { BODY_IDS, bodyOf, type BodyId } from './allBodies';
+import { motionsOf, Show, viewOf, type Motion } from './showcase';
 
 /** Hooks for the look spec (in development). */
 interface CreatureApi {
   ready: () => boolean;
-  set: (o: { species?: SpeciesId; coloring?: number; motion?: Motion }) => void;
+  set: (o: { species?: BodyId; coloring?: number; motion?: Motion }) => void;
   setTime: (t: TimeName, instant?: boolean) => void;
   orbit: (az: number, el: number, dist?: number) => void;
   info: () => Record<string, number>;
@@ -48,15 +49,26 @@ function Stage({ show }: { show: Show }) {
 
 const useJungle = () => useSyncExternalStore(onChange, changeVersion, changeVersion);
 
-/** The dinosaur showcase: ?scene=jungle&creature=trex|diplodocus|ptero. */
-export function CreaturePage({ species }: { species: SpeciesId }) {
-  const { t } = useText();
+/** Every species that has a body (not the young ones), in the catalog's order. */
+const SHOWN = BODY_IDS.filter((id) => !id.endsWith('-young'));
+
+const GAME = GAME_SPECIES as Record<string, { emoji: string } | undefined>;
+/** The game's name and sign for a species. */
+const nameOf = (id: string, names: Record<string, { name: string } | undefined>) => {
+  const g = GAME[id];
+  const n = names[id];
+  return g && n ? `${g.emoji} ${n.name}` : id;
+};
+
+/** The dinosaur showcase: ?scene=jungle&creature=<species> (every species with a new body). */
+export function CreaturePage({ species }: { species: BodyId }) {
+  const { t, dict } = useText();
   useJungle();
   const show = useMemo(() => new Show(), []);
-  const [id, setId] = useState<SpeciesId>(species);
+  const [id, setId] = useState<BodyId>(species);
   const [coloring, setColoring] = useState(0);
   const [motion, setMotion] = useState<Motion>('stand');
-  const [loadedId, setLoadedId] = useState<SpeciesId | null>(null);
+  const [loadedId, setLoadedId] = useState<BodyId | null>(null);
   const counterRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
@@ -65,10 +77,10 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
       setLoadedId(id);
     });
   }, [id, show]);
-  const pick = (s: SpeciesId) => {
+  const pick = (s: BodyId) => {
     setId(s);
     setColoring(0);
-    setMotion((m) => (MOTIONS[s].includes(m) ? m : 'stand'));
+    setMotion((m) => (motionsOf(s).includes(m) ? m : (motionsOf(s)[0] ?? 'stand')));
   };
   useEffect(() => {
     show.setColoring(coloring);
@@ -93,6 +105,8 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
         calls: counter.calls,
         triangles: counter.triangles,
         prints: show.footprints.made,
+        dist: viewOf(show.species).dist,
+        swims: motionsOf(show.species).includes('swim') ? 1 : 0,
       }),
     };
     const timer = window.setInterval(() => {
@@ -150,18 +164,20 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
         }}
       >
         <SceneSwitch current={`dino:${id}`} />
-        {SPECIES_IDS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={s === id}
-            onClick={() => {
-              setId(s);
-            }}
-          >
-            {t(`jungle.creature.${s}`)}
-          </button>
-        ))}
+        <select
+          className="creature-pick"
+          aria-label={t('jungle.creature.choose')}
+          value={id}
+          onChange={(e) => {
+            pick(e.target.value);
+          }}
+        >
+          {SHOWN.map((s) => (
+            <option key={s} value={s}>
+              {nameOf(s, dict.species)}
+            </option>
+          ))}
+        </select>
       </div>
       <div
         className="jungle-bar jungle-bar-low"
@@ -169,7 +185,7 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
           e.stopPropagation();
         }}
       >
-        {MOTIONS[id].map((m) => (
+        {motionsOf(id).map((m) => (
           <button
             key={m}
             type="button"
@@ -181,7 +197,7 @@ export function CreaturePage({ species }: { species: SpeciesId }) {
             {t(`jungle.move.${m}`)}
           </button>
         ))}
-        {SPECIES[id].colorings.map((c, i) => (
+        {bodyOf(id).colorings.map((c, i) => (
           <button
             key={c.back}
             type="button"
