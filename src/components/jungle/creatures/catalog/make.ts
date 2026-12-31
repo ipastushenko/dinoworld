@@ -70,6 +70,8 @@ export interface Make {
   headAccent?: boolean;
   /** Coarser (> 1) or finer bake for bodies with big sails or long snouts (more skin). */
   detail?: number;
+  /** Smooth skin without scales (fur, a frog's skin). */
+  smooth?: boolean;
 }
 
 export function make(m: Make): CreatureDesc {
@@ -88,6 +90,7 @@ export function make(m: Make): CreatureDesc {
     shapes,
     id: m.id,
     cell,
+    ...(m.smooth ? { scaleBig: cell * 0.3, scaleSmall: cell * 0.3 } : {}),
     ...(m.headAccent ? { headAccent: true } : {}),
     // Pattern sizes are given in real metres: not grown with the body.
     colorings: m.colors,

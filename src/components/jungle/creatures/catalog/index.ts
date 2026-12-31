@@ -6,6 +6,7 @@ import { FLIERS } from './fliers';
 import { HUNTERS } from './hunters';
 import { LONGNECKS } from './longnecks';
 import { make, paints } from './make';
+import { NEIGHBOURS } from './neighbours';
 import { PLANT_EATERS } from './plantEaters';
 import { SEA } from './sea';
 
@@ -58,6 +59,7 @@ export const CATALOG: Record<string, () => CreatureDesc> = {
   ...PLANT_EATERS,
   ...FLIERS,
   ...SEA,
+  ...NEIGHBOURS,
 };
 
 /** The species by body plan (for the showcase's list and one test file each). */
@@ -67,4 +69,5 @@ export const GROUPS = {
   plantEaters: Object.keys(PLANT_EATERS),
   fliers: ['ptero', ...Object.keys(FLIERS)],
   sea: Object.keys(SEA),
+  neighbours: Object.keys(NEIGHBOURS),
 } as const satisfies Record<string, readonly string[]>;

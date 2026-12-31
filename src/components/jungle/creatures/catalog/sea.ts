@@ -35,7 +35,7 @@ const merge = (a: Warp, b: Warp = {}): Warp => ({
  * Flippers: the legs swung out to the sides and flattened (thin up and down, broad front to
  * back), the neck stretched forward, a short tail.
  */
-const PLESIO: Warp = {
+export const PLESIO: Warp = {
   len: { '@neck': 1.1, '@tail': 0.35, '@hind': 0.95, '@front': 1.05, spine: 0.9 },
   thick: {
     '@hind': [0.28, 1, 1.9],

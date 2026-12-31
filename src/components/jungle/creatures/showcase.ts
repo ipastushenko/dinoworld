@@ -237,8 +237,7 @@ export class Show {
     this.creature.rig.z = 0;
     this.creature.rig.heading = Math.PI;
     // Swimmers get a pond: its surface over the patch, deep enough to swim under.
-    const swims = !!asset.desc.gait.swim;
-    this.water.visible = swims;
+    // (Shown for sea animals, and for the others while they swim.)
     this.waterY = viewOf(id).patch * 0.14;
     this.water.position.y = this.waterY;
     this.water.scale.setScalar(viewOf(id).patch * 1.15);
@@ -285,6 +284,7 @@ export class Show {
     if (m !== this.motion) this.motionStart = this.time;
     const can = motionsOf(this.species);
     this.motion = can.includes(m) ? m : (can[0] ?? 'stand');
+    this.water.visible = this.motion === 'swim' || !!this.creature?.asset.desc.water;
     this.placeBranch();
     // The flock takes off together, and lands together when asked for anything else.
     const all = this.members();
