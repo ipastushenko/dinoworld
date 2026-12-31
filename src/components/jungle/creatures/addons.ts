@@ -90,10 +90,9 @@ export function horn(
   r: number,
   pair = false,
 ): Extra {
-  const j = joint(d, bone);
   const out: Extra = { shapes: [], claws: [] };
   const one = (b: V3, dv: V3, bn: string) => {
-    const at = add(j, b);
+    const at = add(joint(d, bn), b);
     const n = norm(dv);
     const mid = add(at, n, len * 0.45);
     out.shapes.push({
@@ -298,12 +297,11 @@ export function crest(
   pts: readonly (readonly [number, number, number, number])[],
   pair = false,
 ): Extra {
-  const j = joint(d, bone);
   const one = (sx: number, bn: string): Shape => ({
     kind: 'tube',
     blend: (pts[0]?.[3] ?? 0.1) * 0.5,
     region: REGION.crest,
-    pts: pts.map(([x, y, z, r]) => tp(add(j, [x * sx, y, z]), r, bn)),
+    pts: pts.map(([x, y, z, r]) => tp(add(joint(d, bn), [x * sx, y, z]), r, bn)),
   });
   return { shapes: pair ? [one(1, bone), one(-1, sideName(bone))] : [one(1, bone)], claws: [] };
 }
@@ -318,18 +316,20 @@ export function fin(
   half: number,
   pair = false,
 ): Extra {
-  const j = joint(d, bone);
-  const one = (sx: number, bn: string): Shape => ({
-    kind: 'sheet',
-    half,
-    blend: half,
-    region: REGION.crest,
-    tri: [
-      tp(add(j, [a[0] * sx, a[1], a[2]]), 0, bn),
-      tp(add(j, [b[0] * sx, b[1], b[2]]), 0, bn),
-      tp(add(j, [tip[0] * sx, tip[1], tip[2]]), 0, bn),
-    ],
-  });
+  const one = (sx: number, bn: string): Shape => {
+    const j = joint(d, bn);
+    return {
+      kind: 'sheet',
+      half,
+      blend: half,
+      region: REGION.crest,
+      tri: [
+        tp(add(j, [a[0] * sx, a[1], a[2]]), 0, bn),
+        tp(add(j, [b[0] * sx, b[1], b[2]]), 0, bn),
+        tp(add(j, [tip[0] * sx, tip[1], tip[2]]), 0, bn),
+      ],
+    };
+  };
   return { shapes: pair ? [one(1, bone), one(-1, sideName(bone))] : [one(1, bone)], claws: [] };
 }
 
@@ -432,9 +432,9 @@ export function feathers(
   dir: V3,
   pair = false,
 ): Extra {
-  const j = joint(d, bone);
   const out: Extra = { shapes: [], claws: [] };
   const one = (sx: number, bn: string) => {
+    const j = joint(d, bn);
     for (let k = 0; k < n; k++) {
       const t = n === 1 ? 0.5 : k / (n - 1);
       const base: V3 = add(j, [
@@ -445,11 +445,11 @@ export function feathers(
       const dv = norm([dir[0] * sx, dir[1], dir[2] - t * 0.2]);
       const l = len * (0.75 + 0.25 * Math.sin(Math.PI * t));
       const tip = add(base, dv, l);
-      const w = len * 0.12;
+      const w = len * 0.3;
       out.shapes.push({
         kind: 'sheet',
-        half: Math.max(0.006, len * 0.02),
-        blend: len * 0.03,
+        half: Math.max(0.006, len * 0.05),
+        blend: len * 0.06,
         region: REGION.crest,
         tri: [tp(add(base, [0, 0, w]), 0, bn), tp(add(base, [0, 0, -w]), 0, bn), tp(tip, 0, bn)],
       });
@@ -457,6 +457,37 @@ export function feathers(
   };
   one(1, bone);
   if (pair) one(-1, sideName(bone));
+  return out;
+}
+
+/** A mane of soft feathers along the back and neck, standing up and back (feathered hunters). */
+export function mane(
+  d: CreatureDesc,
+  z0: number,
+  z1: number,
+  n: number,
+  len: (t: number) => number,
+): Extra {
+  const out: Extra = { shapes: [], claws: [] };
+  backLine(d, z0, z1, n, 0.02).forEach(({ at, bone }, k) => {
+    const t = n === 1 ? 0.5 : k / (n - 1);
+    const l = len(t);
+    for (const sx of [-0.35, 0.35]) {
+      const base: V3 = [at[0] + sx * l * 0.3, at[1] - l * 0.05, at[2]];
+      const tip: V3 = [base[0] + sx * l * 0.5, base[1] + l * 0.75, base[2] - l * 0.75];
+      out.shapes.push({
+        kind: 'sheet',
+        half: Math.max(0.006, l * 0.06),
+        blend: l * 0.08,
+        region: REGION.crest,
+        tri: [
+          tp(add(base, [0, 0, l * 0.22]), 0, bone),
+          tp(add(base, [0, 0, -l * 0.22]), 0, bone),
+          tp(tip, 0, bone),
+        ],
+      });
+    }
+  });
   return out;
 }
 

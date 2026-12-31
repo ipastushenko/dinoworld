@@ -1,6 +1,8 @@
 import { crest, frill, horn } from '../addons';
 import { diplodocus, trex, type CreatureDesc } from '../species';
 
+import { eyeOf } from './eye';
+import { HUNTERS } from './hunters';
 import { make, paints } from './make';
 
 /**
@@ -8,9 +10,6 @@ import { make, paints } from './make';
  * The names are the game's species ids (src/game/species.ts); the jungle's own three (trex,
  * diplodocus, ptero) are used as they are.
  */
-
-/** The head's measure: its eye's size (head ornaments are given in eyes). */
-export const eyeOf = (d: CreatureDesc) => d.eyes[0]?.r ?? 0.3;
 
 const allosaurus = (): CreatureDesc =>
   make({
@@ -103,5 +102,12 @@ const triceratops = (): CreatureDesc =>
 
 export const CATALOG: Record<string, () => CreatureDesc> = {
   allosaurus,
+  ...HUNTERS,
   triceratops,
 };
+
+/** The species by body plan (for the showcase's list and one test file each). */
+export const GROUPS = {
+  hunters: ['trex', 'allosaurus', ...Object.keys(HUNTERS)],
+  plantEaters: ['triceratops'],
+} as const satisfies Record<string, readonly string[]>;

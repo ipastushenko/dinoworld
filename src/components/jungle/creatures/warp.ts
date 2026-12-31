@@ -207,6 +207,23 @@ export function warp(d: CreatureDesc, w: Warp): CreatureDesc {
     return { ...c, from: v3(move(c.from, c.bone)), to: v3(move(c.to, c.bone)), r: c.r * k };
   });
   const joints = d.joints.map((j, i) => ({ ...j, at: v3(frames[i]?.now ?? new Vector3(...j.at)) }));
+  // Longer or shorter legs: the body is lifted or lowered so the feet stand where they stood.
+  const low = (js: { at: V3 }[]) => Math.min(...js.map((j) => j.at[1]));
+  const lift = low(d.joints) - low(joints);
+  const up = (a: V3): V3 => [a[0], a[1] + lift, a[2]];
+  const upP = (q: TubePoint): TubePoint => ({ ...q, at: up(q.at) });
+  for (const j of joints) j.at = up(j.at);
+  for (let i = 0; i < shapes.length; i++) {
+    const sh = shapes[i];
+    if (!sh) continue;
+    if (sh.kind === 'tube') shapes[i] = { ...sh, pts: sh.pts.map(upP) };
+    else if (sh.kind === 'sheet')
+      shapes[i] = { ...sh, tri: [upP(sh.tri[0]), upP(sh.tri[1]), upP(sh.tri[2])] };
+    else shapes[i] = { ...sh, at: up(sh.at) };
+  }
+  const eyesUp = eyes.map((e) => ({ ...e, at: up(e.at) }));
+  const teethUp = teeth.map((t) => ({ ...t, y: t.y + lift }));
+  const clawsUp = claws.map((c) => ({ ...c, from: up(c.from), to: up(c.to) }));
 
   // The step follows the hind leg's new length.
   const hip = d.gait.legs[0];
@@ -218,9 +235,9 @@ export function warp(d: CreatureDesc, w: Warp): CreatureDesc {
     ...d,
     joints,
     shapes,
-    eyes,
-    teeth,
-    claws,
+    eyes: eyesUp,
+    teeth: teethUp,
+    claws: clawsUp,
     gait: {
       ...g,
       legs: g.legs.map((l) => ({ ...l, printSize: l.printSize * k })),

@@ -68,15 +68,26 @@ export interface Make {
   length: number;
   colors: CreatureDesc['colorings'];
   headAccent?: boolean;
+  /** Coarser (> 1) or finer bake for bodies with big sails or long snouts (more skin). */
+  detail?: number;
 }
 
 export function make(m: Make): CreatureDesc {
   const shaped: CreatureDesc = { ...warp(m.base, m.shape), id: m.id };
   const dressed = withExtras(shaped, ...(m.extras?.(shaped) ?? []));
   const sized = grown(dressed, m.length / extent(dressed).length);
+  const cell = sized.cell * (m.detail ?? 1);
+  // Thin parts (feathers, crests, frills) no thinner than the bake's cell, or they vanish.
+  const shapes = sized.shapes.map((sh) =>
+    sh.kind === 'sheet' && sh.half < cell * 0.75
+      ? { ...sh, half: cell * 0.75, blend: Math.max(sh.blend, cell * 0.75) }
+      : sh,
+  );
   return {
     ...sized,
+    shapes,
     id: m.id,
+    cell,
     ...(m.headAccent ? { headAccent: true } : {}),
     // Pattern sizes are given in real metres: not grown with the body.
     colorings: m.colors,
