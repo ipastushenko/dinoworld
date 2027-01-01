@@ -3,12 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import {
   BoxGeometry,
   Color,
+  DepthTexture,
   DoubleSide,
   Fog,
   HalfFloatType,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
+  UnsignedIntType,
   Vector2,
   Vector3,
   Vector4,
@@ -22,6 +24,7 @@ import {
   type Material,
   type Matrix4,
   type Mesh,
+  type Object3D,
   type PointLight,
   type Scene,
   type ShaderMaterial,
@@ -780,6 +783,30 @@ export function MuseumScene({
     if (s) s.castShadow = high;
     gl.setRenderTarget(before);
     void Promise.all(jobs).then(() => {
+      // Then everything drawn once, unseen, into each kind of target: the graphics driver
+      // finishes a shader only at its first real draw (a hitch on walking into the first hall
+      // otherwise). Into the effects' own kind of target too (many samples, a depth picture).
+      all();
+      const culled: Object3D[] = [];
+      scene.traverse((o) => {
+        if (o.frustumCulled) {
+          o.frustumCulled = false;
+          culled.push(o);
+        }
+      });
+      const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+      view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+      for (const target of [picture, view, before])
+        for (const shadows of high ? [true, false] : [false]) {
+          gl.setRenderTarget(target);
+          if (s) s.castShadow = shadows;
+          gl.render(scene, camera);
+        }
+      if (s) s.castShadow = high;
+      gl.setRenderTarget(before);
+      gl.clear();
+      for (const o of culled) o.frustumCulled = true;
+      view.dispose();
       if (standIns.current) standIns.current.visible = false;
       picture.dispose();
       setWarmed(true);
