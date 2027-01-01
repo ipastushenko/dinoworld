@@ -57,7 +57,6 @@ import { dioramaMaterial } from './museum/diorama';
 import { figureSolids, figureSpots, type FigureSpot } from './museum/figures';
 import { Figures } from './museum/Figures';
 import { propSolids } from './museum/rooms/props';
-import { flameGeometry } from './museumDecay';
 import { flicker, type Torch } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
 import {
@@ -144,6 +143,7 @@ interface Materials {
   sky: MeshBasicMaterial;
   diorama: MeshStandardMaterial;
   caustic: ShaderMaterial;
+  bulb: MeshBasicMaterial;
   beam: ShaderMaterial;
   growth: MeshStandardMaterial;
   outside: MeshBasicMaterial;
@@ -190,7 +190,7 @@ function PedestalLamps({
     <>
       <mesh geometry={l.bronze} material={m.bronze} />
       <mesh geometry={l.glass} material={m.glass} />
-      <mesh geometry={l.flames} material={m.flame} renderOrder={4} frustumCulled={false} />
+      <mesh geometry={l.flames} material={m.bulb} />
     </>
   );
 }
@@ -564,6 +564,7 @@ export function MuseumScene({
       sky: domeSkyMaterial(),
       diorama: dioramaMaterial(),
       caustic: causticMaterial(),
+      bulb: new MeshBasicMaterial({ color: '#ffd68a' }),
       beam: shaftMaterial(),
       growth: growthMaterial(),
       // The vestibule (unlit, a shade darker: the valley's one is seen through its haze).
@@ -662,6 +663,7 @@ export function MuseumScene({
       }));
       const bronze: Part[] = [];
       const glass: Part[] = [];
+      const bulbs: Part[] = [];
       for (const t of torches) {
         bronze.push(
           { size: [0.3, 0.06, 0.3], position: [t.x, 1.17, t.z], color: '#8a5a2a' },
@@ -670,12 +672,14 @@ export function MuseumScene({
           { size: [0.34, 0.06, 0.34], position: [t.x, 2.45, t.z], color: '#a7753e' },
         );
         glass.push({ size: [0.26, 0.46, 0.26], position: [t.x, 2.18, t.z], color: '#ffffff' });
+        bulbs.push({ size: [0.14, 0.24, 0.14], position: [t.x, 2.16, t.z], color: '#ffffff' });
       }
       out.set(r.id, {
         torches,
         bronze: mergeParts(bronze),
         glass: mergeParts(glass),
-        flames: flameGeometry(torches),
+        // A glowing bulb, not a flame: a hundred flames with their glow cost too much.
+        flames: mergeParts(bulbs),
       });
     }
     return out;
@@ -1017,7 +1021,11 @@ export function MuseumScene({
               <mesh geometry={sk.bones} material={mats.bone} castShadow={high} receiveShadow />
             )}
             {sk && <mesh geometry={sk.chalk} material={mats.chalk} renderOrder={2} />}
-            <Figures spots={spotsOf.get(r.id) ?? NO_SPOTS} done={done} />
+            <Figures
+              spots={spotsOf.get(r.id) ?? NO_SPOTS}
+              done={done}
+              here={() => walkerRef.current.space === r.id}
+            />
             <PedestalLamps l={pedestalLamps.get(r.id)} m={mats} />
             <mesh
               ref={(m) => {

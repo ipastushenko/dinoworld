@@ -7,7 +7,7 @@
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import type { Group } from 'three';
+import type { Group, DirectionalLight } from 'three';
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -86,15 +86,26 @@ interface Shown {
   sparks: { points: Points; mat: ShaderMaterial } | null;
 }
 
+/** Close enough for the full body (m); farther, and in the other halls, the light one. */
+const NEAR = 30;
+
 export function Figures({
   spots,
   done,
+  here,
 }: {
   spots: ReadonlyMap<Species, FigureSpot>;
   done: readonly Species[];
+  /** Whether the hero is in this hall (seen through a doorway, every figure is far). */
+  here: () => boolean;
 }) {
   const root = useRef<Group>(null);
-  const { camera, clock } = useThree();
+  const { camera, clock, gl, scene } = useThree();
+  const turn = useRef(0);
+  const hereRef = useRef(here);
+  useEffect(() => {
+    hereRef.current = here;
+  });
   const shown = useRef(new Map<Species, Shown>());
   const first = useRef(true);
   const want = useMemo(() => done.filter((s) => spots.has(s)), [done, spots]);
@@ -124,19 +135,44 @@ export function Figures({
         if (!live) return;
         const size = bodySize(s);
         const c = new Creature(a, 0, { x: f.x, z: f.z, heading: f.angle + Math.PI / 2 }, flat);
+        // A crowd: a much lighter far body, and the near one only close up in this hall.
+        c.useCoarseFar();
+        // Near body first, for the shaders; then as it should be (see the frame below).
         c.nearDistance = 1e9;
         c.update(0, STILL, flat, camera);
-        slot.c = c;
         slot.k = (size.len * f.scale) / Math.max(0.5, extent(a.desc).length);
         c.group.scale.setScalar(fresh ? 0.001 : slot.k);
-        slot.born = fresh ? clock.elapsedTime : -1;
-        g.add(c.group);
+        // Its shaders before it is shown (with the scene's lights), not on its first frame:
+        // with the sun's shadows and without (the hero's hall has them, the others not).
+        const compileBoth = () => {
+          const sun = scene.getObjectByProperty('isDirectionalLight', true) as
+            DirectionalLight | undefined;
+          const was = sun?.castShadow ?? false;
+          const jobs: Promise<unknown>[] = [];
+          for (const on of [true, false]) {
+            if (sun) sun.castShadow = on;
+            jobs.push(gl.compileAsync(c.group, camera, scene));
+          }
+          if (sun) sun.castShadow = was;
+          return Promise.all(jobs);
+        };
+        void compileBoth().then(() => {
+          if (!live) return;
+          c.nearDistance = 1e-3;
+          c.update(0, STILL, flat, camera);
+          void compileBoth();
+          c.nearDistance = hereRef.current() ? NEAR : 1e-3;
+          c.update(0, STILL, flat, camera);
+          slot.c = c;
+          slot.born = fresh ? clock.elapsedTime : -1;
+          g.add(c.group);
+        });
       });
     }
     return () => {
       live = false;
     };
-  }, [want, spots, camera, clock]);
+  }, [want, spots, camera, clock, gl, scene]);
 
   useEffect(
     () => () => {
@@ -157,6 +193,17 @@ export function Figures({
 
   useFrame((_, dt) => {
     const now = clock.elapsedTime;
+    // One figure a frame looks again whether it is near (a still body needs nothing more).
+    const list = shown.current.size;
+    if (list) {
+      const k = turn.current++ % list;
+      let i = 0;
+      for (const v of shown.current.values())
+        if (i++ === k && v.c) {
+          v.c.nearDistance = hereRef.current() ? NEAR : 1e-3;
+          v.c.update(0, STILL, flat, camera);
+        }
+    }
     for (const v of shown.current.values()) {
       if (v.sparks) {
         const u = v.sparks.mat.uniforms.uAge as { value: number } | undefined;
