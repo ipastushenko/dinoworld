@@ -762,14 +762,16 @@ export function MuseumScene({
     const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     const before = gl.getRenderTarget();
     const s = sun.current;
-    const jobs = [gl.compileAsync(scene, camera)];
-    gl.setRenderTarget(picture);
-    jobs.push(gl.compileAsync(scene, camera));
-    if (s) {
-      s.castShadow = false;
-      jobs.push(gl.compileAsync(scene, camera));
-      s.castShadow = high;
-    }
+    // On the screen and into a target (the doorways' pictures, and the view itself when the
+    // effects draw it first), each with the sun's shadows and without.
+    const jobs: Promise<unknown>[] = [];
+    for (const target of [before, picture])
+      for (const shadows of high ? [true, false] : [false]) {
+        gl.setRenderTarget(target);
+        if (s) s.castShadow = shadows;
+        jobs.push(gl.compileAsync(scene, camera));
+      }
+    if (s) s.castShadow = high;
     gl.setRenderTarget(before);
     void Promise.all(jobs).then(() => {
       picture.dispose();
