@@ -279,11 +279,12 @@ function room(id: RoomId, angle: number, size: Sizer): Room {
     ...kinds.map((species) => {
       const s = size(species);
       const wide = s.wide + PAD_WIDE;
-      const body = { len: s.len, wide: s.wide };
+      // (a flier's skeleton spreads its wings; its figure folds them: as wide as a body)
+      const body = { len: s.len, wide: Math.min(s.wide, s.len * 0.6) };
       return {
         species,
         len: s.len + PAD_LEN,
-        wide: wide + 0.2 + FIGURE_GAP + s.wide + 2 * FIGURE_PAD,
+        wide: wide + 0.2 + FIGURE_GAP + body.wide + 2 * FIGURE_PAD,
         stone: { wide, body },
       };
     }),

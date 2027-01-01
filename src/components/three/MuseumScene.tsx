@@ -693,13 +693,17 @@ export function MuseumScene({
     >();
     for (const r of rooms) {
       const list = standing.get(r.id) ?? [];
-      const torches: Torch[] = list.map((f) => ({
-        x: f.lamp.x,
-        y: 2.15,
-        z: f.lamp.z,
-        ox: 0,
-        oz: 1,
-      }));
+      // (its light a little further out, away from the figure)
+      const torches: Torch[] = list.map((f) => {
+        const d = Math.hypot(f.lamp.x - f.x, f.lamp.z - f.z) || 1;
+        return {
+          x: f.lamp.x,
+          y: 2.15,
+          z: f.lamp.z,
+          ox: (f.lamp.x - f.x) / d,
+          oz: (f.lamp.z - f.z) / d,
+        };
+      });
       const bronze: Part[] = [];
       const glass: Part[] = [];
       const bulbs: Part[] = [];

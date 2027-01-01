@@ -553,7 +553,8 @@ test.describe('the museum tour', () => {
       await page.waitForTimeout(1200);
       await picture(page, `figure-side${k}-before`);
     }
-    const at = side(1);
+    // Where a child stands putting the last bone on: the walk's side (the podium is solid).
+    const at = besidePedestal(ped, { x: 0, z: 0 });
     await museumTo(page, at.x, at.z, Math.atan2(ped.x - at.x, ped.z - at.z), 'longnecks');
     await expect(page.locator('.museum-plaque')).toBeVisible({ timeout: 8000 });
     await page.keyboard.press('KeyE');

@@ -18,7 +18,7 @@ export interface FigureSpot {
   /** Half its size along the pedestal and across. */
   hx: number;
   hz: number;
-  /** The lamp on its pedestal's top, at the end towards the figure's head. */
+  /** The lamp on its pedestal's top, at the end towards the figure's head, on the walk's side. */
   lamp: { x: number; z: number };
 }
 
@@ -32,6 +32,12 @@ export function figureSpots(room: Room): Map<Species, FigureSpot> {
     const c = Math.cos(p.angle);
     const s = Math.sin(p.angle);
     const along = p.len / 2 - 0.45;
+    // The lamp stands at the pedestal's edge on the walk's side: away from the figure (its
+    // light a metre from a pale skin would burn it white).
+    const fx = p.figure.x - p.x;
+    const fz = p.figure.z - p.z;
+    const fd = Math.hypot(fx, fz) || 1;
+    const away = p.wide / 2 - 0.35;
     out.set(p.species, {
       species: p.species,
       x: p.figure.x,
@@ -40,7 +46,10 @@ export function figureSpots(room: Room): Map<Species, FigureSpot> {
       len: p.figure.len,
       hx: p.figure.len / 2,
       hz: p.figure.wide / 2,
-      lamp: { x: p.x + along * c, z: p.z - along * s },
+      lamp: {
+        x: p.x + along * c - (fx / fd) * away,
+        z: p.z - along * s - (fz / fd) * away,
+      },
     });
   }
   return out;
