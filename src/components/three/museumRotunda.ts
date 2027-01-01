@@ -273,9 +273,14 @@ export function fountain(stone: Part[], decor: Part[], bronze: Part[], glass: Pa
 export function rotundaVines(r: number, columns: Vector3[], wild: number): BufferGeometry {
   const m = new Mesher();
   const rnd = dice('rotunda-vines');
+  // Only on the stone between the doorways (the columns stand there): the camera goes through
+  // the doorways behind the hero, and a vine there would sweep through it.
+  const piers = columns.map((c) => Math.atan2(c.x, c.z));
+  const pier = (i: number, jitter: number) =>
+    (piers[i % piers.length] ?? 0) + (rnd() - 0.5) * 2 * jitter;
   const hanging = Math.round(26 * wild);
   for (let i = 0; i < hanging; i++) {
-    const a = ((i * 137.5) % 360) * (Math.PI / 180);
+    const a = pier(i * 4, 0.05);
     const top = new Vector3(
       Math.sin(a) * (r - BALCONY_DEEP + 0.15),
       BALCONY_Y - 0.3,
@@ -291,9 +296,10 @@ export function rotundaVines(r: number, columns: Vector3[], wild: number): Buffe
   });
   const ivy = Math.round(10 * wild);
   for (let i = 0; i < ivy; i++) {
-    const a = rnd() * Math.PI * 2;
+    const a = pier(i * 3 + 1, 0.02);
     const foot = new Vector3(Math.sin(a) * (r - 0.05), 0, Math.cos(a) * (r - 0.05));
-    climbingIvy(m, foot, new Vector3(-Math.sin(a), 0, -Math.cos(a)), 2 + rnd() * 5, rnd);
+    // (narrow: a pier is about 2.4 m of wall)
+    climbingIvy(m, foot, new Vector3(-Math.sin(a), 0, -Math.cos(a)), 2 + rnd() * 5, rnd, 0.4);
   }
   return m.geometry();
 }

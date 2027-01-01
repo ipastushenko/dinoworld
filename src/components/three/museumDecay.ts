@@ -177,10 +177,12 @@ export function climbingIvy(
   into: Vector3,
   high: number,
   rnd: () => number,
+  /** How far it wanders sideways (1: up to ~1.4 m). */
+  spread = 1,
 ) {
   const along = new Vector3().crossVectors(into, UP).normalize();
   const phase = rnd() * 6;
-  const drift = (rnd() - 0.5) * 1.6;
+  const drift = (rnd() - 0.5) * 1.6 * spread;
   const steps = Math.max(5, Math.round(high / 0.4));
   const pts: Vector3[] = [];
   for (let i = 0; i <= steps; i++) {
@@ -189,7 +191,7 @@ export function climbingIvy(
       foot
         .clone()
         .addScaledVector(UP, high * t)
-        .addScaledVector(along, Math.sin(t * 5 + phase) * 0.6 + drift * t)
+        .addScaledVector(along, (Math.sin(t * 5 + phase) * 0.6 + drift * t) * spread)
         .addScaledVector(into, 0.05),
     );
   }
@@ -198,8 +200,8 @@ export function climbingIvy(
     for (let k = 0; k < 3; k++) {
       const dir = new Vector3()
         .addScaledVector(UP, 0.4 + rnd() * 0.6)
-        .addScaledVector(along, (rnd() - 0.5) * 2.2);
-      const at = p.clone().addScaledVector(along, (rnd() - 0.5) * 0.5);
+        .addScaledVector(along, (rnd() - 0.5) * 2.2 * spread);
+      const at = p.clone().addScaledVector(along, (rnd() - 0.5) * 0.5 * spread);
       leaf(m, at, dir, into, 0.3 + rnd() * 0.2, pick(LEAVES, rnd()));
     }
   });
