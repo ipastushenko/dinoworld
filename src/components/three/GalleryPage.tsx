@@ -364,7 +364,7 @@ function MuseumGallery() {
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
       <Canvas
-        shadows="soft"
+        shadows="percentage"
         camera={{ fov: 55, near: 0.1, far: 400 }}
         gl={{
           preserveDrawingBuffer: true,

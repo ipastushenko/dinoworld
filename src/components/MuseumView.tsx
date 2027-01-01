@@ -264,7 +264,9 @@ export function MuseumView({
       <Canvas
         className="museum-canvas"
         frameloop={inside ? 'always' : 'never'}
-        shadows="soft"
+        // (not "soft": three has dropped it and would switch at the first shadow, building
+        // every shader warmed up before again)
+        shadows="percentage"
         dpr={quality.level === 'low' ? [1, 1] : [1, 1.75]}
         camera={{ fov: 55, near: 0.1, far: 400, position: [0, 3, plan.start.z - 6] }}
         gl={{

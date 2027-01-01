@@ -1246,7 +1246,9 @@ export function World3D({
     <Canvas
       className="world-canvas"
       frameloop={paused ? 'never' : 'always'}
-      shadows
+      // (PCF: the soft kind is gone from three; asked for, it turns into PCF at the first
+      // shadow, and every shader warmed up before is built again)
+      shadows="percentage"
       dpr={q.dpr}
       camera={{
         fov: 55,

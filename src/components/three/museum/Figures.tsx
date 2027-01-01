@@ -12,8 +12,10 @@ import {
   AdditiveBlending,
   BufferGeometry,
   Float32BufferAttribute,
+  HalfFloatType,
   Points,
   ShaderMaterial,
+  WebGLRenderTarget,
 } from 'three';
 
 import { Creature } from '@/components/jungle/creatures/creature';
@@ -27,6 +29,8 @@ import { PODIUM_TOP, type FigureSpot } from './figures';
 
 /** The figures stand on their podiums. */
 const flat = () => PODIUM_TOP;
+/** A stand-in for the doorways' pictures, to build the figures' shaders for them too. */
+const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
 const STILL = idleCommand();
 /** How long a new figure takes to rise (s). */
 const RISE = 1.6;
@@ -147,16 +151,21 @@ export function Figures({
         c.group.scale.setScalar(fresh ? 0.001 : slot.k);
         // Its shaders before it is shown (with the scene's lights), not on its first frame:
         // with the sun's shadows and without (the hero's hall has them, the others not).
+        // And for the pictures seen through the doorways (drawn into a target: no tone mapping).
         const compileBoth = () => {
           const sun = scene.getObjectByProperty('isDirectionalLight', true) as
             DirectionalLight | undefined;
           const was = sun?.castShadow ?? false;
+          const before = gl.getRenderTarget();
           const jobs: Promise<unknown>[] = [];
-          for (const on of [true, false]) {
-            if (sun) sun.castShadow = on;
-            jobs.push(gl.compileAsync(c.group, camera, scene));
-          }
+          for (const target of [before, picture])
+            for (const on of [true, false]) {
+              gl.setRenderTarget(target);
+              if (sun) sun.castShadow = on;
+              jobs.push(gl.compileAsync(c.group, camera, scene));
+            }
           if (sun) sun.castShadow = was;
+          gl.setRenderTarget(before);
           return Promise.all(jobs);
         };
         void compileBoth().then(() => {
