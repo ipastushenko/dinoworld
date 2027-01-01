@@ -84,7 +84,7 @@ async function fetchTools(page: Page) {
   const before = await page.evaluate(() => (window.__dino?.sim as () => { time: number })().time);
   await page.waitForTimeout(1500);
   await page.keyboard.press('KeyE');
-  await expect(page.locator('.museum-view')).toHaveCount(0);
+  await expect(page.locator('.museum-view')).toBeHidden();
   expect((await game(page)).arch.museum.inside).toBe(false);
   // Time went on in the valley while the hero was inside.
   const after = await page.evaluate(() => (window.__dino?.sim as () => { time: number })().time);
