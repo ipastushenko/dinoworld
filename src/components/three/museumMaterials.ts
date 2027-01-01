@@ -184,7 +184,12 @@ normal = mBump(-vViewPosition, normal, stoneH * 0.02);`,
  * where people walked.
  */
 export function floorMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0 });
+  const m = new MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.6,
+    metalness: 0,
+  });
   m.onBeforeCompile = (shader) => {
     withWorld(shader);
     withTorches(shader);
@@ -558,11 +563,16 @@ export function shaftMaterial(): ShaderMaterial {
     blending: AdditiveBlending,
     side: DoubleSide,
     vertexShader: /* glsl */ `
+attribute float strength;
 varying vec2 vUv;
 varying vec3 vPos;
+varying vec3 vNormal;
+varying float vK;
 void main() {
   vUv = uv;
+  vK = strength;
   vPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`,
     fragmentShader: /* glsl */ `
@@ -570,14 +580,17 @@ uniform float uTime;
 uniform float uStrength;
 varying vec2 vUv;
 varying vec3 vPos;
+varying vec3 vNormal;
+varying float vK;
 ${NOISE}
 void main() {
   float along = vUv.y;
-  float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
+  // Bright where the cone faces the eye, fading to nothing at its edges (a soft shaft).
+  float across = abs(dot(normalize(vNormal), normalize(cameraPosition - vPos)));
   float streak = mFbm(vec3(vUv.x * 6.0, along * 1.5 - uTime * 0.05, uTime * 0.03));
   float ends = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.85, 1.0, along) * 0.6);
-  float a = pow(smoothstep(0.0, 1.0, across), 1.6) * ends * (0.45 + streak * 0.7);
-  gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * 0.085 * uStrength, 1.0);
+  float a = pow(across, 2.0) * ends * (0.45 + streak * 0.7);
+  gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * 0.085 * uStrength * vK, 1.0);
 }`,
   });
 }

@@ -13,6 +13,7 @@ import {
   Matrix4,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { HALL_PICTURE, type HallId } from '@/game/museum';
 import {
@@ -30,7 +31,11 @@ import { MUSEUM_D } from '@/game/world3d/landmarks';
 import { PODIUM } from '@/game/world3d/museumFront';
 
 import { mergeParts, type Part } from './mergeParts';
-import { flameGeometry, type Torch } from './museumDecay';
+import { DIORAMA, dioramaGeometry } from './museum/diorama';
+import { dressRoom, themeOf } from './museum/rooms';
+import { beamGeometry, type RoomKit } from './museum/rooms/kit';
+import { wallsOf } from './museum/rooms/props';
+import { flameGeometry, Mesher, type Torch } from './museumDecay';
 import {
   ammonite,
   bench,
@@ -79,6 +84,8 @@ export interface SpaceGeometry {
   beam: BufferGeometry;
   /** Vines and ivy of the abandoned places. */
   growth: BufferGeometry;
+  /** A hall's painted world round its walls (museum/diorama.ts). */
+  diorama: BufferGeometry;
   /** Unlit colours: the vestibule outside the way out. */
   outside: BufferGeometry;
   flames: BufferGeometry;
@@ -116,6 +123,7 @@ function arcWall(
   a1: number,
   high: number,
   thick: number,
+  tone = STONE,
 ) {
   const n = Math.max(1, Math.ceil(((a1 - a0) * r) / 1.1));
   const step = (a1 - a0) / n;
@@ -125,7 +133,7 @@ function arcWall(
     // On the face, looking in (towards the middle).
     const f: Frame = { x: cx + Math.sin(mid) * r, z: cz + Math.cos(mid) * r, a: mid + Math.PI };
     const [sx, sz] = inFrame(f, -len / 2, 0);
-    wallRun(parts, { x: sx, z: sz, a: f.a }, len, high, thick);
+    wallRun(parts, { x: sx, z: sz, a: f.a }, len, high, thick, tone);
   }
 }
 
@@ -244,6 +252,7 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     sky: merged(sky),
     beam: eyeBeam(top, eye),
     growth: rotundaVines(R, columns, 1 - opened),
+    diorama: empty(),
     // Out of the way out: the same vestibule as behind the front door in the valley.
     outside: vestibuleGeometry(MUSEUM_D).clone().applyMatrix4(FROM_FRONT),
     flames: flameGeometry(torches),
@@ -266,8 +275,17 @@ export function roomGeometry(room: Room): SpaceGeometry {
   const glass: Part[] = [];
   const floor: Part[] = [];
   const torches: Torch[] = [];
+  const sky: Part[] = [];
+  const theme = themeOf(room.id);
   const H = room.height;
   const passH = DOOR_HIGH + 0.8;
+  /** Torches of the hall itself (the passage keeps its two): all, every other, or none. */
+  let nth = 0;
+  const hallTorch = (f: Frame) => {
+    const keep = theme.torches === 'all' || (theme.torches === 'few' && nth % 2 === 0);
+    nth++;
+    if (keep) torches.push(torch(decor, f, TORCH_Y));
+  };
   // The back of the rotunda's doorway (the same arch, seen from the passage).
   doorway(stone, { x: 0, z: -WALL / 2, a: 0 }, DOOR, DOOR_HIGH, passH + 0.4, WALL);
   for (const s of [-1, 1])
@@ -309,12 +327,12 @@ export function roomGeometry(room: Room): SpaceGeometry {
   const fl = room.floor;
   if (fl.kind === 'disc') {
     const gap = Math.atan(DOOR / 2 / fl.r) + 0.01;
-    arcWall(stone, fl.x, fl.z, fl.r, Math.PI + gap, Math.PI * 3 - gap, H, WALL);
-    floor.push({ geometry: flatDisc(fl.r + WALL), position: [fl.x, 0, fl.z], color: '#ffffff' });
+    arcWall(stone, fl.x, fl.z, fl.r, Math.PI + gap, Math.PI * 3 - gap, H, WALL, theme.wall);
+    floor.push({ geometry: flatDisc(fl.r + WALL), position: [fl.x, 0, fl.z], color: theme.floor });
     ceiling.push({
       geometry: once(`lid${fl.r}`, () => new CylinderGeometry(fl.r + WALL, fl.r + WALL, 0.5, 96)),
       position: [fl.x, H + 0.25, fl.z],
-      color: STONE_WARM,
+      color: theme.ceiling,
     });
     // Over the passage where it meets the round wall, the wall goes on above the doorway.
     stone.push(
@@ -331,7 +349,7 @@ export function roomGeometry(room: Room): SpaceGeometry {
     for (let i = 0; i < n; i++) {
       const a = Math.PI + ((i + 0.5) / n) * Math.PI * 2;
       if (Math.abs(Math.sin((a - Math.PI) / 2)) < 0.2) continue;
-      torches.push(torch(decor, onArc(fl.x, fl.z, fl.r, a), TORCH_Y));
+      hallTorch(onArc(fl.x, fl.z, fl.r, a));
     }
   } else {
     const minX = fl.x - fl.hx;
@@ -339,8 +357,8 @@ export function roomGeometry(room: Room): SpaceGeometry {
     const minZ = fl.z - fl.hz;
     const maxZ = fl.z + fl.hz;
     // The front wall with the passage's opening, the sides and the back.
-    wallRun(stone, { x: minX, z: minZ, a: 0 }, -DOOR / 2 - minX, H, WALL);
-    wallRun(stone, { x: DOOR / 2, z: minZ, a: 0 }, maxX - DOOR / 2, H, WALL);
+    wallRun(stone, { x: minX, z: minZ, a: 0 }, -DOOR / 2 - minX, H, WALL, theme.wall);
+    wallRun(stone, { x: DOOR / 2, z: minZ, a: 0 }, maxX - DOOR / 2, H, WALL, theme.wall);
     stone.push(
       boxIn(
         { x: 0, z: minZ, a: 0 },
@@ -351,9 +369,9 @@ export function roomGeometry(room: Room): SpaceGeometry {
         STONE,
       ),
     );
-    wallRun(stone, { x: maxX, z: maxZ, a: Math.PI }, maxX - minX, H, WALL);
-    wallRun(stone, { x: minX, z: maxZ, a: Math.PI / 2 }, maxZ - minZ, H, WALL);
-    wallRun(stone, { x: maxX, z: minZ, a: -Math.PI / 2 }, maxZ - minZ, H, WALL);
+    wallRun(stone, { x: maxX, z: maxZ, a: Math.PI }, maxX - minX, H, WALL, theme.wall);
+    wallRun(stone, { x: minX, z: maxZ, a: Math.PI / 2 }, maxZ - minZ, H, WALL, theme.wall);
+    wallRun(stone, { x: maxX, z: minZ, a: -Math.PI / 2 }, maxZ - minZ, H, WALL, theme.wall);
     floor.push(
       boxIn(
         { x: 0, z: 0, a: 0 },
@@ -361,7 +379,7 @@ export function roomGeometry(room: Room): SpaceGeometry {
         fl.x,
         -0.1,
         fl.z,
-        '#ffffff',
+        theme.floor,
       ),
     );
     ceiling.push(
@@ -371,17 +389,33 @@ export function roomGeometry(room: Room): SpaceGeometry {
         fl.x,
         H + 0.25,
         fl.z,
-        STONE_WARM,
+        theme.ceiling,
       ),
     );
     for (let z = minZ + 5; z < maxZ - 2; z += 8)
-      for (const s of [-1, 1])
-        torches.push(torch(decor, { x: s < 0 ? minX : maxX, z, a: (-s * Math.PI) / 2 }, TORCH_Y));
-    for (let x = minX + 5; x < maxX - 2; x += 9)
-      torches.push(torch(decor, { x, z: maxZ, a: Math.PI }, TORCH_Y));
+      for (const s of [-1, 1]) hallTorch({ x: s < 0 ? minX : maxX, z, a: (-s * Math.PI) / 2 });
+    for (let x = minX + 5; x < maxX - 2; x += 9) hallTorch({ x, z: maxZ, a: Math.PI });
   }
 
-  for (const p of room.pedestals) pedestal(p, stone, bronze);
+  for (const p of room.pedestals) pedestal(p, stone, bronze, theme.pedestal);
+  // Its own world: painted walls, rocks and plants, beams of light (museum/rooms/).
+  const kit: RoomKit = {
+    room,
+    stone,
+    ceiling,
+    bronze,
+    wood,
+    decor,
+    glass,
+    sky,
+    beams: [],
+    growth: new Mesher(),
+    diorama: [],
+    walls: wallsOf(room, 0.04),
+    height: H,
+  };
+  dressRoom(kit);
+  const scene = DIORAMA[room.id];
   for (const c of room.showcases) showcase(c, wood, glass, decor);
   if (room.id === 'fossils' && room.centre) ammonite(stone, room.centre.x, room.centre.z);
   if (room.id === 'expedition' && room.centre) {
@@ -405,9 +439,13 @@ export function roomGeometry(room: Room): SpaceGeometry {
     wood: merged(wood),
     decor: merged(decor),
     glass: merged(glass),
-    sky: empty(),
-    beam: empty(),
-    growth: empty(),
+    sky: merged(sky),
+    beam: beamGeometry(kit.beams),
+    growth: kit.growth.geometry(),
+    diorama:
+      scene && kit.diorama.length
+        ? mergeGeometries(kit.diorama.map((d) => dioramaGeometry(scene, d.stretches, d.y0, d.y1)))
+        : empty(),
     outside: empty(),
     flames: flameGeometry(torches),
     torches,

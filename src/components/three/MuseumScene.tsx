@@ -50,6 +50,8 @@ import { debugApi } from '@/hooks/debugApi';
 import { loadCreature } from '../jungle/creatures/creatureAsset';
 
 import { Hero } from './Hero';
+import { dioramaMaterial } from './museum/diorama';
+import { propSolids } from './museum/rooms/props';
 import { flicker, type Torch } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
 import {
@@ -133,6 +135,7 @@ interface Materials {
   decor: MeshStandardMaterial;
   glass: MeshStandardMaterial;
   sky: MeshBasicMaterial;
+  diorama: MeshStandardMaterial;
   beam: ShaderMaterial;
   growth: MeshStandardMaterial;
   outside: MeshBasicMaterial;
@@ -154,6 +157,7 @@ function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boo
       <mesh geometry={g.decor} material={m.decor} castShadow={high} receiveShadow />
       <mesh geometry={g.glass} material={m.glass} />
       <mesh geometry={g.sky} material={m.sky} />
+      <mesh geometry={g.diorama} material={m.diorama} receiveShadow />
       <mesh geometry={g.growth} material={m.growth} castShadow={high} />
       <mesh geometry={g.beam} material={m.beam} renderOrder={5} />
       <mesh geometry={g.outside} material={m.outside} />
@@ -525,6 +529,7 @@ export function MuseumScene({
       decor: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
       glass: glassMaterial(),
       sky: domeSkyMaterial(),
+      diorama: dioramaMaterial(),
       beam: shaftMaterial(),
       growth: growthMaterial(),
       // The vestibule (unlit, a shade darker: the valley's one is seen through its haze).
@@ -574,7 +579,10 @@ export function MuseumScene({
     };
   }, []);
   const stub = stubGeometry();
-  const solids = useMemo(() => solidsOf(plan, toolsTaken), [plan, toolsTaken]);
+  const solids = useMemo(
+    () => solidsOf(plan, toolsTaken, propSolids(plan.rooms)),
+    [plan, toolsTaken],
+  );
   const torchesOf = useMemo(() => {
     const out: Partial<Record<SpaceId, Torch[]>> = { rotunda: rotunda.torches };
     rooms.forEach((r, i) => {
@@ -641,6 +649,8 @@ export function MuseumScene({
         if (q) q.visible = true;
     };
     all();
+    // The painted worlds go up to the card now, not when the first hall opens.
+    if (mats.diorama.map) gl.initTexture(mats.diorama.map);
     const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     const before = gl.getRenderTarget();
     const s = sun.current;
@@ -657,7 +667,7 @@ export function MuseumScene({
       picture.dispose();
       setWarmed(true);
     });
-  }, [gl, scene, camera, high]);
+  }, [gl, scene, camera, high, mats]);
 
   // The round hall seen from its way out, for the valley's vestibule (again when a door opens).
   const shooter = useMemo(() => new CubeShooter(ROTUNDA_SHOT), []);

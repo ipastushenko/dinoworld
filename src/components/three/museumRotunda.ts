@@ -9,6 +9,7 @@ import type { BufferGeometry } from 'three';
 import {
   CircleGeometry,
   CylinderGeometry,
+  Float32BufferAttribute,
   LatheGeometry,
   Shape,
   ShapeGeometry,
@@ -176,9 +177,16 @@ export function glassDome(
 
 /** The beam of sun from the dome's eye down to the floor round the statue. */
 export function eyeBeam(top: number, eye: number): BufferGeometry {
-  return once(`beam${top}/${eye}`, () =>
-    new CylinderGeometry(eye * 0.85, eye * 1.35, top, 24, 1, true).translate(0, top / 2, 0),
-  );
+  return once(`beam${top}/${eye}`, () => {
+    const g = new CylinderGeometry(eye * 0.85, eye * 1.35, top, 24, 1, true).translate(
+      0,
+      top / 2,
+      0,
+    );
+    const n = g.getAttribute('position').count;
+    g.setAttribute('strength', new Float32BufferAttribute(new Float32Array(n).fill(1), 1));
+    return g;
+  });
 }
 
 const flat = (key: string, make: () => BufferGeometry) =>

@@ -261,6 +261,9 @@ test.describe('the look of the world (pictures)', () => {
           'expedition',
         ] as const
       ).map((h): [string, string] => [h, `at=${h}&open`]),
+      ...(['predators', 'longnecks', 'horned', 'duckbills', 'small'] as const).map(
+        (h): [string, string] => [`${h}-deep`, `at=${h}&open&deep=7`],
+      ),
       ['rotunda-up', 'at=dome&pitch=0.9'],
       ['rotunda-repaired-up', 'at=dome&open&pitch=0.9'],
       ['rotunda-high', 'at=rotunda&open&quality=high'],
