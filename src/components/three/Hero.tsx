@@ -224,12 +224,12 @@ function Hair({ kind }: { kind: 'boy' | 'girl' }) {
 }
 
 /** The explorer. Its parent moves it; legs and an arm are animated by name ("legL", "armL"). */
-export const Hero = forwardRef<Group, { outfit?: Outfit }>(function Hero(
-  { outfit = createOutfit() },
+export const Hero = forwardRef<Group, { outfit?: Outfit; name?: string }>(function Hero(
+  { outfit = createOutfit(), name },
   ref,
 ) {
   return (
-    <group ref={ref}>
+    <group ref={ref} {...(name ? { name } : {})}>
       <mesh name="legL" position={[-0.15, 0.4, 0]} castShadow>
         <boxGeometry args={[0.2, 0.8, 0.22]} />
         <meshStandardMaterial color="#4b5d3a" />

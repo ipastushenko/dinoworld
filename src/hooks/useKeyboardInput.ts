@@ -13,6 +13,22 @@ type OnceKey = keyof typeof ONCE;
 const GAME_KEYS = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...RUN, ...Object.keys(ONCE)]);
 const isOnce = (code: string): code is OnceKey => code in ONCE;
 
+/**
+ * The keys held right now, whoever listens: a scene taking over (the museum from the valley,
+ * walking in through its door) goes on with the keys already down.
+ */
+const held = new Set<string>();
+let watching = false;
+function watchKeys() {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  window.addEventListener('keydown', (e) => held.add(e.code));
+  window.addEventListener('keyup', (e) => held.delete(e.code));
+  window.addEventListener('blur', () => {
+    held.clear();
+  });
+}
+
 export interface KeyboardInput {
   /** Reads the current input; an E press is reported once. */
   read: () => SimInput;
@@ -24,11 +40,13 @@ export function useKeyboardInput(enabled: boolean): KeyboardInput {
   const presses = useRef(new Set<OnceKey>());
 
   useEffect(() => {
+    watchKeys();
     const keys = pressed.current;
     if (!enabled) {
       keys.clear();
       return;
     }
+    for (const k of held) if (GAME_KEYS.has(k) && !isOnce(k)) keys.add(k);
     const down = (e: KeyboardEvent) => {
       if (!GAME_KEYS.has(e.code)) return;
       e.preventDefault();

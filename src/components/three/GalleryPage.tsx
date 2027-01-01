@@ -340,7 +340,7 @@ function MuseumGallery() {
     <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
       <Canvas
         shadows="soft"
-        camera={{ fov: 58, near: 0.1, far: 400 }}
+        camera={{ fov: 55, near: 0.1, far: 400 }}
         gl={{
           preserveDrawingBuffer: true,
           toneMapping: ACESFilmicToneMapping,
@@ -357,6 +357,9 @@ function MuseumGallery() {
           walkerRef={walkerRef}
           readInput={() => STILL}
           active={false}
+          inside
+          keepSpot
+          onExit={() => undefined}
           onStep={() => undefined}
         />
       </Canvas>

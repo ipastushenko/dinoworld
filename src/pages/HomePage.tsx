@@ -237,6 +237,26 @@ export function HomePage() {
   // In the museum the valley waits (not drawn), and its keys and signs are put away.
   const inMuseum = inForest && state.arch.museum.inside;
   const outside = inForest && !inMuseum;
+  // In and out of the museum by just walking through its front door.
+  const onMuseum = useCallback(() => {
+    dispatch({ type: 'enterMuseum' });
+  }, [dispatch]);
+  const onLeaveMuseum = useCallback(
+    (seconds: number, hero?: { x: number; z: number; angle: number }) => {
+      const sim = simRef.current;
+      // The valley's time went on while the hero was inside; out through the vestibule the
+      // hero goes on from the same spot.
+      if (sim)
+        simRef.current = {
+          ...sim,
+          time: sim.time + seconds,
+          hero: hero ? { ...sim.hero, ...hero } : sim.hero,
+        };
+      setStand(null);
+      dispatch({ type: 'leaveMuseum' });
+    },
+    [dispatch, simRef],
+  );
   const goal = useMemo(() => nextGoal(state), [state]);
   // The kind the stones told about comes first, until it is in the Dinopedia.
   const seek = useMemo(
@@ -599,6 +619,7 @@ export function HomePage() {
         getGear={getGear}
         active={outside && !overlay}
         paused={inMuseum}
+        onMuseum={onMuseum}
         onEvents={onEvents}
         onHud={setHud}
         farm={farmScene}
@@ -611,21 +632,16 @@ export function HomePage() {
         onPhoto={photo.onPhoto}
       />
       {outside && <ScreenFeel />}
-      {inMuseum && (
+      {inForest && (
         <MuseumView
           state={state}
           dispatch={dispatch}
+          inside={inMuseum}
           readPad={pad.read}
           active={!overlay}
           stand={stand}
           onStand={setStand}
-          onLeave={(seconds) => {
-            const sim = simRef.current;
-            // The valley's time went on while the hero was inside.
-            if (sim) simRef.current = { ...sim, time: sim.time + seconds };
-            setStand(null);
-            dispatch({ type: 'leaveMuseum' });
-          }}
+          onLeave={onLeaveMuseum}
         />
       )}
 

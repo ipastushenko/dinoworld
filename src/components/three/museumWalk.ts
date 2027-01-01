@@ -15,6 +15,9 @@ import {
   roomOf,
   roomToRotunda,
   rotundaToRoom,
+  VESTIBULE_HALF,
+  VESTIBULE_HIGH,
+  WALL,
   type Box,
   type Disc,
   type MuseumPlan,
@@ -211,7 +214,10 @@ export function walk(
 
 /** How high the ceiling is over a point of a space (a passage is lower). */
 export function ceilingAt(plan: MuseumPlan, space: SpaceId, p: Vec2): number {
-  if (space === 'rotunda') return Math.hypot(p.x, p.z) > plan.rotunda.r ? DOOR_HIGH : 12;
+  if (space === 'rotunda') {
+    if (p.z < -(plan.rotunda.r + WALL) && Math.abs(p.x) < VESTIBULE_HALF) return VESTIBULE_HIGH;
+    return Math.hypot(p.x, p.z) > plan.rotunda.r ? DOOR_HIGH : 12;
+  }
   const r = roomOf(plan, space);
   if (!r) return 4.5;
   return p.z < PASSAGE ? DOOR_HIGH + 0.8 : r.height;

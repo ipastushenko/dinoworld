@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
 import { MuseumScene } from '@/components/three/MuseumScene';
+import { museumPass } from '@/components/three/museumSnapshots';
 import type { Walker } from '@/components/three/museumWalk';
 import { skeletonSize } from '@/components/three/skeletonShapes';
 import { useQuality } from '@/components/three/useQuality';
@@ -10,8 +11,18 @@ import { boneId, BONE_PARTS } from '@/game/finds';
 import type { GameAction } from '@/game/game';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { HALL_COST, type HallId } from '@/game/museum';
-import { hallAt, museumPlan, roomOf, roomToRotunda, WALL, type SpaceId } from '@/game/museumLayout';
+import {
+  hallAt,
+  museumPlan,
+  roomOf,
+  roomToRotunda,
+  ROTUNDA_R,
+  VESTIBULE,
+  WALL,
+  type SpaceId,
+} from '@/game/museumLayout';
 import type { GameState, Species } from '@/game/types';
+import { headingToFront, museumToFront } from '@/game/world3d/museumFront';
 import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import { useText } from '@/i18n/lang';
@@ -19,6 +30,18 @@ import type { TextKey } from '@/i18n/msg';
 
 import { KeyText } from './KeyText';
 import { SkeletonBoard } from './SkeletonBoard';
+
+/** Out by E at the front door: on the portico in the valley, facing out. */
+function outside(): { x: number; z: number; angle: number } | undefined {
+  const front = museumPass.front;
+  if (!front) return undefined;
+  const p = museumToFront(front.site, front.ground, {
+    x: 0,
+    y: 0,
+    z: -(ROTUNDA_R + WALL) - VESTIBULE - 2,
+  });
+  return { x: p.x, z: p.z, angle: headingToFront(front.site, Math.PI) };
+}
 
 /** What the hero stands next to in the museum. */
 type Near =
@@ -34,8 +57,13 @@ const key = (n: Near) =>
 interface Props {
   state: GameState;
   dispatch: (a: GameAction) => void;
-  /** Out through the door, after this many seconds inside. */
-  onLeave: (seconds: number) => void;
+  /** The hero is inside; otherwise the museum waits, built and warmed up, out of sight. */
+  inside: boolean;
+  /**
+   * Out through the door, after this many seconds inside; walked out through the vestibule,
+   * `hero` is where the hero goes on in the valley.
+   */
+  onLeave: (seconds: number, hero?: { x: number; z: number; angle: number }) => void;
   readPad: () => { move: PadMove; presses: PadPresses };
   /** False while a window (the journal, a message) covers the museum. */
   active: boolean;
@@ -48,7 +76,17 @@ interface Props {
  * The old museum, a scene of its own: the halls, the hero walking in them, and on the screen
  * the hall's name, what E does here and the plaque of the pedestal close by.
  */
-export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, onStand }: Props) {
+export function MuseumView({
+  state,
+  dispatch,
+  inside,
+  onLeave,
+  readPad,
+  active: wanted,
+  stand,
+  onStand,
+}: Props) {
+  const active = inside && wanted;
   const { t, rt, dict } = useText();
   const plan = museumPlan(skeletonSize);
   const quality = useQuality();
@@ -56,6 +94,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
   const walkerRef = useRef<Walker>({ ...plan.start, space: 'rotunda', stride: 0 });
   const since = useRef(0);
   useEffect(() => {
+    if (!inside) return;
     since.current = performance.now();
     // Checks walk the museum too: its plan and a jump to a spot in it.
     debugApi.museum = () => ({ plan, walker: walkerRef.current });
@@ -67,7 +106,22 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
       delete debugApi.museum;
       delete debugApi.museumTo;
     };
-  }, [plan]);
+  }, [plan, inside]);
+  // Shown while inside, and a moment after leaving (until the valley has drawn itself again).
+  const [gone, setGone] = useState(!inside);
+  const shown = inside || !gone;
+  useEffect(() => {
+    let id = requestAnimationFrame(() => {
+      if (inside) setGone(false);
+      else
+        id = requestAnimationFrame(() => {
+          setGone(true);
+        });
+    });
+    return () => {
+      cancelAnimationFrame(id);
+    };
+  }, [inside]);
   const [near, setNear] = useState<Near>(null);
   const [hall, setHall] = useState<HallId>('entrance');
   const keyboard = useKeyboardInput(active);
@@ -126,7 +180,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
         setNear(found);
       }
       if (!interact || !found) return;
-      if (found.kind === 'exit') onLeave((performance.now() - since.current) / 1000);
+      if (found.kind === 'exit') onLeave((performance.now() - since.current) / 1000, outside());
       else if (found.kind === 'tools') dispatch({ type: 'takeTools' });
       else if (found.kind === 'repair') dispatch({ type: 'repairHall', hall: found.hall });
       else onStand(found.species);
@@ -134,6 +188,12 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
     [plan, dispatch, onLeave, onStand],
   );
 
+  const onExit = useCallback(
+    (hero: { x: number; z: number; angle: number }) => {
+      onLeave((performance.now() - since.current) / 1000, hero);
+    },
+    [onLeave],
+  );
   const open = arch.museum.open;
   const scene = useMemo(
     () => (
@@ -147,7 +207,9 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
         walkerRef={walkerRef}
         readInput={readInput}
         active={active}
+        inside={inside}
         onStep={onStep}
+        onExit={onExit}
       />
     ),
     [
@@ -159,7 +221,9 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
       state.outfit,
       readInput,
       active,
+      inside,
       onStep,
+      onExit,
     ],
   );
 
@@ -192,12 +256,17 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
   })();
 
   return (
-    <div className="museum-view" data-hall={hall}>
+    <div
+      className="museum-view"
+      data-hall={hall}
+      style={shown ? undefined : { visibility: 'hidden', pointerEvents: 'none' }}
+    >
       <Canvas
         className="museum-canvas"
+        frameloop={inside ? 'always' : 'never'}
         shadows="soft"
         dpr={quality.level === 'low' ? [1, 1] : [1, 1.75]}
-        camera={{ fov: 58, near: 0.1, far: 400, position: [0, 3, plan.start.z - 6] }}
+        camera={{ fov: 55, near: 0.1, far: 400, position: [0, 3, plan.start.z - 6] }}
         gl={{
           antialias: quality.level === 'low',
           preserveDrawingBuffer: true,
@@ -207,24 +276,26 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
       >
         {scene}
       </Canvas>
-      <div className="museum-hud">
-        <div className="museum-hall">🏛️ {t(`museum.hall.${hall}`)}</div>
-        {plaque && (
-          <div className="museum-plaque">
-            <strong>{plaque.name}</strong>
-            {plaque.about && <em>{plaque.about}</em>}
-            {plaque.fact && <small>🦴 {plaque.fact}</small>}
-            <span>{plaque.bones}</span>
-          </div>
-        )}
-        {!stand && <p className="museum-keys">{t('museum.keys')}</p>}
-        {prompt && !stand && (
-          <div className="hud-prompt museum-prompt">
-            <KeyText text={prompt} />
-          </div>
-        )}
-      </div>
-      {stand && (
+      {inside && (
+        <div className="museum-hud">
+          <div className="museum-hall">🏛️ {t(`museum.hall.${hall}`)}</div>
+          {plaque && (
+            <div className="museum-plaque">
+              <strong>{plaque.name}</strong>
+              {plaque.about && <em>{plaque.about}</em>}
+              {plaque.fact && <small>🦴 {plaque.fact}</small>}
+              <span>{plaque.bones}</span>
+            </div>
+          )}
+          {!stand && <p className="museum-keys">{t('museum.keys')}</p>}
+          {prompt && !stand && (
+            <div className="hud-prompt museum-prompt">
+              <KeyText text={prompt} />
+            </div>
+          )}
+        </div>
+      )}
+      {stand && inside && (
         <SkeletonBoard
           species={stand}
           state={state}

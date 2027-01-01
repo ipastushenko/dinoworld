@@ -194,8 +194,11 @@ describe('the museum building', () => {
   });
 
   it('the hero starts, leaves and finds the tools on the rotunda floor', () => {
-    for (const p of [plan.start, plan.exit, plan.tools])
+    for (const p of [plan.start, plan.tools])
       expect(Math.hypot(p.x, p.z)).toBeLessThan(plan.rotunda.r);
+    // The way out is at the front door, at the end of the vestibule.
+    expect(onFloor(plan, [], 'rotunda', plan.exit, 0.45)).toBe(true);
+    expect(plan.exit.z).toBeLessThan(-plan.rotunda.r - 9);
     expect(hallAt({ space: 'rotunda' })).toBe('entrance');
   });
 

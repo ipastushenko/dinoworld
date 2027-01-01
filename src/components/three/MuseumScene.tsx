@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   Color,
   DoubleSide,
@@ -13,6 +13,7 @@ import {
   Vector4,
   WebGLRenderTarget,
   type AmbientLight,
+  type CubeTexture,
   type DirectionalLight,
   type Group,
   type HemisphereLight,
@@ -26,11 +27,22 @@ import {
 
 import { boneId, type FindId } from '@/game/finds';
 import type { HallId } from '@/game/museum';
-import { DOOR, DOOR_HIGH, roomOf, type MuseumPlan, type SpaceId } from '@/game/museumLayout';
+import {
+  DOOR,
+  DOOR_HIGH,
+  roomOf,
+  VESTIBULE,
+  VESTIBULE_HALF,
+  VESTIBULE_HIGH,
+  WALL,
+  type MuseumPlan,
+  type SpaceId,
+} from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { cameraView } from '@/game/world3d/cameraView';
 import { look, settleLook } from '@/game/world3d/lookAround';
+import { frontMatrix, headingToFront, museumToFront } from '@/game/world3d/museumFront';
 import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
@@ -51,6 +63,7 @@ import {
 import { MOODS } from './museumMoods';
 import { doorCorners, PicturePool, portalMaterial, roomMatrix, screenRect } from './museumPortals';
 import { toolsGeometry } from './museumShapes';
+import { CubeShooter, matrixOf, museumPass, showShot, snapshotMaterial } from './museumSnapshots';
 import { roomGeometry, rotundaGeometry, stubGeometry, type SpaceGeometry } from './museumSpaces';
 import {
   across,
@@ -82,6 +95,8 @@ function MuseumProbe() {
 const STILL = { yaw: 0, pitch: 0 };
 /** How many doorways can show the space beyond at once. */
 const PICTURES = 3;
+/** The round hall's snapshot for the valley: pixels a side. */
+const ROTUNDA_SHOT = 512;
 
 interface SceneProps {
   plan: MuseumPlan;
@@ -93,7 +108,13 @@ interface SceneProps {
   walkerRef: RefObject<Walker>;
   readInput: () => SimInput;
   active: boolean;
+  /** The hero is in the museum (otherwise it waits, built and ready, drawing nothing). */
+  inside: boolean;
   onStep: (w: Walker, interact: boolean) => void;
+  /** Coming in without the vestibule, the hero stays where `walkerRef` says (showcases). */
+  keepSpot?: boolean;
+  /** Walked out through the vestibule: where the hero goes on in the valley. */
+  onExit: (hero: { x: number; z: number; angle: number }) => void;
 }
 
 interface Materials {
@@ -154,6 +175,10 @@ interface Portal {
 
 /** Everything a frame of the museum works with. */
 interface Ctx {
+  inside: boolean;
+  onExit: SceneProps['onExit'];
+  /** Set once walked out (until the hero comes in again). */
+  out: { done: boolean };
   plan: MuseumPlan;
   open: readonly HallId[];
   active: boolean;
@@ -271,6 +296,7 @@ function showOnly(
 /** One frame: the hero's step, the camera, the pictures in the doorways, the lights. */
 function step(c: Ctx, t: number, rawDt: number) {
   const { plan, open, camera, gl } = c;
+  if (!c.inside) return;
   const dt = Math.min(rawDt, 0.05);
   const input = c.active
     ? c.readInput()
@@ -408,6 +434,43 @@ function step(c: Ctx, t: number, rawDt: number) {
   // The space the eye is in, drawn next by the frame.
   showOnly(c, eyeSpace, false, null, w.space, cam.first);
   applyMood(c, eyeSpace, camera.position, t, c.high);
+  // In the vestibule the daylight of the front door comes in (as in the valley's one).
+  const porch =
+    eyeSpace === 'rotunda'
+      ? Math.min(1, Math.max(0, (-(plan.rotunda.r + WALL) - camera.position.z) / 4))
+      : 0;
+  if (porch > 0) {
+    const h = c.hemi.current;
+    const a = c.amb.current;
+    if (h) h.intensity += (1.5 - h.intensity) * porch;
+    if (a) a.intensity += (0.7 - a.intensity) * porch;
+  }
+  walkOut(c, w, eyeSpace, lookAt.x, look0.y, lookAt.z);
+}
+
+/**
+ * Out through the vestibule: when the camera has come into it behind the hero walking out
+ * (or the hero is at the front door), the valley goes on from the same spot and view.
+ */
+function walkOut(c: Ctx, w: Walker, eyeSpace: SpaceId, ax: number, ay: number, az: number) {
+  const front = museumPass.front;
+  if (c.out.done || !front || w.space !== 'rotunda') return;
+  const wall = -(c.plan.rotunda.r + WALL);
+  const inside = (x: number, z: number) => z < wall - 0.05 && Math.abs(x) < VESTIBULE_HALF - 0.05;
+  if (!inside(w.x, w.z)) return;
+  const eye = c.camera.position;
+  const camIn = eyeSpace === 'rotunda' && inside(eye.x, eye.z) && eye.y < VESTIBULE_HIGH - 0.2;
+  const door = w.z < wall - VESTIBULE - 0.3;
+  // Out short of the middle (in is past it: turning round in the middle changes nothing).
+  const depth = w.z - (wall - VESTIBULE);
+  if (!((camIn && Math.cos(w.angle) < 0 && depth < VESTIBULE / 2) || door)) return;
+  c.out.done = true;
+  const { site, ground } = front;
+  const e = museumToFront(site, ground, eye);
+  const a = museumToFront(site, ground, { x: ax, y: ay, z: az });
+  museumPass.back = { pos: new Vector3(e.x, e.y, e.z), at: new Vector3(a.x, a.y, a.z) };
+  const h = museumToFront(site, ground, { x: w.x, y: 0, z: w.z });
+  c.onExit({ x: h.x, z: h.z, angle: headingToFront(site, w.angle) });
 }
 
 /**
@@ -425,7 +488,10 @@ export function MuseumScene({
   walkerRef,
   readInput,
   active,
+  inside,
+  keepSpot = false,
   onStep,
+  onExit,
 }: SceneProps) {
   const { camera, gl, scene } = useThree();
   const high = quality !== 'low';
@@ -439,7 +505,8 @@ export function MuseumScene({
       wood: woodMaterial(),
       decor: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
       glass: glassMaterial(),
-      outside: new MeshBasicMaterial({ vertexColors: true, fog: false }),
+      // The vestibule (unlit, a shade darker: the valley's one is seen through its haze).
+      outside: new MeshBasicMaterial({ vertexColors: true, fog: false, color: '#f2f2f2' }),
       stub: new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }),
       flame: flameMaterial(),
       bone: boneMaterial(),
@@ -519,7 +586,9 @@ export function MuseumScene({
     return c;
   }, []);
 
+  const ctx = useRef<Ctx | null>(null);
   // Every shader ahead: for the screen and for the pictures, with and without shadows.
+  const [warmed, setWarmed] = useState(false);
   const warm = useRef(false);
   useEffect(() => {
     if (warm.current) return;
@@ -533,29 +602,91 @@ export function MuseumScene({
     const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     const before = gl.getRenderTarget();
     const s = sun.current;
-    void gl.compileAsync(scene, camera);
+    const jobs = [gl.compileAsync(scene, camera)];
     gl.setRenderTarget(picture);
-    void gl.compileAsync(scene, camera);
+    jobs.push(gl.compileAsync(scene, camera));
     if (s) {
       s.castShadow = false;
-      void gl.compileAsync(scene, camera).then(() => {
-        picture.dispose();
-      });
+      jobs.push(gl.compileAsync(scene, camera));
       s.castShadow = high;
     }
     gl.setRenderTarget(before);
+    void Promise.all(jobs).then(() => {
+      picture.dispose();
+      setWarmed(true);
+    });
   }, [gl, scene, camera, high]);
+
+  // The round hall seen from its way out, for the valley's vestibule (again when a door opens).
+  const shooter = useMemo(() => new CubeShooter(ROTUNDA_SHOT), []);
+  useEffect(
+    () => () => {
+      shooter.dispose();
+    },
+    [shooter],
+  );
+  useEffect(() => {
+    const c = ctx.current;
+    if (!warmed || !c || inside) return;
+    const R = plan.rotunda.r;
+    shooter.restart(_v.set(0, 1.8, -R + 1.5));
+    showOnly(c, 'rotunda', true, null, 'rotunda', true);
+    applyMood(c, 'rotunda', _v, 0, false);
+    while (!shooter.step(gl, scene)) {
+      /* six faces at once: nobody is looking */
+    }
+    void shooter.read(gl, { centre: [0, 1.8, 0], radius: R - 0.3 }).then((shot) => {
+      if (shot) museumPass.rotunda = shot;
+    });
+  }, [warmed, inside, open, plan, gl, scene, shooter]);
+
+  // The valley through the way out (its snapshot, when the valley has taken one).
+  const valleyWindow = useMemo(() => snapshotMaterial(), []);
+  const valleySeen = useRef({ version: 0, cube: null as CubeTexture | null });
 
   const camPos = useRef(new Vector3());
   const camAt = useRef(new Vector3());
   const camSpace = useRef<SpaceId>('rotunda');
   const snap = useRef(true);
   const lastHeroSpace = useRef<SpaceId>('rotunda');
+  const outRef = useRef({ done: false });
+  // Coming in: on from the spot and the view the valley had (the vestibules are the same).
+  useLayoutEffect(() => {
+    if (!inside) return;
+    outRef.current.done = false;
+    const entry = museumPass.entry;
+    museumPass.entry = null;
+    lastHeroSpace.current = 'rotunda';
+    if (entry) {
+      walkerRef.current = entry.walker;
+      camPos.current.copy(entry.cam.pos);
+      camAt.current.copy(entry.cam.at);
+      snap.current = false;
+    } else {
+      // In by E at the door (or a showcase, which puts the hero where it wants).
+      if (!keepSpot) walkerRef.current = { ...plan.start, space: 'rotunda', stride: 0 };
+      snap.current = true;
+    }
+    // The valley's snapshot on the way out.
+    const shot = museumPass.valley;
+    const front = museumPass.front;
+    const seen = valleySeen.current;
+    if (shot && front && shot.version !== seen.version) {
+      seen.version = shot.version;
+      seen.cube = showShot(valleyWindow, shot, seen.cube);
+      matrixOf(
+        frontMatrix(front.site, front.ground),
+        valleyWindow.uniforms.uToShot?.value as Matrix4,
+      ).invert();
+    }
+  }, [inside, plan, walkerRef, valleyWindow, keepSpot]);
 
   // What a frame works with, put together after each render (refs are read outside of it).
-  const ctx = useRef<Ctx | null>(null);
   useLayoutEffect(() => {
     ctx.current = {
+      inside,
+      onExit,
+      out: outRef.current,
       plan,
       open,
       active,
@@ -649,6 +780,14 @@ export function MuseumScene({
             name="museum-tools"
           />
         )}
+        {/* The valley through the front door at the end of the vestibule (its snapshot). */}
+        <mesh
+          material={valleyWindow}
+          position={[0, VESTIBULE_HIGH / 2, -(plan.rotunda.r + WALL) - VESTIBULE - 0.97]}
+          name="museum-valley"
+        >
+          <planeGeometry args={[DOOR, VESTIBULE_HIGH]} />
+        </mesh>
         {plan.rooms
           .filter((r) => !open.includes(r.id))
           .map((r) => (

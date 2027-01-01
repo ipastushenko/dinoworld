@@ -178,7 +178,7 @@ export function Buddy({
   });
 
   return (
-    <group ref={group} visible={false}>
+    <group ref={group} visible={false} name="valley-buddy">
       <group ref={body}>
         <DinoMeshes species={info.species} color={info.color} parts={info.hybrid?.parts} />
       </group>

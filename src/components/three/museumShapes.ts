@@ -12,6 +12,8 @@ import {
   TorusGeometry,
 } from 'three';
 
+import { DOOR_HIGH, VESTIBULE, VESTIBULE_HALF, VESTIBULE_HIGH } from '@/game/museumLayout';
+
 import { mergeParts, type Part } from './mergeParts';
 import { torchHolder, type Torch } from './museumDecay';
 
@@ -294,18 +296,19 @@ export function facadeGeometry(w: number, d: number): BufferGeometry {
 }
 
 /**
- * What is seen through the museum's front door: a hall going in, lit warm by torches deeper
- * inside, darker near the door, an old rug on its floor and an arch at its end. Unlit colours
- * (it glows the same by day and by night), built facing +z like the facade.
+ * The vestibule behind the museum's front door: a hall going in, darker near the door and
+ * warmer deeper in, an old rug on its floor, and at its end the open way into the round hall.
+ * Unlit colours (the same by day and by night), built facing +z like the facade; the museum
+ * draws the very same one outside its way out.
  */
 export function vestibuleGeometry(d: number): BufferGeometry {
   return once(`vestibule${d}`, () => {
     const wallZ = d / 2 - 4;
     const z0 = wallZ - 0.45;
-    const z1 = wallZ - 10;
-    const x = 2.45;
+    const z1 = z0 - VESTIBULE;
+    const x = VESTIBULE_HALF;
     const y0 = 0.8;
-    const y1 = 0.8 + 7.6;
+    const y1 = 0.8 + VESTIBULE_HIGH;
     const near: [number, number, number] = [0.16, 0.11, 0.08];
     const far: [number, number, number] = [0.85, 0.55, 0.3];
     const pos: number[] = [];
@@ -331,11 +334,13 @@ export function vestibuleGeometry(d: number): BufferGeometry {
       }
     };
     // Floor, ceiling, the two sides and the end wall (all facing in).
-    quad([-x, y0, z0], [x, y0, z0], [x, y0, z1], [-x, y0, z1], 0.9);
+    // (a hair above the podium, not to flicker with it)
+    quad([-x, y0 + 0.01, z0], [x, y0 + 0.01, z0], [x, y0 + 0.01, z1], [-x, y0 + 0.01, z1], 0.9);
     quad([-x, y1, z1], [x, y1, z1], [x, y1, z0], [-x, y1, z0], 0.55);
     quad([-x, y0, z1], [-x, y1, z1], [-x, y1, z0], [-x, y0, z0], 0.8);
     quad([x, y0, z0], [x, y1, z0], [x, y1, z1], [x, y0, z1], 0.8);
-    quad([-x, y0, z1], [x, y0, z1], [x, y1, z1], [-x, y1, z1], 1.1);
+    // Over the way into the round hall (the doorway itself is open).
+    quad([-x, y0 + DOOR_HIGH, z1], [x, y0 + DOOR_HIGH, z1], [x, y1, z1], [-x, y1, z1], 1.1);
     // The rug: a red strip down the middle with a gold edge.
     const rug = (half: number, y: number, k: number, c: [number, number, number]) => {
       for (const p of [
@@ -353,37 +358,34 @@ export function vestibuleGeometry(d: number): BufferGeometry {
     };
     rug(1.1, y0 + 0.02, 1.2, [1.0, 0.75, 0.35]);
     rug(0.9, y0 + 0.03, 1.1, [0.8, 0.25, 0.2]);
-    // A darker arch on the end wall: the way on into the halls.
-    const n = 12;
-    const ax = 1.5;
-    const ay = y0 + 3.2;
-    const az = z1 + 0.02;
-    const dark: [number, number, number] = [0.35, 0.2, 0.12];
-    const archPts: [number, number][] = [
-      [-ax, y0],
-      ...Array.from({ length: n + 1 }, (_, i): [number, number] => {
-        const a = Math.PI - (i / n) * Math.PI;
-        return [Math.cos(a) * ax, ay + Math.sin(a) * ax];
-      }),
-      [ax, y0],
-    ];
-    for (let i = 0; i + 1 < archPts.length; i++) {
-      const [px, py] = archPts[i] ?? [0, 0];
-      const [qx, qy] = archPts[i + 1] ?? [0, 0];
-      for (const p of [
-        [0, y0, az],
-        [qx, qy, az],
-        [px, py, az],
-      ] as [number, number, number][]) {
-        pos.push(...p);
-        col.push(...dark);
-      }
-    }
     const g = new BufferGeometry();
     g.setAttribute('position', new Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new Float32BufferAttribute(col, 3));
     return g;
   });
+}
+
+/**
+ * The front door seen from the vestibule inside (the museum draws it at the end of its own
+ * vestibule): the wall on both sides, the arch and the stone over it, as on the facade.
+ */
+export function frontDoorParts(d: number): Part[] {
+  const wallZ = d / 2 - 4;
+  const door = 5;
+  const parts: Part[] = [];
+  for (const s of [-1, 1])
+    parts.push({
+      size: [3, 9, 1],
+      position: [s * (door / 2 + 1.5), 0.8 + 4.5, wallZ],
+      color: STONE,
+    });
+  parts.push({ size: [door, 2, 1], position: [0, 0.8 + 8, wallZ], color: STONE });
+  parts.push({
+    geometry: archRing(door / 2, 0.45, 1.4),
+    position: [0, 0.8 + 4.5, wallZ],
+    color: STONE_WARM,
+  });
+  return parts;
 }
 
 /** The two torches burning on both sides of the museum's front door (facing +z). */

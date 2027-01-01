@@ -98,6 +98,13 @@ export const DOOR_HIGH = 6.5;
 /** The passage from the rotunda into a hall. */
 export const PASSAGE = 6;
 export const ROTUNDA_R = 13;
+/**
+ * The vestibule outside the way out (and behind the front door in the valley, the same one):
+ * its length, half its width and its height. Walking in the one is walking in the other.
+ */
+export const VESTIBULE = 10;
+export const VESTIBULE_HALF = 2.45;
+export const VESTIBULE_HIGH = 7.6;
 export const ROTUNDA_HIGH = 15;
 /** Walks between the exhibits. */
 const WALK = 3.4;
@@ -308,7 +315,8 @@ export function museumPlan(size: Sizer = bodySize): MuseumPlan {
     rotunda: { r: R, height: ROTUNDA_HIGH, doors: ds },
     rooms,
     start: { x: 0, z: -R + 3, angle: 0 },
-    exit: { x: 0, z: -R + 0.5 },
+    // By the front door at the end of the vestibule outside the way out.
+    exit: { x: 0, z: -(R + WALL) - VESTIBULE + 1.2 },
     tools: { x: -6.5, z: -R + 5 },
   };
   cache.set(size, plan);
@@ -359,6 +367,15 @@ export function inArea(a: Area, p: Vec2, pad = 0): boolean {
 export function areasOf(plan: MuseumPlan, space: SpaceId, open: readonly HallId[]): Area[] {
   if (space === 'rotunda') {
     const out: Area[] = [{ kind: 'disc', x: 0, z: 0, r: plan.rotunda.r }];
+    // The way out: through the wall, the vestibule and a step into the front door.
+    out.push({
+      kind: 'box',
+      x: 0,
+      z: -(plan.rotunda.r - 2 + plan.rotunda.r + WALL + VESTIBULE + 1) / 2,
+      hx: VESTIBULE_HALF,
+      hz: (WALL + VESTIBULE + 3) / 2,
+      a: 0,
+    });
     for (const d of plan.rotunda.doors) {
       if (d.to === 'exit' || !open.includes(d.to)) continue;
       // The doorway through the wall, a little past its outer face (where the hall begins).

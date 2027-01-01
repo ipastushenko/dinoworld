@@ -10,6 +10,7 @@ import {
   CircleGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
+  Matrix4,
   SphereGeometry,
 } from 'three';
 
@@ -18,11 +19,15 @@ import {
   DOOR,
   DOOR_HIGH,
   PASSAGE,
+  ROTUNDA_R,
+  VESTIBULE,
   WALL,
   roomToRotunda,
   type MuseumPlan,
   type Room,
 } from '@/game/museumLayout';
+import { MUSEUM_D } from '@/game/world3d/landmarks';
+import { PODIUM } from '@/game/world3d/museumFront';
 
 import { mergeParts, type Part } from './mergeParts';
 import { flameGeometry, type Torch } from './museumDecay';
@@ -41,7 +46,15 @@ import {
   wallRun,
   type Frame,
 } from './museumKit';
-import { column, once, outsideGeometry, STONE, STONE_DARK, STONE_WARM } from './museumShapes';
+import {
+  column,
+  frontDoorParts,
+  once,
+  STONE,
+  STONE_DARK,
+  STONE_WARM,
+  vestibuleGeometry,
+} from './museumShapes';
 
 export interface SpaceGeometry {
   floor: BufferGeometry;
@@ -62,6 +75,17 @@ export const ROTUNDA_WALL = 11;
 const TORCH_Y = 3.4;
 
 const empty = () => new BufferGeometry();
+
+/**
+ * From the valley's museum front (its own frame, +z out of the door) to the round hall's: the
+ * vestibule behind the front door laid outside the way out (frontToMuseum in museumFront.ts).
+ */
+const FROM_FRONT_Z = -(ROTUNDA_R + WALL) - VESTIBULE + (MUSEUM_D / 2 - 4 - 0.45);
+const FROM_FRONT = new Matrix4().makeRotationY(Math.PI).setPosition(0, -PODIUM, FROM_FRONT_Z);
+const fromFront = (p: Part): Part => {
+  const [x, y, z] = p.position;
+  return { ...p, position: [-x, y - PODIUM, -z + FROM_FRONT_Z] };
+};
 const merged = (parts: Part[]) => (parts.length > 0 ? mergeParts(parts) : empty());
 
 /**
@@ -194,6 +218,8 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     position: [0, ROTUNDA_WALL + R + 0.2, 0],
     color: STONE_DARK,
   });
+  // The front door at the end of the vestibule outside the way out, as in the valley.
+  stone.push(...frontDoorParts(MUSEUM_D).map(fromFront));
   // In the middle the old stone ammonite; by the way in the benches and the tools' table.
   ammonite(stone, 0, 0);
   for (const s of [-1, 1]) {
@@ -212,7 +238,8 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     wood: merged(wood),
     decor: merged(decor),
     glass: empty(),
-    outside: outsideGeometry(-(R + WALL)),
+    // Out of the way out: the same vestibule as behind the front door in the valley.
+    outside: vestibuleGeometry(MUSEUM_D).clone().applyMatrix4(FROM_FRONT),
     flames: flameGeometry(torches),
     torches,
   };

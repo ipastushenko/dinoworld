@@ -3,7 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { museumCamera, onFloor, solidsOf, walk, type Walker } from '@/components/three/museumWalk';
 import { HALLS } from '@/game/museum';
 import { museumPlan, roomToRotunda, WALL, type SpaceId } from '@/game/museumLayout';
-import { museumDoor, museumLift, museumSolids, toLocal, toWorld } from '@/game/world3d/museumFront';
+import {
+  frontMatrix,
+  frontToMuseum,
+  headingToFront,
+  headingToMuseum,
+  inVestibule,
+  museumDoor,
+  museumLift,
+  museumSolids,
+  museumToFront,
+  toLocal,
+  toWorld,
+} from '@/game/world3d/museumFront';
 import { createWorld } from '@/game/world3d/world';
 
 const plan = museumPlan();
@@ -98,7 +110,9 @@ describe('the museum front in the valley', () => {
     expect(door.x).toBeCloseTo(m.door.x);
     expect(door.z).toBeCloseTo(m.door.z);
     for (const z of [15, 13, 11, 9.5, 8.6]) expect(solid(toWorld(m, { x: 0, z }))).toBe(false);
-    expect(solid(toWorld(m, { x: 0, z: 6 }))).toBe(true);
+    // Into the vestibule behind the door, up to its end.
+    expect(solid(toWorld(m, { x: 0, z: 6 }))).toBe(false);
+    expect(solid(toWorld(m, { x: 0, z: m.d / 2 - 4 - 11 }))).toBe(true);
     expect(solid(toWorld(m, { x: 6, z: 8.2 }))).toBe(true);
     expect(solid(toWorld(m, { x: m.w * 0.45, z: 10 }))).toBe(true);
     const column = -m.w / 2 + 2.5 + ((m.w - 5) * 4) / 7;
@@ -139,5 +153,53 @@ describe('the museum camera', () => {
     const eyes = museumCamera(plan, open, w, { mode: 'first', zoom: 1 }, { yaw: 0, pitch: 0 });
     expect(eyes.first).toBe(true);
     expect(Math.hypot(eyes.x - w.x, eyes.z - w.z)).toBeLessThan(0.5);
+  });
+});
+
+describe('the vestibule between the valley and the museum', () => {
+  const world = createWorld(101);
+  const m = world.landmarks.museum;
+  const ground = world.height(m.x, m.z);
+
+  it('lays the valley onto the round hall and back, the matrix too', () => {
+    const p = { ...toWorld(m, { x: 1.2, z: 3 }), y: ground + 2.5 };
+    const r = frontToMuseum(m, ground, p);
+    const back = museumToFront(m, ground, r);
+    expect(back.x).toBeCloseTo(p.x);
+    expect(back.y).toBeCloseTo(p.y);
+    expect(back.z).toBeCloseTo(p.z);
+    const k = frontMatrix(m, ground);
+    const row = (i: number) =>
+      (k[i * 4] ?? 0) * p.x +
+      (k[i * 4 + 1] ?? 0) * p.y +
+      (k[i * 4 + 2] ?? 0) * p.z +
+      (k[i * 4 + 3] ?? 0);
+    expect(row(0)).toBeCloseTo(r.x);
+    expect(row(1)).toBeCloseTo(r.y);
+    expect(row(2)).toBeCloseTo(r.z);
+    for (const a of [0, 1, 2.5, -2])
+      expect(Math.cos(headingToFront(m, headingToMuseum(m, a)) - a)).toBeCloseTo(1);
+  });
+
+  it('the end of the vestibule is the round hall’s way out, walking in is walking in', () => {
+    const end = toWorld(m, { x: 0, z: m.d / 2 - 4 - 0.45 - 10 });
+    const r = frontToMuseum(m, ground, { ...end, y: ground + 0.8 });
+    expect(r.z).toBeCloseTo(-(plan.rotunda.r + WALL));
+    expect(r.y).toBeCloseTo(0);
+    // Walking in from the door: the heading points into the round hall (+z).
+    const inward = Math.atan2(-m.face.x, -m.face.z);
+    const h = headingToMuseum(m, inward);
+    expect(Math.cos(h)).toBeCloseTo(1);
+    expect(inVestibule(m, toWorld(m, { x: 0, z: m.d / 2 - 4 - 3 }))).toBe(true);
+    expect(inVestibule(m, toWorld(m, { x: 0, z: m.d / 2 - 4 + 2 }))).toBe(false);
+  });
+
+  it('the hero walks from the round hall through the vestibule up to the front door', () => {
+    const w = stroll(
+      { space: 'rotunda', x: 0, z: -plan.rotunda.r + 2, angle: Math.PI, stride: 0 },
+      4,
+    );
+    expect(w.space).toBe('rotunda');
+    expect(w.z).toBeLessThan(-(plan.rotunda.r + WALL + 9));
   });
 });
