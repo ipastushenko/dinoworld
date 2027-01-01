@@ -325,7 +325,10 @@ function MuseumGallery() {
     }
     // `&deep=`: that many metres further in (to see the far walls).
     const deep = Number(params.get('deep') ?? 0);
-    if (room) return { space: room.id, x: 0, z: PASSAGE + 1 + deep, angle: 0, stride: 0 };
+    // `&x=` to one side, `&turn=` the way the hero faces (radians).
+    const x = Number(params.get('x') ?? 0);
+    const angle = Number(params.get('turn') ?? 0);
+    if (room) return { space: room.id, x, z: PASSAGE + 1 + deep, angle, stride: 0 };
     return { ...plan.start, space: 'rotunda', stride: 0 };
   })();
   // `&pitch=1`: the camera looks up (to see the dome), as the mouse would turn it.

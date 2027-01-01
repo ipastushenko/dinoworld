@@ -655,7 +655,28 @@ test.describe('the museum tour', () => {
         const after = await progs();
         const had = new Set(before);
         note(`  new shaders: ${after.length - before.length}`);
-        for (const x of after) if (!had.has(x)) note(`    ${x.slice(0, 200)}`);
+        // Each new one against the nearest old one: the settings that differ.
+        const parts = (x: string) => x.split(',');
+        for (const x of after) {
+          if (had.has(x)) continue;
+          const mine = parts(x);
+          let best: string[] = [];
+          let bestSame = -1;
+          for (const o of before) {
+            const theirs = parts(o);
+            let same = 0;
+            for (let i = 0; i < Math.min(mine.length, theirs.length); i++)
+              if (mine[i] === theirs[i]) same++;
+            if (same > bestSame) {
+              bestSame = same;
+              best = theirs;
+            }
+          }
+          const diff = mine
+            .map((v, i) => (v === best[i] ? null : `#${String(i)}:${best[i] ?? ''}->${v}`))
+            .filter((v) => v !== null);
+          note(`    ${(x.split('|')[0] ?? '').slice(0, 40)} ${diff.join(' ').slice(0, 300)}`);
+        }
       }
       if (cdp) {
         interface Node {

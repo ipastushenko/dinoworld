@@ -73,6 +73,7 @@ uniform vec4 uLook;   // pattern kind, pattern size, big scales, small scales
 uniform vec3 uHead;   // where the head starts (z), head in the accent colour (0/1), limbs' top (y)
 uniform vec3 uSunColor;
 uniform vec3 uRimColor;
+uniform float uFold;
 varying vec3 vBind;
 varying vec3 vBindN;
 varying vec4 vSkin;
@@ -210,6 +211,8 @@ const SKIN_GLOW = /* glsl */ `
   float thin = 1.0 - vSkin.y;
   float through = max(dot(-normal, L), 0.0);
   float glow = thin * thin * (0.25 + 0.75 * through) * jSunLit;
+  // A folded wing is a thick bundle, not a sheet the sun shines through.
+  glow *= 1.0 - 0.85 * uFold * vWingSkin;
   vec3 warm = vec3(1.0, 0.5, 0.32) * mix(0.5, 1.6, vWingSkin);
   reflectedLight.directDiffuse += diffuseColor.rgb * warm * glow * uSunColor;
   float rim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);

@@ -102,7 +102,7 @@ function MuseumProbe() {
     debugApi.museumGfx = () => ({ ...last.current, programs: get().gl.info.programs?.length ?? 0 });
     // Which shaders exist (to see what a hitch had to build).
     debugApi.museumPrograms = () =>
-      (get().gl.info.programs ?? []).map((p) => `${p.name} ${p.cacheKey.slice(0, 200)}`);
+      (get().gl.info.programs ?? []).map((p) => `${p.name}|${p.cacheKey}`);
     return () => {
       delete debugApi.museumPrograms;
       delete debugApi.museumGfx;
