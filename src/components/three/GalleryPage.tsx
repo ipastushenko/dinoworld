@@ -5,11 +5,12 @@ import { ACESFilmicToneMapping } from 'three';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
-import { museumPlan } from '@/game/museumLayout';
+import { museumPlan, PASSAGE, ROTUNDA_R, roomToRotunda, WALL } from '@/game/museumLayout';
 import { createOutfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { EVERY_SPECIES } from '@/game/species';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
+import { look } from '@/game/world3d/lookAround';
 import { createWorld } from '@/game/world3d/world';
 
 import { RoomPreview } from './Buildings';
@@ -303,8 +304,8 @@ const STILL = {
 };
 
 /**
- * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, gallery,
- * far, or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
+ * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, rotunda
+ * or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
  */
 function MuseumGallery() {
   const params = new URLSearchParams(location.search);
@@ -312,31 +313,45 @@ function MuseumGallery() {
   const at = params.get('at') ?? 'entrance';
   const quality = (params.get('quality') ?? 'ultra') as Quality;
   const open = params.has('open') ? [...HALLS] : ['entrance' as const];
-  const hall = plan.halls.find((h) => h.id === at);
+  const room = plan.rooms.find((r) => r.id === at);
   const spot: Walker = (() => {
-    if (at === 'gallery') return { x: 0, z: 4, angle: 0, stride: 0 };
-    if (at === 'far') return { x: 0, z: plan.gallery.maxZ - 6, angle: Math.PI, stride: 0 };
-    // A closed hall is seen from the gallery (its fallen stones), an open one from inside.
-    if (hall && hall.side !== 0 && !params.has('open'))
-      return {
-        x: hall.door.x - hall.side * 6,
-        z: hall.door.z - 2,
-        angle: hall.side > 0 ? Math.PI / 2 - 0.25 : -Math.PI / 2 + 0.25,
-        stride: 0,
-      };
-    if (hall && hall.side !== 0)
-      return {
-        x: hall.door.x + hall.side * 4,
-        z: hall.door.z - 3,
-        angle: hall.side > 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35,
-        stride: 0,
-      };
-    return { ...plan.start, stride: 0 };
+    // `dome`: across the hall from the way in, facing the statue (with `&pitch=` to look up).
+    if (at === 'dome') return { space: 'rotunda', x: 0, z: ROTUNDA_R - 7, angle: 0, stride: 0 };
+    if (at === 'rotunda') return { space: 'rotunda', x: 0, z: -ROTUNDA_R + 6, angle: 0, stride: 0 };
+    // A closed hall is seen from the rotunda (its fallen stones), an open one from inside.
+    if (room && !params.has('open')) {
+      const p = roomToRotunda(room.angle, { x: 0, z: -WALL - 4.5 });
+      return { space: 'rotunda', ...p, angle: room.angle, stride: 0 };
+    }
+    // `&deep=`: that many metres further in (to see the far walls).
+    const deep = Number(params.get('deep') ?? 0);
+    // `&x=` to one side, `&turn=` the way the hero faces (radians).
+    const x = Number(params.get('x') ?? 0);
+    const angle = Number(params.get('turn') ?? 0);
+    if (room) return { space: room.id, x, z: PASSAGE + 1 + deep, angle, stride: 0 };
+    return { ...plan.start, space: 'rotunda', stride: 0 };
   })();
+  // `&pitch=1`: the camera looks up (to see the dome), as the mouse would turn it.
+  const pitch = Number(params.get('pitch') ?? 0);
+  useEffect(() => {
+    look.pitch = pitch;
+  }, [pitch]);
   const walkerRef = useRef<Walker>(spot);
   // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after
   // kind with 0, 1, … 5 bones put on), to see bones and chalk side by side.
-  const bones = params.get('bones') ?? 'mix';
+  // `&grow`: a mix first, then every skeleton whole a moment later (the new figures rising).
+  const [grown, setGrown] = useState(false);
+  const grow = params.has('grow');
+  useEffect(() => {
+    if (!grow) return;
+    const t = window.setTimeout(() => {
+      setGrown(true);
+    }, 1200);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [grow]);
+  const bones = grown ? 'all' : (params.get('bones') ?? 'mix');
   const placed = useMemo(() => {
     const out: Partial<Record<FindId, true>> = {};
     if (bones === 'none') return out;
@@ -349,8 +364,8 @@ function MuseumGallery() {
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#1d1a17' }} className="gallery">
       <Canvas
-        shadows="soft"
-        camera={{ fov: 58, near: 0.1, far: 400 }}
+        shadows="percentage"
+        camera={{ fov: 55, near: 0.1, far: 400 }}
         gl={{
           preserveDrawingBuffer: true,
           toneMapping: ACESFilmicToneMapping,
@@ -366,7 +381,10 @@ function MuseumGallery() {
           outfit={createOutfit()}
           walkerRef={walkerRef}
           readInput={() => STILL}
-          active={false}
+          active={pitch !== 0}
+          inside
+          keepSpot
+          onExit={() => undefined}
           onStep={() => undefined}
         />
       </Canvas>

@@ -33,6 +33,7 @@ import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { getGpuState } from '@/game/gpuCheck';
 import { getChunks, getStats, noteChunks, publishStats } from '@/game/graphicsStats';
 import { mapOf } from '@/game/maps';
+import { VESTIBULE, VESTIBULE_HIGH } from '@/game/museumLayout';
 import type { Shot } from '@/game/photos';
 import { autoStep, type Quality } from '@/game/quality';
 import { createRng } from '@/game/rng';
@@ -53,7 +54,14 @@ import {
   type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import { look, lookElevation, settleLook, tiltSpot } from '@/game/world3d/lookAround';
-import { museumLift } from '@/game/world3d/museumFront';
+import {
+  frontToMuseum,
+  headingToMuseum,
+  inVestibule,
+  museumLift,
+  PODIUM,
+  vestibuleDepth,
+} from '@/game/world3d/museumFront';
 import {
   createSim,
   FLY_ALT,
@@ -118,6 +126,7 @@ import { MorningMist } from './MorningMist';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
+import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
 import { Places, type CampScene } from './Places';
 import { Scatter, type ScatterField } from './Scatter';
@@ -253,6 +262,8 @@ interface LoopProps {
   softShadows: boolean;
   /** Raindrops around the hero in the rain. */
   rainDrops: number;
+  /** Walked in through the museum's front door (the camera is in the vestibule). */
+  onMuseum?: (() => void) | undefined;
 }
 
 /** A chunk that came into sight, or got its small things, at this distance from the hero. */
@@ -270,6 +281,42 @@ function noteAppear(log: Appear[], before: readonly ChunkSlot[], after: readonly
     if (s.shown && !h?.shown) log.push({ kind: 'chunk', d: s.d });
     if (s.lod === 0 && h?.lod !== 0) log.push({ kind: 'detail', d: s.d });
   }
+}
+
+let museumCalled = 0;
+
+/**
+ * Into the museum through its front door: when the camera has come into the vestibule behind
+ * the hero walking in (or the hero is at its end), the museum goes on from the same spot and
+ * the same view (its vestibule is the same one).
+ */
+function museumDoor(
+  world: World,
+  hero: { x: number; z: number; angle: number },
+  eye: Vector3,
+  at: Vector3,
+  go: () => void,
+) {
+  const m = world.landmarks.museum;
+  if (!inVestibule(m, hero)) return;
+  const ground = world.height(m.x, m.z);
+  const angle = headingToMuseum(m, hero.angle);
+  const camIn = inVestibule(m, eye, 0.05) && eye.y < ground + PODIUM + VESTIBULE_HIGH - 0.2;
+  // In past the middle (out is short of it: turning round in the middle changes nothing).
+  const depth = vestibuleDepth(m, hero);
+  const end = depth > VESTIBULE - 0.9;
+  if (!((camIn && Math.cos(angle) > 0 && depth > VESTIBULE / 2) || end)) return;
+  const now = performance.now();
+  if (now - museumCalled < 1500) return;
+  museumCalled = now;
+  const h = frontToMuseum(m, ground, { x: hero.x, y: 0, z: hero.z });
+  const e = frontToMuseum(m, ground, eye);
+  const a = frontToMuseum(m, ground, at);
+  museumPass.entry = {
+    walker: { space: 'rotunda', x: h.x, z: h.z, angle, stride: 0 },
+    cam: { pos: new Vector3(e.x, e.y, e.z), at: new Vector3(a.x, a.y, a.z) },
+  };
+  go();
 }
 
 function GameLoop({
@@ -295,6 +342,7 @@ function GameLoop({
   shadowSize,
   softShadows,
   rainDrops,
+  onMuseum,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
   const heroRef = useRef<Group>(null);
@@ -640,6 +688,13 @@ function GameLoop({
       // Low behind the hero to look up: never under the ground.
       camTarget.setY(Math.max(camTarget.y, world.height(camTarget.x, camTarget.z) + 0.45));
     }
+    // Out of the museum's door: on from where the museum's camera was.
+    const fromMuseum = museumPass.back;
+    if (fromMuseum) {
+      cam.position.copy(fromMuseum.pos);
+      museumPass.back = null;
+      snapCamera.current = false;
+    }
     if (snapCamera.current || cam.position.distanceTo(camTarget) > 30) {
       cam.position.copy(camTarget);
       snapCamera.current = false;
@@ -673,6 +728,7 @@ function GameLoop({
     }
     // Tests can tilt the view up to the sky (`__dino.lookUp`, in metres).
     cam.lookAt(lookAt.x, lookAt.y + ((debugApi.lookUp as number | undefined) ?? 0), lookAt.z);
+    if (onMuseum && active && !flying) museumDoor(world, hero, cam.position, lookAt, onMuseum);
     // An eruption near by: the ground trembles a little (the camera only).
     const shake = frameState.volcano.shake;
     if (shake > 0.01) {
@@ -822,7 +878,7 @@ function GameLoop({
 
   return (
     <>
-      <Hero ref={heroRef} outfit={outfit} />
+      <Hero ref={heroRef} outfit={outfit} name="valley-hero" />
       {mount && mountKind && (
         <Mount
           key={mount.id}
@@ -876,6 +932,8 @@ interface World3DProps {
   active: boolean;
   /** The hero is in the museum (its own scene): the valley is not drawn and waits. */
   paused?: boolean;
+  /** Walked in through the museum's front door. */
+  onMuseum?: () => void;
   onEvents: (events: SimEvent[]) => void;
   onHud: (hud: HudInfo) => void;
   /** What the farm looks like (changes when something is built or moves in). */
@@ -1127,6 +1185,7 @@ export function World3D({
   getGear,
   active,
   paused = false,
+  onMuseum,
   onEvents,
   onHud,
   farm,
@@ -1187,8 +1246,9 @@ export function World3D({
     <Canvas
       className="world-canvas"
       frameloop={paused ? 'never' : 'always'}
-      style={paused ? { visibility: 'hidden' } : undefined}
-      shadows
+      // (PCF: the soft kind is gone from three; asked for, it turns into PCF at the first
+      // shadow, and every shader warmed up before is built again)
+      shadows="percentage"
       dpr={q.dpr}
       camera={{
         fov: 55,
@@ -1311,6 +1371,7 @@ export function World3D({
         shadowSize={q.shadowSize}
         softShadows={q.softShadows}
         rainDrops={q.rain}
+        onMuseum={onMuseum}
       />
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />

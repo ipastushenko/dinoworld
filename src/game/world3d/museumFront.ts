@@ -4,6 +4,8 @@
  * drums of the broken one lying on the steps and the stones fallen round it are solid. The
  * numbers follow the drawing (facadeGeometry in museumShapes.ts), built facing +z and turned.
  */
+import { ROTUNDA_R, VESTIBULE, VESTIBULE_HALF, WALL } from '@/game/museumLayout';
+
 import type { Circle, Rect, Vec2 } from './geometry';
 import type { MuseumSite } from './landmarks';
 
@@ -15,6 +17,8 @@ const STEP_DEPTH = 0.7;
 export const WALL_BACK = 4;
 /** Width of the doorway. */
 export const FRONT_DOOR = 5;
+/** Where the vestibule begins behind the front wall (from the wall's middle). */
+const VESTIBULE_IN = 0.45;
 const COLUMNS = 8;
 const BROKEN = 2;
 
@@ -72,8 +76,8 @@ export function museumSolids(m: MuseumSite): { rects: Rect[]; circles: Circle[] 
     // The building, its front wall on both sides of the doorway...
     rectOf(m, -m.w / 2, -half, -m.d / 2, wallZ + 0.5),
     rectOf(m, half, m.w / 2, -m.d / 2, wallZ + 0.5),
-    // ...and behind the doorway (the hero steps into it, up to the dark of the hall).
-    rectOf(m, -half, half, -m.d / 2, wallZ - 0.6),
+    // ...and at the end of the vestibule behind the doorway (the round hall is beyond it).
+    rectOf(m, -half, half, -m.d / 2, wallZ - VESTIBULE_IN - VESTIBULE),
     // The podium's high edge on both sides of the steps.
     rectOf(m, -m.w / 2, -stepsHalf(m), wallZ, front),
     rectOf(m, stepsHalf(m), m.w / 2, wallZ, front),
@@ -103,4 +107,85 @@ export function museumSolids(m: MuseumSite): { rects: Rect[]; circles: Circle[] 
 /** Where E takes the hero in: in the doorway, on the portico. */
 export function museumDoor(m: MuseumSite): Vec2 {
   return toWorld(m, { x: 0, z: m.d / 2 - WALL_BACK + 1.6 });
+}
+
+/** The front wall's middle, in the museum's own frame. */
+const wallOf = (m: MuseumSite) => m.d / 2 - WALL_BACK;
+
+/** Whether a point (in the world) is in the vestibule, `pad` metres from its sides. */
+export function inVestibule(m: MuseumSite, p: Vec2, pad = 0): boolean {
+  const l = toLocal(m, p);
+  const start = wallOf(m) - VESTIBULE_IN;
+  return Math.abs(l.x) < VESTIBULE_HALF - pad && l.z < start - pad && l.z > start - VESTIBULE;
+}
+
+/** How far into the vestibule a point is (0 at the door, VESTIBULE at the round hall). */
+export function vestibuleDepth(m: MuseumSite, p: Vec2): number {
+  return wallOf(m) - VESTIBULE_IN - toLocal(m, p).z;
+}
+
+/** A spot with a height and a heading, in the valley or in the museum's round hall. */
+export interface Pose {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * From the valley into the round hall's frame: the vestibule behind the front door is laid
+ * onto the one outside the hall's way out (turned round, the podium's height taken off).
+ */
+export function frontToMuseum(m: MuseumSite, ground: number, p: Pose): Pose {
+  const l = toLocal(m, p);
+  return {
+    x: -l.x,
+    y: p.y - ground - PODIUM,
+    z: -(ROTUNDA_R + WALL) - VESTIBULE - (l.z - (wallOf(m) - VESTIBULE_IN)),
+  };
+}
+
+/** Back from the round hall's frame into the valley. */
+export function museumToFront(m: MuseumSite, ground: number, p: Pose): Pose {
+  const lz = wallOf(m) - VESTIBULE_IN - (p.z + ROTUNDA_R + WALL + VESTIBULE);
+  const w = toWorld(m, { x: -p.x, z: lz });
+  return { x: w.x, y: p.y + ground + PODIUM, z: w.z };
+}
+
+/** A heading (walking along (sin a, cos a)) from the valley into the round hall's frame. */
+export function headingToMuseum(m: MuseumSite, a: number): number {
+  const l = toLocal(m, { x: m.x + Math.sin(a), z: m.z + Math.cos(a) });
+  return Math.atan2(l.x, l.z) + Math.PI;
+}
+
+/** And back. */
+export function headingToFront(m: MuseumSite, a: number): number {
+  const w = toWorld(m, { x: -Math.sin(a), z: -Math.cos(a) });
+  return Math.atan2(w.x - m.x, w.z - m.z);
+}
+
+/**
+ * The valley-to-round-hall move as a 4×4 matrix (16 numbers by rows): frontToMuseum for the
+ * shaders. `ground` is the ground's height at the museum.
+ */
+export function frontMatrix(m: MuseumSite, ground: number): number[] {
+  const { x: fx, z: fz } = m.face;
+  const c = -(ROTUNDA_R + WALL) - VESTIBULE + (wallOf(m) - VESTIBULE_IN);
+  return [
+    -fz,
+    0,
+    fx,
+    fz * m.x - fx * m.z,
+    0,
+    1,
+    0,
+    -(ground + PODIUM),
+    -fx,
+    0,
+    -fz,
+    fx * m.x + fz * m.z + c,
+    0,
+    0,
+    0,
+    1,
+  ];
 }

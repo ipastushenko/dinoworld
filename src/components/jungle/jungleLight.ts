@@ -86,9 +86,14 @@ const PHYSICAL = ShaderChunk.lights_physical_pars_fragment.replace(SUN_LINE, TOO
 
 const FOG = /* glsl */ `
 #ifdef USE_FOG
+  #ifdef FOG_EXP2
   float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
   float jLow = exp( - max( vJWorld.y - 0.5, 0.0 ) / 6.0 ) * ( 1.0 - exp( - vFogDepth * 0.015 ) );
   fogFactor = max( fogFactor, jLow * uLowFog );
+  #else
+  // Plain haze by distance (indoors, as in the museum: no mist lying on the ground).
+  float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
 #endif
 `;

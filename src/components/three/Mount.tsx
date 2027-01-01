@@ -19,7 +19,7 @@ interface MountProps {
 export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color, parts }, ref) {
   const scale = SPECIES[species].size * MOUNT_SCALE[species];
   return (
-    <group ref={ref}>
+    <group ref={ref} name="valley-mount">
       <group scale={scale} position={[0, 0, MOUNT_FORWARD[species]]}>
         <DinoMeshes species={species} color={color} parts={parts} />
         {/* A little saddle. */}

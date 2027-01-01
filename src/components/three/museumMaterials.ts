@@ -11,6 +11,7 @@ import {
   CustomBlending,
   DoubleSide,
   MeshPhysicalMaterial,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
@@ -183,7 +184,12 @@ normal = mBump(-vViewPosition, normal, stoneH * 0.02);`,
  * where people walked.
  */
 export function floorMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0 });
+  const m = new MeshStandardMaterial({
+    color: '#ffffff',
+    vertexColors: true,
+    roughness: 0.6,
+    metalness: 0,
+  });
   m.onBeforeCompile = (shader) => {
     withWorld(shader);
     withTorches(shader);
@@ -540,6 +546,12 @@ export const windowMaterial = () =>
   });
 
 /**
+ * The clean panes of the rotunda's glass dome: pale sky, unlit and kept under the glow's
+ * threshold, so a whole repaired dome does not flood the picture white.
+ */
+export const domeSkyMaterial = () => new MeshBasicMaterial({ color: '#c9def2' });
+
+/**
  * Beams of sunlight from the windows: soft, brightest near the window and fading towards
  * the floor, with slow streaks of dust in them.
  */
@@ -551,11 +563,16 @@ export function shaftMaterial(): ShaderMaterial {
     blending: AdditiveBlending,
     side: DoubleSide,
     vertexShader: /* glsl */ `
+attribute float strength;
 varying vec2 vUv;
 varying vec3 vPos;
+varying vec3 vNormal;
+varying float vK;
 void main() {
   vUv = uv;
+  vK = strength;
   vPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  vNormal = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }`,
     fragmentShader: /* glsl */ `
@@ -563,14 +580,56 @@ uniform float uTime;
 uniform float uStrength;
 varying vec2 vUv;
 varying vec3 vPos;
+varying vec3 vNormal;
+varying float vK;
 ${NOISE}
 void main() {
   float along = vUv.y;
-  float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
+  // Bright where the cone faces the eye, fading to nothing at its edges (a soft shaft).
+  float across = abs(dot(normalize(vNormal), normalize(cameraPosition - vPos)));
   float streak = mFbm(vec3(vUv.x * 6.0, along * 1.5 - uTime * 0.05, uTime * 0.03));
   float ends = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.85, 1.0, along) * 0.6);
-  float a = pow(smoothstep(0.0, 1.0, across), 1.6) * ends * (0.45 + streak * 0.7);
-  gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * 0.085 * uStrength, 1.0);
+  float a = pow(across, 2.0) * ends * (0.45 + streak * 0.7);
+  gl_FragColor = vec4(vec3(1.0, 0.93, 0.78) * a * 0.085 * uStrength * vK, 1.0);
+}`,
+  });
+}
+
+/**
+ * Light rippling on the floor and walls of the sea hall, as under water: a few waves warping
+ * each other (cheap: sines only), added over what is there.
+ */
+export function causticMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    vertexShader: /* glsl */ `
+varying vec3 vPos;
+varying vec3 vN;
+void main() {
+  vPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uTime;
+varying vec3 vPos;
+varying vec3 vN;
+void main() {
+  vec3 n = abs(vN);
+  vec2 p = (n.y > 0.5 ? vPos.xz : (n.x > n.z ? vPos.zy : vPos.xy)) * 1.1;
+  float t = uTime * 0.7;
+  vec2 q = p;
+  for (int i = 0; i < 3; i++) {
+    q += vec2(sin(q.y * 1.3 + t), cos(q.x * 1.1 - t * 0.8)) * 0.55;
+  }
+  float c = 1.0 - abs(sin(q.x) * sin(q.y));
+  c = pow(c, 6.0);
+  gl_FragColor = vec4(vec3(0.55, 0.85, 1.0) * c * 0.22, 1.0);
 }`,
   });
 }

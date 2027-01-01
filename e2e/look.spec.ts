@@ -234,27 +234,58 @@ test.describe('the look of the world (pictures)', () => {
     await page.screenshot({ path: `${DIR}/digs-gallery.png` });
   });
 
-  test('the museum: the entrance, the gallery and the halls, closed and repaired', async ({
-    page,
-  }) => {
+  test('the museum: the rotunda and the halls, closed and repaired', async ({ page }) => {
     test.skip(!wanted('museum'), 'not in LOOK_ONLY');
-    test.setTimeout(240_000);
+    test.setTimeout(600_000);
     const errors: string[] = [];
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
     const shots: [string, string][] = [
       ['entrance', 'at=entrance'],
-      ['gallery', 'at=gallery'],
-      ['gallery-repaired', 'at=gallery&open'],
-      ['far', 'at=far'],
+      ['entrance-repaired', 'at=entrance&open'],
+      ['rotunda', 'at=rotunda'],
+      ['rotunda-repaired', 'at=rotunda&open'],
       ['predators-closed', 'at=predators'],
-      ['predators', 'at=predators&open'],
-      ['longnecks', 'at=longnecks&open'],
-      ['sky', 'at=sky&open'],
-      ['fossils', 'at=fossils&open'],
-      ['gallery-high', 'at=gallery&quality=high'],
-      ['gallery-low', 'at=gallery&quality=low'],
+      ...(
+        [
+          'predators',
+          'longnecks',
+          'horned',
+          'duckbills',
+          'small',
+          'sky',
+          'sea',
+          'neighbours',
+          'fossils',
+          'expedition',
+        ] as const
+      ).map((h): [string, string] => [h, `at=${h}&open`]),
+      ...(
+        [
+          'predators',
+          'longnecks',
+          'horned',
+          'duckbills',
+          'small',
+          'sky',
+          'sea',
+          'neighbours',
+          'fossils',
+          'expedition',
+        ] as const
+      ).map((h): [string, string] => [`${h}-deep`, `at=${h}&open&deep=7`]),
+      ['figures-predators', 'at=predators&open&deep=7&bones=all'],
+      ['figures-longnecks', 'at=longnecks&open&deep=5&bones=all'],
+      ['figures-horned', 'at=horned&open&deep=4&bones=all'],
+      ['figures-small', 'at=small&open&deep=4&bones=all'],
+      ['figures-sky', 'at=sky&open&deep=5&bones=all'],
+      ['figures-sea', 'at=sea&open&deep=4&bones=all'],
+      ['figures-rising', 'at=duckbills&open&deep=4&grow'],
+      ['rotunda-up', 'at=dome&pitch=0.9'],
+      ['rotunda-repaired-up', 'at=dome&open&pitch=0.9'],
+      ['rotunda-high', 'at=rotunda&open&quality=high'],
+      ['rotunda-low', 'at=rotunda&open&quality=low'],
     ];
     for (const [name, query] of shots) {
       await page.goto(`/?gallery=museum&${query}`);
