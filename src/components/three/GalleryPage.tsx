@@ -336,7 +336,19 @@ function MuseumGallery() {
   const walkerRef = useRef<Walker>(spot);
   // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after
   // kind with 0, 1, … 5 bones put on), to see bones and chalk side by side.
-  const bones = params.get('bones') ?? 'mix';
+  // `&grow`: a mix first, then every skeleton whole a moment later (the new figures rising).
+  const [grown, setGrown] = useState(false);
+  const grow = params.has('grow');
+  useEffect(() => {
+    if (!grow) return;
+    const t = window.setTimeout(() => {
+      setGrown(true);
+    }, 1200);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [grow]);
+  const bones = grown ? 'all' : (params.get('bones') ?? 'mix');
   const placed = useMemo(() => {
     const out: Partial<Record<FindId, true>> = {};
     if (bones === 'none') return out;

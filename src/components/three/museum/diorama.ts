@@ -481,7 +481,7 @@ function clouds(c: Ctx) {
   for (let i = 0; i < 6; i++) {
     const x = ((i + rnd()) / 6) * W;
     const w = 40 + rnd() * 70;
-    const h = RH * (0.18 + rnd() * 0.2);
+    const h = RH * (0.06 + rnd() * 0.07);
     wrapped(x, (xx) => {
       c.fillStyle = '#8a7a66';
       c.beginPath();

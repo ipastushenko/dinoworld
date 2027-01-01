@@ -26,7 +26,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 
-import { boneId, type FindId } from '@/game/finds';
+import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import type { HallId } from '@/game/museum';
 import {
   DOOR,
@@ -41,6 +41,7 @@ import {
 } from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
+import type { Species } from '@/game/types';
 import { cameraView } from '@/game/world3d/cameraView';
 import { look, settleLook } from '@/game/world3d/lookAround';
 import { frontMatrix, headingToFront, museumToFront } from '@/game/world3d/museumFront';
@@ -48,10 +49,15 @@ import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
 import { loadCreature } from '../jungle/creatures/creatureAsset';
+import { creatureLight } from '../jungle/creatures/creatureMaterial';
 
 import { Hero } from './Hero';
+import { mergeParts, type Part } from './mergeParts';
 import { dioramaMaterial } from './museum/diorama';
+import { figureSolids, figureSpots, type FigureSpot } from './museum/figures';
+import { Figures } from './museum/Figures';
 import { propSolids } from './museum/rooms/props';
+import { flameGeometry } from './museumDecay';
 import { flicker, type Torch } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
 import {
@@ -169,6 +175,25 @@ function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boo
   );
 }
 
+const NO_SPOTS = new Map<Species, FigureSpot>();
+
+/** The lamps on the pedestals of finished skeletons. */
+function PedestalLamps({
+  l,
+  m,
+}: {
+  l: { bronze: BufferGeometry; glass: BufferGeometry; flames: BufferGeometry } | undefined;
+  m: Materials;
+}) {
+  if (!l) return null;
+  return (
+    <>
+      <mesh geometry={l.bronze} material={m.bronze} />
+      <mesh geometry={l.glass} material={m.glass} />
+      <mesh geometry={l.flames} material={m.flame} renderOrder={4} frustumCulled={false} />
+    </>
+  );
+}
 const _v = new Vector3();
 const _size = new Vector2();
 const _want = new Vector3();
@@ -261,6 +286,9 @@ function applyMood(c: Ctx, space: SpaceId, eye: Vector3, t: number, shadows: boo
   c.fog.near = mood.fogNear;
   c.fog.far = mood.fogFar;
   c.background.set(mood.background);
+  // The figures' own light (their skin is lit by these, not by the scene's lights alone).
+  creatureLight.uSunColor.value.set(mood.sun).multiplyScalar(Math.min(1.2, mood.sunK / 2));
+  creatureLight.uRimColor.value.set(mood.sky);
   const torches = c.torchesOf[space] ?? [];
   // The nearest torches: real lights for a few, the shaders' glow for more.
   const near = torches
@@ -585,17 +613,90 @@ export function MuseumScene({
     };
   }, []);
   const stub = stubGeometry();
-  const solids = useMemo(
-    () => solidsOf(plan, toolsTaken, propSolids(plan.rooms)),
-    [plan, toolsTaken],
+  // The figures of finished skeletons: their spots are fixed by the plan (not by what is done).
+  const spotsOf = useMemo(() => {
+    const base = solidsOf(plan, true, propSolids(plan.rooms));
+    return new Map(plan.rooms.map((r) => [r.id, figureSpots(r, base[r.id])]));
+  }, [plan]);
+  const done = useMemo(
+    () =>
+      plan.rooms.flatMap((r) =>
+        r.pedestals
+          .map((p) => p.species)
+          .filter((sp) => BONE_PARTS.every((part) => placed[boneId(sp, part)] === true)),
+      ),
+    [plan, placed],
+  );
+  const standing = useMemo(() => {
+    const out = new Map<SpaceId, FigureSpot[]>();
+    for (const [id, spots] of spotsOf)
+      out.set(
+        id,
+        done.flatMap((sp) => spots.get(sp) ?? []),
+      );
+    return out;
+  }, [spotsOf, done]);
+  const solids = useMemo(() => {
+    const more = propSolids(plan.rooms) as SolidsBySpace;
+    for (const [id, list] of standing) {
+      const f = figureSolids(list);
+      const m = more[id] ?? { boxes: [], discs: [] };
+      more[id] = { boxes: [...m.boxes, ...f.boxes], discs: m.discs };
+    }
+    return solidsOf(plan, toolsTaken, more);
+  }, [plan, toolsTaken, standing]);
+  // A bronze lamp lit on the pedestal of every finished skeleton.
+  const pedestalLamps = useMemo(() => {
+    const out = new Map<
+      SpaceId,
+      { torches: Torch[]; bronze: BufferGeometry; glass: BufferGeometry; flames: BufferGeometry }
+    >();
+    for (const r of rooms) {
+      const list = standing.get(r.id) ?? [];
+      const torches: Torch[] = list.map((f) => ({
+        x: f.lamp.x,
+        y: 2.15,
+        z: f.lamp.z,
+        ox: 0,
+        oz: 1,
+      }));
+      const bronze: Part[] = [];
+      const glass: Part[] = [];
+      for (const t of torches) {
+        bronze.push(
+          { size: [0.3, 0.06, 0.3], position: [t.x, 1.17, t.z], color: '#8a5a2a' },
+          { size: [0.06, 0.75, 0.06], position: [t.x, 1.55, t.z], color: '#a7753e' },
+          { size: [0.3, 0.05, 0.3], position: [t.x, 1.93, t.z], color: '#a7753e' },
+          { size: [0.34, 0.06, 0.34], position: [t.x, 2.45, t.z], color: '#a7753e' },
+        );
+        glass.push({ size: [0.26, 0.46, 0.26], position: [t.x, 2.18, t.z], color: '#ffffff' });
+      }
+      out.set(r.id, {
+        torches,
+        bronze: mergeParts(bronze),
+        glass: mergeParts(glass),
+        flames: flameGeometry(torches),
+      });
+    }
+    return out;
+  }, [rooms, standing]);
+  useEffect(
+    () => () => {
+      for (const l of pedestalLamps.values()) {
+        l.bronze.dispose();
+        l.glass.dispose();
+        l.flames.dispose();
+      }
+    },
+    [pedestalLamps],
   );
   const torchesOf = useMemo(() => {
     const out: Partial<Record<SpaceId, Torch[]>> = { rotunda: rotunda.torches };
     rooms.forEach((r, i) => {
-      out[r.id] = roomGeos[i]?.torches ?? [];
+      out[r.id] = [...(roomGeos[i]?.torches ?? []), ...(pedestalLamps.get(r.id)?.torches ?? [])];
     });
     return out;
-  }, [rotunda, rooms, roomGeos]);
+  }, [rotunda, rooms, roomGeos, pedestalLamps]);
 
   // The doorways: on the rotunda's side and in each hall, a picture material each.
   const portals = useMemo(
@@ -916,6 +1017,8 @@ export function MuseumScene({
               <mesh geometry={sk.bones} material={mats.bone} castShadow={high} receiveShadow />
             )}
             {sk && <mesh geometry={sk.chalk} material={mats.chalk} renderOrder={2} />}
+            <Figures spots={spotsOf.get(r.id) ?? NO_SPOTS} done={done} />
+            <PedestalLamps l={pedestalLamps.get(r.id)} m={mats} />
             <mesh
               ref={(m) => {
                 innerQuads.current[i] = m;
