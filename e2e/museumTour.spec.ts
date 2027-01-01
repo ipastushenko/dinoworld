@@ -629,9 +629,12 @@ test.describe('the museum tour', () => {
       await frames(page);
       const first = id === order[0];
       const progs = () =>
-        page.evaluate(
-          () => (window.__dino?.museumPrograms as (() => string[]) | undefined)?.() ?? [],
-        );
+        page.evaluate(() => [
+          ...((window.__dino?.museumPrograms as (() => string[]) | undefined)?.() ?? []),
+          ...((window.__dino?.programNames as (() => string[]) | undefined)?.() ?? []).map(
+            (x) => `valley ${x.replace(/ #\d+/, '')}`,
+          ),
+        ]);
       const before = first ? await progs() : [];
       const cdp =
         first && process.env.TOUR_PROFILE ? await page.context().newCDPSession(page) : null;
