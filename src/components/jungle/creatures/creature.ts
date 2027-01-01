@@ -16,6 +16,8 @@ const _body = new Vector3();
 
 /** How far (in body lengths) the near body is shown; beyond it, the far one. */
 const NEAR_LENGTHS = 4.5;
+/** How far (in eye radii) an eye is still a few pixels big on a large screen. */
+const EYE_SEEN = 500;
 
 /**
  * One animal: the body (near and far meshes), the eyes and the ivory, all on one skeleton that
@@ -40,6 +42,10 @@ export class Creature {
   coloring: number;
   /** Beyond this distance (m) the far body is shown; by default a few body lengths. */
   nearDistance = 0;
+  /** In a crowd the eyes stay on this far (m): as long as an eye is still a few pixels big. */
+  private readonly eyeDistance: number;
+  /** While shaders are being built every part is shown, hidden ones too. */
+  private warming = false;
 
   constructor(
     asset: CreatureAsset,
@@ -72,6 +78,10 @@ export class Creature {
       if (s) m.boundingSphere = s.clone();
       this.group.add(m);
     }
+    // The skeleton (and the eyes on its head) hangs from the group, not from the near body: a
+    // hidden near body would hide its children too, and the eyes would vanish far away. The
+    // near body stands at the group's origin, so every bone stays where it was.
+    this.group.add(root);
     this.root = root;
     this.restY = root.position.y;
     this.sphereY = asset.near.boundingSphere?.center.y ?? 0;
@@ -79,6 +89,7 @@ export class Creature {
     const head = bones.find((b) => b.name === 'head');
     head?.add(this.eyes);
     this.far.visible = false;
+    this.eyeDistance = Math.max(0, ...d.eyes.map((e) => e.r)) * EYE_SEEN;
     const zs = d.joints.map((j) => j.at[2]);
     this.length = Math.max(...zs) - Math.min(...zs);
     this.rig = new Rig(d, bones, at.x, at.z, at.heading, ground);
@@ -132,19 +143,27 @@ export class Creature {
         if (a) this.rig.jointWorld(j, a).sub(this.group.position);
       });
     }
-    const far =
-      camera.position.distanceTo(_body) > (this.nearDistance || this.length * NEAR_LENGTHS);
-    this.near.visible = !far;
-    this.far.visible = far;
-    // Where the near distance is set (a park of many), far away the eyes, teeth and claws are
-    // left out too: too small to see, and one draw instead of three.
+    const dist = camera.position.distanceTo(_body);
+    const far = dist > (this.nearDistance || this.length * NEAR_LENGTHS);
+    this.near.visible = !far || this.warming;
+    this.far.visible = far || this.warming;
+    // Where the near distance is set (a park of many), far away the teeth and claws are left
+    // out: too small to see. The eyes stay on much farther, while they can still be seen.
     if (this.nearDistance) {
-      this.eyes.visible = !far;
-      this.ivory.visible = !far;
+      this.eyes.visible = dist <= Math.max(this.nearDistance, this.eyeDistance) || this.warming;
+      // Beyond the near body the eyes are a few pixels: the light ones then.
+      this.eyes.geometry = far ? this.asset.eyesFar() : this.asset.eyes;
+      this.ivory.visible = !far || this.warming;
     }
     const u = this.eyeLook.uniforms;
     u.uLookAt.value.set(this.rig.eyeLook.yaw, this.rig.eyeLook.pitch);
     u.uLid.value.set(this.rig.blink, 0);
+  }
+
+  /** Show every part (near and far bodies, eyes, ivory) so that compiling builds them all. */
+  warmup(on: boolean): void {
+    this.warming = on;
+    if (on) for (const m of [this.near, this.far, this.ivory, this.eyes]) m.visible = true;
   }
 
   dispose(): void {

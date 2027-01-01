@@ -9,6 +9,8 @@ import {
   Sprite,
   SpriteMaterial,
   Vector3,
+  type Scene,
+  type WebGLRenderer,
   type Camera,
   type Material,
 } from 'three';
@@ -82,6 +84,9 @@ interface Park {
   eye: PerspectiveCamera;
   loaded: number;
   total: number;
+  /** Everyone in place; then their shaders are built before the park counts as ready. */
+  placed: boolean;
+  compiling: boolean;
   ready: boolean;
   gone: boolean;
 }
@@ -117,6 +122,8 @@ function makePark(): Park {
     eye: new PerspectiveCamera(),
     loaded: 0,
     total: BODY_IDS.length,
+    placed: false,
+    compiling: false,
     ready: false,
     gone: false,
   };
@@ -179,6 +186,20 @@ function animate(park: Park, t: number, dt: number, camera: Camera, feeding: boo
   return near;
 }
 
+/**
+ * Every part of every animal is built before the gates open, the eyes and the near body
+ * (hidden far away) too: nothing appears late when you come close.
+ */
+function warm(park: Park, gl: WebGLRenderer, scene: Scene, camera: Camera) {
+  if (!park.placed || park.compiling) return;
+  park.compiling = true;
+  for (const a of park.animals) a.c.warmup(true);
+  void gl.compileAsync(scene, camera).then(() => {
+    for (const a of park.animals) a.c.warmup(false);
+    park.ready = !park.gone;
+  });
+}
+
 /** Every body first (the park opens with everyone in it), then each in its place. */
 async function loadPark(park: Park, names: Record<string, { name: string } | undefined>) {
   const game = SPECIES as Record<string, { emoji: string } | undefined>;
@@ -226,7 +247,7 @@ async function loadPark(park: Park, names: Record<string, { name: string } | und
     park.root.add(label);
     park.animals.push({ spot, c, label, angle, dir, skip: k % 3, owed: 0 });
   });
-  park.ready = true;
+  park.placed = true;
 }
 
 /** Opening the park: loading everyone, and the hooks for the pictures. */
@@ -264,7 +285,8 @@ export function ZooShow({ at }: { at: { x: number; y: number; z: number } }) {
     };
   }, [park]);
 
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock, camera, gl, scene }, dt) => {
+    warm(park, gl, scene, camera);
     if (show.playing) {
       show.t += Math.min(dt, 0.1);
       if (show.t >= ZOO_END) {
