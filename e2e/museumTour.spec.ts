@@ -25,6 +25,8 @@ interface Pedestal extends Vec2 {
   angle: number;
   len: number;
   wide: number;
+  /** The figure's podium beside it. */
+  figure?: Vec2;
 }
 interface Room {
   id: string;
@@ -198,6 +200,9 @@ function besidePedestal(p: Pedestal, from: Vec2): Vec2 {
   const off = p.wide / 2 + 1.4;
   const a = { x: p.x + nx * off, z: p.z + nz * off };
   const b = { x: p.x - nx * off, z: p.z - nz * off };
+  // The side of the walk, not of the figure's podium.
+  const f = p.figure;
+  if (f) return (f.x - p.x) * nx + (f.z - p.z) * nz > 0 ? b : a;
   return Math.hypot(a.x - from.x, a.z - from.z) < Math.hypot(b.x - from.x, b.z - from.z) ? a : b;
 }
 function pedestalGap(p: Pedestal, w: Vec2) {
@@ -622,6 +627,19 @@ test.describe('the museum tour', () => {
       await museumTo(page, from.x, from.z, room.angle, 'rotunda');
       await page.waitForTimeout(1500);
       await frames(page);
+      const first = id === order[0];
+      const progs = () =>
+        page.evaluate(
+          () => (window.__dino?.programNames as (() => string[]) | undefined)?.() ?? [],
+        );
+      const before = first ? await progs() : [];
+      const cdp =
+        first && process.env.TOUR_PROFILE ? await page.context().newCDPSession(page) : null;
+      if (cdp) {
+        await cdp.send('Profiler.enable');
+        await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+        await cdp.send('Profiler.start');
+      }
       await walkTo(
         page,
         p0.rooms,
@@ -633,6 +651,35 @@ test.describe('the museum tour', () => {
       );
       await page.waitForTimeout(800);
       note(`- ${id} walk-in: ${JSON.stringify(await frames(page))}`);
+      if (first) {
+        const after = await progs();
+        const had = new Set(before.map((x) => x.replace(/ #\d+/, '')));
+        note(`  new shaders: ${after.length - before.length}`);
+        for (const x of after) if (!had.has(x.replace(/ #\d+/, ''))) note(`    ${x.slice(0, 160)}`);
+      }
+      if (cdp) {
+        interface Node {
+          id: number;
+          callFrame: { functionName: string; url: string; lineNumber: number };
+          children?: number[];
+        }
+        const { profile } = (await cdp.send('Profiler.stop')) as unknown as {
+          profile: { nodes: Node[]; samples: number[]; timeDeltas: number[] };
+        };
+        const self = new Map<number, number>();
+        profile.samples.forEach((n, i) =>
+          self.set(n, (self.get(n) ?? 0) + (profile.timeDeltas[i] ?? 0) / 1000),
+        );
+        const byName = new Map<string, number>();
+        for (const n of profile.nodes) {
+          const f = n.callFrame;
+          const k = `${f.functionName || '(anon)'} ${f.url.split('/').pop() ?? ''}:${f.lineNumber}`;
+          byName.set(k, (byName.get(k) ?? 0) + (self.get(n.id) ?? 0));
+        }
+        note('  profile (self ms):');
+        for (const [k, v] of [...byName].sort((x, y) => y[1] - x[1]).slice(0, 25))
+          note(`    ${v.toFixed(0)} ${k}`);
+      }
       await walkTo(
         page,
         p0.rooms,
