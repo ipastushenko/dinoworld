@@ -676,6 +676,7 @@ test.describe('the museum tour', () => {
             .map((v, i) => (v === best[i] ? null : `#${String(i)}:${best[i] ?? ''}->${v}`))
             .filter((v) => v !== null);
           note(`    ${(x.split('|')[0] ?? '').slice(0, 40)} ${diff.join(' ').slice(0, 300)}`);
+          note(`      new: ${x.replace(/\s+/g, ' ').slice(-700)}`);
         }
       }
       if (cdp) {
