@@ -127,6 +127,14 @@ function drawUnseen(list: Creature[], gl: WebGLRenderer, scene: Scene, camera: C
       });
   };
   mark(true);
+  // Their halls may be hidden (the hero is elsewhere): shown for this drawing only.
+  const hidden = new Set<Object3D>();
+  for (const c of list)
+    for (let o = c.group.parent; o; o = o.parent)
+      if (!o.visible) {
+        hidden.add(o);
+        o.visible = true;
+      }
   camera.layers.set(WARM);
   for (const near of [1e9, 1e-3]) {
     for (const c of list) {
@@ -143,6 +151,7 @@ function drawUnseen(list: Creature[], gl: WebGLRenderer, scene: Scene, camera: C
   gl.setRenderTarget(before);
   if (sun) sun.castShadow = was;
   camera.layers.mask = mask;
+  for (const o of hidden) o.visible = false;
   mark(false);
 }
 

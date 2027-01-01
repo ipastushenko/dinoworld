@@ -220,7 +220,11 @@ async function enter(page: Page) {
   const door = await page.evaluate(
     () => (window.__dino?.world as { landmarks: { museum: { door: Vec2 } } }).landmarks.museum.door,
   );
-  await teleport(page, door.x, door.z, 0);
+  // (again if the prompt does not come: the valley may still be settling after a load)
+  for (let i = 0; i < 3; i++) {
+    await teleport(page, door.x, door.z, 0);
+    if (await shows(page, '.hud-prompt', 8000)) break;
+  }
   await expect(page.locator('.hud-prompt')).toBeVisible({ timeout: 8000 });
   await page.keyboard.press('KeyE');
   await expect(page.locator('.museum-view')).toBeVisible();
@@ -606,6 +610,22 @@ test.describe('the museum tour', () => {
     fs.appendFileSync(`${DIR}/tour.md`, log.join('\n') + '\n');
   });
   test('walking into each hall: no hitch at the door', async ({ page }) => {
+    // Which shaders the driver finishes when: three looks each program over at its first use.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __firstUse: string[] };
+      w.__firstUse = [];
+      const proto = WebGL2RenderingContext.prototype;
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its own this
+      const origP = proto.getProgramInfoLog;
+      proto.getProgramInfoLog = function (this: WebGL2RenderingContext, gp: WebGLProgram) {
+        const key = (
+          (window as unknown as { __dino?: { museumProgramKey?: (g: WebGLProgram) => string } })
+            .__dino?.museumProgramKey ?? (() => null)
+        )(gp);
+        if (key) w.__firstUse.push(`${String(Math.round(performance.now()))} ${key}`);
+        return origP.call(this, gp);
+      };
+    });
     await openGame(page, { quality: 'high' });
     await startFrames(page);
     const allOpen = ['predators', 'longnecks', 'horned', 'duckbills', 'small', 'sky', 'sea'];
@@ -636,6 +656,8 @@ test.describe('the museum tour', () => {
           ),
         ]);
       const before = first ? await progs() : [];
+      const t0 = await page.evaluate(() => performance.now());
+
       const cdp =
         first && process.env.TOUR_PROFILE ? await page.context().newCDPSession(page) : null;
       if (cdp) {
@@ -658,6 +680,12 @@ test.describe('the museum tour', () => {
         const after = await progs();
         const had = new Set(before);
         note(`  new shaders: ${after.length - before.length}`);
+        const firstUse = await page.evaluate(
+          () => (window as unknown as { __firstUse: string[] }).__firstUse,
+        );
+        note(`  programs first drawn on walking in (their settings):`);
+        for (const x of firstUse.filter((v) => Number(v.split(' ')[0]) >= t0))
+          note(`    ${x.slice(-330)}`);
         // Each new one against the nearest old one: the settings that differ.
         const parts = (x: string) => x.split(',');
         for (const x of after) {

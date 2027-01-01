@@ -108,7 +108,11 @@ function MuseumProbe() {
     // Which shaders exist (to see what a hitch had to build).
     debugApi.museumPrograms = () =>
       (get().gl.info.programs ?? []).map((p) => `${p.name}|${p.cacheKey}`);
+    // The key of the three program behind a GL program (to name what a first use builds).
+    debugApi.museumProgramKey = (gp: WebGLProgram) =>
+      (get().gl.info.programs ?? []).find((p) => p.program === gp)?.cacheKey ?? null;
     return () => {
+      delete debugApi.museumProgramKey;
       delete debugApi.museumPrograms;
       delete debugApi.museumGfx;
     };
@@ -162,24 +166,55 @@ interface Materials {
   chalk: MeshStandardMaterial;
 }
 
+/**
+ * Whether a shape has anything in it. An empty one is never drawn: three picks a material's
+ * shader by the first thing it draws with it, and an empty shape (no normals) would make it
+ * pick one the real shapes cannot use (built again, with a hitch, when they first show).
+ */
+const drawn = (g: BufferGeometry) => 'position' in g.attributes;
+
 /** One space's meshes (the same materials everywhere: the light makes each space itself). */
 function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boolean }) {
   return (
     <>
-      <mesh geometry={g.floor} material={m.floor} receiveShadow />
-      <mesh geometry={g.stone} material={m.stone} castShadow={high} receiveShadow />
-      <mesh geometry={g.ceiling} material={m.ceiling} receiveShadow />
-      <mesh geometry={g.bronze} material={m.bronze} castShadow={high} />
-      <mesh geometry={g.wood} material={m.wood} castShadow={high} receiveShadow />
-      <mesh geometry={g.decor} material={m.decor} castShadow={high} receiveShadow />
-      <mesh geometry={g.glass} material={m.glass} />
-      <mesh geometry={g.sky} material={m.sky} />
-      <mesh geometry={g.diorama} material={m.diorama} receiveShadow />
-      <mesh geometry={g.caustic} material={m.caustic} renderOrder={3} />
-      <mesh geometry={g.growth} material={m.growth} castShadow={high} />
-      <mesh geometry={g.beam} material={m.beam} renderOrder={5} />
-      <mesh geometry={g.outside} material={m.outside} />
-      <mesh geometry={g.flames} material={m.flame} renderOrder={4} frustumCulled={false} />
+      <mesh geometry={g.floor} visible={drawn(g.floor)} material={m.floor} receiveShadow />
+      <mesh
+        geometry={g.stone}
+        visible={drawn(g.stone)}
+        material={m.stone}
+        castShadow={high}
+        receiveShadow
+      />
+      <mesh geometry={g.ceiling} visible={drawn(g.ceiling)} material={m.ceiling} receiveShadow />
+      <mesh geometry={g.bronze} visible={drawn(g.bronze)} material={m.bronze} castShadow={high} />
+      <mesh
+        geometry={g.wood}
+        visible={drawn(g.wood)}
+        material={m.wood}
+        castShadow={high}
+        receiveShadow
+      />
+      <mesh
+        geometry={g.decor}
+        visible={drawn(g.decor)}
+        material={m.decor}
+        castShadow={high}
+        receiveShadow
+      />
+      <mesh geometry={g.glass} visible={drawn(g.glass)} material={m.glass} />
+      <mesh geometry={g.sky} visible={drawn(g.sky)} material={m.sky} />
+      <mesh geometry={g.diorama} visible={drawn(g.diorama)} material={m.diorama} receiveShadow />
+      <mesh geometry={g.caustic} visible={drawn(g.caustic)} material={m.caustic} renderOrder={3} />
+      <mesh geometry={g.growth} visible={drawn(g.growth)} material={m.growth} castShadow={high} />
+      <mesh geometry={g.beam} visible={drawn(g.beam)} material={m.beam} renderOrder={5} />
+      <mesh geometry={g.outside} visible={drawn(g.outside)} material={m.outside} />
+      <mesh
+        geometry={g.flames}
+        visible={drawn(g.flames)}
+        material={m.flame}
+        renderOrder={4}
+        frustumCulled={false}
+      />
     </>
   );
 }
@@ -199,9 +234,9 @@ function PedestalLamps({
   if (!l) return null;
   return (
     <>
-      <mesh geometry={l.bronze} material={m.bronze} />
-      <mesh geometry={l.glass} material={m.glass} />
-      <mesh geometry={l.flames} material={m.bulb} />
+      <mesh geometry={l.bronze} visible={drawn(l.bronze)} material={m.bronze} />
+      <mesh geometry={l.glass} visible={drawn(l.glass)} material={m.glass} />
+      <mesh geometry={l.flames} visible={drawn(l.flames)} material={m.bulb} />
     </>
   );
 }
@@ -755,10 +790,12 @@ export function MuseumScene({
   const standIns = useRef<Group>(null);
   // Every shader ahead: for the screen and for the pictures, with and without shadows.
   const [warmed, setWarmed] = useState(false);
-  const warm = useRef(false);
+  // Again whenever a hall opens (its meshes are new: drawn once, unseen, before it is walked in).
+  const roomsKey = rooms.map((r) => r.id).join();
+  const warm = useRef('');
   useEffect(() => {
-    if (warm.current) return;
-    warm.current = true;
+    if (warm.current === roomsKey) return;
+    warm.current = roomsKey;
     const all = () => {
       if (standIns.current) standIns.current.visible = true;
       for (const g of Object.values(groups.current)) if (g) g.visible = true;
@@ -811,7 +848,7 @@ export function MuseumScene({
       picture.dispose();
       setWarmed(true);
     });
-  }, [gl, scene, camera, high, mats]);
+  }, [gl, scene, camera, high, mats, roomsKey]);
 
   // The round hall seen from its way out, for the valley's vestibule (again when a door opens).
   const shooter = useMemo(() => new CubeShooter(ROTUNDA_SHOT), []);
@@ -1051,9 +1088,22 @@ export function MuseumScene({
           >
             <SpaceMeshes g={g} m={mats} high={high} />
             {sk && (
-              <mesh geometry={sk.bones} material={mats.bone} castShadow={high} receiveShadow />
+              <mesh
+                geometry={sk.bones}
+                visible={drawn(sk.bones)}
+                material={mats.bone}
+                castShadow={high}
+                receiveShadow
+              />
             )}
-            {sk && <mesh geometry={sk.chalk} material={mats.chalk} renderOrder={2} />}
+            {sk && (
+              <mesh
+                geometry={sk.chalk}
+                visible={drawn(sk.chalk)}
+                material={mats.chalk}
+                renderOrder={2}
+              />
+            )}
             <Figures
               spots={spotsOf.get(r.id) ?? NO_SPOTS}
               done={done}
