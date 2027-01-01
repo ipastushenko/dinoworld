@@ -100,6 +100,11 @@ export class Creature {
     this.eyeLook.set(c);
   }
 
+  /** A flier's wings folded at once (as after a long while on the ground). */
+  foldWings(): void {
+    if (this.armJoints.length) this.skin.fold.value = 1;
+  }
+
   /** For a crowd: the far body made much lighter (see coarseMesh). */
   useCoarseFar(): void {
     this.far.geometry = this.asset.coarse();

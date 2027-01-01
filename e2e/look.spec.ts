@@ -279,6 +279,8 @@ test.describe('the look of the world (pictures)', () => {
       ['figures-longnecks', 'at=longnecks&open&deep=5&bones=all'],
       ['figures-horned', 'at=horned&open&deep=4&bones=all'],
       ['figures-small', 'at=small&open&deep=4&bones=all'],
+      ['figures-sky', 'at=sky&open&deep=5&bones=all'],
+      ['figures-sea', 'at=sea&open&deep=4&bones=all'],
       ['figures-rising', 'at=duckbills&open&deep=4&grow'],
       ['rotunda-up', 'at=dome&pitch=0.9'],
       ['rotunda-repaired-up', 'at=dome&open&pitch=0.9'],

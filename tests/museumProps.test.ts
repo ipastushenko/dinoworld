@@ -12,8 +12,22 @@ const solids = solidsOf(plan, true, propSolids(plan.rooms));
 type RoomT = (typeof plan.rooms)[number];
 type SolidsT = NonNullable<(typeof solids)[keyof typeof solids]>;
 
-/** The exhibits that cannot be walked up to from the way in (none, all being well). */
-function reachable(r: RoomT, s: SolidsT | undefined): string[] {
+/** How far a point is from a solid box (0 inside). */
+function fromBox(p: { x: number; z: number }, b: SolidsT['boxes'][number]) {
+  const dx = p.x - b.x;
+  const dz = p.z - b.z;
+  const c = Math.cos(b.a);
+  const sn = Math.sin(b.a);
+  const lx = dx * c - dz * sn;
+  const lz = dx * sn + dz * c;
+  return Math.hypot(Math.max(0, Math.abs(lx) - b.hx), Math.max(0, Math.abs(lz) - b.hz));
+}
+
+/**
+ * The exhibits that cannot be walked up to from the way in (none, all being well); with
+ * `wide`, by someone that wide round (ways at least twice that).
+ */
+function reachable(r: RoomT, s: SolidsT | undefined, wide = 0): string[] {
   const step = 0.3;
   const fl = r.floor;
   const [minX, maxX, minZ, maxZ] =
@@ -24,7 +38,11 @@ function reachable(r: RoomT, s: SolidsT | undefined): string[] {
   const nz = Math.ceil((maxZ - minZ) / step);
   const free = (i: number, j: number) => {
     const p = { x: minX + i * step, z: minZ + j * step };
-    if (!onFloor(plan, open, r.id, p, 0.45)) return false;
+    if (!onFloor(plan, open, r.id, p, Math.max(0.45, wide))) return false;
+    if (wide) {
+      if (s?.boxes.some((b) => fromBox(p, b) < wide)) return false;
+      if (s?.discs.some((d) => Math.hypot(p.x - d.x, p.z - d.z) < d.r + wide)) return false;
+    }
     const q = pushOut(p, s);
     return Math.hypot(q.x - p.x, q.z - p.z) < 1e-6;
   };
@@ -54,7 +72,7 @@ function reachable(r: RoomT, s: SolidsT | undefined): string[] {
     .filter(
       (p) =>
         !reached.some(
-          (q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(p.len, p.wide) / 2 + 1.6,
+          (q) => Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(p.len, p.wide) / 2 + 1.6 + wide,
         ),
     )
     .map((p) => p.species);
@@ -76,23 +94,43 @@ describe('the themed halls: palms, trees, boulders and bushes', () => {
 });
 
 describe('the figures of finished skeletons', () => {
-  it('most exhibits get one, and with all of them standing every exhibit is still reached', async () => {
-    const { figureSpots, figureSolids } = await import('@/components/three/museum/figures');
-    let all = 0;
-    let got = 0;
+  it('every exhibit has its podium, clear of everything else and on the floor', async () => {
+    const { figureSpots, podiumBox } = await import('@/components/three/museum/figures');
+    const props = propSolids(plan.rooms);
     for (const r of plan.rooms) {
-      const spots = figureSpots(r, solids[r.id]);
-      all += r.pedestals.length;
-      got += spots.size;
-      for (const f of spots.values()) {
-        expect(f.scale).toBeGreaterThanOrEqual(0.5);
-        expect(onFloor(plan, open, r.id, f, 0.2)).toBe(true);
+      const spots = figureSpots(r);
+      expect(spots.size, r.id).toBe(r.pedestals.length);
+      const others = [
+        ...r.pedestals.map((p) => ({
+          x: p.x,
+          z: p.z,
+          hx: p.len / 2 + 0.2,
+          hz: p.wide / 2 + 0.2,
+          a: p.angle,
+        })),
+        ...r.showcases.map((c) => ({ x: c.x, z: c.z, hx: 0.9, hz: 0.6, a: c.angle })),
+        ...(props[r.id]?.boxes ?? []),
+      ];
+      const discs = props[r.id]?.discs ?? [];
+      for (const p of r.pedestals) {
+        const b = podiumBox(p.figure, p.angle);
+        const c = Math.cos(b.a);
+        const sn = Math.sin(b.a);
+        for (let lx = -b.hx; lx <= b.hx + 1e-6; lx += b.hx / 4)
+          for (let lz = -b.hz; lz <= b.hz + 1e-6; lz += b.hz / 2) {
+            const q = { x: b.x + lx * c + lz * sn, z: b.z - lx * sn + lz * c };
+            expect(onFloor(plan, open, r.id, q, 0.2), `${p.species} on the floor`).toBe(true);
+            expect(
+              others.some((o) => fromBox(q, o) < 0.05),
+              `${p.species}'s podium clear`,
+            ).toBe(false);
+            expect(discs.some((d) => Math.hypot(q.x - d.x, q.z - d.z) < d.r)).toBe(false);
+          }
       }
-      const more = figureSolids(spots.values());
-      const s = solids[r.id] ?? { boxes: [], discs: [] };
-      const withFigures = { boxes: [...s.boxes, ...more.boxes], discs: s.discs };
-      expect(reachable(r, withFigures), r.id).toEqual([]);
     }
-    expect(got / all).toBeGreaterThan(0.85);
+  });
+
+  it('with every figure standing, each exhibit is reached by a wide way (2 m)', () => {
+    for (const r of plan.rooms) expect(reachable(r, solids[r.id], 1), r.id).toEqual([]);
   });
 });

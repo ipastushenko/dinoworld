@@ -10,7 +10,7 @@
 import { ConeGeometry, IcosahedronGeometry, TubeGeometry, Curve, Vector3 } from 'three';
 
 import { findKind } from '@/game/finds';
-import type { Pedestal, Showcase } from '@/game/museumLayout';
+import { FIGURE_PAD, type Pedestal, type Showcase } from '@/game/museumLayout';
 import type { Species } from '@/game/types';
 
 import { dinoGeometry } from './dinoShapes';
@@ -126,6 +126,14 @@ export function pedestal(p: Pedestal, stone: Part[], bronze: Part[], tone = PEDE
     boxIn(f, [len + 0.4, 0.3, wide + 0.4], 0, 0.15, 0, STONE_DARK),
     boxIn(f, [len, 0.7, wide], 0, 0.65, 0, tone),
     boxIn(f, [len + 0.16, 0.14, wide + 0.16], 0, 1.07, 0, STONE_WARM),
+  );
+  // The low podium beside it, waiting for the animal's figure (PODIUM_TOP high).
+  const g = p.figure;
+  const pf: Frame = { x: g.x, z: g.z, a: p.angle };
+  const [pl, pw] = [g.len + 2 * FIGURE_PAD, g.wide + 2 * FIGURE_PAD];
+  stone.push(
+    boxIn(pf, [pl, 0.14, pw], 0, 0.07, 0, STONE_DARK),
+    boxIn(pf, [pl - 0.12, 0.06, pw - 0.12], 0, 0.17, 0, tone),
   );
   for (const s of [-1, 1]) {
     const [x, z] = inFrame(f, 0, s * (wide / 2 + 0.05));

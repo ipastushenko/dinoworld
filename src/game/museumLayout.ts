@@ -27,6 +27,12 @@ export interface Pedestal extends Vec2 {
   /** Footprint of the stone block: along the animal, across it. */
   len: number;
   wide: number;
+  /**
+   * The low podium beside it where the animal's figure stands once the skeleton is whole (the
+   * same way round as the pedestal): its middle, and the animal's size on it (the podium is
+   * FIGURE_PAD bigger each way). Kept free from the start, so a figure never crowds a walk.
+   */
+  figure: { x: number; z: number; len: number; wide: number };
 }
 
 export interface Showcase extends Vec2 {
@@ -113,6 +119,9 @@ const AISLE = 5;
 /** Around a pedestal: the skeleton's size plus this. */
 const PAD_LEN = 2;
 const PAD_WIDE = 2.4;
+/** Round the figure on its podium, and from the pedestal's solid border to the podium. */
+export const FIGURE_PAD = 0.3;
+const FIGURE_GAP = 0.6;
 
 /** Round halls, with their main exhibit; the rest are avenues (with how much they wind). */
 const ROUND: Partial<Record<RoomId, Species | 'none' | 'tent'>> = {
@@ -132,9 +141,35 @@ const WIND: Partial<Record<RoomId, number>> = {
 
 interface Item {
   len: number;
+  /** Across all of it: the pedestal, the gap and the figure's podium. */
   wide: number;
   species?: Species;
   find?: FindId;
+  /** A skeleton's: the stone's width and the animal's size (for its figure). */
+  stone?: { wide: number; body: { len: number; wide: number } };
+}
+
+/**
+ * A skeleton's place split in two: the pedestal on one side, the figure's podium on the other
+ * (towards n, a unit vector across the place).
+ */
+function split(i: Item, x: number, z: number, angle: number, nx: number, nz: number): Pedestal[] {
+  if (!i.species || !i.stone) return [];
+  const { wide, body } = i.stone;
+  const podium = body.wide + 2 * FIGURE_PAD;
+  const back = (i.wide - wide) / 2;
+  const on = (i.wide - podium) / 2;
+  return [
+    {
+      species: i.species,
+      x: x - nx * back,
+      z: z - nz * back,
+      angle,
+      len: i.len,
+      wide,
+      figure: { x: x + nx * on, z: z + nz * on, len: body.len, wide: body.wide },
+    },
+  ];
 }
 
 /** Eleven doors round the rotunda: the way out at the south (-z), the halls after it. */
@@ -243,7 +278,14 @@ function room(id: RoomId, angle: number, size: Sizer): Room {
   const items: Item[] = [
     ...kinds.map((species) => {
       const s = size(species);
-      return { species, len: s.len + PAD_LEN, wide: s.wide + PAD_WIDE };
+      const wide = s.wide + PAD_WIDE;
+      const body = { len: s.len, wide: s.wide };
+      return {
+        species,
+        len: s.len + PAD_LEN,
+        wide: wide + 0.2 + FIGURE_GAP + s.wide + 2 * FIGURE_PAD,
+        stone: { wide, body },
+      };
     }),
     ...finds.map((find) => ({ find, len: 2.2, wide: 1.6 })),
   ];
@@ -252,12 +294,9 @@ function room(id: RoomId, angle: number, size: Sizer): Room {
   const place = (
     list: (Item & { x: number; z: number; angle: number })[],
     face: (i: { x: number; z: number }) => number,
+    side: (i: { x: number; z: number; angle: number }) => [number, number],
   ) => ({
-    pedestals: list.flatMap((i) =>
-      i.species
-        ? [{ species: i.species, x: i.x, z: i.z, angle: i.angle, len: i.len, wide: i.wide }]
-        : [],
-    ),
+    pedestals: list.flatMap((i) => split(i, i.x, i.z, i.angle, ...side(i))),
     showcases: list.flatMap((i) =>
       i.find ? [{ find: i.find, x: i.x, z: i.z, angle: face(i) }] : [],
     ),
@@ -284,8 +323,16 @@ function room(id: RoomId, angle: number, size: Sizer): Room {
       floor: { kind: 'disc', x: 0, z: cz, r: radius },
       height,
       centre: { x: 0, z: cz },
-      // A showcase faces the middle of its hall.
-      ...place(list, (i) => Math.atan2(-i.x, cz - i.z)),
+      // A showcase faces the middle of its hall; a figure stands on the outer side of its
+      // pedestal (the main one's on its left).
+      ...place(
+        list,
+        (i) => Math.atan2(-i.x, cz - i.z),
+        (i) => {
+          const d = Math.hypot(i.x, i.z - cz);
+          return d < 0.01 ? [Math.sin(i.angle), Math.cos(i.angle)] : [i.x / d, (i.z - cz) / d];
+        },
+      ),
     };
   }
   const { at, wide, deep } = avenue(items, WIND[id] ?? 0);
@@ -297,8 +344,13 @@ function room(id: RoomId, angle: number, size: Sizer): Room {
     floor: { kind: 'box', x: 0, z: PASSAGE + deep / 2, hx: wide / 2, hz: deep / 2, a: 0 },
     height: Math.max(10, Math.ceil(high + 5)),
     centre: null,
-    // A showcase faces the walk.
-    ...place(list, (i) => (i.x > 0 ? -Math.PI / 2 : Math.PI / 2)),
+    // A showcase faces the walk; a figure stands behind its pedestal, towards the wall.
+    ...place(
+      list,
+      (i) => (i.x > 0 ? -Math.PI / 2 : Math.PI / 2),
+      // (the bend is never as wide as half the walk and a place: x's sign is the side)
+      (i) => [Math.sign(i.x), 0],
+    ),
   };
 }
 

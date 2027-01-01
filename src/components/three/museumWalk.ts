@@ -28,6 +28,8 @@ import type { Vec2 } from '@/game/world3d/geometry';
 import { lookElevation, tiltSpot, type Look } from '@/game/world3d/lookAround';
 import type { SimInput } from '@/game/world3d/sim';
 
+import { podiumBox } from './museum/figures';
+
 /** Where the hero is in the museum (kept between frames, read by the page for prompts). */
 export interface Walker {
   space: SpaceId;
@@ -83,8 +85,10 @@ export function solidsOf(
   out.rotunda = rot;
   for (const r of plan.rooms) {
     const s: Solids = { boxes: [], discs: [] };
-    for (const p of r.pedestals)
+    for (const p of r.pedestals) {
       s.boxes.push({ x: p.x, z: p.z, hx: p.len / 2 + 0.2, hz: p.wide / 2 + 0.2, a: p.angle });
+      s.boxes.push(podiumBox(p.figure, p.angle));
+    }
     for (const c of r.showcases) s.boxes.push({ x: c.x, z: c.z, hx: 0.9, hz: 0.6, a: c.angle });
     if (r.id === 'expedition' && r.centre) s.discs.push({ ...r.centre, r: 3 });
     out[r.id] = s;

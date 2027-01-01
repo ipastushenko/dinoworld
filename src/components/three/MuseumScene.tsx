@@ -54,7 +54,7 @@ import { creatureLight } from '../jungle/creatures/creatureMaterial';
 import { Hero } from './Hero';
 import { mergeParts, type Part } from './mergeParts';
 import { dioramaMaterial } from './museum/diorama';
-import { figureSolids, figureSpots, type FigureSpot } from './museum/figures';
+import { figureSpots, type FigureSpot } from './museum/figures';
 import { Figures } from './museum/Figures';
 import { propSolids } from './museum/rooms/props';
 import { flicker, type Torch } from './museumDecay';
@@ -615,10 +615,7 @@ export function MuseumScene({
   }, []);
   const stub = stubGeometry();
   // The figures of finished skeletons: their spots are fixed by the plan (not by what is done).
-  const spotsOf = useMemo(() => {
-    const base = solidsOf(plan, true, propSolids(plan.rooms));
-    return new Map(plan.rooms.map((r) => [r.id, figureSpots(r, base[r.id])]));
-  }, [plan]);
+  const spotsOf = useMemo(() => new Map(plan.rooms.map((r) => [r.id, figureSpots(r)])), [plan]);
   const done = useMemo(
     () =>
       plan.rooms.flatMap((r) =>
@@ -637,15 +634,11 @@ export function MuseumScene({
       );
     return out;
   }, [spotsOf, done]);
-  const solids = useMemo(() => {
-    const more = propSolids(plan.rooms) as SolidsBySpace;
-    for (const [id, list] of standing) {
-      const f = figureSolids(list);
-      const m = more[id] ?? { boxes: [], discs: [] };
-      more[id] = { boxes: [...m.boxes, ...f.boxes], discs: m.discs };
-    }
-    return solidsOf(plan, toolsTaken, more);
-  }, [plan, toolsTaken, standing]);
+  // (the figures' podiums are solid in the plan's own, standing on them or not)
+  const solids = useMemo(
+    () => solidsOf(plan, toolsTaken, propSolids(plan.rooms)),
+    [plan, toolsTaken],
+  );
   // A bronze lamp lit on the pedestal of every finished skeleton.
   const pedestalLamps = useMemo(() => {
     const out = new Map<

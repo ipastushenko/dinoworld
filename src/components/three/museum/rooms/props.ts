@@ -6,6 +6,8 @@
  */
 import { DOOR, PASSAGE, type Room, type RoomId } from '@/game/museumLayout';
 
+import { podiumBox } from '../figures';
+
 /** A stretch of wall on the floor plan, at its face, the room on its left. */
 export interface Stretch {
   x0: number;
@@ -128,7 +130,9 @@ export function freeSpot(room: Room, x: number, z: number, r: number): boolean {
   for (const p of room.pedestals)
     if (
       fromBox(x, z, { x: p.x, z: p.z, hx: p.len / 2 + 0.2, hz: p.wide / 2 + 0.2, a: p.angle }) <
-      r + CLEAR
+        r + CLEAR ||
+      // and the figure's podium beside it
+      fromBox(x, z, podiumBox(p.figure, p.angle)) < r + CLEAR
     )
       return false;
   for (const c of room.showcases)

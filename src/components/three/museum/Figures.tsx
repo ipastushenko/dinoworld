@@ -23,9 +23,10 @@ import { bodySize } from '@/game/museumLayout';
 import type { Species } from '@/game/types';
 
 import { figureAsset } from './figureAssets';
-import type { FigureSpot } from './figures';
+import { PODIUM_TOP, type FigureSpot } from './figures';
 
-const flat = () => 0;
+/** The figures stand on their podiums. */
+const flat = () => PODIUM_TOP;
 const STILL = idleCommand();
 /** How long a new figure takes to rise (s). */
 const RISE = 1.6;
@@ -69,7 +70,7 @@ function sparkGeometry(f: FigureSpot, high: number): BufferGeometry {
   for (let i = 0; i < SPARKS; i++) {
     const lx = (Math.random() - 0.5) * 2 * f.hx;
     const lz = (Math.random() - 0.5) * 2 * f.hz;
-    pos.push(f.x + lx * c + lz * s, Math.random() * high, f.z - lx * s + lz * c);
+    pos.push(f.x + lx * c + lz * s, PODIUM_TOP + Math.random() * high, f.z - lx * s + lz * c);
     seed.push(Math.random(), Math.random(), Math.random());
   }
   const g = new BufferGeometry();
@@ -124,7 +125,8 @@ export function Figures({
       let sparks: Shown['sparks'] = null;
       if (fresh) {
         const mat = sparkMaterial();
-        const points = new Points(sparkGeometry(f, bodySize(s).high * f.scale + 1), mat);
+        const b = bodySize(s);
+        const points = new Points(sparkGeometry(f, (b.high * f.len) / b.len + 1), mat);
         points.frustumCulled = false;
         g.add(points);
         sparks = { points, mat };
@@ -133,14 +135,15 @@ export function Figures({
       shown.current.set(s, slot);
       void figureAsset(s).then((a) => {
         if (!live) return;
-        const size = bodySize(s);
         const c = new Creature(a, 0, { x: f.x, z: f.z, heading: f.angle + Math.PI / 2 }, flat);
         // A crowd: a much lighter far body, and the near one only close up in this hall.
         c.useCoarseFar();
         // Near body first, for the shaders; then as it should be (see the frame below).
         c.nearDistance = 1e9;
         c.update(0, STILL, flat, camera);
-        slot.k = (size.len * f.scale) / Math.max(0.5, extent(a.desc).length);
+        slot.k = f.len / Math.max(0.5, extent(a.desc).length);
+        // A flier stands with its wings folded (a figure's clock never runs to fold them).
+        c.foldWings();
         c.group.scale.setScalar(fresh ? 0.001 : slot.k);
         // Its shaders before it is shown (with the scene's lights), not on its first frame:
         // with the sun's shadows and without (the hero's hall has them, the others not).
