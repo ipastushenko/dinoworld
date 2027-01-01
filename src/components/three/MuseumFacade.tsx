@@ -5,15 +5,15 @@ import { MeshBasicMaterial, MeshStandardMaterial, type Group } from 'three';
 import { museumPlan } from '@/game/museumLayout';
 import type { World } from '@/game/world3d/world';
 
-import { facadeGrowthGeometry, flameGeometry, growthGeometry } from './museumDecay';
+import { facadeGrowthGeometry, flameGeometry } from './museumDecay';
 import { flameMaterial, growthMaterial, stoneMaterial } from './museumMaterials';
 import {
   facadeGeometry,
   frontTorches,
   frontTorchGeometry,
-  museumGeometry,
   vestibuleGeometry,
 } from './museumShapes';
+import { rotundaGeometry } from './museumSpaces';
 import { useShadersFirst } from './shadersFirst';
 import { skeletonSize } from './skeletonShapes';
 
@@ -40,11 +40,7 @@ export function MuseumFacade({ world, rich }: { world: World; rich: boolean }) {
   useShadersFirst(ref);
   // The halls inside are built ahead when the hero comes near (a piece every half second),
   // so the door opens at once.
-  const ahead = useRef([
-    () => museumGeometry(museumPlan(skeletonSize)),
-    () => growthGeometry(museumPlan(skeletonSize), true),
-    () => growthGeometry(museumPlan(skeletonSize), false),
-  ]);
+  const ahead = useRef([() => rotundaGeometry(museumPlan(skeletonSize), [])]);
   const nextBuild = useRef(0);
   useFrame((state) => {
     const u = FLAME_MATERIAL.uniforms.uTime;

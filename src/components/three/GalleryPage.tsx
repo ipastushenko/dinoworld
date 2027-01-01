@@ -5,7 +5,7 @@ import { ACESFilmicToneMapping } from 'three';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
-import { museumPlan } from '@/game/museumLayout';
+import { museumPlan, PASSAGE, ROTUNDA_R, roomToRotunda, WALL } from '@/game/museumLayout';
 import { createOutfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { EVERY_SPECIES } from '@/game/species';
@@ -303,8 +303,8 @@ const STILL = {
 };
 
 /**
- * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, gallery,
- * far, or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
+ * ?gallery=museum: the museum's own scene, the hero standing at `&at=` (entrance, rotunda
+ * or a hall's name), all halls repaired with `&open`, on `&quality=` (ultra by default).
  */
 function MuseumGallery() {
   const params = new URLSearchParams(location.search);
@@ -312,26 +312,16 @@ function MuseumGallery() {
   const at = params.get('at') ?? 'entrance';
   const quality = (params.get('quality') ?? 'ultra') as Quality;
   const open = params.has('open') ? [...HALLS] : ['entrance' as const];
-  const hall = plan.halls.find((h) => h.id === at);
+  const room = plan.rooms.find((r) => r.id === at);
   const spot: Walker = (() => {
-    if (at === 'gallery') return { x: 0, z: 4, angle: 0, stride: 0 };
-    if (at === 'far') return { x: 0, z: plan.gallery.maxZ - 6, angle: Math.PI, stride: 0 };
-    // A closed hall is seen from the gallery (its fallen stones), an open one from inside.
-    if (hall && hall.side !== 0 && !params.has('open'))
-      return {
-        x: hall.door.x - hall.side * 6,
-        z: hall.door.z - 2,
-        angle: hall.side > 0 ? Math.PI / 2 - 0.25 : -Math.PI / 2 + 0.25,
-        stride: 0,
-      };
-    if (hall && hall.side !== 0)
-      return {
-        x: hall.door.x + hall.side * 4,
-        z: hall.door.z - 3,
-        angle: hall.side > 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35,
-        stride: 0,
-      };
-    return { ...plan.start, stride: 0 };
+    if (at === 'rotunda') return { space: 'rotunda', x: 0, z: -ROTUNDA_R + 6, angle: 0, stride: 0 };
+    // A closed hall is seen from the rotunda (its fallen stones), an open one from inside.
+    if (room && !params.has('open')) {
+      const p = roomToRotunda(room.angle, { x: 0, z: -WALL - 4.5 });
+      return { space: 'rotunda', ...p, angle: room.angle, stride: 0 };
+    }
+    if (room) return { space: room.id, x: 0, z: PASSAGE + 1, angle: 0, stride: 0 };
+    return { ...plan.start, space: 'rotunda', stride: 0 };
   })();
   const walkerRef = useRef<Walker>(spot);
   // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after

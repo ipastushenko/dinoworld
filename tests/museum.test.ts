@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { onFloor, pushOut, solidsOf } from '@/components/three/museumWalk';
 import { skeletonOf, skeletonSize } from '@/components/three/skeletonShapes';
 import { createArch, type Arch } from '@/game/arch';
 import { shopPrice } from '@/game/city';
@@ -20,7 +21,7 @@ import {
   showcaseOf,
   type HallId,
 } from '@/game/museum';
-import { hallAt, museumPlan } from '@/game/museumLayout';
+import { hallAt, inArea, museumPlan, PASSAGE, type Pedestal } from '@/game/museumLayout';
 import { decodeSave, encodeSave } from '@/game/save';
 import { EVERY_SPECIES, SPECIES } from '@/game/species';
 import type { GameState, Species } from '@/game/types';
@@ -125,31 +126,77 @@ describe('the museum halls', () => {
 
 describe('the museum building', () => {
   const plan = museumPlan(skeletonSize);
+  /** A pedestal's four corners (its length along (cos a, -sin a)). */
+  const corners = (p: Pedestal) => {
+    const c = Math.cos(p.angle);
+    const n = Math.sin(p.angle);
+    return [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ].map(([u = 0, v = 0]) => ({
+      x: p.x + (u * p.len * c) / 2 + (v * p.wide * n) / 2,
+      z: p.z - (u * p.len * n) / 2 + (v * p.wide * c) / 2,
+    }));
+  };
+  /** Two turned rectangles overlap (the separating axes of both). */
+  const overlap = (a: Pedestal, b: Pedestal) => {
+    const ca = corners(a);
+    const cb = corners(b);
+    for (const ang of [a.angle, b.angle])
+      for (const [ax, az] of [
+        [Math.cos(ang), -Math.sin(ang)],
+        [Math.sin(ang), Math.cos(ang)],
+      ] as const) {
+        const pa = ca.map((q) => q.x * ax + q.z * az);
+        const pb = cb.map((q) => q.x * ax + q.z * az);
+        if (Math.max(...pa) <= Math.min(...pb) || Math.max(...pb) <= Math.min(...pa)) return false;
+      }
+    return true;
+  };
 
-  it('halls do not overlap and every pedestal stands in its own hall', () => {
-    for (const [i, a] of plan.halls.entries())
-      for (const b of plan.halls.slice(i + 1)) {
-        const apart =
-          a.rect.maxX <= b.rect.minX ||
-          b.rect.maxX <= a.rect.minX ||
-          a.rect.maxZ <= b.rect.minZ ||
-          b.rect.maxZ <= a.rect.minZ;
-        expect(apart, `${a.id} / ${b.id}`).toBe(true);
+  it('has a round hall with a door for the way out and for each of the ten halls', () => {
+    expect(plan.rooms.map((r) => r.id).sort()).toEqual(
+      HALLS.filter((h) => h !== 'entrance').sort(),
+    );
+    expect(plan.rotunda.doors).toHaveLength(11);
+    expect(plan.rotunda.doors.filter((d) => d.to === 'exit')).toHaveLength(1);
+    for (const r of plan.rooms)
+      expect(plan.rotunda.doors.find((d) => d.to === r.id)?.angle).toBe(r.angle);
+  });
+
+  it('every kind stands on one pedestal, inside its own hall, the pedestals apart', () => {
+    for (const r of plan.rooms) {
+      expect(r.pedestals).toHaveLength(kindsIn(r.id).length);
+      for (const p of r.pedestals) {
+        expect(hallOf(p.species)).toBe(r.id);
+        for (const q of corners(p))
+          expect(inArea(r.floor, q, -0.4), `${r.id} ${p.species}`).toBe(true);
       }
-    for (const h of plan.halls) {
-      for (const p of h.pedestals) {
-        expect(hallAt(plan, p)?.id).toBe(h.id);
-        expect(hallOf(p.species)).toBe(h.id);
-      }
-      expect(h.pedestals).toHaveLength(kindsIn(h.id).length);
+      for (const [i, a] of r.pedestals.entries())
+        for (const b of r.pedestals.slice(i + 1))
+          expect(overlap(a, b), `${r.id}: ${a.species} / ${b.species}`).toBe(false);
     }
   });
 
-  it('the hero starts, leaves and finds the tools in the open, not in a wall', () => {
+  it('keeps the way in from the doorway free', () => {
+    const open = [...HALLS];
+    const solids = solidsOf(plan, true);
+    for (const r of plan.rooms) {
+      const inside = solids[r.id];
+      for (let z = 0.5; z <= PASSAGE + 1.5; z += 0.5) {
+        const p = { x: 0, z };
+        expect(onFloor(plan, open, r.id, p, 0.45), `${r.id} ${z}`).toBe(true);
+        expect(pushOut(p, inside), `${r.id} ${z}`).toEqual(p);
+      }
+    }
+  });
+
+  it('the hero starts, leaves and finds the tools on the rotunda floor', () => {
     for (const p of [plan.start, plan.exit, plan.tools])
-      for (const w of plan.walls)
-        expect(p.x > w.minX && p.x < w.maxX && p.z > w.minZ && p.z < w.maxZ).toBe(false);
-    expect(hallAt(plan, plan.start)?.id).toBe('entrance');
+      expect(Math.hypot(p.x, p.z)).toBeLessThan(plan.rotunda.r);
+    expect(hallAt({ space: 'rotunda' })).toBe('entrance');
   });
 
   it('stands away from roads and the farm, on flat ground, in every world', () => {
@@ -195,7 +242,7 @@ describe('old saves and the museum', () => {
 describe('the skeletons', () => {
   it('every kind has five finite bones that fit on its pedestal', { timeout: 20_000 }, () => {
     const plan = museumPlan(skeletonSize);
-    for (const h of plan.halls)
+    for (const h of plan.rooms)
       for (const p of h.pedestals) {
         const s = skeletonOf(p.species);
         let verts = 0;

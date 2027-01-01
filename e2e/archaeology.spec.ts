@@ -43,12 +43,18 @@ interface MuseumDebug {
   walker: Spot;
 }
 const museum = (page: Page) => page.evaluate(() => (window.__dino?.museum as () => MuseumDebug)());
-const museumTo = (page: Page, x: number, z: number) =>
+/** To a spot in the rotunda or in a hall (each has its own frame). */
+const museumTo = (page: Page, x: number, z: number, space = 'rotunda') =>
   page.evaluate(
-    ([px, pz]) => {
-      (window.__dino?.museumTo as (x: number, z: number) => void)(px, pz);
+    ([px, pz, ps]) => {
+      (window.__dino?.museumTo as (x: number, z: number, a?: number, s?: string) => void)(
+        px,
+        pz,
+        undefined,
+        ps,
+      );
     },
-    [x, z] as const,
+    [x, z, space] as const,
   );
 
 /** In at the museum door, the shovel and the brush from the table, and out again. */
@@ -275,11 +281,11 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
     .poll(() => page.evaluate(() => typeof window.__dino?.museum === 'function'))
     .toBe(true);
   const stand = await page.evaluate(() => {
-    const m = (window.__dino?.museum as () => { plan: { halls: { pedestals: Stand[] }[] } })();
-    return m.plan.halls.flatMap((h) => h.pedestals).find((p) => p.species === 'trex');
+    const m = (window.__dino?.museum as () => { plan: { rooms: { pedestals: Stand[] }[] } })();
+    return m.plan.rooms.flatMap((h) => h.pedestals).find((p) => p.species === 'trex');
   });
   if (!stand) throw new Error('no T-rex pedestal');
-  await museumTo(page, stand.x, stand.z - 3.5);
+  await museumTo(page, stand.x, stand.z - 3.5, 'predators');
   await expect(page.locator('.museum-plaque')).toBeVisible({ timeout: 15_000 });
   await page.keyboard.press('KeyE');
   const board = page.locator('.skeleton-board');

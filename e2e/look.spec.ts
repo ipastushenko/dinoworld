@@ -234,9 +234,7 @@ test.describe('the look of the world (pictures)', () => {
     await page.screenshot({ path: `${DIR}/digs-gallery.png` });
   });
 
-  test('the museum: the entrance, the gallery and the halls, closed and repaired', async ({
-    page,
-  }) => {
+  test('the museum: the rotunda and the halls, closed and repaired', async ({ page }) => {
     test.skip(!wanted('museum'), 'not in LOOK_ONLY');
     test.setTimeout(240_000);
     const errors: string[] = [];
@@ -245,16 +243,26 @@ test.describe('the look of the world (pictures)', () => {
     });
     const shots: [string, string][] = [
       ['entrance', 'at=entrance'],
-      ['gallery', 'at=gallery'],
-      ['gallery-repaired', 'at=gallery&open'],
-      ['far', 'at=far'],
+      ['entrance-repaired', 'at=entrance&open'],
+      ['rotunda', 'at=rotunda'],
+      ['rotunda-repaired', 'at=rotunda&open'],
       ['predators-closed', 'at=predators'],
-      ['predators', 'at=predators&open'],
-      ['longnecks', 'at=longnecks&open'],
-      ['sky', 'at=sky&open'],
-      ['fossils', 'at=fossils&open'],
-      ['gallery-high', 'at=gallery&quality=high'],
-      ['gallery-low', 'at=gallery&quality=low'],
+      ...(
+        [
+          'predators',
+          'longnecks',
+          'horned',
+          'duckbills',
+          'small',
+          'sky',
+          'sea',
+          'neighbours',
+          'fossils',
+          'expedition',
+        ] as const
+      ).map((h): [string, string] => [h, `at=${h}&open`]),
+      ['rotunda-high', 'at=rotunda&open&quality=high'],
+      ['rotunda-low', 'at=rotunda&open&quality=low'],
     ];
     for (const [name, query] of shots) {
       await page.goto(`/?gallery=museum&${query}`);

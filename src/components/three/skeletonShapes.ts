@@ -25,13 +25,16 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { BONE_PARTS, type BonePart } from '@/game/finds';
-import type { Hall } from '@/game/museumLayout';
+import type { Room } from '@/game/museumLayout';
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 
 import type { Feature, Look } from './dinoLooks';
 import { lookOf } from './dinoShapes';
 import { mergeParts, type Part } from './mergeParts';
+
+/** What the skeletons of a hall need of it. */
+type Hall = Pick<Room, 'pedestals' | 'height'>;
 
 const BONE = '#e9dfc6';
 const JOINT = '#d6c6a2';

@@ -132,12 +132,23 @@ test.describe('frames per second in heavy places', () => {
     await page.keyboard.press('KeyE');
     await page.locator('.museum-view').waitFor();
     await page.waitForFunction(() => typeof window.__dino?.museumGfx === 'function');
-    const museumScene = async (name: string, x: number, z: number, angle: number) => {
+    const museumScene = async (
+      name: string,
+      x: number,
+      z: number,
+      angle: number,
+      space = 'rotunda',
+    ) => {
       await page.evaluate(
-        ([px, pz, a]) => {
-          (window.__dino?.museumTo as (x: number, z: number, a: number) => void)(px, pz, a);
+        ([px, pz, a, s]) => {
+          (window.__dino?.museumTo as (x: number, z: number, a: number, s: string) => void)(
+            px,
+            pz,
+            a,
+            s,
+          );
         },
-        [x, z, angle] as const,
+        [x, z, angle, space] as const,
       );
       const arrive = await measure(page, 3000);
       const stay = await measure(page, 4000);
@@ -151,25 +162,11 @@ test.describe('frames per second in heavy places', () => {
       console.log(name, arrive, stay, g);
     };
     const plan = await page.evaluate(
-      () =>
-        (
-          window.__dino?.museum as () => {
-            plan: {
-              start: { x: number; z: number };
-              halls: { id: string; door: { x: number; z: number }; side: number }[];
-            };
-          }
-        )().plan,
+      () => (window.__dino?.museum as () => { plan: { start: { x: number; z: number } } })().plan,
     );
-    await museumScene('museum, entrance', plan.start.x, plan.start.z + 2, 0);
-    const hunters = plan.halls.find((h) => h.id === 'predators');
-    if (hunters)
-      await museumScene(
-        'museum, big hall',
-        hunters.door.x + hunters.side * 5,
-        hunters.door.z,
-        hunters.side > 0 ? Math.PI / 2 : -Math.PI / 2,
-      );
+    // The rotunda looking at the doors (each showing its hall), then the biggest round hall.
+    await museumScene('museum, rotunda', plan.start.x, plan.start.z + 2, 0);
+    await museumScene('museum, big hall', 0, 8, 0, 'predators');
 
     const rows = readings.map(
       (r) =>

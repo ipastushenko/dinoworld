@@ -10,7 +10,7 @@ import { boneId, BONE_PARTS } from '@/game/finds';
 import type { GameAction } from '@/game/game';
 import { mergeInput, type PadMove, type PadPresses } from '@/game/gamepad';
 import { HALL_COST, type HallId } from '@/game/museum';
-import { hallAt, museumPlan } from '@/game/museumLayout';
+import { hallAt, museumPlan, roomOf, roomToRotunda, WALL, type SpaceId } from '@/game/museumLayout';
 import type { GameState, Species } from '@/game/types';
 import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
@@ -53,14 +53,15 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
   const plan = museumPlan(skeletonSize);
   const quality = useQuality();
   const arch = state.arch;
-  const walkerRef = useRef<Walker>({ ...plan.start, stride: 0 });
+  const walkerRef = useRef<Walker>({ ...plan.start, space: 'rotunda', stride: 0 });
   const since = useRef(0);
   useEffect(() => {
     since.current = performance.now();
     // Checks walk the museum too: its plan and a jump to a spot in it.
     debugApi.museum = () => ({ plan, walker: walkerRef.current });
-    debugApi.museumTo = (x: number, z: number, angle?: number) => {
-      walkerRef.current = { x, z, angle: angle ?? walkerRef.current.angle, stride: 0 };
+    debugApi.museumTo = (x: number, z: number, angle?: number, space?: SpaceId) => {
+      const w = walkerRef.current;
+      walkerRef.current = { space: space ?? w.space, x, z, angle: angle ?? w.angle, stride: 0 };
     };
     return () => {
       delete debugApi.museum;
@@ -68,7 +69,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
     };
   }, [plan]);
   const [near, setNear] = useState<Near>(null);
-  const [hall, setHall] = useState<HallId | 'gallery'>('entrance');
+  const [hall, setHall] = useState<HallId>('entrance');
   const keyboard = useKeyboardInput(active);
   const readKeys = keyboard.read;
   const readInput = useCallback(() => {
@@ -76,7 +77,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
     return mergeInput(readKeys(), move, presses);
   }, [readKeys, readPad]);
   const nearRef = useRef<Near>(null);
-  const hallRef = useRef<HallId | 'gallery'>('entrance');
+  const hallRef = useRef<HallId>('entrance');
   const stateRef = useRef(state);
   useEffect(() => {
     stateRef.current = state;
@@ -85,33 +86,39 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
   const onStep = useCallback(
     (w: Walker, interact: boolean) => {
       const s = stateRef.current;
-      const here = hallAt(plan, w)?.id ?? 'gallery';
+      const here = hallAt(w);
       if (here !== hallRef.current) {
         hallRef.current = here;
         setHall(here);
       }
       const d = (p: { x: number; z: number }) => Math.hypot(p.x - w.x, p.z - w.z);
       let found: Near = null;
-      if (d(plan.exit) < 2.6) found = { kind: 'exit' };
-      else if (!s.arch.tools && d(plan.tools) < 2.4) found = { kind: 'tools' };
-      else {
-        for (const h of plan.halls) {
-          if (h.side === 0 || s.arch.museum.open.includes(h.id)) continue;
-          const door = { x: h.door.x - h.side * 2.4, z: h.door.z };
-          if (d(door) < 3.6) found = { kind: 'repair', hall: h.id };
-        }
-        if (!found) {
-          let best = 2.6;
-          for (const h of plan.halls)
-            for (const p of h.pedestals) {
-              const dx = Math.max(0, Math.abs(w.x - p.x) - p.len / 2);
-              const dz = Math.max(0, Math.abs(w.z - p.z) - p.wide / 2);
-              const dd = Math.hypot(dx, dz);
-              if (dd < best) {
-                best = dd;
-                found = { kind: 'pedestal', species: p.species };
-              }
-            }
+      if (w.space === 'rotunda') {
+        if (d(plan.exit) < 2.6) found = { kind: 'exit' };
+        else if (!s.arch.tools && d(plan.tools) < 2.4) found = { kind: 'tools' };
+        else
+          for (const r of plan.rooms) {
+            if (s.arch.museum.open.includes(r.id)) continue;
+            // In front of the rubble in a closed doorway.
+            if (d(roomToRotunda(r.angle, { x: 0, z: -WALL - 1.6 })) < 3.2)
+              found = { kind: 'repair', hall: r.id };
+          }
+      } else {
+        let best = 2.6;
+        for (const p of roomOf(plan, w.space)?.pedestals ?? []) {
+          // Along the skeleton (cos a, -sin a) and across it.
+          const rx = w.x - p.x;
+          const rz = w.z - p.z;
+          const along = rx * Math.cos(p.angle) - rz * Math.sin(p.angle);
+          const side = rx * Math.sin(p.angle) + rz * Math.cos(p.angle);
+          const dd = Math.hypot(
+            Math.max(0, Math.abs(along) - p.len / 2),
+            Math.max(0, Math.abs(side) - p.wide / 2),
+          );
+          if (dd < best) {
+            best = dd;
+            found = { kind: 'pedestal', species: p.species };
+          }
         }
       }
       if (key(found) !== key(nearRef.current)) {
@@ -201,9 +208,7 @@ export function MuseumView({ state, dispatch, onLeave, readPad, active, stand, o
         {scene}
       </Canvas>
       <div className="museum-hud">
-        <div className="museum-hall">
-          🏛️ {t(hall === 'gallery' ? 'museum.gallery' : `museum.hall.${hall}`)}
-        </div>
+        <div className="museum-hall">🏛️ {t(`museum.hall.${hall}`)}</div>
         {plaque && (
           <div className="museum-plaque">
             <strong>{plaque.name}</strong>

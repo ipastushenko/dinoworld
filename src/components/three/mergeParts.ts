@@ -11,6 +11,8 @@ export interface Part {
   block?: number;
   position: [number, number, number];
   rotation?: [number, number, number];
+  /** Turned round y first, then tilted in its own frame ('YXZ'), instead of the usual order. */
+  yawFirst?: boolean;
   color: string;
 }
 
@@ -96,7 +98,7 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
   for (const p of parts) {
     const c = shapeOf(p);
     const [sx, sy, sz] = p.geometry ? [1, 1, 1] : (p.size ?? [1, 1, 1]);
-    matrix.makeRotationFromEuler(euler.set(...(p.rotation ?? NO_TURN)));
+    matrix.makeRotationFromEuler(euler.set(...(p.rotation ?? NO_TURN), p.yawFirst ? 'YXZ' : 'XYZ'));
     const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10] = matrix.elements;
     const [tx, ty, tz] = p.position;
     color.set(p.color);

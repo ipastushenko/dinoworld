@@ -1,21 +1,32 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import {
-  BufferGeometry,
+  Color,
   DoubleSide,
-  Float32BufferAttribute,
+  Fog,
+  HalfFloatType,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PerspectiveCamera,
+  Vector2,
   Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  type AmbientLight,
   type DirectionalLight,
   type Group,
+  type HemisphereLight,
+  type Matrix4,
+  type Mesh,
   type PointLight,
+  type Scene,
   type ShaderMaterial,
+  type WebGLRenderer,
 } from 'three';
 
 import { boneId, type FindId } from '@/game/finds';
 import type { HallId } from '@/game/museum';
-import type { MuseumPlan } from '@/game/museumLayout';
+import { DOOR, DOOR_HIGH, roomOf, type MuseumPlan, type SpaceId } from '@/game/museumLayout';
 import type { Outfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { cameraView } from '@/game/world3d/cameraView';
@@ -24,141 +35,57 @@ import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
 import { Hero } from './Hero';
-import { mergeParts } from './mergeParts';
-import { decayGeometry, dirtyZones, flicker, growthGeometry, webGeometry } from './museumDecay';
+import { flicker, type Torch } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
 import {
   bronzeMaterial,
   boneMaterial,
   chalkMaterial,
-  dustMaterial,
   floorMaterial,
   flameMaterial,
   glassMaterial,
-  growthMaterial,
-  shaftMaterial,
   stoneMaterial,
-  TORCH_GLOW,
   torchUniforms,
-  webMaterial,
-  windowMaterial,
   woodMaterial,
 } from './museumMaterials';
+import { MOODS } from './museumMoods';
+import { doorCorners, PicturePool, portalMaterial, roomMatrix, screenRect } from './museumPortals';
+import { toolsGeometry } from './museumShapes';
+import { roomGeometry, rotundaGeometry, stubGeometry, type SpaceGeometry } from './museumSpaces';
 import {
-  heightAt,
-  museumGeometry,
-  outsideGeometry,
-  rubbleGeometry,
-  toolsGeometry,
-  torchesOf,
-  windowsOf,
-} from './museumShapes';
-import { museumCamera, solidsOf, walk, type Walker } from './museumWalk';
+  across,
+  museumCamera,
+  solidsOf,
+  spaceOf,
+  walk,
+  type SolidsBySpace,
+  type Walker,
+} from './museumWalk';
 import { hallBones } from './skeletonShapes';
 
-/** Beams of light from the windows down to the floor: two crossed sheets each. */
-function shaftGeometry(plan: MuseumPlan): BufferGeometry {
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const quad = (a: number[], b: number[], c: number[], d: number[]) => {
-    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-    // Top edge (at the window) is bright: v = 1 there.
-    uv.push(0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0);
-  };
-  for (const w of windowsOf(plan)) {
-    const dir = { x: w.into * 0.75, y: -1, z: 0.35 };
-    const t = (w.y + 1.4) / -dir.y;
-    const x0 = w.x + w.into * 0.7;
-    const top = w.y + 1.4;
-    const bottom = w.y - 1.4;
-    // A sheet through the window's middle (across it) and one through its height.
-    quad(
-      [x0, w.y, w.z - 1.1],
-      [x0, w.y, w.z + 1.1],
-      [x0 + dir.x * t, w.y + dir.y * t, w.z + 1.1 + dir.z * t],
-      [x0 + dir.x * t, w.y + dir.y * t, w.z - 1.1 + dir.z * t],
-    );
-    quad(
-      [x0, top, w.z],
-      [x0, bottom, w.z],
-      [x0 + dir.x * t, bottom + dir.y * t, w.z + dir.z * t],
-      [x0 + dir.x * t, top + dir.y * t, w.z + dir.z * t],
-    );
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  return g;
-}
-
-/** Dust in the light: points scattered round the windows' beams and along the gallery. */
-function dustGeometry(plan: MuseumPlan, count: number): BufferGeometry {
-  const pos: number[] = [];
-  const seed: number[] = [];
-  let k = 12345;
-  const rnd = () => {
-    k = (k * 16807) % 2147483647;
-    return k / 2147483647;
-  };
-  const wins = windowsOf(plan);
-  for (let i = 0; i < count; i++) {
-    const w = wins[i % wins.length];
-    if (!w) break;
-    const t = rnd();
-    pos.push(
-      w.x + w.into * (0.7 + t * w.y * 0.75),
-      w.y - t * w.y + (rnd() - 0.5) * 2,
-      w.z + t * w.y * 0.35 + (rnd() - 0.5) * 2.2,
-    );
-    seed.push(rnd());
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('seed', new Float32BufferAttribute(seed, 1));
-  return g;
-}
-
-/** For the speed checks: draw calls, triangles and shaders of the museum's last frame. */
+/** Counts what the museum draws (for the checks). */
 function MuseumProbe() {
-  const get = useThree((st) => st.get);
+  const get = useThree((s) => s.get);
   const last = useRef({ calls: 0, triangles: 0 });
+  useFrame(({ gl }) => {
+    last.current = { calls: gl.info.render.calls, triangles: gl.info.render.triangles };
+  });
   useEffect(() => {
-    // Count every pass of a frame (shadows, effects), not only the last one.
-    const { info } = get().gl;
-    info.autoReset = false;
     debugApi.museumGfx = () => ({ ...last.current, programs: get().gl.info.programs?.length ?? 0 });
     return () => {
-      info.autoReset = true;
       delete debugApi.museumGfx;
     };
   }, [get]);
-  useFrame(() => {
-    const { info } = get().gl;
-    last.current = { calls: info.render.calls, triangles: info.render.triangles };
-    info.reset();
-  });
   return null;
 }
 
-/** Moves a shader's clock on (the beams and the dust drift). */
-/** No looking around (the gallery pages, a window open over the museum). */
 const STILL = { yaw: 0, pitch: 0 };
-/** Scratch for the camera's easing. */
-const camWant = new Vector3();
-
-function setTime(m: ShaderMaterial, t: number) {
-  setUniform(m, 'uTime', t);
-}
-
-function setUniform(m: ShaderMaterial, name: string, v: number) {
-  const u = m.uniforms[name];
-  if (u) u.value = v;
-}
+/** How many doorways can show the space beyond at once. */
+const PICTURES = 3;
 
 interface SceneProps {
   plan: MuseumPlan;
   open: readonly HallId[];
-  /** Bones put on the skeletons (the rest stand as chalk projections). */
   placed: Partial<Record<FindId, true>>;
   toolsTaken: boolean;
   quality: Quality;
@@ -166,11 +93,328 @@ interface SceneProps {
   walkerRef: RefObject<Walker>;
   readInput: () => SimInput;
   active: boolean;
-  /** Called every frame with the walker (the page shows prompts and plaques from it). */
   onStep: (w: Walker, interact: boolean) => void;
 }
 
-/** The inside of the museum: its own light, materials, hero and camera. */
+interface Materials {
+  floor: MeshStandardMaterial;
+  stone: MeshStandardMaterial;
+  ceiling: MeshStandardMaterial;
+  bronze: MeshStandardMaterial;
+  wood: MeshStandardMaterial;
+  decor: MeshStandardMaterial;
+  glass: MeshStandardMaterial;
+  outside: MeshBasicMaterial;
+  stub: MeshBasicMaterial;
+  flame: ShaderMaterial;
+  bone: MeshStandardMaterial;
+  chalk: MeshStandardMaterial;
+}
+
+/** One space's meshes (the same materials everywhere: the light makes each space itself). */
+function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boolean }) {
+  return (
+    <>
+      <mesh geometry={g.floor} material={m.floor} receiveShadow />
+      <mesh geometry={g.stone} material={m.stone} castShadow={high} receiveShadow />
+      <mesh geometry={g.ceiling} material={m.ceiling} receiveShadow />
+      <mesh geometry={g.bronze} material={m.bronze} castShadow={high} />
+      <mesh geometry={g.wood} material={m.wood} castShadow={high} receiveShadow />
+      <mesh geometry={g.decor} material={m.decor} castShadow={high} receiveShadow />
+      <mesh geometry={g.glass} material={m.glass} />
+      <mesh geometry={g.outside} material={m.outside} />
+      <mesh geometry={g.flames} material={m.flame} renderOrder={4} frustumCulled={false} />
+    </>
+  );
+}
+
+const _v = new Vector3();
+const _size = new Vector2();
+const _want = new Vector3();
+/** The doorways in sight this frame (kept between frames: nothing is made per frame). */
+const SHOWN = Array.from({ length: 12 }, () => ({
+  i: 0,
+  inner: false,
+  area: 0,
+  picture: -1,
+  rect: new Vector4(),
+}));
+const overlaps = (a: Vector4, b: Vector4) =>
+  a.x < b.x + b.z && b.x < a.x + a.z && a.y < b.y + b.w && b.y < a.y + a.w;
+
+interface Portal {
+  room: SpaceId;
+  toRoom: Matrix4;
+  toRotunda: Matrix4;
+  outer: Vector3[];
+  inner: Vector3[];
+  outerMat: ShaderMaterial;
+  innerMat: ShaderMaterial;
+}
+
+/** Everything a frame of the museum works with. */
+interface Ctx {
+  plan: MuseumPlan;
+  open: readonly HallId[];
+  active: boolean;
+  readInput: () => SimInput;
+  onStep: (w: Walker, interact: boolean) => void;
+  walkerRef: RefObject<Walker>;
+  solids: SolidsBySpace;
+  high: boolean;
+  camera: PerspectiveCamera;
+  gl: WebGLRenderer;
+  scene: Scene;
+  mats: Materials;
+  portals: Portal[];
+  pool: PicturePool;
+  pcam: PerspectiveCamera;
+  fog: Fog;
+  background: Color;
+  torchesOf: Partial<Record<SpaceId, Torch[]>>;
+  groups: Partial<Record<SpaceId, Group | null>>;
+  outerQuads: (Mesh | null)[];
+  innerQuads: (Mesh | null)[];
+  stubs: (Mesh | null)[];
+  hero: RefObject<Group | null>;
+  hemi: RefObject<HemisphereLight | null>;
+  amb: RefObject<AmbientLight | null>;
+  sun: RefObject<DirectionalLight | null>;
+  lamps: (PointLight | null)[];
+  cam: {
+    pos: Vector3;
+    at: Vector3;
+    space: RefObject<SpaceId>;
+    snap: RefObject<boolean>;
+    lastHero: RefObject<SpaceId>;
+  };
+}
+
+/** Puts a space's mood on the lights and lights its torches nearest the eye. */
+function applyMood(c: Ctx, space: SpaceId, eye: Vector3, t: number, shadows: boolean) {
+  const mood = MOODS[space];
+  const h = c.hemi.current;
+  if (h) {
+    h.color.set(mood.sky);
+    h.groundColor.set(mood.ground);
+    h.intensity = mood.hemi;
+  }
+  const a = c.amb.current;
+  if (a) {
+    a.color.set(mood.ambient);
+    a.intensity = mood.ambientK;
+  }
+  const s = c.sun.current;
+  if (s) {
+    s.color.set(mood.sun);
+    s.intensity = mood.sunK;
+    s.castShadow = shadows;
+  }
+  c.fog.color.set(mood.fog);
+  c.fog.near = mood.fogNear;
+  c.fog.far = mood.fogFar;
+  c.background.set(mood.background);
+  const torches = c.torchesOf[space] ?? [];
+  // The nearest torches: real lights for a few, the shaders' glow for more.
+  const near = torches
+    .map((l, i) => ({ i, d: Math.hypot(l.x - eye.x, l.z - eye.z) }))
+    .sort((p, q) => p.d - q.d);
+  torchUniforms.uTorch.value.forEach((v, k) => {
+    const n = near[k];
+    const l = n ? torches[n.i] : undefined;
+    if (l && n) {
+      v.set(l.x + l.ox * 0.3, l.y + 0.3, l.z + l.oz * 0.3);
+      torchUniforms.uTorchK.value[k] = flicker(t, n.i * 1.37);
+    } else {
+      v.set(1e4, 0, 1e4);
+      torchUniforms.uTorchK.value[k] = 0;
+    }
+  });
+  c.lamps.forEach((light, k) => {
+    if (!light) return;
+    const n = near[k];
+    const l = n ? torches[n.i] : undefined;
+    if (l && n) {
+      light.position.set(l.x + l.ox * 0.25, l.y + 0.35, l.z + l.oz * 0.25);
+      light.color.set(mood.lamp);
+      light.intensity = mood.lampK * flicker(t, n.i * 1.37);
+    } else light.intensity = 0;
+  });
+}
+
+/**
+ * Shows one space only. In a picture (seen through a doorway) no doorway shows another
+ * picture: the rotunda's other doors show dark passages instead (not the one looked through).
+ */
+function showOnly(
+  c: Ctx,
+  space: SpaceId,
+  picture: boolean,
+  through: SpaceId | null,
+  heroSpace: SpaceId,
+  first: boolean,
+) {
+  for (const [id, g] of Object.entries(c.groups)) if (g) g.visible = id === space;
+  c.outerQuads.forEach((q) => {
+    if (q) q.visible = !picture;
+  });
+  c.innerQuads.forEach((q) => {
+    if (q) q.visible = !picture;
+  });
+  c.stubs.forEach((s, i) => {
+    if (s) s.visible = picture && c.portals[i]?.room !== through;
+  });
+  const h = c.hero.current;
+  if (h) h.visible = heroSpace === space && !first;
+}
+
+/** One frame: the hero's step, the camera, the pictures in the doorways, the lights. */
+function step(c: Ctx, t: number, rawDt: number) {
+  const { plan, open, camera, gl } = c;
+  const dt = Math.min(rawDt, 0.05);
+  const input = c.active
+    ? c.readInput()
+    : { forward: 0, turn: 0, run: false, interact: false, fire: false, cloud: false, trap: false };
+  const w = walk(c.walkerRef.current, input, dt, plan, open, c.solids);
+  c.walkerRef.current = w;
+  c.onStep(w, input.interact);
+  const { pos, at: look0 } = c.cam;
+  // The smoothed camera lives in the hero's frame: moved along when the hero changes space.
+  if (w.space !== c.cam.lastHero.current) {
+    const from = c.cam.lastHero.current;
+    for (const p of [pos, look0]) {
+      const q = across(plan, from, w.space, { x: p.x, z: p.z });
+      if (q) p.set(q.x, p.y, q.z);
+    }
+    c.cam.lastHero.current = w.space;
+  }
+  const h = c.hero.current;
+  if (h) {
+    h.position.set(w.x, 0, w.z);
+    h.rotation.y = w.angle;
+    const swing = Math.sin(w.stride * 2.2) * 0.6 * Math.min(1, Math.abs(input.forward));
+    const legL = h.getObjectByName('legL');
+    const legR = h.getObjectByName('legR');
+    if (legL) legL.rotation.x = swing;
+    if (legR) legR.rotation.x = -swing;
+  }
+  const moving = Math.abs(input.forward) > 0.01 || Math.abs(input.turn) > 0.01;
+  if (c.active) settleLook(look, dt, moving, input.run);
+  const cam = museumCamera(plan, open, w, cameraView, c.active ? look : STILL);
+  const ease = c.cam.snap.current ? 1 : 1 - Math.exp(-dt * (cam.first ? 20 : 8));
+  c.cam.snap.current = false;
+  pos.lerp(_want.set(cam.x, cam.y, cam.z), ease);
+  look0.lerp(_want.set(cam.at.x, cam.at.y, cam.at.z), ease);
+  // The eye may stand in the space behind the hero (through the doorway just walked).
+  const where = spaceOf(plan, open, w.space, { x: pos.x, z: pos.z });
+  const lookAt = across(plan, w.space, where.space, { x: look0.x, z: look0.z }) ?? look0;
+  const eyeSpace = where.space;
+  c.cam.space.current = eyeSpace;
+  camera.position.set(where.at.x, pos.y, where.at.z);
+  camera.lookAt(lookAt.x, look0.y, lookAt.z);
+  camera.updateMatrixWorld();
+  debugApi.museumCamera ??= () => {
+    const d = camera.getWorldDirection(new Vector3());
+    return {
+      x: camera.position.x,
+      y: camera.position.y,
+      z: camera.position.z,
+      up: d.y,
+      space: c.cam.space.current,
+    };
+  };
+  // The sun's shadows follow the hero (a small map, sharp where it matters).
+  const s = c.sun.current;
+  if (s) {
+    const spot = w.space === eyeSpace ? { x: w.x, z: w.z } : where.at;
+    const [fx, fy, fz] = MOODS[eyeSpace].sunFrom;
+    const k = 34 / Math.hypot(fx, fy, fz);
+    s.position.set(spot.x + fx * k, fy * k, spot.z + fz * k);
+    s.target.position.set(spot.x, 0, spot.z);
+    s.target.updateMatrixWorld();
+  }
+  const u = c.mats.flame.uniforms;
+  if (u.uTime) u.uTime.value = t;
+  if (u.uRich) u.uRich.value = c.high ? 1 : 0;
+
+  // The doorways in sight: the space beyond drawn into a picture each (the biggest first).
+  gl.getDrawingBufferSize(_size);
+  c.pool.size(_size.x, _size.y);
+  // Doorways apart on the screen share a picture (each reads only its own part of it).
+  let n = 0;
+  c.portals.forEach((p, i) => {
+    const inner = eyeSpace === p.room;
+    if (eyeSpace !== 'rotunda' && !inner) return;
+    const slot = SHOWN[n];
+    if (!slot || !screenRect(inner ? p.inner : p.outer, camera, _size.x, _size.y, slot.rect))
+      return;
+    slot.i = i;
+    slot.inner = inner;
+    slot.area = slot.rect.z * slot.rect.w;
+    n++;
+  });
+  // The biggest first (a few, sorted in place).
+  for (let k = 1; k < n; k++)
+    for (let j = k; j > 0; j--) {
+      const x = SHOWN[j];
+      const y = SHOWN[j - 1];
+      if (!x || !y || y.area >= x.area) break;
+      SHOWN[j] = y;
+      SHOWN[j - 1] = x;
+    }
+  const before = gl.getRenderTarget();
+  const autoShadow = gl.shadowMap.autoUpdate;
+  gl.shadowMap.autoUpdate = false;
+  c.portals.forEach((p) => {
+    const um = (eyeSpace === p.room ? p.innerMat : p.outerMat).uniforms.uMap;
+    if (um) um.value = null;
+  });
+  for (let k = 0; k < n; k++) {
+    const sh = SHOWN[k];
+    const p = sh ? c.portals[sh.i] : undefined;
+    if (!sh || !p) continue;
+    sh.picture = -1;
+    for (let q = 0; q < c.pool.list.length && sh.picture < 0; q++) {
+      let free = true;
+      for (let j = 0; j < k && free; j++) {
+        const o = SHOWN[j];
+        if (o?.picture === q && overlaps(o.rect, sh.rect)) free = false;
+      }
+      if (free) sh.picture = q;
+    }
+    const rt = c.pool.list[sh.picture];
+    if (!rt) continue;
+    const mat = sh.inner ? p.innerMat : p.outerMat;
+    const target: SpaceId = sh.inner ? 'rotunda' : p.room;
+    c.pcam.projectionMatrix.copy(camera.projectionMatrix);
+    c.pcam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    c.pcam.matrixWorld.multiplyMatrices(sh.inner ? p.toRotunda : p.toRoom, camera.matrixWorld);
+    c.pcam.matrixWorldInverse.copy(c.pcam.matrixWorld).invert();
+    _v.setFromMatrixPosition(c.pcam.matrixWorld);
+    showOnly(c, target, true, p.room, w.space, cam.first);
+    applyMood(c, target, _v, t, false);
+    rt.scissor.copy(sh.rect);
+    rt.scissorTest = true;
+    gl.setRenderTarget(rt);
+    gl.clear();
+    gl.render(c.scene, c.pcam);
+    const uMap = mat.uniforms.uMap;
+    const uSize = mat.uniforms.uSize;
+    if (uMap) uMap.value = rt.texture;
+    if (uSize) (uSize.value as Vector2).set(_size.x, _size.y);
+  }
+  gl.setRenderTarget(before);
+  gl.shadowMap.autoUpdate = autoShadow;
+  // The space the eye is in, drawn next by the frame.
+  showOnly(c, eyeSpace, false, null, w.space, cam.first);
+  applyMood(c, eyeSpace, camera.position, t, c.high);
+}
+
+/**
+ * The museum, a scene of its own: the rotunda and every repaired hall, each in its own frame
+ * (only the space the eye is in is drawn, and the doorways in sight show the spaces beyond),
+ * the hero walking from one into another, the camera following.
+ */
 export function MuseumScene({
   plan,
   open,
@@ -183,180 +427,183 @@ export function MuseumScene({
   active,
   onStep,
 }: SceneProps) {
-  const camera = useThree((st) => st.camera);
+  const { camera, gl, scene } = useThree();
   const high = quality !== 'low';
   const ultra = quality === 'ultra';
-  const mats = useMemo(
+  const mats = useMemo<Materials>(
     () => ({
+      floor: floorMaterial(),
       stone: stoneMaterial(1),
       ceiling: stoneMaterial(0.6),
-      floor: floorMaterial(),
       bronze: bronzeMaterial(),
       wood: woodMaterial(),
       decor: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
-      outside: new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }),
       glass: glassMaterial(),
+      outside: new MeshBasicMaterial({ vertexColors: true, fog: false }),
+      stub: new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }),
       flame: flameMaterial(),
-      web: webMaterial(),
-      growth: growthMaterial(),
-      window: windowMaterial(),
-      chalk: chalkMaterial(),
       bone: boneMaterial(),
-      shaft: shaftMaterial(),
-      dust: dustMaterial(),
+      chalk: chalkMaterial(),
     }),
     [],
   );
-  const geo = useMemo(() => museumGeometry(plan), [plan]);
-  const outside = useMemo(() => outsideGeometry(plan), [plan]);
-  const closed = useMemo(
-    () => plan.halls.map((h) => h.id).filter((id) => !open.includes(id)),
-    [plan, open],
-  );
-  // What a repair cleans away: cobwebs, dust, fallen stones, broken rails.
-  const dirty = useMemo(() => dirtyZones(plan, open), [plan, open]);
-  const decay = useMemo(() => decayGeometry(plan, dirty), [plan, dirty]);
-  const worn = useMemo(() => mergeParts(decay.decor), [decay]);
-  const rubble = useMemo(() => rubbleGeometry(plan, closed, decay.stone), [plan, closed, decay]);
-  const webs = useMemo(() => webGeometry(plan, dirty, placed), [plan, dirty, placed]);
-  const growth = useMemo(() => growthGeometry(plan, high), [plan, high]);
-  useEffect(
-    () => () => {
-      worn.dispose();
-    },
-    [worn],
+  const rooms = useMemo(() => plan.rooms.filter((r) => open.includes(r.id)), [plan, open]);
+  const rotunda = useMemo(() => rotundaGeometry(plan, open), [plan, open]);
+  const roomGeos = useMemo(() => rooms.map((r) => roomGeometry(r)), [rooms]);
+  const skeletons = useMemo(
+    () => rooms.map((r) => hallBones(r, (s, part) => placed[boneId(s, part)] === true)),
+    [rooms, placed],
   );
   useEffect(
     () => () => {
-      rubble.dispose();
+      for (const s of skeletons) {
+        s.bones.dispose();
+        s.chalk.dispose();
+      }
     },
-    [rubble],
-  );
-  useEffect(
-    () => () => {
-      webs.dispose();
-    },
-    [webs],
+    [skeletons],
   );
   const tools = useMemo(() => toolsGeometry(), []);
-  const skeletons = useMemo(
+  const stub = stubGeometry();
+  const solids = useMemo(() => solidsOf(plan, toolsTaken), [plan, toolsTaken]);
+  const torchesOf = useMemo(() => {
+    const out: Partial<Record<SpaceId, Torch[]>> = { rotunda: rotunda.torches };
+    rooms.forEach((r, i) => {
+      out[r.id] = roomGeos[i]?.torches ?? [];
+    });
+    return out;
+  }, [rotunda, rooms, roomGeos]);
+
+  // The doorways: on the rotunda's side and in each hall, a picture material each.
+  const portals = useMemo(
     () =>
-      plan.halls
-        .filter((h) => h.pedestals.length > 0)
-        .map((h) => hallBones(h, (s, part) => placed[boneId(s, part)] === true)),
-    [plan, placed],
+      rooms.map((r) => ({
+        room: r.id,
+        toRoom: roomMatrix(r.angle).invert(),
+        toRotunda: roomMatrix(r.angle),
+        outer: doorCorners(r.angle, true),
+        inner: doorCorners(r.angle, false),
+        outerMat: portalMaterial(),
+        innerMat: portalMaterial(),
+      })),
+    [rooms],
   );
-  const shafts = useMemo(() => shaftGeometry(plan), [plan]);
-  const dust = useMemo(() => dustGeometry(plan, ultra ? 2400 : 1200), [plan, ultra]);
-  const torches = useMemo(() => torchesOf(plan), [plan]);
-  const solids = useMemo(
-    () => solidsOf(plan, closed, toolsTaken, decay.heaps),
-    [plan, closed, toolsTaken, decay],
+  const pool = useMemo(() => new PicturePool(PICTURES), []);
+  useEffect(
+    () => () => {
+      pool.dispose();
+      for (const p of portals) {
+        p.outerMat.dispose();
+        p.innerMat.dispose();
+      }
+    },
+    [pool, portals],
   );
 
+  const groups = useRef<Partial<Record<SpaceId, Group | null>>>({});
+  const outerQuads = useRef<(Mesh | null)[]>([]);
+  const innerQuads = useRef<(Mesh | null)[]>([]);
+  const stubs = useRef<(Mesh | null)[]>([]);
   const hero = useRef<Group>(null);
+  const hemi = useRef<HemisphereLight>(null);
+  const amb = useRef<AmbientLight>(null);
   const sun = useRef<DirectionalLight>(null);
-  const warm = useRef<(PointLight | null)[]>([]);
-  const nextLamps = useRef(0);
-  /** The torches nearest the hero (their numbers), for the real lights and the shaders' glow. */
-  const nearTorches = useRef<number[]>([]);
+  const lamps = useRef<(PointLight | null)[]>([]);
+  const lampCount = ultra ? 6 : high ? 4 : 2;
+  const fog = useMemo(() => new Fog('#221d18', 40, 160), []);
+  const background = useMemo(() => new Color('#1d1a17'), []);
+  const pcam = useMemo(() => {
+    const c = new PerspectiveCamera();
+    c.matrixAutoUpdate = false;
+    c.matrixWorldAutoUpdate = false;
+    return c;
+  }, []);
+
+  // Every shader ahead: for the screen and for the pictures, with and without shadows.
+  const warm = useRef(false);
+  useEffect(() => {
+    if (warm.current) return;
+    warm.current = true;
+    const all = () => {
+      for (const g of Object.values(groups.current)) if (g) g.visible = true;
+      for (const q of [...outerQuads.current, ...innerQuads.current, ...stubs.current])
+        if (q) q.visible = true;
+    };
+    all();
+    const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    const before = gl.getRenderTarget();
+    const s = sun.current;
+    void gl.compileAsync(scene, camera);
+    gl.setRenderTarget(picture);
+    void gl.compileAsync(scene, camera);
+    if (s) {
+      s.castShadow = false;
+      void gl.compileAsync(scene, camera).then(() => {
+        picture.dispose();
+      });
+      s.castShadow = high;
+    }
+    gl.setRenderTarget(before);
+  }, [gl, scene, camera, high]);
+
   const camPos = useRef(new Vector3());
   const camAt = useRef(new Vector3());
+  const camSpace = useRef<SpaceId>('rotunda');
   const snap = useRef(true);
-  const ceiling = useMemo(() => (x: number, z: number) => heightAt(plan, x, z), [plan]);
+  const lastHeroSpace = useRef<SpaceId>('rotunda');
 
-  useFrame((state, rawDt) => {
-    const dt = Math.min(rawDt, 0.05);
-    const t = state.clock.elapsedTime;
-    let w = walkerRef.current;
-    const input = active
-      ? readInput()
-      : {
-          forward: 0,
-          turn: 0,
-          run: false,
-          interact: false,
-          fire: false,
-          cloud: false,
-          trap: false,
-        };
-    w = walk(w, input, dt, solids);
-    walkerRef.current = w;
-    onStep(w, input.interact);
-    const h = hero.current;
-    if (h) {
-      h.position.set(w.x, 0, w.z);
-      h.rotation.y = w.angle;
-      const swing = Math.sin(w.stride * 2.2) * 0.6 * Math.min(1, Math.abs(input.forward));
-      const legL = h.getObjectByName('legL');
-      const legR = h.getObjectByName('legR');
-      if (legL) legL.rotation.x = swing;
-      if (legR) legR.rotation.x = -swing;
-    }
-    // The camera: the valley's views and looking around (mouse, right stick, V, the wheel);
-    // walking brings it back behind the hero. It follows smoothly, but never through a wall.
-    const moving = Math.abs(input.forward) > 0.01 || Math.abs(input.turn) > 0.01;
-    if (active) settleLook(look, dt, moving, input.run);
-    const cam = museumCamera(w, cameraView, active ? look : STILL, plan.walls, ceiling);
-    if (h) h.visible = !cam.first;
-    const ease = snap.current ? 1 : 1 - Math.exp(-dt * (cam.first ? 20 : 8));
-    snap.current = false;
-    camPos.current.lerp(camWant.set(cam.x, cam.y, cam.z), ease);
-    camAt.current.lerp(camWant.set(cam.at.x, cam.at.y, cam.at.z), ease);
-    camera.position.copy(camPos.current);
-    camera.lookAt(camAt.current);
-    // Tests: where the museum's camera stands and how far up it looks.
-    debugApi.museumCamera ??= () => {
-      const d = camera.getWorldDirection(new Vector3());
-      return { x: camera.position.x, y: camera.position.y, z: camera.position.z, up: d.y };
+  // What a frame works with, put together after each render (refs are read outside of it).
+  const ctx = useRef<Ctx | null>(null);
+  useLayoutEffect(() => {
+    ctx.current = {
+      plan,
+      open,
+      active,
+      readInput,
+      onStep,
+      walkerRef,
+      solids,
+      high,
+      camera: camera as PerspectiveCamera,
+      gl,
+      scene,
+      mats,
+      portals,
+      pool,
+      pcam,
+      fog,
+      background,
+      torchesOf,
+      groups: groups.current,
+      outerQuads: outerQuads.current,
+      innerQuads: innerQuads.current,
+      stubs: stubs.current,
+      hero,
+      hemi,
+      amb,
+      sun,
+      lamps: lamps.current,
+      cam: {
+        pos: camPos.current,
+        at: camAt.current,
+        space: camSpace,
+        snap,
+        lastHero: lastHeroSpace,
+      },
     };
-    // The sun's shadows follow the hero (a small map, sharp where it matters).
-    const s = sun.current;
-    if (s) {
-      s.position.set(w.x - 18, 34, w.z - 10);
-      s.target.position.set(w.x, 0, w.z);
-      s.target.updateMatrixWorld();
-    }
-    // The torches nearest the hero really light the room round them; a few more glow on
-    // the stone and the floor in the shaders. All of them flicker.
-    if (t > nextLamps.current) {
-      nextLamps.current = t + 0.4;
-      nearTorches.current = torches
-        .map((l, i) => ({ i, d: Math.hypot(l.x - w.x, l.z - w.z) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, TORCH_GLOW)
-        .map((n) => n.i);
-      const spots = torchUniforms.uTorch.value;
-      spots.forEach((v, k) => {
-        const l = torches[nearTorches.current[k] ?? -1];
-        if (l) v.set(l.x + l.ox * 0.3, l.y + 0.3, l.z + l.oz * 0.3);
-        else v.set(1e4, 0, 1e4);
-      });
-    }
-    nearTorches.current.forEach((n, k) => {
-      const f = flicker(t, n * 1.37);
-      torchUniforms.uTorchK.value[k] = f;
-      const light = warm.current[k];
-      const l = torches[n];
-      if (light && l) {
-        light.position.set(l.x + l.ox * 0.25, l.y + 0.35, l.z + l.oz * 0.25);
-        light.intensity = 13 * f;
-      }
-    });
-    setTime(mats.shaft, t);
-    setTime(mats.flame, t);
-    // Sparks and smoke only above the plainest graphics.
-    setUniform(mats.flame, 'uRich', high ? 1 : 0);
-    setTime(mats.dust, t);
   });
 
-  const lampCount = ultra ? 6 : high ? 4 : 2;
+  useFrame((state, rawDt) => {
+    if (ctx.current) step(ctx.current, state.clock.elapsedTime, rawDt);
+  });
+
+  const rotundaPortals = portals;
   return (
     <>
-      <color attach="background" args={['#1d1a17']} />
-      <fog attach="fog" args={['#221d18', 40, 160]} />
-      <hemisphereLight args={['#f6e6cc', '#4a3c2e', 0.68]} />
-      <ambientLight intensity={0.14} color="#ffe0b8" />
+      <primitive object={fog} attach="fog" />
+      <primitive object={background} attach="background" />
+      <hemisphereLight ref={hemi} args={['#f6e6cc', '#4a3c2e', 0.7]} />
+      <ambientLight ref={amb} intensity={0.14} color="#ffe0b8" />
       <directionalLight
         ref={sun}
         color="#fff0d6"
@@ -378,7 +625,7 @@ export function MuseumScene({
         <pointLight
           key={i}
           ref={(l) => {
-            warm.current[i] = l;
+            lamps.current[i] = l;
           }}
           color="#ff9f52"
           intensity={13}
@@ -386,43 +633,93 @@ export function MuseumScene({
           decay={2}
         />
       ))}
-      <mesh geometry={geo.floor} material={mats.floor} receiveShadow />
-      <mesh geometry={geo.stone} material={mats.stone} castShadow={high} receiveShadow />
-      <mesh geometry={geo.ceiling} material={mats.ceiling} receiveShadow />
-      <mesh geometry={geo.bronze} material={mats.bronze} castShadow={high} />
-      <mesh geometry={geo.wood} material={mats.wood} castShadow={high} receiveShadow />
-      <mesh geometry={geo.decor} material={mats.decor} castShadow={high} receiveShadow />
-      <mesh geometry={worn} material={mats.decor} castShadow={high} receiveShadow />
-      <mesh geometry={growth} material={mats.growth} castShadow={ultra} receiveShadow />
-      <mesh geometry={geo.glass} material={mats.glass} />
-      <mesh geometry={outside} material={mats.outside} />
-      <mesh geometry={geo.flames} material={mats.flame} renderOrder={4} frustumCulled={false} />
-      <mesh geometry={webs} material={mats.web} renderOrder={1} frustumCulled={false} />
-      <mesh geometry={geo.windows} material={mats.window} />
-      <mesh geometry={rubble} material={mats.stone} castShadow={high} receiveShadow />
-      {!toolsTaken && (
-        <mesh
-          geometry={tools}
-          material={mats.decor}
-          position={[plan.tools.x, 0, plan.tools.z]}
-          castShadow={high}
-          name="museum-tools"
-        />
-      )}
-      {skeletons.map((g, i) => (
-        <mesh
-          key={`b${i}`}
-          geometry={g.bones}
-          material={mats.bone}
-          castShadow={high}
-          receiveShadow
-        />
-      ))}
-      {skeletons.map((g, i) => (
-        <mesh key={`c${i}`} geometry={g.chalk} material={mats.chalk} renderOrder={2} />
-      ))}
-      <mesh geometry={shafts} material={mats.shaft} renderOrder={3} frustumCulled={false} />
-      {high && <points geometry={dust} material={mats.dust} frustumCulled={false} />}
+      <group
+        name="space-rotunda"
+        ref={(g) => {
+          groups.current.rotunda = g;
+        }}
+      >
+        <SpaceMeshes g={rotunda} m={mats} high={high} />
+        {!toolsTaken && (
+          <mesh
+            geometry={tools}
+            material={mats.decor}
+            position={[plan.tools.x, 0, plan.tools.z]}
+            castShadow={high}
+            name="museum-tools"
+          />
+        )}
+        {plan.rooms
+          .filter((r) => !open.includes(r.id))
+          .map((r) => (
+            // Behind the fallen stones of a closed door: a dark passage.
+            <mesh
+              key={r.id}
+              geometry={stub}
+              material={mats.stub}
+              position={new Vector3().setFromMatrixPosition(roomMatrix(r.angle))}
+              rotation={[0, r.angle, 0]}
+            />
+          ))}
+        {rotundaPortals.map((p, i) => {
+          const r = roomOf(plan, p.room);
+          if (!r) return null;
+          const pos = new Vector3().setFromMatrixPosition(p.toRotunda);
+          return (
+            <group key={p.room} position={pos} rotation={[0, r.angle, 0]}>
+              <mesh
+                ref={(m) => {
+                  outerQuads.current[i] = m;
+                }}
+                material={p.outerMat}
+                position={[0, DOOR_HIGH / 2, 0.02]}
+                rotation={[0, Math.PI, 0]}
+                frustumCulled={false}
+              >
+                <planeGeometry args={[DOOR, DOOR_HIGH]} />
+              </mesh>
+              <mesh
+                ref={(m) => {
+                  stubs.current[i] = m;
+                }}
+                geometry={stub}
+                material={mats.stub}
+              />
+            </group>
+          );
+        })}
+      </group>
+      {rooms.map((r, i) => {
+        const g = roomGeos[i];
+        const sk = skeletons[i];
+        if (!g) return null;
+        return (
+          <group
+            key={r.id}
+            name={`space-${r.id}`}
+            visible={false}
+            ref={(gr) => {
+              groups.current[r.id] = gr;
+            }}
+          >
+            <SpaceMeshes g={g} m={mats} high={high} />
+            {sk && (
+              <mesh geometry={sk.bones} material={mats.bone} castShadow={high} receiveShadow />
+            )}
+            {sk && <mesh geometry={sk.chalk} material={mats.chalk} renderOrder={2} />}
+            <mesh
+              ref={(m) => {
+                innerQuads.current[i] = m;
+              }}
+              material={portals[i]?.innerMat ?? mats.stub}
+              position={[0, DOOR_HIGH / 2, -0.02]}
+              frustumCulled={false}
+            >
+              <planeGeometry args={[DOOR, DOOR_HIGH]} />
+            </mesh>
+          </group>
+        );
+      })}
       <MuseumProbe />
       <group ref={hero}>
         <Hero outfit={outfit} />
