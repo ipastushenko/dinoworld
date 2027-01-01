@@ -600,4 +600,54 @@ test.describe('the museum tour', () => {
     };
     fs.appendFileSync(`${DIR}/tour.md`, log.join('\n') + '\n');
   });
+  test('walking into each hall: no hitch at the door', async ({ page }) => {
+    await openGame(page, { quality: 'high' });
+    await startFrames(page);
+    const allOpen = ['predators', 'longnecks', 'horned', 'duckbills', 'small', 'sky', 'sea'];
+    await setMuseum(page, ['entrance', ...allOpen, 'neighbours', 'fossils', 'expedition'], [], []);
+    await enter(page);
+    const p0 = await plan(page);
+    const whole = p0.rooms.flatMap((r) =>
+      r.pedestals.filter((_, i) => i % 2 === 0).map((x) => x.species),
+    );
+    await setMuseum(page, ['entrance', ...p0.rooms.map((r) => r.id)], whole, []);
+    await page.waitForTimeout(8000);
+    const order = (process.env.TOUR_ORDER ?? 'longnecks,predators,sky,horned,sea').split(',');
+    log.length = 0;
+    note('## Walking in (all open, half the skeletons whole)');
+    for (const id of order) {
+      const room = p0.rooms.find((r) => r.id === id);
+      if (!room) continue;
+      const from = roomToRotunda(room.angle, { x: 0, z: -7 });
+      await museumTo(page, from.x, from.z, room.angle, 'rotunda');
+      await page.waitForTimeout(1500);
+      await frames(page);
+      await walkTo(
+        page,
+        p0.rooms,
+        id,
+        { x: 0, z: PASSAGE + 2.5 },
+        1.2,
+        `hitch-${id}-in`,
+        (w) => w.space === id && w.z > PASSAGE + 1,
+      );
+      await page.waitForTimeout(800);
+      note(`- ${id} walk-in: ${JSON.stringify(await frames(page))}`);
+      await walkTo(
+        page,
+        p0.rooms,
+        'rotunda',
+        { x: 0, z: 0 },
+        1,
+        `hitch-${id}-out`,
+        (w) => w.space === 'rotunda' && Math.hypot(w.x, w.z) < ROTUNDA_R - 4,
+      );
+      await page.waitForTimeout(800);
+      note(`- ${id} walk-out: ${JSON.stringify(await frames(page))}`);
+    }
+    const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      writeFileSync: (p: string, t: string) => void;
+    };
+    fs.writeFileSync(`${DIR}/hitch.md`, log.join('\n') + '\n');
+  });
 });
