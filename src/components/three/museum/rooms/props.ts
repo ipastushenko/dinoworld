@@ -14,7 +14,23 @@ export interface Stretch {
   z1: number;
 }
 
-export type PropKind = 'palm' | 'fern' | 'tree' | 'boulder' | 'bush' | 'reeds' | 'nest';
+export type PropKind =
+  | 'palm'
+  | 'fern'
+  | 'tree'
+  | 'boulder'
+  | 'bush'
+  | 'reeds'
+  | 'nest'
+  | 'cliff'
+  | 'weed'
+  | 'log'
+  | 'cabinet'
+  | 'books'
+  | 'globe'
+  | 'crates'
+  | 'table'
+  | 'lantern';
 
 export interface Prop {
   kind: PropKind;
@@ -165,6 +181,40 @@ const RECIPES: Partial<Record<RoomId, Recipe>> = {
     ],
   },
 };
+
+Object.assign(RECIPES, {
+  sky: { step: 7, inset: 1.6, kinds: [{ kind: 'cliff', r: 1.0 }] },
+  sea: { step: 2.6, inset: 0.9, kinds: [{ kind: 'weed', r: 0 }] },
+  neighbours: {
+    step: 3,
+    inset: 1.5,
+    kinds: [
+      { kind: 'reeds', r: 0 },
+      { kind: 'log', r: 1.2 },
+      { kind: 'bush', r: 0 },
+    ],
+  },
+  fossils: {
+    step: 3.4,
+    inset: 0.8,
+    kinds: [
+      { kind: 'cabinet', r: 0.9 },
+      { kind: 'books', r: 0.9 },
+      { kind: 'cabinet', r: 0.9 },
+      { kind: 'globe', r: 0.55 },
+    ],
+  },
+  expedition: {
+    step: 3.6,
+    inset: 1.3,
+    kinds: [
+      { kind: 'crates', r: 0.9 },
+      { kind: 'lantern', r: 0.3 },
+      { kind: 'table', r: 1.0 },
+      { kind: 'lantern', r: 0.3 },
+    ],
+  },
+} satisfies Partial<Record<RoomId, Recipe>>);
 
 const known = new Map<RoomId, Prop[]>();
 

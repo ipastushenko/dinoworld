@@ -21,12 +21,33 @@ import { dice } from '../museumDecay';
 
 import type { Stretch } from './rooms/props';
 
-export type Scene = 'volcanoes' | 'plains' | 'mesas' | 'swamp' | 'forest';
+export type Scene =
+  | 'volcanoes'
+  | 'plains'
+  | 'mesas'
+  | 'swamp'
+  | 'forest'
+  | 'clouds'
+  | 'underwater'
+  | 'river'
+  | 'strata'
+  | 'camp';
 
 /** Which row of the canvas each painted world has. */
-const ROWS: Scene[] = ['volcanoes', 'plains', 'mesas', 'swamp', 'forest'];
+const ROWS: Scene[] = [
+  'volcanoes',
+  'plains',
+  'mesas',
+  'swamp',
+  'forest',
+  'clouds',
+  'underwater',
+  'river',
+  'strata',
+  'camp',
+];
 const W = 2048;
-const RH = 320;
+const RH = 300;
 /** Metres of wall one width of the picture covers. */
 const METRES = 42;
 
@@ -434,7 +455,310 @@ function forest(c: Ctx) {
   }
 }
 
-const PAINT: Record<Scene, (c: Ctx) => void> = { volcanoes, plains, mesas, swamp, forest };
+/** High in the sky: clouds all round, sea cliffs far below with their tops in the sun. */
+function clouds(c: Ctx) {
+  const rnd = dice('diorama-clouds');
+  sky(c, [
+    [0, '#4f8fd6'],
+    [0.55, '#9cc8ef'],
+    [1, '#e4f1fb'],
+  ]);
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * W;
+    const y = RH * (0.1 + rnd() * 0.55);
+    const size = 24 + rnd() * 40;
+    wrapped(x, (xx) => {
+      cloud(c, xx, y + size * 0.15, size, 'rgba(170,190,215,0.55)', rnd);
+      cloud(c, xx, y, size, 'rgba(255,255,255,0.92)', rnd);
+    });
+  }
+  const sea = c.createLinearGradient(0, RH * 0.84, 0, RH);
+  sea.addColorStop(0, '#7fb2d6');
+  sea.addColorStop(1, '#4d86b5');
+  c.fillStyle = sea;
+  c.fillRect(0, RH * 0.86, W, RH * 0.14);
+  // Cliffs standing out of the sea.
+  for (let i = 0; i < 6; i++) {
+    const x = ((i + rnd()) / 6) * W;
+    const w = 40 + rnd() * 70;
+    const h = RH * (0.18 + rnd() * 0.2);
+    wrapped(x, (xx) => {
+      c.fillStyle = '#8a7a66';
+      c.beginPath();
+      c.moveTo(xx - w, RH * 0.9);
+      c.lineTo(xx - w * 0.6, RH * 0.9 - h);
+      c.lineTo(xx + w * 0.5, RH * 0.9 - h * 1.05);
+      c.lineTo(xx + w, RH * 0.9);
+      c.fill();
+      c.fillStyle = '#5f8a4a';
+      c.fillRect(xx - w * 0.6, RH * 0.9 - h * 1.06, w * 1.1, 6);
+    });
+  }
+}
+
+/** Under the sea: blue going dark downwards, rays from the surface, weed, fish in shoals. */
+function underwater(c: Ctx) {
+  const rnd = dice('diorama-underwater');
+  sky(c, [
+    [0, '#5fb6d8'],
+    [0.4, '#1f6f9a'],
+    [1, '#0b2f4a'],
+  ]);
+  c.fillStyle = 'rgba(200,240,255,0.08)';
+  for (let i = 0; i < 18; i++) {
+    const x = rnd() * W;
+    const w = 20 + rnd() * 40;
+    wrapped(x, (xx) => {
+      c.beginPath();
+      c.moveTo(xx - w / 2, 0);
+      c.lineTo(xx + w / 2, 0);
+      c.lineTo(xx + w * 1.6 + 60, RH);
+      c.lineTo(xx - w + 60, RH);
+      c.fill();
+    });
+  }
+  const floor = wave(rnd, [
+    [3, 6],
+    [8, 3],
+  ]);
+  land(c, (x) => RH * 0.88 + floor(x), '#c2b48a');
+  // Weed waving up from the bottom.
+  for (let i = 0; i < 50; i++) {
+    const x = rnd() * W;
+    const h = RH * (0.15 + rnd() * 0.35);
+    const col = rnd() < 0.5 ? '#2f6b4a' : '#3f7f3a';
+    wrapped(x, (xx) => {
+      c.strokeStyle = col;
+      c.lineWidth = 3 + rnd() * 3;
+      c.beginPath();
+      c.moveTo(xx, RH * 0.9);
+      c.bezierCurveTo(
+        xx + 14,
+        RH * 0.9 - h * 0.35,
+        xx - 14,
+        RH * 0.9 - h * 0.7,
+        xx + 6,
+        RH * 0.9 - h,
+      );
+      c.stroke();
+    });
+  }
+  // Shoals of little fish, dark against the light.
+  for (let s = 0; s < 8; s++) {
+    const x0 = rnd() * W;
+    const y0 = RH * (0.2 + rnd() * 0.45);
+    const dir = rnd() < 0.5 ? 1 : -1;
+    for (let i = 0; i < 14; i++) {
+      const x = x0 + (rnd() - 0.5) * 120;
+      const y = y0 + (rnd() - 0.5) * 40;
+      wrapped(x, (xx) => {
+        c.fillStyle = 'rgba(10,40,60,0.7)';
+        c.beginPath();
+        c.ellipse(xx, y, 7, 3, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.moveTo(xx - dir * 6, y);
+        c.lineTo(xx - dir * 11, y - 3);
+        c.lineTo(xx - dir * 11, y + 3);
+        c.fill();
+      });
+    }
+  }
+}
+
+/** A river in the late afternoon: the far bank, willows, the water shining. */
+function river(c: Ctx) {
+  const rnd = dice('diorama-river');
+  sky(c, [
+    [0, '#8fb3d9'],
+    [0.5, '#f0c98f'],
+    [1, '#f7dfb0'],
+  ]);
+  glow(c, W * 0.75, RH * 0.5, 150, '#fff0c0', 0.5);
+  const hills = wave(rnd, [
+    [2, 10],
+    [6, 5],
+  ]);
+  land(c, (x) => RH * 0.58 + hills(x), '#9aa97a');
+  // Willows along the far bank.
+  for (let i = 0; i < 22; i++) {
+    const x = rnd() * W;
+    const h = 40 + rnd() * 40;
+    wrapped(x, (xx) => {
+      c.fillStyle = '#5a6a3a';
+      c.fillRect(xx - 3, RH * 0.66 - h * 0.4, 6, h * 0.4);
+      c.fillStyle = '#6f8a44';
+      c.beginPath();
+      c.ellipse(xx, RH * 0.66 - h * 0.55, h * 0.45, h * 0.35, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#6f8a44';
+      c.lineWidth = 2;
+      for (let k = 0; k < 8; k++) {
+        const mx = xx + (k - 3.5) * h * 0.1;
+        c.beginPath();
+        c.moveTo(mx, RH * 0.66 - h * 0.5);
+        c.lineTo(mx + 2, RH * 0.66 - h * 0.05);
+        c.stroke();
+      }
+    });
+  }
+  land(c, () => RH * 0.68, '#6c8a6e');
+  const water = c.createLinearGradient(0, RH * 0.68, 0, RH * 0.86);
+  water.addColorStop(0, '#b9cfc6');
+  water.addColorStop(1, '#6f9590');
+  c.fillStyle = water;
+  c.fillRect(0, RH * 0.69, W, RH * 0.17);
+  c.strokeStyle = 'rgba(255,245,215,0.6)';
+  c.lineWidth = 2;
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = RH * (0.7 + rnd() * 0.15);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + 14 + rnd() * 30, y);
+    c.stroke();
+  }
+  const bank = wave(rnd, [
+    [4, 4],
+    [11, 2],
+  ]);
+  land(c, (x) => RH * 0.88 + bank(x), '#7a6448');
+}
+
+/** A cut through the earth: layers of rock and soil, shells and bones caught in them. */
+function strata(c: Ctx) {
+  const rnd = dice('diorama-strata');
+  const cols = ['#7a5a3a', '#a47c52', '#c7a472', '#8d6a48', '#b38a5a', '#6a4a30', '#d2b482'];
+  let y = 0;
+  let k = 0;
+  while (y < RH) {
+    const h = 18 + rnd() * 34;
+    const line = wave(rnd, [
+      [3, 4],
+      [9, 2],
+    ]);
+    c.fillStyle = cols[k % cols.length] ?? '#a47c52';
+    c.beginPath();
+    c.moveTo(0, RH);
+    for (let x = 0; x <= W; x += 8) c.lineTo(x, y + line(x));
+    c.lineTo(W, RH);
+    c.fill();
+    y += h;
+    k++;
+  }
+  // Pebbles.
+  for (let i = 0; i < 400; i++) {
+    c.fillStyle = `rgba(60,40,25,${0.2 + rnd() * 0.3})`;
+    c.beginPath();
+    c.arc(rnd() * W, rnd() * RH, 1 + rnd() * 2.5, 0, Math.PI * 2);
+    c.fill();
+  }
+  // Ammonites: spirals of pale shell.
+  for (let i = 0; i < 16; i++) {
+    const x = rnd() * W;
+    const yy = RH * (0.15 + rnd() * 0.75);
+    const r = 8 + rnd() * 16;
+    wrapped(x, (xx) => {
+      c.strokeStyle = '#efe0c0';
+      c.lineWidth = 2;
+      c.beginPath();
+      for (let t = 0; t < 14; t += 0.2) {
+        const rr = r * Math.exp(-t * 0.16);
+        const px = xx + Math.cos(t) * rr;
+        const py = yy + Math.sin(t) * rr;
+        if (t === 0) c.moveTo(px, py);
+        else c.lineTo(px, py);
+      }
+      c.stroke();
+    });
+  }
+  // A few bones: a long one with knobs at the ends.
+  for (let i = 0; i < 10; i++) {
+    const x = rnd() * W;
+    const yy = RH * (0.2 + rnd() * 0.7);
+    const len = 20 + rnd() * 30;
+    const a = rnd() * Math.PI;
+    wrapped(x, (xx) => {
+      c.save();
+      c.translate(xx, yy);
+      c.rotate(a);
+      c.fillStyle = '#eadcc0';
+      c.fillRect(-len / 2, -2.5, len, 5);
+      for (const e of [-1, 1]) {
+        c.beginPath();
+        c.arc((e * len) / 2, -3, 4, 0, Math.PI * 2);
+        c.arc((e * len) / 2, 3, 4, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    });
+  }
+}
+
+/** An explorers' camp at dusk: a purple sky, dunes, far palms, the first stars. */
+function camp(c: Ctx) {
+  const rnd = dice('diorama-camp');
+  sky(c, [
+    [0, '#2a2a5a'],
+    [0.5, '#8a5a7a'],
+    [0.8, '#e89a6a'],
+    [1, '#f5c58a'],
+  ]);
+  for (let i = 0; i < 80; i++) {
+    c.fillStyle = `rgba(255,255,230,${0.4 + rnd() * 0.5})`;
+    c.fillRect(rnd() * W, rnd() * RH * 0.4, 2, 2);
+  }
+  const dunes = wave(rnd, [
+    [2, 12],
+    [5, 7],
+  ]);
+  land(c, (x) => RH * 0.72 + dunes(x), '#a8705a');
+  // Far palms.
+  for (let i = 0; i < 12; i++) {
+    const x = rnd() * W;
+    const h = 40 + rnd() * 30;
+    wrapped(x, (xx) => {
+      const base = RH * 0.74 + dunes(xx);
+      c.strokeStyle = '#3a2a3a';
+      c.lineWidth = 4;
+      c.beginPath();
+      c.moveTo(xx, base);
+      c.quadraticCurveTo(xx + 8, base - h * 0.6, xx + 4, base - h);
+      c.stroke();
+      c.lineWidth = 3;
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(xx + 4, base - h);
+        c.quadraticCurveTo(
+          xx + 4 + Math.cos(a) * 18,
+          base - h - 8,
+          xx + 4 + Math.cos(a) * 26,
+          base - h + 10,
+        );
+        c.stroke();
+      }
+    });
+  }
+  const near = wave(rnd, [
+    [3, 6],
+    [9, 3],
+  ]);
+  land(c, (x) => RH * 0.85 + near(x), '#6a4438');
+}
+
+const PAINT: Record<Scene, (c: Ctx) => void> = {
+  volcanoes,
+  plains,
+  mesas,
+  swamp,
+  forest,
+  clouds,
+  underwater,
+  river,
+  strata,
+  camp,
+};
 
 /** The painted worlds of the halls, one row each (painted once, when first asked for). */
 export function dioramaMaterial(): MeshStandardMaterial {
@@ -473,4 +797,9 @@ export const DIORAMA: Partial<Record<RoomId, Scene>> = {
   horned: 'mesas',
   duckbills: 'swamp',
   small: 'forest',
+  sky: 'clouds',
+  sea: 'underwater',
+  neighbours: 'river',
+  fossils: 'strata',
+  expedition: 'camp',
 };

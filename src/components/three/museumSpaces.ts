@@ -84,6 +84,8 @@ export interface SpaceGeometry {
   beam: BufferGeometry;
   /** Vines and ivy of the abandoned places. */
   growth: BufferGeometry;
+  /** Rippling light as under water (the sea hall). */
+  caustic: BufferGeometry;
   /** A hall's painted world round its walls (museum/diorama.ts). */
   diorama: BufferGeometry;
   /** Unlit colours: the vestibule outside the way out. */
@@ -253,6 +255,7 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     beam: eyeBeam(top, eye),
     growth: rotundaVines(R, columns, 1 - opened),
     diorama: empty(),
+    caustic: empty(),
     // Out of the way out: the same vestibule as behind the front door in the valley.
     outside: vestibuleGeometry(MUSEUM_D).clone().applyMatrix4(FROM_FRONT),
     flames: flameGeometry(torches),
@@ -409,6 +412,8 @@ export function roomGeometry(room: Room): SpaceGeometry {
     glass,
     sky,
     beams: [],
+    caustic: [],
+    torches,
     growth: new Mesher(),
     diorama: [],
     walls: wallsOf(room, 0.04),
@@ -441,6 +446,7 @@ export function roomGeometry(room: Room): SpaceGeometry {
     glass: merged(glass),
     sky: merged(sky),
     beam: beamGeometry(kit.beams),
+    caustic: merged(kit.caustic),
     growth: kit.growth.geometry(),
     diorama:
       scene && kit.diorama.length

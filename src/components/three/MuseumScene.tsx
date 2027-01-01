@@ -63,6 +63,7 @@ import {
   glassMaterial,
   growthMaterial,
   shaftMaterial,
+  causticMaterial,
   domeSkyMaterial,
   stoneMaterial,
   torchUniforms,
@@ -136,6 +137,7 @@ interface Materials {
   glass: MeshStandardMaterial;
   sky: MeshBasicMaterial;
   diorama: MeshStandardMaterial;
+  caustic: ShaderMaterial;
   beam: ShaderMaterial;
   growth: MeshStandardMaterial;
   outside: MeshBasicMaterial;
@@ -158,6 +160,7 @@ function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boo
       <mesh geometry={g.glass} material={m.glass} />
       <mesh geometry={g.sky} material={m.sky} />
       <mesh geometry={g.diorama} material={m.diorama} receiveShadow />
+      <mesh geometry={g.caustic} material={m.caustic} renderOrder={3} />
       <mesh geometry={g.growth} material={m.growth} castShadow={high} />
       <mesh geometry={g.beam} material={m.beam} renderOrder={5} />
       <mesh geometry={g.outside} material={m.outside} />
@@ -382,6 +385,8 @@ function step(c: Ctx, t: number, rawDt: number) {
   if (u.uTime) u.uTime.value = t;
   const beam = c.mats.beam.uniforms;
   if (beam.uTime) beam.uTime.value = t;
+  const caustic = c.mats.caustic.uniforms;
+  if (caustic.uTime) caustic.uTime.value = t;
   // The sun through the dome's eye is stronger the more of the museum is repaired.
   if (beam.uStrength) beam.uStrength.value = 0.45 + 0.55 * c.share;
   if (u.uRich) u.uRich.value = c.high ? 1 : 0;
@@ -530,6 +535,7 @@ export function MuseumScene({
       glass: glassMaterial(),
       sky: domeSkyMaterial(),
       diorama: dioramaMaterial(),
+      caustic: causticMaterial(),
       beam: shaftMaterial(),
       growth: growthMaterial(),
       // The vestibule (unlit, a shade darker: the valley's one is seen through its haze).

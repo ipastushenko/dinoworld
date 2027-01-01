@@ -18,7 +18,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Room } from '@/game/museumLayout';
 
 import type { Part } from '../../mergeParts';
-import { dice, type Mesher } from '../../museumDecay';
+import { dice, type Mesher, type Torch } from '../../museumDecay';
 import { cylinder, once, torus } from '../../museumShapes';
 
 import type { Stretch } from './props';
@@ -37,6 +37,10 @@ export interface RoomKit {
   sky: Part[];
   /** Beams of light: from a point to a point, narrow at the start. */
   beams: Beam[];
+  /** Floor and walls that the light of the water plays on. */
+  caustic: Part[];
+  /** Flames of the hall (torches, lanterns). */
+  torches: Torch[];
   growth: Mesher;
   /** Bands of painted world along the walls (with the heights they span). */
   diorama: { stretches: Stretch[]; y0: number; y1: number }[];

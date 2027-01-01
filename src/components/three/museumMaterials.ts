@@ -595,6 +595,45 @@ void main() {
   });
 }
 
+/**
+ * Light rippling on the floor and walls of the sea hall, as under water: a few waves warping
+ * each other (cheap: sines only), added over what is there.
+ */
+export function causticMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    vertexShader: /* glsl */ `
+varying vec3 vPos;
+varying vec3 vN;
+void main() {
+  vPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uTime;
+varying vec3 vPos;
+varying vec3 vN;
+void main() {
+  vec3 n = abs(vN);
+  vec2 p = (n.y > 0.5 ? vPos.xz : (n.x > n.z ? vPos.zy : vPos.xy)) * 1.1;
+  float t = uTime * 0.7;
+  vec2 q = p;
+  for (int i = 0; i < 3; i++) {
+    q += vec2(sin(q.y * 1.3 + t), cos(q.x * 1.1 - t * 0.8)) * 0.55;
+  }
+  float c = 1.0 - abs(sin(q.x) * sin(q.y));
+  c = pow(c, 6.0);
+  gl_FragColor = vec4(vec3(0.55, 0.85, 1.0) * c * 0.22, 1.0);
+}`,
+  });
+}
+
 /** Dust floating slowly in the light: tiny bright points. */
 export function dustMaterial(): ShaderMaterial {
   return new ShaderMaterial({
