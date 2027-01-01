@@ -630,7 +630,7 @@ test.describe('the museum tour', () => {
       const first = id === order[0];
       const progs = () =>
         page.evaluate(
-          () => (window.__dino?.programNames as (() => string[]) | undefined)?.() ?? [],
+          () => (window.__dino?.museumPrograms as (() => string[]) | undefined)?.() ?? [],
         );
       const before = first ? await progs() : [];
       const cdp =
@@ -653,9 +653,9 @@ test.describe('the museum tour', () => {
       note(`- ${id} walk-in: ${JSON.stringify(await frames(page))}`);
       if (first) {
         const after = await progs();
-        const had = new Set(before.map((x) => x.replace(/ #\d+/, '')));
+        const had = new Set(before);
         note(`  new shaders: ${after.length - before.length}`);
-        for (const x of after) if (!had.has(x.replace(/ #\d+/, ''))) note(`    ${x.slice(0, 160)}`);
+        for (const x of after) if (!had.has(x)) note(`    ${x.slice(0, 200)}`);
       }
       if (cdp) {
         interface Node {
@@ -694,7 +694,9 @@ test.describe('the museum tour', () => {
     }
     const fs = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
       writeFileSync: (p: string, t: string) => void;
+      mkdirSync: (p: string, o: { recursive: boolean }) => void;
     };
+    fs.mkdirSync(DIR, { recursive: true });
     fs.writeFileSync(`${DIR}/hitch.md`, log.join('\n') + '\n');
   });
 });
