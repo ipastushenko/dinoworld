@@ -7,14 +7,16 @@
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import type { Group, DirectionalLight } from 'three';
+import type { Camera, DirectionalLight, Group, Object3D, Scene, WebGLRenderer } from 'three';
 import {
   AdditiveBlending,
   BufferGeometry,
+  DepthTexture,
   Float32BufferAttribute,
   HalfFloatType,
   Points,
   ShaderMaterial,
+  UnsignedIntType,
   WebGLRenderTarget,
 } from 'three';
 
@@ -31,6 +33,11 @@ import { PODIUM_TOP, type FigureSpot } from './figures';
 const flat = () => PODIUM_TOP;
 /** A stand-in for the doorways' pictures, to build the figures' shaders for them too. */
 const picture = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+/** And for the view drawn by the effects (many samples, a depth picture). */
+const view = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+view.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+/** The layer the new figures and the lights are drawn in, unseen, once. */
+const WARM = 7;
 const STILL = idleCommand();
 /** How long a new figure takes to rise (s). */
 const RISE = 1.6;
@@ -93,6 +100,51 @@ interface Shown {
 
 /** Close enough for the full body (m); farther, and in the other halls, the light one. */
 const NEAR = 30;
+
+/**
+ * New figures drawn once, unseen (in a layer of their own with the lights), near body and far,
+ * into each kind of target the museum draws into, with the sun's shadows and without.
+ */
+function drawUnseen(list: Creature[], gl: WebGLRenderer, scene: Scene, camera: Camera) {
+  const lights: Object3D[] = [];
+  scene.traverse((o) => {
+    if ('isLight' in o) lights.push(o);
+  });
+  const sun = scene.getObjectByProperty('isDirectionalLight', true) as DirectionalLight | undefined;
+  const was = sun?.castShadow ?? false;
+  const mask = camera.layers.mask;
+  const before = gl.getRenderTarget();
+  const mark = (on: boolean) => {
+    for (const l of lights) {
+      if (on) l.layers.enable(WARM);
+      else l.layers.disable(WARM);
+    }
+    for (const c of list)
+      c.group.traverse((o) => {
+        if (on) o.layers.enable(WARM);
+        else o.layers.disable(WARM);
+        o.frustumCulled = !on;
+      });
+  };
+  mark(true);
+  camera.layers.set(WARM);
+  for (const near of [1e9, 1e-3]) {
+    for (const c of list) {
+      c.nearDistance = near;
+      c.update(0, STILL, flat, camera);
+    }
+    for (const target of [picture, view, before])
+      for (const on of [true, false]) {
+        gl.setRenderTarget(target);
+        if (sun) sun.castShadow = on;
+        gl.render(scene, camera);
+      }
+  }
+  gl.setRenderTarget(before);
+  if (sun) sun.castShadow = was;
+  camera.layers.mask = mask;
+  mark(false);
+}
 
 export function Figures({
   spots,
@@ -168,17 +220,22 @@ export function Figures({
           gl.setRenderTarget(before);
           return Promise.all(jobs);
         };
-        void compileBoth().then(() => {
-          if (!live) return;
-          c.nearDistance = 1e-3;
-          c.update(0, STILL, flat, camera);
-          void compileBoth();
-          c.nearDistance = hereRef.current() ? NEAR : 1e-3;
-          c.update(0, STILL, flat, camera);
-          slot.c = c;
-          slot.born = fresh ? clock.elapsedTime : -1;
-          g.add(c.group);
-        });
+        void compileBoth()
+          .then(() => {
+            if (!live) return;
+            c.nearDistance = 1e-3;
+            c.update(0, STILL, flat, camera);
+            return compileBoth();
+          })
+          .then(() => {
+            if (!live) return;
+            c.nearDistance = hereRef.current() ? NEAR : 1e-3;
+            c.update(0, STILL, flat, camera);
+            slot.c = c;
+            slot.born = fresh ? clock.elapsedTime : -1;
+            g.add(c.group);
+            unseen.current.push(c);
+          });
       });
     }
     return () => {
@@ -202,6 +259,19 @@ export function Figures({
     },
     [],
   );
+
+  // New figures drawn once, unseen, before the scene's own drawing of the frame: the graphics
+  // driver finishes a shader only at its first real draw (a hitch on coming near otherwise).
+  const unseen = useRef<Creature[]>([]);
+  useFrame(({ gl: r, scene: sc, camera: cam }) => {
+    if (!unseen.current.length) return;
+    const list = unseen.current.splice(0);
+    drawUnseen(list, r, sc, cam);
+    for (const c of list) {
+      c.nearDistance = hereRef.current() ? NEAR : 1e-3;
+      c.update(0, STILL, flat, cam);
+    }
+  }, -1);
 
   useFrame((_, dt) => {
     const now = clock.elapsedTime;
