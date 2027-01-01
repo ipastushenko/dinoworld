@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
+  BoxGeometry,
   Color,
   DoubleSide,
   Fog,
@@ -18,6 +19,7 @@ import {
   type DirectionalLight,
   type Group,
   type HemisphereLight,
+  type Material,
   type Matrix4,
   type Mesh,
   type PointLight,
@@ -179,6 +181,8 @@ function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boo
   );
 }
 
+/** A tiny stand-in shape for making every material's shaders ready. */
+const STAND_IN = new BoxGeometry(0.01, 0.01, 0.01);
 const NO_SPOTS = new Map<Species, FigureSpot>();
 
 /** The lamps on the pedestals of finished skeletons. */
@@ -745,6 +749,7 @@ export function MuseumScene({
   }, []);
 
   const ctx = useRef<Ctx | null>(null);
+  const standIns = useRef<Group>(null);
   // Every shader ahead: for the screen and for the pictures, with and without shadows.
   const [warmed, setWarmed] = useState(false);
   const warm = useRef(false);
@@ -752,6 +757,7 @@ export function MuseumScene({
     if (warm.current) return;
     warm.current = true;
     const all = () => {
+      if (standIns.current) standIns.current.visible = true;
       for (const g of Object.values(groups.current)) if (g) g.visible = true;
       for (const q of [...outerQuads.current, ...innerQuads.current, ...stubs.current])
         if (q) q.visible = true;
@@ -774,6 +780,7 @@ export function MuseumScene({
     if (s) s.castShadow = high;
     gl.setRenderTarget(before);
     void Promise.all(jobs).then(() => {
+      if (standIns.current) standIns.current.visible = false;
       picture.dispose();
       setWarmed(true);
     });
@@ -1040,6 +1047,13 @@ export function MuseumScene({
         );
       })}
       <MuseumProbe />
+      {/* Every material once, for the shaders made ready at the start (bones and chalk too,
+          before the first bone is put on; hidden after). */}
+      <group ref={standIns} visible={false}>
+        {Object.values(mats).map((m: Material, i) => (
+          <mesh key={i} geometry={STAND_IN} material={m} frustumCulled={false} />
+        ))}
+      </group>
       <group ref={hero}>
         <Hero outfit={outfit} />
       </group>
