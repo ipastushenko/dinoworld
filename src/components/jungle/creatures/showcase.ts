@@ -405,7 +405,11 @@ export class Show {
       this.compiled = this.species;
       this.ready = false;
       const id = this.species;
+      // Its hidden parts too (the far body), so nothing is built late.
+      const c = this.creature;
+      c.warmup(true);
       void gl.compileAsync(scene, camera).then(() => {
+        c.warmup(false);
         if (this.species === id) this.ready = true;
       });
     }

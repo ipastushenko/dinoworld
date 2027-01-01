@@ -25,6 +25,8 @@ export interface CreatureAsset {
   far: BufferGeometry;
   ivory: BufferGeometry;
   eyes: BufferGeometry;
+  /** The same eyes with far fewer triangles, for when they are a few pixels big. */
+  eyesFar: () => BufferGeometry;
   /** A much lighter far body (made the first time it is asked for), for crowds. */
   coarse: () => BufferGeometry;
 }
@@ -132,15 +134,13 @@ export function coarseMesh(m: BakedMesh, cell: number): BakedMesh {
 }
 
 /** Both eyes and their lids, in the head bone's space; all motion is in the eye shader. */
-export function eyeGeometry(d: CreatureDesc): BufferGeometry {
+export function eyeGeometry(d: CreatureDesc, W = 40, H = 28): BufferGeometry {
   const head = d.joints.find((j) => j.name === 'head');
   const pos: number[] = [];
   const eye: number[] = [];
   const local: number[] = [];
   const fwd: number[] = [];
   const idx: number[] = [];
-  const W = 40;
-  const H = 28;
   const field = new Field(d);
   for (const e of d.eyes) {
     if (e.bone !== 'head' || !head) throw new Error(`${d.id}: eyes must sit on the head bone`);
@@ -257,6 +257,10 @@ export function loadCreature(id: BodyId): Promise<CreatureAsset> {
         })(),
         ivory: meshGeometry(baked.ivory),
         eyes: eyeGeometry(desc),
+        eyesFar: (() => {
+          let made: BufferGeometry | undefined;
+          return () => (made ??= eyeGeometry(desc, 10, 8));
+        })(),
       };
     });
   cache.set(id, p);
