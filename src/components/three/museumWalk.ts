@@ -56,9 +56,10 @@ export function solidsOf(
   more: SolidsBySpace = {},
 ): SolidsBySpace {
   const out: SolidsBySpace = {};
-  // The ammonite's plinth in the middle, the columns and plants round the wall, the benches.
+  // The fountain in the middle, the columns and plants round the wall, the benches.
   const R = plan.rotunda.r;
-  const rot: Solids = { boxes: [], discs: [{ x: 0, z: 0, r: 2.5 }] };
+  // (the fountain's basin: museumRotunda.ts BASIN_R)
+  const rot: Solids = { boxes: [], discs: [{ x: 0, z: 0, r: 3.35 }] };
   const doors = [...plan.rotunda.doors].sort((a, b) => a.angle - b.angle);
   doors.forEach((d, i) => {
     const next = doors[(i + 1) % doors.length];

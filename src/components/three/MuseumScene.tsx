@@ -13,6 +13,7 @@ import {
   Vector4,
   WebGLRenderTarget,
   type AmbientLight,
+  type BufferGeometry,
   type CubeTexture,
   type DirectionalLight,
   type Group,
@@ -46,6 +47,8 @@ import { frontMatrix, headingToFront, museumToFront } from '@/game/world3d/museu
 import type { SimInput } from '@/game/world3d/sim';
 import { debugApi } from '@/hooks/debugApi';
 
+import { loadCreature } from '../jungle/creatures/creatureAsset';
+
 import { Hero } from './Hero';
 import { flicker, type Torch } from './museumDecay';
 import { MuseumEffects } from './MuseumEffects';
@@ -56,12 +59,16 @@ import {
   floorMaterial,
   flameMaterial,
   glassMaterial,
+  growthMaterial,
+  shaftMaterial,
+  domeSkyMaterial,
   stoneMaterial,
   torchUniforms,
   woodMaterial,
 } from './museumMaterials';
 import { MOODS } from './museumMoods';
 import { doorCorners, PicturePool, portalMaterial, roomMatrix, screenRect } from './museumPortals';
+import { PLINTH_TOP } from './museumRotunda';
 import { toolsGeometry } from './museumShapes';
 import { CubeShooter, matrixOf, museumPass, showShot, snapshotMaterial } from './museumSnapshots';
 import { roomGeometry, rotundaGeometry, stubGeometry, type SpaceGeometry } from './museumSpaces';
@@ -125,6 +132,9 @@ interface Materials {
   wood: MeshStandardMaterial;
   decor: MeshStandardMaterial;
   glass: MeshStandardMaterial;
+  sky: MeshBasicMaterial;
+  beam: ShaderMaterial;
+  growth: MeshStandardMaterial;
   outside: MeshBasicMaterial;
   stub: MeshBasicMaterial;
   flame: ShaderMaterial;
@@ -143,6 +153,9 @@ function SpaceMeshes({ g, m, high }: { g: SpaceGeometry; m: Materials; high: boo
       <mesh geometry={g.wood} material={m.wood} castShadow={high} receiveShadow />
       <mesh geometry={g.decor} material={m.decor} castShadow={high} receiveShadow />
       <mesh geometry={g.glass} material={m.glass} />
+      <mesh geometry={g.sky} material={m.sky} />
+      <mesh geometry={g.growth} material={m.growth} castShadow={high} />
+      <mesh geometry={g.beam} material={m.beam} renderOrder={5} />
       <mesh geometry={g.outside} material={m.outside} />
       <mesh geometry={g.flames} material={m.flame} renderOrder={4} frustumCulled={false} />
     </>
@@ -176,6 +189,8 @@ interface Portal {
 /** Everything a frame of the museum works with. */
 interface Ctx {
   inside: boolean;
+  /** How much of the museum is repaired (0 to 1). */
+  share: number;
   onExit: SceneProps['onExit'];
   /** Set once walked out (until the hero comes in again). */
   out: { done: boolean };
@@ -361,6 +376,10 @@ function step(c: Ctx, t: number, rawDt: number) {
   }
   const u = c.mats.flame.uniforms;
   if (u.uTime) u.uTime.value = t;
+  const beam = c.mats.beam.uniforms;
+  if (beam.uTime) beam.uTime.value = t;
+  // The sun through the dome's eye is stronger the more of the museum is repaired.
+  if (beam.uStrength) beam.uStrength.value = 0.45 + 0.55 * c.share;
   if (u.uRich) u.uRich.value = c.high ? 1 : 0;
 
   // The doorways in sight: the space beyond drawn into a picture each (the biggest first).
@@ -505,6 +524,9 @@ export function MuseumScene({
       wood: woodMaterial(),
       decor: new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
       glass: glassMaterial(),
+      sky: domeSkyMaterial(),
+      beam: shaftMaterial(),
+      growth: growthMaterial(),
       // The vestibule (unlit, a shade darker: the valley's one is seen through its haze).
       outside: new MeshBasicMaterial({ vertexColors: true, fog: false, color: '#f2f2f2' }),
       stub: new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }),
@@ -531,6 +553,26 @@ export function MuseumScene({
     [skeletons],
   );
   const tools = useMemo(() => toolsGeometry(), []);
+  // The bronze T-rex on the fountain's plinth: its new body, standing still (loaded at once).
+  const [statue, setStatue] = useState<{
+    body: BufferGeometry;
+    ivory: BufferGeometry;
+    k: number;
+  } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadCreature('trex').then((a) => {
+      if (!live) return;
+      a.near.computeBoundingBox();
+      const b = a.near.boundingBox;
+      const long = b ? b.max.z - b.min.z : 10;
+      const high = b ? b.max.y - b.min.y : 4;
+      setStatue({ body: a.near, ivory: a.ivory, k: Math.min(5.4 / long, 4.2 / high) });
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   const stub = stubGeometry();
   const solids = useMemo(() => solidsOf(plan, toolsTaken), [plan, toolsTaken]);
   const torchesOf = useMemo(() => {
@@ -685,6 +727,7 @@ export function MuseumScene({
   useLayoutEffect(() => {
     ctx.current = {
       inside,
+      share: open.filter((h) => h !== 'entrance').length / 10,
       onExit,
       out: outRef.current,
       plan,
@@ -771,6 +814,17 @@ export function MuseumScene({
         }}
       >
         <SpaceMeshes g={rotunda} m={mats} high={high} />
+        {statue && (
+          <group
+            position={[0, PLINTH_TOP, 0]}
+            rotation={[0, Math.PI + 0.45, 0]}
+            scale={statue.k}
+            name="museum-statue"
+          >
+            <mesh geometry={statue.body} material={mats.bronze} castShadow={high} />
+            <mesh geometry={statue.ivory} material={mats.bronze} />
+          </group>
+        )}
         {!toolsTaken && (
           <mesh
             geometry={tools}

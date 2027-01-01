@@ -11,7 +11,7 @@ import {
   CylinderGeometry,
   Float32BufferAttribute,
   Matrix4,
-  SphereGeometry,
+  Vector3,
 } from 'three';
 
 import { HALL_PICTURE, type HallId } from '@/game/museum';
@@ -47,6 +47,15 @@ import {
   type Frame,
 } from './museumKit';
 import {
+  balcony,
+  BALCONY_Y,
+  eyeBeam,
+  fountain,
+  glassDome,
+  mosaic,
+  rotundaVines,
+} from './museumRotunda';
+import {
   column,
   frontDoorParts,
   once,
@@ -64,7 +73,13 @@ export interface SpaceGeometry {
   wood: BufferGeometry;
   decor: BufferGeometry;
   glass: BufferGeometry;
-  /** Unlit colours: the valley seen out of the way out. */
+  /** Glowing with the daylight: clean panes of glass, the sky over an open roof. */
+  sky: BufferGeometry;
+  /** A beam of sun falling in (drawn added to the light). */
+  beam: BufferGeometry;
+  /** Vines and ivy of the abandoned places. */
+  growth: BufferGeometry;
+  /** Unlit colours: the vestibule outside the way out. */
   outside: BufferGeometry;
   flames: BufferGeometry;
   torches: Torch[];
@@ -121,36 +136,6 @@ const onArc = (cx: number, cz: number, r: number, a: number): Frame => ({
   a: a + Math.PI,
 });
 
-/** A dome seen from inside: a half sphere over `y0`, open at the top (the eye). */
-function dome(r: number, eye: number): BufferGeometry {
-  return once(`dome${r}/${eye}`, () => {
-    const start = Math.asin(eye / r);
-    const g = new SphereGeometry(
-      r,
-      72,
-      22,
-      0,
-      Math.PI * 2,
-      start,
-      Math.PI / 2 - start,
-    ).toNonIndexed();
-    // Inside out: the faces turned round, the normals in.
-    const pos = g.getAttribute('position');
-    const nor = g.getAttribute('normal');
-    for (let i = 0; i < pos.count; i += 3) {
-      for (const attr of [pos, nor]) {
-        const x = attr.getX(i + 1);
-        const y = attr.getY(i + 1);
-        const z = attr.getZ(i + 1);
-        attr.setXYZ(i + 1, attr.getX(i + 2), attr.getY(i + 2), attr.getZ(i + 2));
-        attr.setXYZ(i + 2, x, y, z);
-      }
-    }
-    for (let i = 0; i < nor.count; i++) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
-    return g;
-  });
-}
-
 const flatDisc = (r: number) =>
   once(`disc${r}`, () => new CircleGeometry(r, 96).rotateX(-Math.PI / 2));
 
@@ -171,6 +156,11 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     { geometry: flatDisc(R + WALL + 0.3), position: [0, 0, 0], color: '#ffffff' },
   ];
   const torches: Torch[] = [];
+  const glass: Part[] = [];
+  const sky: Part[] = [];
+  const columns: Vector3[] = [];
+  // How far the museum is repaired: the round hall comes alive with it.
+  const opened = open.filter((h) => h !== 'entrance').length / 10;
   const doors = [...plan.rotunda.doors].sort((a, b) => a.angle - b.angle);
   const half = Math.atan(DOOR / 2 / (R + WALL / 2));
   doors.forEach((d, i) => {
@@ -180,7 +170,9 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     arcWall(stone, 0, 0, R, d.angle + half, a1 - half, ROTUNDA_WALL, WALL);
     // A column between every two doors, and a plant by every other one.
     const mid = (d.angle + a1) / 2;
-    column(stone, Math.sin(mid) * (R - 1.8), Math.cos(mid) * (R - 1.8), ROTUNDA_WALL - 0.6, 0.6);
+    // (up to the balcony it carries)
+    column(stone, Math.sin(mid) * (R - 1.8), Math.cos(mid) * (R - 1.8), BALCONY_Y - 0.3, 0.6);
+    columns.push(new Vector3(Math.sin(mid) * (R - 1.8), 0, Math.cos(mid) * (R - 1.8)));
     if (i % 2 === 1) plant(decor, Math.sin(mid) * (R - 3.6), Math.cos(mid) * (R - 3.6), mid);
   });
   for (const d of doors) {
@@ -194,11 +186,15 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     doorway(stone, mid, DOOR, DOOR_HIGH, ROTUNDA_WALL, WALL);
     const face = onArc(0, 0, R, d.angle);
     const picture = d.to === 'exit' ? undefined : HALL_PICTURE[d.to];
-    if (d.to !== 'exit') relief(stone, face, DOOR_HIGH + 0.6, picture);
-    for (const s of [-1, 1]) {
-      const a = d.angle + (s * (DOOR / 2 + 1.5)) / R;
-      torches.push(torch(decor, onArc(0, 0, R, a), TORCH_Y));
-    }
+    // Over a repaired hall's door its picture shines in bronze; over a closed one, old stone.
+    if (d.to !== 'exit')
+      relief(open.includes(d.to) ? bronze : stone, face, DOOR_HIGH + 0.6, picture);
+    // Torches by the halls' doors (the way out has the daylight of the vestibule).
+    if (d.to !== 'exit')
+      for (const s of [-1, 1]) {
+        const a = d.angle + (s * (DOOR / 2 + 1.5)) / R;
+        torches.push(torch(decor, onArc(0, 0, R, a), TORCH_Y));
+      }
     const sill = roomToRotunda(d.angle, { x: 0, z: -WALL / 2 });
     floor.push({
       size: [DOOR + 0.4, 0.2, WALL + 0.6],
@@ -211,17 +207,24 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
       rubble(stone, { x: f.x, z: f.z, a: d.angle }, DOOR, d.to.length + Math.round(d.angle * 10));
     }
   }
-  // The dome with its eye over the walls, the cornice ring under it.
-  ceiling.push({ geometry: dome(R + 0.5, 2.6), position: [0, ROTUNDA_WALL, 0], color: STONE_WARM });
+  // The balcony round the wall, the glass dome over it (the more halls are repaired, the more
+  // of its panes are clean) with its eye open to the sky, and the ring round the eye.
+  balcony(stone, bronze, R);
+  const domeR = R + 0.5;
+  const eye = 2.6;
+  glassDome(ceiling, sky, bronze, domeR, ROTUNDA_WALL, eye, 6 + Math.round(42 * opened));
+  const top = ROTUNDA_WALL + Math.sqrt(domeR * domeR - eye * eye);
   stone.push({
     geometry: once('rot-eye', () => new CylinderGeometry(2.9, 2.9, 0.6, 48, 1, true)),
-    position: [0, ROTUNDA_WALL + R + 0.2, 0],
+    position: [0, top + 0.2, 0],
     color: STONE_DARK,
   });
   // The front door at the end of the vestibule outside the way out, as in the valley.
   stone.push(...frontDoorParts(MUSEUM_D).map(fromFront));
-  // In the middle the old stone ammonite; by the way in the benches and the tools' table.
-  ammonite(stone, 0, 0);
+  // In the middle the fountain with the plinth (the bronze T-rex stands on it), the mosaic
+  // round it; by the way in the benches and the tools' table.
+  fountain(stone, decor, bronze, glass);
+  mosaic(decor);
   for (const s of [-1, 1]) {
     const a = Math.PI + s * 0.95;
     bench(wood, bronze, {
@@ -237,7 +240,10 @@ export function rotundaGeometry(plan: MuseumPlan, open: readonly HallId[]): Spac
     bronze: merged(bronze),
     wood: merged(wood),
     decor: merged(decor),
-    glass: empty(),
+    glass: merged(glass),
+    sky: merged(sky),
+    beam: eyeBeam(top, eye),
+    growth: rotundaVines(R, columns, 1 - opened),
     // Out of the way out: the same vestibule as behind the front door in the valley.
     outside: vestibuleGeometry(MUSEUM_D).clone().applyMatrix4(FROM_FRONT),
     flames: flameGeometry(torches),
@@ -399,6 +405,9 @@ export function roomGeometry(room: Room): SpaceGeometry {
     wood: merged(wood),
     decor: merged(decor),
     glass: merged(glass),
+    sky: empty(),
+    beam: empty(),
+    growth: empty(),
     outside: empty(),
     flames: flameGeometry(torches),
     torches,

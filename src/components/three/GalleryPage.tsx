@@ -10,6 +10,7 @@ import { createOutfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { EVERY_SPECIES } from '@/game/species';
 import { CHUNK_SIZE } from '@/game/world3d/chunk';
+import { look } from '@/game/world3d/lookAround';
 import { createWorld } from '@/game/world3d/world';
 
 import { RoomPreview } from './Buildings';
@@ -314,6 +315,8 @@ function MuseumGallery() {
   const open = params.has('open') ? [...HALLS] : ['entrance' as const];
   const room = plan.rooms.find((r) => r.id === at);
   const spot: Walker = (() => {
+    // `dome`: across the hall from the way in, facing the statue (with `&pitch=` to look up).
+    if (at === 'dome') return { space: 'rotunda', x: 0, z: ROTUNDA_R - 7, angle: 0, stride: 0 };
     if (at === 'rotunda') return { space: 'rotunda', x: 0, z: -ROTUNDA_R + 6, angle: 0, stride: 0 };
     // A closed hall is seen from the rotunda (its fallen stones), an open one from inside.
     if (room && !params.has('open')) {
@@ -323,6 +326,11 @@ function MuseumGallery() {
     if (room) return { space: room.id, x: 0, z: PASSAGE + 1, angle: 0, stride: 0 };
     return { ...plan.start, space: 'rotunda', stride: 0 };
   })();
+  // `&pitch=1`: the camera looks up (to see the dome), as the mouse would turn it.
+  const pitch = Number(params.get('pitch') ?? 0);
+  useEffect(() => {
+    look.pitch = pitch;
+  }, [pitch]);
   const walkerRef = useRef<Walker>(spot);
   // `&bones=all`: every skeleton whole; `none`: only projections; by default a mix (kind after
   // kind with 0, 1, … 5 bones put on), to see bones and chalk side by side.
@@ -356,7 +364,7 @@ function MuseumGallery() {
           outfit={createOutfit()}
           walkerRef={walkerRef}
           readInput={() => STILL}
-          active={false}
+          active={pitch !== 0}
           inside
           keepSpot
           onExit={() => undefined}

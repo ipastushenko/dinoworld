@@ -11,6 +11,7 @@ import {
   CustomBlending,
   DoubleSide,
   MeshPhysicalMaterial,
+  MeshBasicMaterial,
   MeshStandardMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
@@ -538,6 +539,12 @@ export const windowMaterial = () =>
     emissiveIntensity: 1.6,
     roughness: 0.3,
   });
+
+/**
+ * The clean panes of the rotunda's glass dome: pale sky, unlit and kept under the glow's
+ * threshold, so a whole repaired dome does not flood the picture white.
+ */
+export const domeSkyMaterial = () => new MeshBasicMaterial({ color: '#c9def2' });
 
 /**
  * Beams of sunlight from the windows: soft, brightest near the window and fading towards
