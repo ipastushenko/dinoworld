@@ -266,7 +266,8 @@ test.describe('the look of the world (pictures)', () => {
 
   test('the museum: the rotunda and the halls, closed and repaired', async ({ page }) => {
     test.skip(!wanted('museum'), 'not in LOOK_ONLY');
-    test.setTimeout(600_000);
+    // (some forty pictures, each a page of its own)
+    test.setTimeout(1_200_000);
     const errors: string[] = [];
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
