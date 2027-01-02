@@ -146,7 +146,7 @@ export const JUNGLE_GROUND: GroundPalette = {
   stoneDark: 'vec3(0.36, 0.32, 0.3)',
 };
 
-const groundGlsl = (p: GroundPalette): string => /* glsl */ `
+export const groundGlsl = (p: GroundPalette): string => /* glsl */ `
 vec3 groundColor(vec2 xz, vec3 n) {
   vec4 m = mapAt(uMaskPlot, uMaskNear, xz);
   vec4 w = mapAt(uWaterPlot, uWaterNear, xz);

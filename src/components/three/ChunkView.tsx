@@ -235,13 +235,11 @@ function NearThings({ children }: { children: ReactNode }) {
 export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkViewProps) {
   const chunk = useMemo(() => world.chunk(cx, cz), [world, cx, cz]);
   const ref = useRef<Group>(null);
-  const ground = useRef<Group>(null);
   const trees = useRef<Group>(null);
   useShadersFirst(ref);
   // The ground and the plants never move: their places are worked out once after each change
   // (here, after the children's own effects), and three skips them every frame.
   useLayoutEffect(() => {
-    ground.current?.updateMatrixWorld(true);
     trees.current?.updateMatrixWorld(true);
   });
   return (
@@ -249,9 +247,6 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
     // chunk (built ahead or kept) is not looked at by three at all, not even its places.
     <group visible={shown} matrixWorldAutoUpdate={shown}>
       <group ref={ref}>
-        <group ref={ground} name="gfx-ground" matrixWorldAutoUpdate={false}>
-          <ChunkGround world={world} chunk={chunk} />
-        </group>
         <group ref={trees} name="gfx-trees" matrixWorldAutoUpdate={false}>
           <ChunkPlants world={world} chunk={chunk} lod={lod} />
         </group>

@@ -2,7 +2,7 @@ import { ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 
 import { MASK_GLSL, shared } from './groundMaterial';
 
-const VERT = /* glsl */ `
+export const WATER_VERT = /* glsl */ `
 varying vec3 vWorld;
 #include <fog_pars_vertex>
 void main() {
@@ -18,7 +18,7 @@ void main() {
  * foam where it meets the shore, small ripples drifting with the current, the sky mirrored more
  * at a glancing look (Fresnel), and the sun's glint.
  */
-const FRAG = /* glsl */ `
+export const WATER_FRAG = /* glsl */ `
 varying vec3 vWorld;
 ${MASK_GLSL}
 uniform sampler2D uRipples;
@@ -74,8 +74,8 @@ void main() {
 
 export function waterMaterial(): ShaderMaterial {
   return new ShaderMaterial({
-    vertexShader: VERT,
-    fragmentShader: FRAG,
+    vertexShader: WATER_VERT,
+    fragmentShader: WATER_FRAG,
     uniforms: UniformsUtils.merge([UniformsLib.fog, {}]),
     transparent: true,
     depthWrite: false,

@@ -115,6 +115,7 @@ export default tseslint.config(
       'src/components/jungle/**',
       'src/components/biomes/**',
       'src/components/worldLook/**',
+      'src/components/world/**',
     ],
     rules: { 'react/no-unknown-property': 'off' },
   },

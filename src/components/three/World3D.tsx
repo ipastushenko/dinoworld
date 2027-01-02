@@ -24,6 +24,9 @@ import {
   type Object3D,
 } from 'three';
 
+import { landInfo } from '@/components/world/landManager';
+import { LAND_DETAIL } from '@/components/world/landNodes';
+import { WorldLand } from '@/components/world/WorldLand';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -41,7 +44,7 @@ import type { DinoColor, Species } from '@/game/types';
 import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
-import { dayLight } from '@/game/world3d/dayNight';
+import { dayLight, hourAt } from '@/game/world3d/dayNight';
 import type { Vec2 } from '@/game/world3d/geometry';
 import {
   aimTarget,
@@ -138,7 +141,6 @@ import { SkyDome } from './SkyDome';
 import { useQuality } from './useQuality';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
-import { Water } from './Water';
 import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
 import { Wildlife } from './Wildlife';
@@ -410,7 +412,9 @@ function GameLoop({
     debugApi.chunks = () => slotsRef.current.filter((s) => s.shown).length;
     /** Every chunk in view is there (fewer on "Fast", it sees less far). */
     debugApi.chunksReady = () =>
-      wantedRef.current.length > 0 && streamReady(slotsRef.current, wantedRef.current);
+      wantedRef.current.length > 0 &&
+      streamReady(slotsRef.current, wantedRef.current) &&
+      landInfo.settled;
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -1290,9 +1294,11 @@ export function World3D({
         <MuseumFacade world={world} rich={quality.level !== 'low'} />
         <Bridges bridges={world.bridges()} />
       </group>
-      <group name="gfx-water">
-        <Water followRef={followRef} shiny={q.shinyWater} />
-      </group>
+      <WorldLand
+        seed={world.seed}
+        detail={LAND_DETAIL[quality.level]}
+        hour={() => hourAt(simRef.current?.time ?? 0)}
+      />
       <group name="gfx-grass">
         <Grass
           world={world}

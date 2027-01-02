@@ -226,6 +226,34 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
+  test('the land: every biome, a river with a bridge and home, by day and at night', async ({
+    page,
+  }) => {
+    test.skip(!wanted('land'), 'not in LOOK_ONLY');
+    test.setTimeout(600_000);
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await page.goto('/?gallery=land');
+    await page.locator('.gallery canvas').waitFor();
+    await page.waitForFunction(() => window.__land !== undefined);
+    const names = await page.evaluate(() => window.__land?.spots().map((s) => s.name) ?? []);
+    for (const hour of [11, 22]) {
+      await page.evaluate((h) => window.__land?.hour(h), hour);
+      for (let i = 0; i < names.length; i++) {
+        await page.evaluate((k) => window.__land?.go(k), i);
+        await page.waitForTimeout(300);
+        await page.waitForFunction(() => window.__land?.settled(), null, { timeout: 60_000 });
+        await page.waitForTimeout(600);
+        await page.screenshot({
+          path: `${DIR}/land-${names[i]}-${hour < 18 ? 'day' : 'night'}.png`,
+        });
+      }
+    }
+    expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
+  });
+
   test('the dig sites: easy, middle and hard', async ({ page }) => {
     test.skip(!wanted('digs'), 'not in LOOK_ONLY');
     await page.goto('/?gallery=digs');
