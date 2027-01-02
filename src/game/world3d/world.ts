@@ -36,6 +36,7 @@ import { museumSolids } from '@/game/world3d/museumFront';
 import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
 import type { Volcano } from '@/game/world3d/volcanoes';
+import { wonderAt, wonderCells, type Wonder, type WonderContext } from '@/game/world3d/wonders';
 
 export const CAMP_RADIUS = 1.8;
 
@@ -67,6 +68,8 @@ export interface World {
   bridges: () => Bridge[];
   /** Volcano mountains in a square of half side `r` around a point. */
   volcanoes: (x: number, z: number, r: number) => Volcano[];
+  /** The big forms of the places (a great oak, pillars, an arch...) reaching within `r`. */
+  wonders: (x: number, z: number, r: number) => Wonder[];
 }
 
 const CHUNK_CACHE = 160;
@@ -149,7 +152,10 @@ export function createWorld(seed: number): World {
     if (road < 7) {
       // Over a river the road is held up only under the bridge's deck: water on both sides.
       const river = h < WATER_LEVEL + 0.8 ? noise.river(x, z) : null;
-      const k = river && river.k > 0.3 ? smoothstep(3.4, 2.3, road) : smoothstep(7, 2.5, road);
+      // (blended where the river fades: a sudden switch left a wall under the water)
+      const held = river ? smoothstep(0.2, 0.4, river.k) : 0;
+      const k =
+        smoothstep(7, 2.5, road) + (smoothstep(3.4, 2.3, road) - smoothstep(7, 2.5, road)) * held;
       h += (Math.max(WATER_LEVEL + 0.8, Math.min(h, 12)) - h) * k;
     }
     for (const zone of zones) {
@@ -163,7 +169,41 @@ export function createWorld(seed: number): World {
     return h;
   };
 
-  const ctx: WorldContext = { seed, noise, landmarks, height, segmentsNear };
+  // The big forms of the places (wonders.ts), one chance per square of the world.
+  const wonderZones = [
+    ...landmarkZones(landmarks),
+    { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH },
+  ];
+  const mysteries = mysterySites(seed, noise, landmarks, landmarkZones(landmarks));
+  const wonderCtx: WonderContext = {
+    seed,
+    noise,
+    height,
+    roadDistance,
+    zones: wonderZones,
+    busy: (x, z, r) => {
+      for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++)
+        for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++)
+          for (const f of features(cx, cz).flat) if (dist(f, { x, z }) < r + f.r) return true;
+      return mysteries.some((m) => dist(m, { x, z }) < r + 12);
+    },
+  };
+  const wonderCache = new Map<string, Wonder | null>();
+  const wonderOf = (ix: number, iz: number): Wonder | null => {
+    const k = `${ix},${iz}`;
+    if (!wonderCache.has(k)) wonderCache.set(k, wonderAt(wonderCtx, ix, iz));
+    return wonderCache.get(k) ?? null;
+  };
+  const wonders = (x: number, z: number, r: number): Wonder[] => {
+    const out: Wonder[] = [];
+    for (const [ix, iz] of wonderCells(x - r, z - r, x + r, z + r)) {
+      const w = wonderOf(ix, iz);
+      if (w && dist(w, { x, z }) < r + w.reach) out.push(w);
+    }
+    return out;
+  };
+
+  const ctx: WorldContext = { seed, noise, landmarks, height, segmentsNear, wonders };
 
   const chunkCache = new Map<string, ChunkData>();
   const chunk = (cx: number, cz: number): ChunkData => {
@@ -209,6 +249,8 @@ export function createWorld(seed: number): World {
       for (const s of c.solidRects) if (rectOverlapsCircle(s, { ...p, r: r + 0.5 })) rects.push(s);
     }
     for (const s of landmarkCircles) if (dist(s, p) < r + s.r) circles.push(s);
+    for (const w of wonders(p.x, p.z, r))
+      for (const s of w.solids) if (dist(s, p) < r + s.r) circles.push(s);
     for (const s of landmarkRects) if (rectOverlapsCircle(s, { ...p, r })) rects.push(s);
     return { circles, rects };
   };
@@ -261,6 +303,7 @@ export function createWorld(seed: number): World {
     },
     bridges: () => (bridges ??= findBridges(noise, landmarks)),
     volcanoes: noise.volcanoes,
+    wonders,
     roadDistance,
     camp,
   };

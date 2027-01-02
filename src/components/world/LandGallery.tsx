@@ -3,12 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { FogExp2, type DirectionalLight, type HemisphereLight } from 'three';
 
 import { live } from '@/components/jungle/timeOfDay';
-import { createWorld } from '@/game/world3d/world';
+import { createWorld, type World } from '@/game/world3d/world';
 
 import { landInfo } from './landManager';
 import { LAND_DETAIL } from './landNodes';
+import { plantStreamInfo } from './plantStream';
 import { WorldLand } from './WorldLand';
 import { setLiveHour } from './worldLive';
+import { WorldPlants } from './WorldPlants';
+import { WorldWonders } from './WorldWonders';
 
 /** A place worth a picture: the eye and the point it looks at. */
 export interface LandSpot {
@@ -29,8 +32,7 @@ declare global {
 }
 
 /** The nearest spot of each biome to home (looked at from 70 m off, 30 m up), a bridge, home. */
-function findSpots(seed: number): LandSpot[] {
-  const world = createWorld(seed);
+function findSpots(world: World): LandSpot[] {
   const spots: LandSpot[] = [];
   const seen = new Set<string>();
   const look = (name: string, x: number, z: number, far = 70, up = 30) => {
@@ -48,9 +50,27 @@ function findSpots(seed: number): LandSpot[] {
       // Deep in the biome and away from the places already shown.
       if (world.biomeMix(x, z).t > 0.15) continue;
       if (spots.some((s) => Math.hypot(s.at[0] - x, s.at[2] - z) < 220)) continue;
+      if (world.height(x, z) < 0.5) continue;
       seen.add(b);
       look(`biome-${b}`, x, z);
+      // And as the explorer sees it, on foot.
+      const h = world.height(x, z);
+      const eh = Math.max(h, world.height(x - 14, z - 14));
+      spots.push({
+        name: `walk-${b}`,
+        eye: [x - 14, eh + 2.2, z - 14],
+        at: [x + 10, h + 1.5, z + 10],
+      });
     }
+  }
+  // The nearest big form of each kind.
+  const kinds = new Set<string>();
+  for (const w of world
+    .wonders(world.landmarks.home.x, world.landmarks.home.z, 3000)
+    .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))) {
+    if (kinds.has(w.kind)) continue;
+    kinds.add(w.kind);
+    look(`wonder-${w.kind}`, w.x, w.z, w.reach + 70, 25 + w.reach * 0.3);
   }
   const bridge = world.bridges()[0];
   if (bridge) look('river-bridge', bridge.x, bridge.z, 40, 14);
@@ -109,7 +129,8 @@ export function LandGallery() {
   const params = new URLSearchParams(location.search);
   const seed = Number(params.get('seed') ?? 7919);
   const quality = params.get('quality') === 'low' ? 'low' : 'ultra';
-  const spots = useMemo(() => findSpots(seed), [seed]);
+  const world = useMemo(() => createWorld(seed), [seed]);
+  const spots = useMemo(() => findSpots(world), [world]);
   const [at, setAt] = useState(0);
   useEffect(() => {
     setLiveHour(Number(params.get('hour') ?? 11));
@@ -119,7 +140,7 @@ export function LandGallery() {
         setAt(i);
       },
       hour: setLiveHour,
-      settled: () => landInfo.settled,
+      settled: () => landInfo.settled && (params.has('bare') || plantStreamInfo.settled),
     };
     return () => {
       delete window.__land;
@@ -136,6 +157,8 @@ export function LandGallery() {
         <Light />
         <Eye spot={spots[at]} />
         <WorldLand seed={seed} detail={LAND_DETAIL[quality]} />
+        {!params.has('bare') && <WorldPlants world={world} view={quality === 'low' ? 300 : 520} />}
+        <WorldWonders world={world} />
       </Canvas>
       <div style={{ position: 'absolute', top: 8, left: 8, fontSize: 14, color: '#fff' }}>
         {spots[at]?.name}

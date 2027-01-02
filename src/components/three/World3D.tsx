@@ -26,7 +26,10 @@ import {
 
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
+import { plantStreamInfo } from '@/components/world/plantStream';
 import { WorldLand } from '@/components/world/WorldLand';
+import { WorldPlants } from '@/components/world/WorldPlants';
+import { WorldWonders } from '@/components/world/WorldWonders';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -120,7 +123,6 @@ import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
-import { Grass } from './Grass';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
 import { Kickup } from './Kickup';
@@ -132,7 +134,7 @@ import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
 import { Places, type CampScene } from './Places';
-import { Scatter, type ScatterField } from './Scatter';
+import type { ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
 import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
@@ -414,7 +416,8 @@ function GameLoop({
     debugApi.chunksReady = () =>
       wantedRef.current.length > 0 &&
       streamReady(slotsRef.current, wantedRef.current) &&
-      landInfo.settled;
+      landInfo.settled &&
+      plantStreamInfo.settled;
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -1226,11 +1229,6 @@ export function World3D({
     sharedUniforms.uFadeSmall.value.set(smallFrom, smallTo);
     sharedUniforms.uFadeMedium.value.set(detail - 70, detail - 25);
   }, [fadeFrom, fadeTo, smallFrom, smallTo, detail]);
-  // Bigger scattered things reach the fog; laid out again every 16 m.
-  const mediumField = useMemo(
-    () => ({ radius: detail - 15, density: q.medium, step: 16 }),
-    [detail, q.medium],
-  );
   useEffect(() => {
     debugApi.quality = () => quality.level;
     dinoDetail.on = quality.level !== 'low';
@@ -1299,25 +1297,8 @@ export function World3D({
         detail={LAND_DETAIL[quality.level]}
         hour={() => hourAt(simRef.current?.time ?? 0)}
       />
-      <group name="gfx-grass">
-        <Grass
-          world={world}
-          followRef={followRef}
-          field={q.grass}
-          farm={farm.buildings}
-          plot={farm.plot}
-        />
-      </group>
-      <group name="gfx-flora">
-        <Scatter world={world} followRef={followRef} cls="small" field={q.small} />
-        <Scatter
-          world={world}
-          followRef={followRef}
-          cls="medium"
-          field={mediumField}
-          shadows={quality.level === 'ultra'}
-        />
-      </group>
+      <WorldPlants world={world} view={Math.min(600, detail + 60)} />
+      <WorldWonders world={world} />
       <group name="gfx-farm">
         <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       </group>

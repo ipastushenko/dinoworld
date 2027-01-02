@@ -16,6 +16,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+import { PLANT_DECOR } from '@/components/world/plantPlan';
 import type { ChunkData, Decor, DecorKind } from '@/game/world3d/chunk';
 import type { World } from '@/game/world3d/world';
 
@@ -280,7 +281,7 @@ export const ChunkDecor = memo(function ChunkDecor({
 }) {
   const groups = useMemo(() => {
     const at = (d: Decor) => world.height(d.x, d.z);
-    return SHAPES.map((shape) => ({
+    return SHAPES.filter((shape) => !PLANT_DECOR.has(shape.kind)).map((shape) => ({
       ...shape,
       items: chunk.decor
         .filter((d) => d.kind === shape.kind)

@@ -27,6 +27,7 @@ import {
   type TerrainNoise,
 } from '@/game/world3d/noise';
 import { makeTrails, type Trail } from '@/game/world3d/trails';
+import type { Wonder } from '@/game/world3d/wonders';
 
 export const CHUNK_SIZE = 64;
 export const WALL_HEIGHT = 2.6;
@@ -303,6 +304,8 @@ export interface WorldContext {
   height: (x: number, z: number) => number;
   /** Road segments that pass near a chunk. */
   segmentsNear: (cx: number, cz: number) => Segment[];
+  /** The big forms of the places near a point (wonders.ts). */
+  wonders: (x: number, z: number, r: number) => Wonder[];
 }
 
 /** Places that must stay clear of buildings and trees: cities and camps. */
@@ -477,18 +480,21 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
   };
 }
 
+/** (The new trees are big, with wide crowns: they stand farther apart than the old ones.) */
 const TREE_DENSITY: Record<Biome, number> = {
-  forest: 0.75,
-  pine: 0.9,
+  forest: 0.32,
+  pine: 0.5,
   meadow: 0.025,
   rocky: 0.15,
   lake: 0,
   desert: 0.08,
-  swamp: 0.45,
-  jungle: 0.95,
-  snow: 0.3,
+  swamp: 0.22,
+  jungle: 0.4,
+  snow: 0.22,
   volcano: 0.06,
 };
+/** Room kept free around a tree's trunk for the next one (its crown), metres. */
+const TREE_ROOM = 3.4;
 const ROCK_DENSITY: Record<Biome, number> = {
   forest: 0.1,
   pine: 0.15,
@@ -649,6 +655,9 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     z: b.z,
     r: Math.hypot(b.w, b.d) / 2 + 1.2,
   }));
+  // Nothing grows into the big forms of the places.
+  for (const w of ctx.wonders(x0 + CHUNK_SIZE / 2, z0 + CHUNK_SIZE / 2, CHUNK_SIZE))
+    for (const s of w.solids) taken.push({ x: s.x, z: s.z, r: s.r + 2 });
 
   const boxes: BoxSpot[] = [];
   const debris: DebrisSpot[] = [];
@@ -687,6 +696,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     radius: (r: Rng) => number,
     roadMargin: number,
     solid: boolean,
+    room = 0.6,
   ): (Circle & { biome: Biome })[] => {
     const out: (Circle & { biome: Biome })[] = [];
     for (let i = 0; i < tries; i++) {
@@ -702,7 +712,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
       if (nearRoad(segments, p, roadMargin)) continue;
       const item = { ...p, r, biome };
       out.push(item);
-      if (solid) taken.push({ x: p.x, z: p.z, r: r + 0.6 });
+      if (solid) taken.push({ x: p.x, z: p.z, r: r + room });
     }
     return out;
   };
@@ -713,6 +723,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     (r) => 0.45 * (0.8 + r.next() * 0.8),
     2.6,
     true,
+    TREE_ROOM,
   ).map((t) => {
     const scale = t.r / 0.45;
     const kind = treeKind(t.biome, rng.next());
