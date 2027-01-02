@@ -6,6 +6,7 @@ import { TownGallery } from '@/components/towns/TownGallery';
 import { BuildingsGallery } from '@/components/world/BuildingsGallery';
 import { EffectsGallery } from '@/components/world/EffectsGallery';
 import { LandGallery } from '@/components/world/LandGallery';
+import { RideGallery } from '@/components/world/RideGallery';
 import { VolcanoGallery } from '@/components/world/VolcanoGallery';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
@@ -28,7 +29,7 @@ import { TorchGallery } from './TorchGallery';
 
 /**
  * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town|effects|
- * volcano|buildings);
+ * volcano|buildings|ride);
  * without a
  * name, the land.
  */
@@ -43,6 +44,7 @@ export function GalleryPage() {
   if (asked === 'effects') return <EffectsGallery />;
   if (asked === 'volcano') return <VolcanoGallery />;
   if (asked === 'buildings') return <BuildingsGallery />;
+  if (asked === 'ride') return <RideGallery />;
   return <LandGallery />;
 }
 

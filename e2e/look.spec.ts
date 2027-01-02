@@ -505,10 +505,17 @@ test.describe('the look of the world (pictures)', () => {
 
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['crates', 'rooms', 'town']) {
+    // (the new showcases' bodies, lava and riders take a few seconds to come)
+    const waits: Record<string, number> = {
+      buildings: 3000,
+      effects: 3000,
+      volcano: 4000,
+      ride: 9000,
+    };
+    for (const cls of ['crates', 'rooms', 'town', 'buildings', 'effects', 'volcano', 'ride']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(waits[cls] ?? 1500);
       await page.screenshot({ path: `${DIR}/gallery-${cls}.png` });
     }
   });

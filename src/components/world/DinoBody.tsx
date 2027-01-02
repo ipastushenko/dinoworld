@@ -7,6 +7,7 @@ import type { CreatureAsset } from '@/components/jungle/creatures/creatureAsset'
 import { syncCreatureLight } from '@/components/jungle/creatures/creatureMaterial';
 import { idleCommand, type Command } from '@/components/jungle/creatures/motion';
 import { swimBeat } from '@/components/jungle/creatures/swim';
+import type { SeatPose } from '@/components/three/mountSeat';
 import type { DinoColor, Species } from '@/game/types';
 import { BODY_SIZE } from '@/game/world3d/bodySize';
 import { debugApi } from '@/hooks/debugApi';
@@ -14,18 +15,19 @@ import { debugApi } from '@/hooks/debugApi';
 import { bodyScale, dinoAssets, loadDinoAssets, type DinoMotion } from './dinoAssets';
 import { dinoPaint } from './dinoHerd';
 import { ensureHybrid, useHybridAsset } from './hybridAssets';
+import { seatFit, type SeatFit } from './seatFit';
 
 const flat = () => 0;
 const _look = new Vector3();
+const _off = new Vector3();
 
 interface Live {
   species: Species;
   c: Creature | null;
   cmd: Command;
   scale: number;
-  /** The joint a rider sits over (the spine), and how far the back is above it. */
-  seatJoint: number;
-  seatUp: number;
+  /** Where a rider sits on this body (made with it, for a mount). */
+  fit: SeatFit | null;
   /** Drawn in a lab hybrid's own body. */
   hybrid: boolean;
 }
@@ -46,6 +48,7 @@ function makeBody(
   shadows: boolean,
   grow: number,
   hybrid: CreatureAsset | undefined,
+  saddled: boolean,
 ): void {
   if (live.c) return;
   const young = baby ? dinoAssets.young.get(species) : undefined;
@@ -60,10 +63,7 @@ function makeBody(
   live.species = species;
   live.scale = bodyScale(species, baby, fit) * grow;
   group.scale.setScalar(live.scale);
-  const joints = asset.desc.joints;
-  const spine = joints.findIndex((j) => j.name === 'spine');
-  live.seatJoint = spine >= 0 ? spine : Math.min(1, joints.length - 1);
-  live.seatUp = asset.desc.curvRef * 0.9;
+  live.fit = saddled ? seatFit(asset) : null;
   group.add(c.group);
   live.c = c;
 }
@@ -125,13 +125,18 @@ function stepBody(live: Live, motion: DinoMotion, camera: Camera, time: number, 
   c.update(dt, cmd, flat, camera);
 }
 
-/** Where a rider sits, in the parent's space: over the spine, on the back. */
-function seatOf(live: Live, out: Vector3): void {
+/**
+ * Where a rider sits, in the parent's space: on the top of the back over the spine, found on
+ * the body's own skin, turned as the back is this frame.
+ */
+function seatOf(live: Live, out: SeatPose): void {
   const c = live.c;
-  if (!c) return;
-  c.rig.jointWorld(live.seatJoint, out);
-  out.y += live.seatUp;
-  out.multiplyScalar(live.scale);
+  const fit = live.fit;
+  if (!c || !fit) return;
+  c.rig.jointTurn(fit.joint, out.turn);
+  c.rig.jointWorld(fit.joint, out.at);
+  out.at.add(_off.copy(fit.offset).applyQuaternion(out.turn)).multiplyScalar(live.scale);
+  out.width = fit.halfWidth * live.scale;
 }
 
 /**
@@ -163,7 +168,7 @@ export function DinoBody({
   /** Drawn this much bigger (a ridden one, so the explorer fits on its back). */
   grow?: number;
   /** Filled every frame with where a rider sits (the parent's space); y < 0 until it is made. */
-  seat?: { current: Vector3 };
+  seat?: { current: SeatPose };
   /** A lab hybrid: the species whose head it has (its body is `species`). */
   parts?: Species | undefined;
 }) {
@@ -174,8 +179,7 @@ export function DinoBody({
     c: null,
     cmd: idleCommand(),
     scale: 1,
-    seatJoint: 0,
-    seatUp: 0,
+    fit: null,
     hybrid: false,
   });
   useEffect(() => {
@@ -191,7 +195,7 @@ export function DinoBody({
     };
   }, [species, color, baby, paint, fit, shadows, grow, parts, hybrid]);
   useFrame(({ camera, clock }, dt) => {
-    makeBody(live.current, group, species, color, baby, paint, fit, shadows, grow, hybrid);
+    makeBody(live.current, group, species, color, baby, paint, fit, shadows, grow, hybrid, !!seat);
     syncCreatureLight();
     stepBody(live.current, motion.current, camera, clock.elapsedTime, Math.min(dt, 0.1));
     if (seat) seatOf(live.current, seat.current);

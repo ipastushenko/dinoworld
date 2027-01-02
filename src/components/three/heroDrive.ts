@@ -68,6 +68,8 @@ export interface HeroMoves {
   running: boolean;
   /** In the saddle (a walking or a flying mount). */
   riding: boolean;
+  /** The saddle: half the back's width (metres), and 1 lying low along a flyer's neck. */
+  ride?: { width: number; low: number } | null;
   /** 0..1: the rifle wanted in the hands. */
   aim: number;
   /** 0..1: how deep the crouch is. */
@@ -93,7 +95,7 @@ export function driveHero(h: HeroHandle, m: HeroMoves) {
   // About 1.5 strides a second walking, 2.4 running.
   if (m.moving && !m.riding) h.phase += m.dt * (9 + 6 * h.run);
   for (const k of keys) pose[k] = undefined;
-  if (m.riding) Object.assign(pose, seated(m.time * 4));
+  if (m.riding) Object.assign(pose, seated(m.time * 4, m.ride?.width, m.ride?.low));
   else if (m.moving) Object.assign(pose, stride(h.phase, h.run));
   else {
     // Standing: a slow breath, the arms at the sides.

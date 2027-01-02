@@ -36,7 +36,6 @@ import { WorldShafts } from '@/components/world/WorldShafts';
 import { WorldSky } from '@/components/world/WorldSky';
 import { WorldSteps } from '@/components/world/WorldSteps';
 import { WorldWonders } from '@/components/world/WorldWonders';
-import { HIP_Y } from '@/components/worldLook/heroModel';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -133,7 +132,7 @@ import { Hero } from './Hero';
 import { driveHero, heroHandle } from './heroDrive';
 import { MaterialWarmers } from './MaterialWarmers';
 import { Mount } from './Mount';
-import { mountHandle } from './mountSeat';
+import { mountHandle, sitRider } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
@@ -214,7 +213,6 @@ const MAX_STEP = 1 / 30;
 const CHUNK_BUDGET = 2;
 
 /** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
-const _seat = new Vector3();
 /** Where the hero was the frame before (the mount's legs step as fast as it really goes). */
 const _was = { x: 0, z: 0, speed: 0 };
 /** An awake wild dinosaur this close: the gun comes out. */
@@ -605,14 +603,14 @@ function GameLoop({
     }
     _was.x = hero.x;
     _was.z = hero.z;
-    const seat = mountKind ? (rider && rider.seat.y > 0 ? rider.seat.y : 1.6) : 0;
+    const seat = mountKind ? (rider && rider.seat.at.y > 0 ? rider.seat.at.y : 1.6) : 0;
     if (g) {
-      if (m && rider && rider.seat.y > 0) {
-        m.updateMatrixWorld();
-        _seat.copy(rider.seat);
-        m.localToWorld(_seat);
-        g.position.set(_seat.x, _seat.y - HIP_Y + 0.08, _seat.z);
-      } else g.position.set(hero.x, groundY, hero.z);
+      // In the saddle: on the top of the back, turned with the mount and its back.
+      const sat = m !== null && rider !== null && sitRider(m, rider.seat, g);
+      if (!sat) {
+        g.position.set(hero.x, groundY, hero.z);
+        g.rotation.set(0, hero.angle, 0);
+      }
       // The dart rifle comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
       // awake wild one close by; a few seconds after that it goes back over the shoulder.
       const now = state.clock.elapsedTime;
@@ -627,7 +625,6 @@ function GameLoop({
       // Crouching for a moment to pick up a caught dinosaur.
       const since = now - crouchAt.current;
       const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
-      g.rotation.set(0, hero.angle, 0);
       const h = heroHandle(g);
       if (h)
         driveHero(h, {
@@ -636,6 +633,8 @@ function GameLoop({
           moving: hero.moving,
           running: hero.running,
           riding: seat > 0,
+          // The legs round the back as wide as it is; low along the neck in the air.
+          ride: sat ? { width: rider.seat.width, low: flying ? 1 : 0 } : null,
           aim: now - gunAt.current < GUN_KEEP ? 1 : 0,
           crouch,
           work: workOf(sim),

@@ -496,35 +496,56 @@ export function rifleGeometry(): BufferGeometry {
   return b.geometry(true);
 }
 
-/** A saddle: a red blanket over the back, the seat with a horn, straps and stirrups. */
-export function saddleBuilder(): Builder {
+/**
+ * A saddle for a back `width` metres wide each side: a red blanket draped over it (both faces,
+ * a curved sheet round the back), the leather seat with a horn on top, and straps down the
+ * flanks to the stirrups. Its top is at 0, over the middle of the back.
+ */
+export function saddleBuilder(width = 0.3): Builder {
   const b = new Builder();
   const red: RGB = [0.75, 0.2, 0.18];
+  const hem: RGB = [0.92, 0.78, 0.3];
   const leather: RGB = [0.45, 0.28, 0.15];
-  for (const [from, to] of [
-    [Math.PI, Math.PI * 2],
-    [0, Math.PI],
-  ] as const) {
-    lathe(
-      b,
-      V(0, -0.05, 0),
-      [
-        [0, 0.42],
-        [0.08, 0.4],
-      ],
-      14,
-      red,
-      { sz: 1.3, from, to },
-    );
+  // Round the back from the top down each flank (most of a half circle on a narrow back).
+  const r = Math.max(0.16, width) + 0.03;
+  const reach = Math.min(1.35, 0.55 / r);
+  const ACROSS = 12;
+  const ALONG = 5;
+  const long = Math.min(0.5, 0.22 + r * 0.4);
+  const rows: number[][] = [];
+  for (let j = 0; j <= ALONG; j++) {
+    const z = (j / ALONG - 0.5) * 2 * long;
+    // The ends rounded: a little shorter down the flanks.
+    const end = Math.abs(j / ALONG - 0.5) * 2;
+    const row: number[] = [];
+    for (let k = 0; k <= ACROSS; k++) {
+      const a = (k / ACROSS - 0.5) * 2 * reach * (1 - 0.18 * end * end);
+      const edge = k === 0 || k === ACROSS || j === 0 || j === ALONG;
+      row.push(b.vertex(Math.sin(a) * r, Math.cos(a) * r - r + 0.01, z, edge ? hem : red));
+    }
+    rows.push(row);
   }
-  ball(b, V(0, 0.03, 0), 0.24, 0.07, 0.3, leather, 12);
-  ball(b, V(0, 0.09, 0.22), 0.06, 0.08, 0.05, leather, 8);
-  ball(b, V(0, 0.1, -0.24), 0.18, 0.06, 0.05, leather, 8);
+  for (let j = 0; j < ALONG; j++)
+    for (let k = 0; k < ACROSS; k++) {
+      const a = rows[j]?.[k] ?? 0;
+      const c = rows[j]?.[k + 1] ?? 0;
+      const d = rows[j + 1]?.[k] ?? 0;
+      const e = rows[j + 1]?.[k + 1] ?? 0;
+      b.quad(a, c, d, e);
+      b.quad(c, a, e, d);
+    }
+  ball(b, V(0, 0.03, 0), 0.2, 0.06, 0.26, leather, 12);
+  ball(b, V(0, 0.08, 0.2), 0.05, 0.08, 0.045, leather, 8);
+  ball(b, V(0, 0.08, -0.22), 0.16, 0.06, 0.045, leather, 8);
   for (const s of [-1, 1]) {
-    beam(b, V(s * 0.3, 0, 0.02), V(s * 0.45, -0.55, 0.12), 0.015, leather);
+    // Down the flank from where the blanket ends, the stirrup under it.
+    const a = reach * 0.92;
+    const top = V(s * Math.sin(a) * (r + 0.01), Math.cos(a) * r - r, 0.04);
+    const foot = V(top.x + s * 0.05, top.y - 0.42, 0.1);
+    beam(b, top, foot, 0.015, leather);
     lathe(
       b,
-      V(s * 0.45, -0.6, 0.12),
+      V(foot.x, foot.y - 0.05, foot.z),
       [
         [0, 0.06],
         [0.03, 0.06],
@@ -778,21 +799,26 @@ export function stride(phase: number, run: number): HeroPose {
   };
 }
 
-/** Sitting astride: legs forward and apart, knees down, hands forward on the reins. */
-export function seated(t: number): HeroPose {
-  const bob = Math.sin(t) * 0.02;
+/**
+ * Sitting astride: legs forward and apart round the back (`width`: half of it, metres), knees
+ * down, hands forward on the reins. `low` 1: lying forward along a flyer's neck, the legs back.
+ */
+export function seated(t: number, width = 0.25, low = 0): HeroPose {
+  const bob = Math.sin(t) * 0.02 * (1 - low * 0.5);
+  // The thighs go out over the flanks: the wider the back, the farther apart.
+  const spread = Math.min(1.05, Math.max(0.3, Math.atan2(width - 0.06, 0.42)));
   return {
-    y: bob,
-    lean: 0.08,
-    legL: -1.25,
-    legR: -1.25,
-    kneeL: 1.35,
-    kneeR: 1.35,
-    spread: 0.38,
-    armL: -0.75,
-    armR: -0.75,
+    y: bob - 0.06 * low,
+    lean: 0.08 + 0.75 * low,
+    legL: -1.25 + 0.55 * low,
+    legR: -1.25 + 0.55 * low,
+    kneeL: 1.35 + 0.35 * low,
+    kneeR: 1.35 + 0.35 * low,
+    spread,
+    armL: -0.75 - 0.55 * low,
+    armR: -0.75 - 0.55 * low,
     outL: -0.05,
     outR: -0.05,
-    nod: -0.05,
+    nod: -0.05 - 0.45 * low,
   };
 }
