@@ -30,7 +30,6 @@ import { Builder, type RGB } from '@/components/jungle/plantShapes';
 import { addFire } from '@/components/three/fireLight';
 import { frameState } from '@/components/three/frameState';
 import { useShadersFirst } from '@/components/three/shadersFirst';
-import { emojiTexture } from '@/components/three/sprites';
 import { isNight } from '@/components/towns/sceneOf';
 import { campLayout, type Tent, type TentTab } from '@/game/world3d/camp';
 import type { City } from '@/game/world3d/landmarks';
@@ -40,6 +39,7 @@ import type { BiomeId } from '../biomes/world';
 
 import { beam, block, cage, faceted, IRON, mix, puffTexture, smooth, V } from './build';
 import { show } from './show';
+import { signMesh, type SignSpot } from './signs';
 import { clickSound, crackleSound, whooshSound } from './sounds';
 import { CAMP_END } from './things';
 
@@ -304,7 +304,7 @@ function tentGeometry(cloth: Builder, wood: Builder, glow: Builder, t: Tent, loo
     mix(look.wood, [0.9, 0.8, 0.6], 0.35),
     turn,
   );
-  return { sign: place(dw + 0.9, 1.56, fz + 0.58), turn, lamp: place(-dw - 0.75, 0, fz + 0.4) };
+  return { sign: board, turn, lamp: place(-dw - 0.75, 0, fz + 0.4) };
 }
 
 /** A lantern post: a crooked pole with an arm and a lantern hanging from it. */
@@ -774,13 +774,22 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
   const cloth = new Builder();
   fenceGeometry(b, look);
   const lampAt: Vector3[] = [];
-  const signs: { at: Vector3; text: string }[] = [];
+  const signs: SignSpot[] = [];
   const doorGeos: BufferGeometry[] = [];
   for (const t of lay.tents) {
     const glow = new Builder();
     const r = tentGeometry(cloth, b, glow, t, look);
     doorGeos.push(keep(glow.geometry(false)));
-    signs.push({ at: r.sign, text: SIGN[t.tab] });
+    // The painted picture on the board by the door (both faces).
+    signs.push({
+      at: r.sign,
+      turn: r.turn,
+      w: 0.54,
+      h: 0.36,
+      d: 0.066,
+      icon: SIGN[t.tab],
+      both: true,
+    });
     tentThings(b, t, look);
     lampAt.push(lanternPost(b, r.lamp, look));
   }
@@ -886,26 +895,20 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
   mats.push(doorMat);
   root.add(new Mesh(doorGeo, doorMat));
 
-  // Signs over the tents (emoji, as in the game).
-  for (const s of signs) {
-    const map = emojiTexture(s.text);
-    if (!map) continue;
-    const m = new SpriteMaterial({ map, transparent: true, depthWrite: false });
-    mats.push(m);
-    const sp = new Sprite(m);
-    sp.position.copy(s.at);
-    sp.scale.setScalar(0.42);
-    root.add(sp);
-  }
-  const gateMap = emojiTexture('🏕️');
-  if (gateMap) {
-    const m = new SpriteMaterial({ map: gateMap, transparent: true, depthWrite: false });
-    mats.push(m);
-    const sp = new Sprite(m);
-    sp.position.set(HOME.half + 0.4, 2.6, 0);
-    sp.scale.setScalar(0.55);
-    root.add(sp);
-  }
+  // The painted boards: over the tents' doors and on the gate (one shape, one draw).
+  signs.push({
+    at: V(HOME.x + HOME.half - 0.15 + 0.25, 2.55, 0),
+    turn: Math.PI / 2,
+    w: 0.56,
+    h: 0.5,
+    d: 0.1,
+    icon: '🏕️',
+    both: true,
+  });
+  const signBoards = signMesh(signs);
+  keep(signBoards.geometry);
+  mats.push(signBoards.material as Material);
+  root.add(signBoards);
 
   // Lanterns: a glowing core and a halo each, lit one by one.
   const warmTex = puffTexture(true);
