@@ -20,7 +20,10 @@ function randomSeed(): number {
 
 /** In development `?seed=123` starts a new game in a chosen world (for tests). */
 function firstSeed(): number {
-  if (!import.meta.env.DEV || typeof window === 'undefined') return randomSeed();
+  // `?seed=` in the dev build and in test builds (VITE_DEBUG_API: the speed bench and the walk
+  // measure the same world every time); never on the real site.
+  const tests = import.meta.env.DEV || Boolean(import.meta.env.VITE_DEBUG_API);
+  if (!tests || typeof window === 'undefined') return randomSeed();
   const seed = Number(new URLSearchParams(window.location.search).get('seed'));
   return Number.isFinite(seed) && seed > 0 ? seed : randomSeed();
 }
