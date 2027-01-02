@@ -9,8 +9,10 @@ import {
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   OctahedronGeometry,
   PointLight,
   Points,
@@ -28,6 +30,7 @@ import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
 import { addFire } from '@/components/three/fireLight';
 import { frameState } from '@/components/three/frameState';
+import { useShadersFirst } from '@/components/three/shadersFirst';
 import { poacherRig } from '@/components/towns/poacher';
 import { DinoBody } from '@/components/world/DinoBody';
 import type { Captive, CampState } from '@/game/poachers';
@@ -693,8 +696,15 @@ interface Made {
   crystalHalo: Sprite;
   crystalAt: Vector3;
   windows: MeshBasicMaterial;
-  lamps: { halo: Sprite; core: MeshBasicMaterial }[];
-  flames: Mesh[];
+  /** All the lamps' cores one set of copies, their halos one cloud of points. */
+  lampCount: number;
+  cores: InstancedMesh;
+  halos: Points;
+  /** All the braziers' (and the camp fire's) flames one set of copies; the camp's two last. */
+  flames: InstancedMesh;
+  flameAt: Vector3[];
+  /** The camp fire is out (its camp freed). */
+  campOut: boolean;
   fireLight: PointLight;
   smoke: Points;
   chimneys: Vector3[];
@@ -931,18 +941,50 @@ function make(o: MakeOpts = SHOWCASE): Made {
     toneMapped: false,
   });
   mats.push(lampHalo);
-  const lamps = lampAt.map((p) => {
-    const core = new MeshBasicMaterial({ color: new Color(2.2, 1.2, 0.5), toneMapped: false });
-    mats.push(core);
-    const m = new Mesh(coreGeo, core);
-    m.position.copy(p);
-    root.add(m);
-    const halo = new Sprite(lampHalo);
-    halo.position.copy(p);
-    halo.scale.setScalar(1.8);
-    root.add(halo);
-    return { halo, core };
+  const one = new Object3D();
+  const coreMat = new MeshBasicMaterial({ toneMapped: false });
+  mats.push(coreMat);
+  const cores = new InstancedMesh(coreGeo, coreMat, Math.max(1, lampAt.length));
+  cores.count = lampAt.length;
+  lampAt.forEach((p, k) => {
+    one.position.copy(p);
+    one.updateMatrix();
+    cores.setMatrixAt(k, one.matrix);
+    cores.setColorAt(k, new Color(2.2, 1.2, 0.5));
   });
+  // (An empty set would still cost a draw.)
+  if (lampAt.length > 0) root.add(cores);
+  // Halos as points: a point's size is twice a sprite's for the same look.
+  const haloPoints = (at: Vector3[], size: number, dynamic: boolean) => {
+    const g = keep(new BufferGeometry());
+    g.setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        at.flatMap((p) => [p.x, p.y, p.z]),
+        3,
+      ),
+    );
+    const c = new Float32BufferAttribute(
+      at.flatMap(() => [1, 0.55, 0.3]),
+      3,
+    );
+    if (dynamic) c.setUsage(DynamicDrawUsage);
+    g.setAttribute('color', c);
+    const mat = new PointsMaterial({
+      map: warmTex,
+      size: size * 2,
+      vertexColors: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      toneMapped: false,
+    });
+    mats.push(mat);
+    const pts = new Points(g, mat);
+    if (at.length > 0) root.add(pts);
+    return pts;
+  };
+  const halos = haloPoints(lampAt, 1.8, true);
   const flameGeo = keep(new ConeGeometry(0.2, 0.8, 7, 1, true));
   const flameMat = new MeshBasicMaterial({
     color: new Color(2.2, 0.9, 0.25),
@@ -953,19 +995,21 @@ function make(o: MakeOpts = SHOWCASE): Made {
     toneMapped: false,
   });
   mats.push(flameMat);
-  const flames: Mesh[] = [];
-  for (const p of [...braziers, ...(o.camp ? [fire.clone().setY(0.15)] : [])]) {
-    for (let k = 0; k < 2; k++) {
-      const m = new Mesh(flameGeo, flameMat);
-      m.position.copy(p).add(V((k - 0.5) * 0.12, 0.35, 0));
-      root.add(m);
-      flames.push(m);
-    }
-    const h = new Sprite(lampHalo);
-    h.position.copy(p).add(V(0, 0.4, 0));
-    h.scale.setScalar(2.6);
-    root.add(h);
-  }
+  const fires = [...braziers, ...(o.camp ? [fire.clone().setY(0.15)] : [])];
+  const flameAt = fires.flatMap((p) =>
+    [0, 1].map((k) => p.clone().add(V((k - 0.5) * 0.12, 0.35, 0))),
+  );
+  const flames = new InstancedMesh(flameGeo, flameMat, Math.max(1, flameAt.length));
+  flames.count = flameAt.length;
+  flames.instanceMatrix.setUsage(DynamicDrawUsage);
+  flames.frustumCulled = false;
+  if (flameAt.length > 0) root.add(flames);
+  if (fires.length > 0)
+    haloPoints(
+      fires.map((p) => p.clone().add(V(0, 0.4, 0))),
+      2.6,
+      false,
+    );
   const fireLight = new PointLight(new Color(1, 0.55, 0.3), 4, 10, 1.6);
   fireLight.position.copy(fire).setY(1.1);
   if (o.light && o.camp) root.add(fireLight);
@@ -1005,8 +1049,12 @@ function make(o: MakeOpts = SHOWCASE): Made {
     crystalHalo,
     crystalAt,
     windows,
-    lamps,
+    lampCount: lampAt.length,
+    cores,
+    halos,
     flames,
+    flameAt,
+    campOut: false,
     fireLight,
     smoke,
     chimneys: sources,
@@ -1022,6 +1070,9 @@ function make(o: MakeOpts = SHOWCASE): Made {
 }
 
 const tmp = new Vector3();
+
+const tint = new Color();
+const flameOne = new Object3D();
 
 /** Poses the town at show time `t` and live time `now` (flames, smoke). */
 function pose(
@@ -1088,15 +1139,28 @@ function pose(
   m.crystal.position.y = m.crystalAt.y + Math.sin(now * 0.8) * 0.3;
   m.crystalHalo.position.y = m.crystal.position.y;
   // Lamps and flames.
-  for (const [k, l] of m.lamps.entries()) {
+  const hc = m.halos.geometry.getAttribute('color') as BufferAttribute;
+  for (let k = 0; k < m.lampCount; k++) {
     const f = 0.9 + 0.1 * Math.sin(now * 6 + k * 2);
-    l.core.color.setRGB(2.2 * f, 1.2 * f, 0.5 * f);
-    l.halo.scale.setScalar(1.8 * (0.6 + 0.4 * night) * f);
+    tint.setRGB(2.2 * f, 1.2 * f, 0.5 * f);
+    m.cores.setColorAt(k, tint);
+    // The halo's size came with night; as added light, its brightness does the same.
+    const a = (0.6 + 0.4 * night) * f;
+    hc.setXYZ(k, a, 0.55 * a, 0.3 * a);
   }
-  m.flames.forEach((f, k) => {
-    const s = 0.9 + 0.25 * Math.sin(now * (9 + k) + k * 1.3);
-    f.scale.set(s, s * (1 + 0.3 * Math.sin(now * 12 + k)), s);
+  if (m.cores.instanceColor) m.cores.instanceColor.needsUpdate = true;
+  hc.needsUpdate = true;
+  const n = m.flameAt.length;
+  m.flameAt.forEach((p, k) => {
+    // The camp fire is out once the camp is free (its two flames are the last).
+    const out = m.campOut && k >= n - 2;
+    const sc = out ? 1e-4 : 0.9 + 0.25 * Math.sin(now * (9 + k) + k * 1.3);
+    flameOne.position.copy(p);
+    flameOne.scale.set(sc, sc * (1 + 0.3 * Math.sin(now * 12 + k)), sc);
+    flameOne.updateMatrix();
+    m.flames.setMatrixAt(k, flameOne.matrix);
   });
+  m.flames.instanceMatrix.needsUpdate = true;
   m.fireLight.intensity = 4 * (0.85 + 0.15 * Math.sin(now * 11));
   const sp = m.smoke.geometry.getAttribute('position') as BufferAttribute;
   const sc = m.smoke.geometry.getAttribute('color') as BufferAttribute;
@@ -1175,12 +1239,8 @@ function gameDarkFrame(
   const pulse = 1 + 0.05 * Math.sin(now * 2);
   m.crystalMat.color.setRGB(2.4 * pulse, (0.15 + 2.1 * won) * pulse, (0.25 + 2.1 * won) * pulse);
   m.crystalHalo.material.color.setRGB(1, 0.15 + 0.85 * won, 0.2 + 0.8 * won);
-  // The camp fire is out once the camp is free (its two flames are the last).
-  const n = m.flames.length;
-  for (let k = Math.max(0, n - 2); k < n; k++) {
-    const f = m.flames[k];
-    if (f) f.visible = !freed;
-  }
+  // The camp fire is out once the camp is free (see pose).
+  m.campOut = freed;
 }
 
 function useCampFire(m: Made, at: { x: number; y: number; z: number }, lit: boolean, has: boolean) {
@@ -1243,6 +1303,7 @@ export function GameDarkTown({
   const clock = useRef<CampClock>({ t: 0, wasFreed: camp?.freed ?? false });
   const white = useRef(won ? 1 : 0);
   useCampFire(made, at, !(camp?.freed ?? true), has);
+  useShadersFirst(useMemo(() => ({ current: made.root }), [made]));
   useEffect(
     () => () => {
       made.dispose();
@@ -1261,7 +1322,7 @@ export function GameDarkTown({
     );
   });
   return (
-    <group position={[at.x, at.y, at.z]}>
+    <group name="dark-town" position={[at.x, at.y, at.z]}>
       <primitive object={made.root} />
       {camp && <Captives at={made.cageAt} captives={camp.captives} show={!camp.freed} />}
     </group>
@@ -1287,6 +1348,7 @@ export function GamePoacherCamp({
   const at = useMemo(() => ({ x, y: ground, z }), [x, z, ground]);
   const clock = useRef<CampClock>({ t: 0, wasFreed: camp.freed });
   useCampFire(made, at, !camp.freed, true);
+  useShadersFirst(useMemo(() => ({ current: made.root }), [made]));
   useEffect(
     () => () => {
       made.dispose();
@@ -1297,7 +1359,7 @@ export function GamePoacherCamp({
     gameDarkFrame(made, clock.current, camp.freed, 0, Math.min(dt, 0.1), c.elapsedTime);
   });
   return (
-    <group position={[x, ground, z]}>
+    <group name="poacher-camp" position={[x, ground, z]}>
       <primitive object={made.root} />
       <Captives at={made.cageAt} captives={camp.captives} show={!camp.freed} />
     </group>

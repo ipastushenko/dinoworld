@@ -113,6 +113,7 @@ export function MuseumFacade({ world, rich }: { world: World; rich: boolean }) {
   return (
     <group
       ref={ref}
+      name="museum-facade"
       position={[m.x, ground, m.z]}
       rotation={[0, Math.atan2(m.face.x, m.face.z), 0]}
     >

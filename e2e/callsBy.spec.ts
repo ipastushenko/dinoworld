@@ -26,8 +26,10 @@ test('draw calls by group', async ({ page }) => {
     await teleport(page, p.x, p.z, 0, 500);
     await waitForChunks(page);
     await page.waitForTimeout(3000);
-    const by = await page.evaluate(() =>
-      (window.__dino?.callsBy as () => Promise<Record<string, number>>)(),
+    const by = await page.evaluate(
+      (deep) =>
+        (window.__dino?.callsBy as (d: boolean | string) => Promise<Record<string, number>>)(deep),
+      process.env.CALLS_DEEP === 'all' ? 'all' : Boolean(process.env.CALLS_DEEP),
     );
     const total = Object.values(by).reduce((a, b) => a + b, 0);
     console.log(name, total, JSON.stringify(Object.entries(by).sort((a, b) => b[1] - a[1])));

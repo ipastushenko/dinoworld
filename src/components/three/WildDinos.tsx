@@ -17,6 +17,7 @@ import { debugApi } from '@/hooks/debugApi';
 
 import { frameState } from './frameState';
 import { heroMaterial } from './heroMaterial';
+import { useShadersFirst } from './shadersFirst';
 
 /** What the scene needs to draw a wild dinosaur. */
 export type WildView = Pick<WildDino, 'id' | 'species' | 'color' | 'baby'> & {
@@ -113,7 +114,7 @@ const PUFFS = 7;
 /** The dart, the glow behind it and the sleep clouds: made once, shared by the pools. */
 function projectileKit() {
   const { dart } = huntShapes();
-  const mat = townMaterial('hunt');
+  const mat = townMaterial('props');
   const glow = new SpriteMaterial({
     map: puffTexture(false),
     color: new Color(0.75, 0.5, 1),
@@ -132,7 +133,6 @@ function projectileKit() {
     halo.position.set(0, 0, -0.22);
     halo.scale.setScalar(0.35);
     g.add(body, halo);
-    g.visible = false;
     root.add(g);
     return g;
   });
@@ -148,7 +148,6 @@ function projectileKit() {
       g.add(sp);
       return sp;
     });
-    g.visible = false;
     root.add(g);
     return { g, m, puffs };
   });
@@ -158,6 +157,8 @@ function projectileKit() {
 /** Darts in flight and sleep clouds, drawn from the simulation every frame. */
 function Projectiles({ world, simRef }: { world: World; simRef: RefObject<SimState | null> }) {
   const kit = useMemo(() => projectileKit(), []);
+  // Made visible, so their shaders are made ahead; the first frame hides what is not flying.
+  useShadersFirst(useMemo(() => ({ current: kit.root }), [kit]));
   useFrame(() => {
     const hunt = simRef.current?.hunt;
     const time = simRef.current?.time ?? 0;
@@ -200,7 +201,7 @@ function NetTrap({ trap, world }: { trap: Trap; world: World }) {
 }
 
 let net: ReturnType<typeof townMaterial> | null = null;
-const netMaterial = () => (net ??= townMaterial('hunt'));
+const netMaterial = () => (net ??= townMaterial('props'));
 const hashAngle = (x: number, z: number) => hash2(x, z, 13) * Math.PI * 2;
 
 export function WildDinos({

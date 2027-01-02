@@ -18,7 +18,7 @@ export interface CampScene {
 export function Places({ world, camps }: { world: World; camps: CampScene }) {
   const { home, dark } = world.landmarks;
   return (
-    <group>
+    <>
       <GameCamp
         city={home}
         biome={SCENE_OF[world.biome(home.x, home.z)]}
@@ -43,6 +43,6 @@ export function Places({ world, camps }: { world: World; camps: CampScene }) {
           />
         ) : null;
       })}
-    </group>
+    </>
   );
 }

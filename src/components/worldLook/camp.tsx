@@ -10,8 +10,10 @@ import {
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   PointLight,
   Points,
   PointsMaterial,
@@ -19,6 +21,7 @@ import {
   SpriteMaterial,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { state } from '@/components/jungle/jungleState';
 import { fbm, hash2 } from '@/components/jungle/noise';
@@ -26,6 +29,7 @@ import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
 import { addFire } from '@/components/three/fireLight';
 import { frameState } from '@/components/three/frameState';
+import { useShadersFirst } from '@/components/three/shadersFirst';
 import { emojiTexture } from '@/components/three/sprites';
 import { isNight } from '@/components/towns/sceneOf';
 import { campLayout, type Tent, type TentTab } from '@/game/world3d/camp';
@@ -679,15 +683,25 @@ function bunting(b: Builder, a: Vector3, e: Vector3, n: number) {
 }
 
 interface Lamp {
-  core: Mesh;
-  halo: Sprite;
+  /** Its place among the cores and halos (one draw each for all the lamps). */
+  k: number;
+  on: number;
+}
+
+interface Door {
+  /** Its vertices in the one shape of all the tents' insides. */
+  from: number;
+  count: number;
   on: number;
 }
 
 interface Made {
   root: Group;
   lamps: Lamp[];
-  doors: { mat: MeshBasicMaterial; on: number }[];
+  cores: InstancedMesh;
+  halos: Points;
+  doors: Door[];
+  doorColor: BufferAttribute;
   flames: Mesh[];
   fireHalo: Sprite;
   fireLight: PointLight;
@@ -857,12 +871,20 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
   root.add(new Mesh(keep(faceted(cloth)), solid.material));
 
   // The tents' insides: dark by day, warm when the lamps inside are lit.
-  const doors = doorGeos.map((g, k) => {
-    const mat = new MeshBasicMaterial({ color: new Color(0.03, 0.025, 0.02) });
-    mats.push(mat);
-    root.add(new Mesh(g, mat));
-    return { mat, on: DOOR_AT(k) };
+  // All of them one shape: each tent's part coloured by itself (one draw).
+  let from = 0;
+  const doors: Door[] = doorGeos.map((g, k) => {
+    const count = g.getAttribute('position').count;
+    const d = { from, count, on: DOOR_AT(k) };
+    from += count;
+    return d;
   });
+  const doorGeo = keep(mergeGeometries(doorGeos));
+  const doorColor = doorGeo.getAttribute('color') as BufferAttribute;
+  doorColor.setUsage(DynamicDrawUsage);
+  const doorMat = new MeshBasicMaterial({ vertexColors: true });
+  mats.push(doorMat);
+  root.add(new Mesh(doorGeo, doorMat));
 
   // Signs over the tents (emoji, as in the game).
   for (const s of signs) {
@@ -888,29 +910,45 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
   // Lanterns: a glowing core and a halo each, lit one by one.
   const warmTex = puffTexture(true);
   const coreGeo = keep(new BoxGeometry(0.13, 0.22, 0.13));
-  const lamps: Lamp[] = lampAt.map((p, k) => {
-    const core = new Mesh(
-      coreGeo,
-      new MeshBasicMaterial({ color: new Color(0.1, 0.08, 0.05), toneMapped: false }),
-    );
-    mats.push(core.material);
-    core.position.copy(p);
-    root.add(core);
-    const hm = new SpriteMaterial({
-      map: warmTex,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      transparent: true,
-      toneMapped: false,
-      opacity: 0,
-    });
-    mats.push(hm);
-    const halo = new Sprite(hm);
-    halo.position.copy(p);
-    halo.scale.setScalar(1.7);
-    root.add(halo);
-    return { core, halo, on: LAMP_AT(k) };
+  // All the cores one set of copies, all the halos one cloud of points (one draw each).
+  const coreMat = new MeshBasicMaterial({ toneMapped: false });
+  mats.push(coreMat);
+  const cores = new InstancedMesh(coreGeo, coreMat, Math.max(1, lampAt.length));
+  cores.count = lampAt.length;
+  const one = new Object3D();
+  lampAt.forEach((p, k) => {
+    one.position.copy(p);
+    one.updateMatrix();
+    cores.setMatrixAt(k, one.matrix);
+    cores.setColorAt(k, new Color(0.1, 0.08, 0.05));
   });
+  root.add(cores);
+  const haloGeo = keep(new BufferGeometry());
+  haloGeo.setAttribute(
+    'position',
+    new Float32BufferAttribute(
+      lampAt.flatMap((p) => [p.x, p.y, p.z]),
+      3,
+    ),
+  );
+  haloGeo.setAttribute(
+    'color',
+    new Float32BufferAttribute(new Float32Array(lampAt.length * 3), 3).setUsage(DynamicDrawUsage),
+  );
+  // A point's size is twice a sprite's for the same look (it counts half the screen height).
+  const haloMat = new PointsMaterial({
+    map: warmTex,
+    size: 3.4,
+    vertexColors: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    toneMapped: false,
+  });
+  mats.push(haloMat);
+  const halos = new Points(haloGeo, haloMat);
+  root.add(halos);
+  const lamps: Lamp[] = lampAt.map((_, k) => ({ k, on: LAMP_AT(k) }));
 
   // The fire: three flickering flames, a glow, a light, sparks and smoke.
   const flameGeo = keep(new ConeGeometry(0.22, 0.9, 7, 1, true));
@@ -1027,7 +1065,10 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
   return {
     root,
     lamps,
+    cores,
+    halos,
     doors,
+    doorColor,
     flames,
     fireHalo,
     fireLight,
@@ -1048,6 +1089,8 @@ function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
 }
 
 /** Poses the camp at show time `t` (the lights) and live time `now` (flames, smoke, wind). */
+const lampColor = new Color();
+
 function pose(m: Made, t: number, now: number, fireAt: Vector3, day = state.time === 'day') {
   const fire = smooth(FIRE.on, FIRE.full, t);
   const flick = 0.85 + 0.15 * Math.sin(now * 13) * Math.sin(now * 7.3 + 1);
@@ -1095,17 +1138,26 @@ function pose(m: Made, t: number, now: number, fireAt: Vector3, day = state.time
   kp.needsUpdate = true;
   kc.needsUpdate = true;
   // Lanterns and tents light up in turn.
+  const hc = m.halos.geometry.getAttribute('color') as BufferAttribute;
   for (const l of m.lamps) {
     const on = smooth(l.on, l.on + 0.25, t);
-    const c = (l.core.material as MeshBasicMaterial).color;
-    c.setRGB(0.1 + 2.3 * on, 0.08 + 1.6 * on, 0.05 + 0.8 * on);
-    l.halo.material.opacity = on * (day ? 0.3 : 0.9) * (1 + 0.1 * Math.sin(now * 5 + l.on * 9));
+    lampColor.setRGB(0.1 + 2.3 * on, 0.08 + 1.6 * on, 0.05 + 0.8 * on);
+    m.cores.setColorAt(l.k, lampColor);
+    // Added light: its strength is the halo's brightness.
+    const a = on * (day ? 0.3 : 0.9) * (1 + 0.1 * Math.sin(now * 5 + l.on * 9));
+    hc.setXYZ(l.k, a, a, a);
   }
+  if (m.cores.instanceColor) m.cores.instanceColor.needsUpdate = true;
+  hc.needsUpdate = true;
   for (const d of m.doors) {
     const on = smooth(d.on, d.on + 0.5, t);
     const k = on * (day ? 0.12 : 0.7);
-    d.mat.color.setRGB(0.03 + 0.95 * k, 0.025 + 0.6 * k, 0.02 + 0.25 * k);
+    const r = 0.03 + 0.95 * k;
+    const g = 0.025 + 0.6 * k;
+    const bl = 0.02 + 0.25 * k;
+    for (let i = d.from; i < d.from + d.count; i++) m.doorColor.setXYZ(i, r, g, bl);
   }
+  m.doorColor.needsUpdate = true;
   m.rotor.rotation.y = now * 0.5;
   // The flag waves: a travelling wave along it, stronger at the free end.
   const fp = m.flag.geometry.getAttribute('position') as BufferAttribute;
@@ -1192,8 +1244,10 @@ export function GameCamp({ city, biome, ground }: { city: City; biome: BiomeId; 
     },
     [made],
   );
+  // Its shaders are made before it shows (no stop on the way there).
+  useShadersFirst(useMemo(() => ({ current: made.root }), [made]));
   useFrame(({ clock }, dt) => {
     gameCampFrame(made, Math.min(dt, 0.1), clock.elapsedTime, fireAt);
   });
-  return <primitive object={made.root} position={[city.x, ground, city.z]} />;
+  return <primitive object={made.root} name="camp" position={[city.x, ground, city.z]} />;
 }

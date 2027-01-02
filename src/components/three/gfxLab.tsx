@@ -112,7 +112,8 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
   // `__dino.callsBy()`: the draw calls of one frame, by the gfx-* group they belong to and by
   // pass (the screen or a shadow map): what makes the many calls.
   useEffect(() => {
-    debugApi.callsBy = () =>
+    // `deep`: also by the part right under the group (its name, or its kind), to find the many.
+    debugApi.callsBy = (deep: boolean | 'all' = false) =>
       new Promise<Record<string, number>>((done) => {
         const gl = get().gl as WebGLRenderer & {
           renderBufferDirect: (...a: unknown[]) => void;
@@ -122,13 +123,17 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
         gl.renderBufferDirect = (...a: unknown[]) => {
           let o = a[4] as Object3D | null;
           let group = 'other';
+          let below: Object3D | null = null;
           while (o) {
             if (o.name.startsWith('gfx-')) {
               group = o.name.slice(4);
               break;
             }
+            below = o;
             o = o.parent;
           }
+          if (deep && below) group += `:${below.name || below.type}`;
+          if (deep === 'all') group += `:${(a[4] as Object3D).type}`;
           const m = a[3] as { isMeshDepthMaterial?: boolean; isMeshDistanceMaterial?: boolean };
           const pass = m.isMeshDepthMaterial || m.isMeshDistanceMaterial ? 'shadow' : 'main';
           const key = `${group}/${pass}`;

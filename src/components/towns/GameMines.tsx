@@ -18,6 +18,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { useShadersFirst } from '@/components/three/shadersFirst';
 import { beam, block, crystal } from '@/components/worldLook/build';
 import {
   bake,
@@ -242,6 +243,7 @@ export function GameMines({ world, simRef }: { world: World; simRef: RefObject<S
     for (const b of built) g.add(b.root);
     return { list: built, group: g };
   }, [world]);
+  useShadersFirst(useMemo(() => ({ current: group }), [group]));
   useFrame(({ camera }) => {
     frame(list, simRef.current, camera.position);
   });
