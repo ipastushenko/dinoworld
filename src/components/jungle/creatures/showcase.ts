@@ -18,7 +18,7 @@ import { state } from '../jungleState';
 
 import { bodyOf, type BodyId } from './allBodies';
 import { Creature } from './creature';
-import { loadCreature } from './creatureAsset';
+import { loadCreature, type CreatureAsset } from './creatureAsset';
 import { syncCreatureLight } from './creatureMaterial';
 import { Dust } from './dust';
 import { Flight } from './flight';
@@ -208,12 +208,16 @@ export class Show {
     this.root.add(this.groundMesh);
   }
 
-  async setSpecies(id: BodyId, coloring: number): Promise<void> {
+  async setSpecies(
+    id: BodyId,
+    coloring: number,
+    load: (id: BodyId) => Promise<CreatureAsset> = loadCreature,
+  ): Promise<void> {
     const token = ++this.loading;
     this.species = id;
     this.ready = false;
     this.orbit.dist = viewOf(id).dist;
-    const asset = await loadCreature(id);
+    const asset = await load(id);
     if (token !== this.loading) return;
     if (this.creature) {
       this.root.remove(this.creature.group);

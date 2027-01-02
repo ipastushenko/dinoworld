@@ -3,14 +3,17 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Group, Vector3, type Camera } from 'three';
 
 import { Creature } from '@/components/jungle/creatures/creature';
+import type { CreatureAsset } from '@/components/jungle/creatures/creatureAsset';
 import { syncCreatureLight } from '@/components/jungle/creatures/creatureMaterial';
 import { idleCommand, type Command } from '@/components/jungle/creatures/motion';
 import { swimBeat } from '@/components/jungle/creatures/swim';
 import type { DinoColor, Species } from '@/game/types';
 import { BODY_SIZE } from '@/game/world3d/bodySize';
+import { debugApi } from '@/hooks/debugApi';
 
 import { bodyScale, dinoAssets, loadDinoAssets, type DinoMotion } from './dinoAssets';
 import { dinoPaint } from './dinoHerd';
+import { ensureHybrid, useHybridAsset } from './hybridAssets';
 
 const flat = () => 0;
 const _look = new Vector3();
@@ -23,7 +26,13 @@ interface Live {
   /** The joint a rider sits over (the spine), and how far the back is above it. */
   seatJoint: number;
   seatUp: number;
+  /** Drawn in a lab hybrid's own body. */
+  hybrid: boolean;
 }
+
+/** How many lab hybrids are drawn in their own bodies now (for the lab's e2e). */
+let hybridsShown = 0;
+debugApi.hybridsShown = () => hybridsShown;
 
 /** Makes the body once its file is there (all of them load when the world opens). */
 function makeBody(
@@ -36,11 +45,14 @@ function makeBody(
   fit: number | undefined,
   shadows: boolean,
   grow: number,
+  hybrid: CreatureAsset | undefined,
 ): void {
   if (live.c) return;
   const young = baby ? dinoAssets.young.get(species) : undefined;
-  const asset = young ?? dinoAssets.bodies.get(species);
+  const asset = young ?? hybrid ?? dinoAssets.bodies.get(species);
   if (!asset) return;
+  live.hybrid = !young && asset === hybrid;
+  if (live.hybrid) hybridsShown++;
   const c = new Creature(asset, paint, { x: 0, z: 0, heading: 0 }, flat);
   const rare = dinoPaint(asset.desc.colorings[paint] ?? asset.desc.colorings[0], color);
   if (rare) c.paint(rare);
@@ -137,6 +149,7 @@ export function DinoBody({
   shadows = true,
   grow = 1,
   seat,
+  parts,
 }: {
   species: Species;
   color: DinoColor;
@@ -151,7 +164,10 @@ export function DinoBody({
   grow?: number;
   /** Filled every frame with where a rider sits (the parent's space); y < 0 until it is made. */
   seat?: { current: Vector3 };
+  /** A lab hybrid: the species whose head it has (its body is `species`). */
+  parts?: Species | undefined;
 }) {
+  const hybrid = useHybridAsset(species, parts);
   const group = useMemo(() => new Group(), []);
   const live = useRef<Live>({
     species,
@@ -160,18 +176,22 @@ export function DinoBody({
     scale: 1,
     seatJoint: 0,
     seatUp: 0,
+    hybrid: false,
   });
   useEffect(() => {
     void loadDinoAssets();
+    if (parts) ensureHybrid(species, parts);
     const l = live.current;
     return () => {
       l.c?.group.removeFromParent();
       l.c?.dispose();
       l.c = null;
+      if (l.hybrid) hybridsShown--;
+      l.hybrid = false;
     };
-  }, [species, color, baby, paint, fit, shadows, grow]);
+  }, [species, color, baby, paint, fit, shadows, grow, parts, hybrid]);
   useFrame(({ camera, clock }, dt) => {
-    makeBody(live.current, group, species, color, baby, paint, fit, shadows, grow);
+    makeBody(live.current, group, species, color, baby, paint, fit, shadows, grow, hybrid);
     syncCreatureLight();
     stepBody(live.current, motion.current, camera, clock.elapsedTime, Math.min(dt, 0.1));
     if (seat) seatOf(live.current, seat.current);

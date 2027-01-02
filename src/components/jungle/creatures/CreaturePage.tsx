@@ -2,7 +2,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { SceneSwitch } from '@/components/scenes/SceneSwitch';
+import { hybridReady } from '@/components/world/hybridAssets';
 import { SPECIES as GAME_SPECIES } from '@/game/species';
+import type { Species } from '@/game/types';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from '../Atmosphere';
@@ -61,7 +63,7 @@ const nameOf = (id: string, names: Record<string, { name: string } | undefined>)
 };
 
 /** The dinosaur showcase: ?scene=jungle&creature=<species> (every species with a new body). */
-export function CreaturePage({ species }: { species: BodyId }) {
+export function CreaturePage({ species, parts }: { species: BodyId; parts?: BodyId }) {
   const { t, dict } = useText();
   useJungle();
   const show = useMemo(() => new Show(), []);
@@ -73,10 +75,13 @@ export function CreaturePage({ species }: { species: BodyId }) {
   const drag = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    void show.setSpecies(id, 0).then(() => {
+    // A lab hybrid (&creature=hybrid:<body>+<head>): its body is baked here first.
+    const load =
+      parts && id === species ? () => hybridReady(species as Species, parts as Species) : undefined;
+    void show.setSpecies(id, 0, load).then(() => {
       setLoadedId(id);
     });
-  }, [id, show]);
+  }, [id, show, parts, species]);
   const pick = (s: BodyId) => {
     setId(s);
     setColoring(0);

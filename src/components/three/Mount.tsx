@@ -23,7 +23,7 @@ interface MountProps {
  * its back, with a red saddle over its spine. The parent moves and turns the group; the legs
  * step as fast as it goes, a flyer beats its wings.
  */
-export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color }, ref) {
+export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color, parts }, ref) {
   const group = useMemo(() => {
     const g = new Group();
     g.name = 'valley-mount';
@@ -59,6 +59,7 @@ export const Mount = forwardRef<Group, MountProps>(function Mount({ species, col
         grow={MOUNT_GROW[species]}
         motion={motion}
         seat={seat}
+        parts={parts}
       />
       <primitive object={saddle} />
     </primitive>

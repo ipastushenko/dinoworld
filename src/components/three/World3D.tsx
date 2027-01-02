@@ -24,6 +24,7 @@ import { GameMines } from '@/components/towns/GameMines';
 import { airFrame, airGloom } from '@/components/world/airFrame';
 import { CutTrees } from '@/components/world/CutTrees';
 import { dinoAssets } from '@/components/world/dinoAssets';
+import { hybridsRead } from '@/components/world/hybridAssets';
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
 import { plantStreamInfo } from '@/components/world/plantStream';
@@ -1000,7 +1001,8 @@ const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;
 
 /** The land, the plants and the creatures near the start are all there. */
-const worldSettled = () => landInfo.settled && plantStreamInfo.settled && dinoAssets.settled;
+const worldSettled = () =>
+  landInfo.settled && plantStreamInfo.settled && dinoAssets.settled && hybridsRead();
 
 /**
  * "Auto": once the world near the start has loaded (loading frames say nothing of the speed),

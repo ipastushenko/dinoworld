@@ -20,7 +20,13 @@ export const frameState = {
   flock: { x: 0, y: 0, z: 0 },
   sky: { volcano: 0, volcanoDir: [0, 0], snow: 0, jungle: false, desert: false } as SkyAround,
   /** A kind seen for the first time hops in front of the hero (since: seconds, performance). */
-  newKind: null as { species: Species; color: DinoColor; since: number } | null,
+  newKind: null as {
+    species: Species;
+    color: DinoColor;
+    since: number;
+    /** A lab hybrid: whose head it has. */
+    parts?: Species;
+  } | null,
   /** The show over the freed Dark Town, and who walks out of its gate. */
   show: null as { since: number; parade: Species[] } | null,
   /** Photo mode: the camera zooms in; `snap` asks for a picture at the next frame. */

@@ -335,6 +335,7 @@ function FarmDino({
         baby={dino.baby}
         fit={fit}
         motion={motion}
+        parts={dino.hybrid?.parts}
       />
       <sprite ref={mood} position={[0, top + 0.6, 0]} scale={[0.8, 0.8, 1]}>
         <spriteMaterial transparent depthWrite={false} />
