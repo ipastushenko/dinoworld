@@ -25,6 +25,7 @@ import { Flight } from './flight';
 import { Footprints } from './footprints';
 import { leafBranch } from './leafBranch';
 import { idleCommand, type Command, type StepEvent } from './motion';
+import { swimBeat, swimDip } from './swim';
 import { extent } from './warp';
 
 /**
@@ -436,11 +437,13 @@ export class Show {
       const p = this.swimPose;
       p.x = Math.cos(a) * r;
       p.z = Math.sin(a) * r;
-      p.y = this.waterY - d.thickRef * 0.9 + Math.sin(this.time * 0.7) * d.thickRef * 0.15;
+      const dip = swimDip(d, this.time, 0);
+      p.y = this.waterY - d.thickRef * 0.9 + Math.sin(this.time * 0.7) * d.thickRef * 0.15 + dip.dy;
       p.yaw = Math.atan2(-Math.sin(a), Math.cos(a));
-      p.pitch = Math.cos(this.time * 0.7) * 0.06;
-      p.roll = -0.12;
-      p.flap = this.time * 3.2;
+      p.pitch = Math.cos(this.time * 0.7) * 0.06 - dip.pitch;
+      // Banking into the turn.
+      p.roll = -0.22;
+      p.flap = this.time * swimBeat(d);
       p.amp = 1;
       cmd.air = p;
     } else if (this.motion === 'look') {
@@ -471,6 +474,21 @@ export class Show {
         cmd.jaw = 1;
         cmd.brow = -1;
       }
+    }
+    // A sea animal never stands on land: roaring or looking, it hangs in the water where it
+    // is, rowing slowly (the roar comes up to the surface).
+    if (!cmd.air && c.asset.desc.water) {
+      const d = c.asset.desc;
+      const p = this.swimPose;
+      p.x = c.rig.x;
+      p.z = c.rig.z;
+      p.y = this.waterY - d.thickRef * (this.motion === 'roar' ? 0.35 : 0.9);
+      p.yaw = c.rig.heading;
+      p.pitch = Math.sin(this.time * 0.6) * 0.04;
+      p.roll = 0;
+      p.flap = this.time * swimBeat(d) * 0.5;
+      p.amp = 0.35;
+      cmd.air = p;
     }
     const onStep = (e: StepEvent) => {
       this.footprints.add(e.leg.print, e.x, e.z, e.yaw, e.leg.printSize, e.side, this.time);

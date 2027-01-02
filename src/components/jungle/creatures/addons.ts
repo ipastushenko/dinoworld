@@ -333,6 +333,53 @@ export function fin(
   return { shapes: pair ? [one(1, bone), one(-1, sideName(bone))] : [one(1, bone)], claws: [] };
 }
 
+/**
+ * A swimmer's flipper, on both sides: a long, flat, tapering paddle along the limb's bones (the
+ * sea reptiles'). `chain` is the limb from its root joint out (shoulder, elbow, wrist, hand…);
+ * the paddle runs along it `reach` times as far, swept back by `sweep` (z per x), at the
+ * limb's own height (`y` is not used: kept for callers), `chord` wide at its broadest (fractions of its length), `half` thick. Skin, not
+ * membrane: it is as solid as the body.
+ */
+export function flipper(
+  d: CreatureDesc,
+  chain: readonly string[],
+  o: { reach: number; sweep: number; chord: number; y: number; half: number; droop?: number },
+): Extra {
+  const root = joint(d, chain[0] ?? '');
+  const tip = joint(d, chain[chain.length - 1] ?? '');
+  const len = Math.hypot(tip[0] - root[0], tip[2] - root[2]) * o.reach;
+  // Stations out along the paddle: where (0..1), its width, the bone that carries it.
+  const widths = [0.75, 1, 0.8, 0.45, 0];
+  const at = [0, 0.25, 0.55, 0.8, 1];
+  const shapes: Shape[] = [];
+  for (const sx of [1, -1]) {
+    const bone = (t: number) => {
+      const name = chain[Math.min(chain.length - 1, Math.round(t * (chain.length - 1)))] ?? '';
+      return sx > 0 ? name : sideName(name);
+    };
+    const edge = (i: number, lead: number): TubePoint => {
+      const t = at[i] ?? 0;
+      const x = root[0] + len * t;
+      const z = root[2] - o.sweep * len * t * t + lead * (widths[i] ?? 0) * o.chord * len * 0.5;
+      // Along the limb's own height, so its bones (not the body's) carry the skin.
+      const y = root[1] + (tip[1] - root[1]) * t - (o.droop ?? 0) * len * t;
+      return tp([x * sx, y, z], 0, bone(t));
+    };
+    for (let i = 0; i + 1 < at.length; i++) {
+      const sheet = (a: TubePoint, b: TubePoint, c: TubePoint): Shape => ({
+        kind: 'sheet',
+        half: o.half,
+        blend: o.half * 1.5,
+        region: REGION.skin,
+        tri: [a, b, c],
+      });
+      shapes.push(sheet(edge(i, 1), edge(i, -1), edge(i + 1, -1)));
+      if ((widths[i + 1] ?? 0) > 0) shapes.push(sheet(edge(i, 1), edge(i + 1, -1), edge(i + 1, 1)));
+    }
+  }
+  return { shapes, claws: [] };
+}
+
 /** Knobs of armour in rows over the back (ankylosaurs, crocodiles): little domes. */
 export function knobs(
   d: CreatureDesc,

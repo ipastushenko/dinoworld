@@ -134,9 +134,12 @@ export interface Gait {
   wings?: Wings;
   /**
    * Swimmers: the flipper bones (left, right), front pair first; in the water (an air pose
-   * below the surface) they row one after another and the tail beats side to side.
+   * below the surface). How they swim (`style`): 'flap' — the flippers beat up and down like
+   * wings, turning their edge on the way back (plesiosaurs, pliosaurs); 'tail' — the tail beats
+   * and the flippers only steer (the ichthyosaur); 'wave' — the whole body waves from the chest
+   * to the tail's fin (mosasaurs, the sea crocodile).
    */
-  swim?: { paddles: [string, string][]; tail: number };
+  swim?: { paddles: [string, string][]; tail: number; style?: 'flap' | 'tail' | 'wave' };
 }
 
 export interface Coloring {

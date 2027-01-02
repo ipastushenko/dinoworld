@@ -20,6 +20,7 @@ import { Creature } from '@/components/jungle/creatures/creature';
 import { loadCreature, type CreatureAsset } from '@/components/jungle/creatures/creatureAsset';
 import { syncCreatureLight } from '@/components/jungle/creatures/creatureMaterial';
 import { idleCommand, type AirPose, type Command } from '@/components/jungle/creatures/motion';
+import { swimBeat, swimDip } from '@/components/jungle/creatures/swim';
 import { extent } from '@/components/jungle/creatures/warp';
 import { canvasFont, textSprite } from '@/components/three/sprites';
 import { SPECIES } from '@/game/species';
@@ -46,6 +47,8 @@ interface Animal {
   label: Sprite;
   angle: number;
   dir: number;
+  /** Its own number (so the swimmers do not all dive at once). */
+  seed: number;
   /** Frames to skip between updates when far (and the time saved up). */
   skip: number;
   owed: number;
@@ -164,12 +167,16 @@ function animate(park: Park, t: number, dt: number, camera: Camera, feeding: boo
         y:
           spot.kind === 'fly'
             ? spot.h
-            : // Swimming at the surface: the back out of the water, the rest hidden under it.
-              WATER_Y - d.thickRef * 0.3 + Math.sin(t * 0.7 + a.angle) * d.thickRef * 0.08,
+            : // Swimming at the surface: the back out of the water, the rest hidden under it;
+              // now and then a short dive.
+              WATER_Y -
+              d.thickRef * 0.3 +
+              Math.sin(t * 0.7 + a.angle) * d.thickRef * 0.08 +
+              swimDip(d, t, a.seed).dy,
         yaw: Math.atan2(-Math.sin(a.angle) * a.dir, Math.cos(a.angle) * a.dir),
-        pitch: 0,
-        roll: -0.2 * a.dir,
-        flap: t * (spot.kind === 'fly' ? 6 : 3.2) + a.angle * 3,
+        pitch: spot.kind === 'fly' ? 0 : -swimDip(d, t, a.seed).pitch,
+        roll: (spot.kind === 'fly' ? -0.2 : -0.28) * a.dir,
+        flap: t * (spot.kind === 'fly' ? 6 : swimBeat(d)) + a.angle * 3,
         amp: spot.kind === 'fly' ? 0.8 : 1,
       };
       cmd.air = pose;
@@ -245,7 +252,7 @@ async function loadPark(park: Park, names: Record<string, { name: string } | und
     label.scale.set((0.55 * 448) / 72, 0.55, 1);
     label.visible = false;
     park.root.add(label);
-    park.animals.push({ spot, c, label, angle, dir, skip: k % 3, owed: 0 });
+    park.animals.push({ spot, c, label, angle, dir, seed: k, skip: k % 3, owed: 0 });
   });
   park.placed = true;
 }

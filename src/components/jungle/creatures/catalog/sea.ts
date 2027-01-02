@@ -1,6 +1,6 @@
-import { fin, joint, type Extra } from '../addons';
+import { fin, flipper, joint, type Extra } from '../addons';
 import { diplodocus, type CreatureDesc, type V3 } from '../species';
-import type { Warp } from '../warp';
+import { extent, type Warp } from '../warp';
 
 import { eyeOf } from './eye';
 import { make, paints, type Paint } from './make';
@@ -9,8 +9,18 @@ import { make, paints, type Paint } from './make';
  * The sea reptiles, swimming in the pond: the long-necked plesiosaurs and elasmosaurus, the
  * big-headed pliosaurs (liopleurodon, kronosaurus), the mosasaurs with a fin on the tail, the
  * dolphin-like ichthyosaur and the sea crocodile dakosaurus. All are the diplodocus reshaped: the
- * legs turned out sideways and flattened into flippers that row in the water.
+ * legs turned out sideways and thinned, each carrying a real flipper — a long flat paddle, swept
+ * back and tapering to a point (long and narrow on the plesiosaurs, the hind pair biggest on
+ * the pliosaurs, small steering paddles on the mosasaurs and the ichthyosaur). Each family swims
+ * its own way (see `Gait.swim.style`).
  */
+
+/** A pair of flippers: how far past the limb's tip they reach, swept back, how broad. */
+export interface Paddle {
+  reach: number;
+  sweep: number;
+  chord: number;
+}
 
 type Paints = readonly [Paint, Paint, Paint];
 
@@ -21,6 +31,9 @@ interface Swimmer {
   colors: Paints;
   /** How hard the tail beats when swimming (0.1 a plesiosaur … 0.5 a fish-like one). */
   tail?: number;
+  style: 'flap' | 'tail' | 'wave';
+  front: Paddle;
+  hind: Paddle;
   detail?: number;
 }
 
@@ -38,8 +51,9 @@ const merge = (a: Warp, b: Warp = {}): Warp => ({
 export const PLESIO: Warp = {
   len: { '@neck': 1.1, '@tail': 0.35, '@hind': 0.95, '@front': 1.05, spine: 0.9 },
   thick: {
-    '@hind': [0.28, 1, 1.9],
-    '@front': [0.28, 1, 1.9],
+    // Thin limbs: the flippers are the paddles round them.
+    '@hind': [0.32, 0.42, 0.5],
+    '@front': [0.32, 0.42, 0.5],
     '@neck': 0.85,
     '@tail': 0.9,
     pelvis: [1.05, 0.78, 1],
@@ -73,6 +87,17 @@ const MOSA: Warp = merge(PLESIO, {
   pitch: { neck1: -0.75, head: 0.6 },
 });
 
+/** Both pairs of flippers on a reshaped body, at the body's height, a little thick. */
+export function seaFlippers(b: CreatureDesc, front: Paddle, hind: Paddle): Extra[] {
+  const body = extent(b).length;
+  const y = joint(b, 'pelvis')[1];
+  const half = body * 0.009;
+  return [
+    flipper(b, ['shoulderL', 'elbowL', 'wristL', 'handL', 'handTipL'], { ...front, y, half }),
+    flipper(b, ['hipL', 'kneeL', 'ankleL', 'footL', 'toeL'], { ...hind, y, half }),
+  ];
+}
+
 /** The swimmer's description: flippers that row, the tail's beat. */
 function swimmer(id: string, plan: Warp, s: Swimmer): () => CreatureDesc {
   return () => {
@@ -81,7 +106,7 @@ function swimmer(id: string, plan: Warp, s: Swimmer): () => CreatureDesc {
       base: diplodocus(),
       length: s.length,
       shape: merge(plan, s.shape),
-      extras: (b) => s.extras?.(b, eyeOf(b) * 1.6) ?? [],
+      extras: (b) => [...seaFlippers(b, s.front, s.hind), ...(s.extras?.(b, eyeOf(b) * 1.6) ?? [])],
       colors: paints(...s.colors),
       ...(s.detail ? { detail: s.detail } : {}),
     });
@@ -96,6 +121,7 @@ function swimmer(id: string, plan: Warp, s: Swimmer): () => CreatureDesc {
             ['hipL', 'hipR'],
           ],
           tail: s.tail ?? 0.15,
+          style: s.style,
         },
       },
     };
@@ -142,6 +168,9 @@ const pc = (
 
 export const SEA: Record<string, () => CreatureDesc> = {
   plesio: swimmer('plesio', PLESIO, {
+    style: 'flap',
+    front: { reach: 1.45, sweep: 0.3, chord: 0.36 },
+    hind: { reach: 1.4, sweep: 0.4, chord: 0.36 },
     length: 4.5,
     colors: [
       pc('#3e5a6a', '#d8e2e2', '#24343e', 2, 0.35, '#5a8a9a'),
@@ -150,6 +179,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   elasmosaurus: swimmer('elasmosaurus', PLESIO, {
+    style: 'flap',
+    front: { reach: 1.5, sweep: 0.3, chord: 0.34 },
+    hind: { reach: 1.4, sweep: 0.4, chord: 0.34 },
     length: 12,
     shape: { len: { '@neck': 2.1 }, thick: { '@neck': 0.75 } },
     colors: [
@@ -159,6 +191,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   liopleurodon: swimmer('liopleurodon', PLESIO, {
+    style: 'flap',
+    front: { reach: 1.25, sweep: 0.3, chord: 0.38 },
+    hind: { reach: 1.6, sweep: 0.4, chord: 0.41 },
     length: 7,
     shape: {
       len: { '@neck': 0.2, head: 0.9, '@head': 2.4, '@hind': 1.1, '@front': 1.1 },
@@ -173,6 +208,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   kronosaurus: swimmer('kronosaurus', PLESIO, {
+    style: 'flap',
+    front: { reach: 1.25, sweep: 0.3, chord: 0.38 },
+    hind: { reach: 1.6, sweep: 0.4, chord: 0.41 },
     length: 10,
     shape: {
       len: { '@neck': 0.2, head: 0.9, '@head': 2.6, '@hind': 1.1, '@front': 1.1 },
@@ -187,6 +225,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   mosa: swimmer('mosa', MOSA, {
+    style: 'wave',
+    front: { reach: 0.95, sweep: 0.3, chord: 0.51 },
+    hind: { reach: 0.85, sweep: 0.4, chord: 0.51 },
     detail: 1.04,
     length: 13,
     tail: 0.4,
@@ -198,6 +239,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   tylosaurus: swimmer('tylosaurus', MOSA, {
+    style: 'wave',
+    front: { reach: 0.95, sweep: 0.3, chord: 0.51 },
+    hind: { reach: 0.85, sweep: 0.4, chord: 0.51 },
     detail: 1.06,
     length: 12,
     tail: 0.4,
@@ -210,8 +254,11 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   ichthyo: swimmer('ichthyo', MOSA, {
+    style: 'tail',
+    front: { reach: 1.15, sweep: 0.3, chord: 0.44 },
+    hind: { reach: 0.7, sweep: 0.4, chord: 0.44 },
     length: 4,
-    tail: 0.5,
+    tail: 0.6,
     shape: {
       len: { '@tail': 0.85, spine: 1, chest: 1, '@hind': 0.45, '@front': 0.75 },
       thick: {
@@ -241,6 +288,9 @@ export const SEA: Record<string, () => CreatureDesc> = {
     ],
   }),
   dakosaurus: swimmer('dakosaurus', MOSA, {
+    style: 'wave',
+    front: { reach: 0.8, sweep: 0.3, chord: 0.48 },
+    hind: { reach: 0.9, sweep: 0.4, chord: 0.48 },
     length: 5,
     tail: 0.35,
     shape: { thick: { '@head': [1.2, 1.2, 1.9] }, len: { '@hind': 0.8, '@front': 0.7 } },

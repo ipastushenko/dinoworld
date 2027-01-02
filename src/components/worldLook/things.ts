@@ -164,7 +164,7 @@ export const THINGS: Record<LookThing, Thing> = {
       'plant-eaters': { dx: -40.5, dz: -12, up: 4.5, ax: -87, az: -27, aim: 3 },
       neighbours: { dx: 3, dz: -45, up: 2.4, ax: 0, az: -69, aim: 0.8 },
       fliers: { dx: 31.5, dz: -31.5, up: 3, ax: 60, az: -60, aim: 16.5 },
-      pond: { dx: 0, dz: 52, up: 16, ax: 0, az: 0, aim: 0.8 },
+      pond: { dx: 0, dz: 40, up: 24, ax: 0, az: 0, aim: 0.8 },
     },
   },
 };
