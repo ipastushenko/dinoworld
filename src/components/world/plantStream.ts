@@ -138,6 +138,8 @@ export class PlantStream {
           // a crown or a trunk in front of it would hide everything).
           if (kind.role === 'tall' && (st.near ?? 0) === 0 && !name.startsWith('stone/'))
             look.fadeIn = Math.max(4, (part.scale?.[0] ?? 0) * 0.6);
+          // Near trees and bushes thin out between the camera and the explorer.
+          if (kind.role !== 'cover' && (st.near ?? 0) < 30) look.see = true;
           const mat = plantMaterial(lookKeyed(look));
           const mesh = new InstancedMesh(st.geometry, mat.material, 64);
           mesh.instanceMatrix.setUsage(DynamicDrawUsage);

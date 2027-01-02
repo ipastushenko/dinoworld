@@ -20,6 +20,9 @@ interface Live {
   c: Creature | null;
   cmd: Command;
   scale: number;
+  /** The joint a rider sits over (the spine), and how far the back is above it. */
+  seatJoint: number;
+  seatUp: number;
 }
 
 /** Makes the body once its file is there (all of them load when the world opens). */
@@ -32,6 +35,7 @@ function makeBody(
   paint: number,
   fit: number | undefined,
   shadows: boolean,
+  grow: number,
 ): void {
   if (live.c) return;
   const young = baby ? dinoAssets.young.get(species) : undefined;
@@ -42,8 +46,12 @@ function makeBody(
   if (rare) c.paint(rare);
   c.castShadows(shadows);
   live.species = species;
-  live.scale = bodyScale(species, baby, fit);
+  live.scale = bodyScale(species, baby, fit) * grow;
   group.scale.setScalar(live.scale);
+  const joints = asset.desc.joints;
+  const spine = joints.findIndex((j) => j.name === 'spine');
+  live.seatJoint = spine >= 0 ? spine : Math.min(1, joints.length - 1);
+  live.seatUp = asset.desc.curvRef * 0.9;
   group.add(c.group);
   live.c = c;
 }
@@ -83,7 +91,7 @@ function stepBody(live: Live, motion: DinoMotion, camera: Camera, time: number, 
     cmd.air = {
       x: 0,
       z: 0,
-      y: size.height * 0.8,
+      y: motion.airY ?? size.height * 0.8,
       yaw: 0,
       pitch: 0,
       roll: 0,
@@ -105,6 +113,15 @@ function stepBody(live: Live, motion: DinoMotion, camera: Camera, time: number, 
   c.update(dt, cmd, flat, camera);
 }
 
+/** Where a rider sits, in the parent's space: over the spine, on the back. */
+function seatOf(live: Live, out: Vector3): void {
+  const c = live.c;
+  if (!c) return;
+  c.rig.jointWorld(live.seatJoint, out);
+  out.y += live.seatUp;
+  out.multiplyScalar(live.scale);
+}
+
 /**
  * A dinosaur in its new body drawn inside a group its parent places (the farm's pens, the
  * buddy, the mount, the celebration, a camp's captive): its legs step in place as fast as
@@ -118,6 +135,8 @@ export function DinoBody({
   fit,
   motion,
   shadows = true,
+  grow = 1,
+  seat,
 }: {
   species: Species;
   color: DinoColor;
@@ -128,9 +147,20 @@ export function DinoBody({
   fit?: number | undefined;
   motion: { current: DinoMotion };
   shadows?: boolean;
+  /** Drawn this much bigger (a ridden one, so the explorer fits on its back). */
+  grow?: number;
+  /** Filled every frame with where a rider sits (the parent's space); y < 0 until it is made. */
+  seat?: { current: Vector3 };
 }) {
   const group = useMemo(() => new Group(), []);
-  const live = useRef<Live>({ species, c: null, cmd: idleCommand(), scale: 1 });
+  const live = useRef<Live>({
+    species,
+    c: null,
+    cmd: idleCommand(),
+    scale: 1,
+    seatJoint: 0,
+    seatUp: 0,
+  });
   useEffect(() => {
     void loadDinoAssets();
     const l = live.current;
@@ -139,11 +169,12 @@ export function DinoBody({
       l.c?.dispose();
       l.c = null;
     };
-  }, [species, color, baby, paint, fit, shadows]);
+  }, [species, color, baby, paint, fit, shadows, grow]);
   useFrame(({ camera, clock }, dt) => {
-    makeBody(live.current, group, species, color, baby, paint, fit, shadows);
+    makeBody(live.current, group, species, color, baby, paint, fit, shadows, grow);
     syncCreatureLight();
     stepBody(live.current, motion.current, camera, clock.elapsedTime, Math.min(dt, 0.1));
+    if (seat) seatOf(live.current, seat.current);
   });
   return <primitive object={group} />;
 }

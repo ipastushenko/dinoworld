@@ -9,9 +9,7 @@ import {
   type RefObject,
 } from 'react';
 import {
-  Euler,
   FogExp2,
-  Quaternion,
   Vector3,
   type AmbientLight,
   type DirectionalLight,
@@ -33,6 +31,7 @@ import { WorldLand } from '@/components/world/WorldLand';
 import { WorldPlants } from '@/components/world/WorldPlants';
 import { WorldSky } from '@/components/world/WorldSky';
 import { WorldWonders } from '@/components/world/WorldWonders';
+import { HIP_Y } from '@/components/worldLook/heroModel';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -126,10 +125,11 @@ import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
 import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { driveHero, heroHandle } from './heroDrive';
 import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
 import { Mount } from './Mount';
-import { MOUNT_SEAT } from './mountSeat';
+import { mountHandle } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
@@ -211,10 +211,9 @@ const MAX_STEP = 1 / 30;
 const CHUNK_BUDGET = 2;
 
 /** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
-const GUN_HANDS = new Vector3(0.32, 1.12, 0.25);
-const GUN_HANDS_TURN = new Quaternion();
-const GUN_BACK = new Vector3(0.02, 1.22, -0.36);
-const GUN_BACK_TURN = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0.75, 'ZYX'));
+const _seat = new Vector3();
+/** Where the hero was the frame before (the mount's legs step as fast as it really goes). */
+const _was = { x: 0, z: 0, speed: 0 };
 /** An awake wild dinosaur this close: the gun comes out. */
 const GUN_NEAR = 16;
 /** Seconds without hunting before the gun goes back. */
@@ -337,7 +336,6 @@ function GameLoop({
   const crouchAt = useRef(-10);
   /** When the hero last hunted, and how far the gun is out (0 on the back, 1 in the hands). */
   const gunAt = useRef(-100);
-  const gunT = useRef(0);
   const mountRef = useRef<Group>(null);
   const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
   // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
@@ -573,24 +571,32 @@ function GameLoop({
     const groundY = alt === 0 ? land : flyY.current;
     const flying = alt > 0.2;
     // On a dinosaur the hero sits in the saddle and the camera rises with them.
-    const seat = mountKind ? MOUNT_SEAT[mountKind] : 0;
+    const m = mountRef.current;
+    const rider = mountHandle(m);
     const g = heroRef.current;
-    const speed = hero.running ? 18 : 12;
-    const swing = hero.moving
-      ? Math.sin(state.clock.elapsedTime * speed) * (hero.running ? 0.8 : 0.5)
-      : 0;
+    if (m) {
+      m.position.set(hero.x, groundY, hero.z);
+      m.rotation.set(flying && hero.moving ? 0.12 : 0, hero.angle, 0, 'YXZ');
+      if (rider) {
+        // A flyer beats its wings in the air; on the ground every mount steps as fast as it goes.
+        rider.motion.mode = flying ? 'fly' : hero.moving ? 'walk' : 'stand';
+        const went = Math.hypot(hero.x - _was.x, hero.z - _was.z) / Math.max(dt, 1e-3);
+        _was.speed += (Math.min(went, 40) - _was.speed) * Math.min(1, dt * 8);
+        rider.motion.speed = hero.moving ? _was.speed : 0;
+        rider.motion.airY = 0;
+      }
+    }
+    _was.x = hero.x;
+    _was.z = hero.z;
+    const seat = mountKind ? (rider && rider.seat.y > 0 ? rider.seat.y : 1.6) : 0;
     if (g) {
-      g.position.set(hero.x, groundY + (seat > 0 ? seat - 0.75 : 0), hero.z);
-      g.rotation.y = hero.angle;
-      const legL = g.getObjectByName('legL');
-      const legR = g.getObjectByName('legR');
-      if (legL) legL.rotation.x = seat > 0 ? -1.3 : swing;
-      if (legR) legR.rotation.x = seat > 0 ? -1.3 : -swing;
-      if (legL) legL.rotation.z = seat > 0 ? -0.5 : 0;
-      if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
-      const armL = g.getObjectByName('armL');
-      if (armL) armL.rotation.x = seat > 0 ? -0.6 : -swing * 0.8;
-      // The dart gun comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
+      if (m && rider && rider.seat.y > 0) {
+        m.updateMatrixWorld();
+        _seat.copy(rider.seat);
+        m.localToWorld(_seat);
+        g.position.set(_seat.x, _seat.y - HIP_Y + 0.08, _seat.z);
+      } else g.position.set(hero.x, groundY, hero.z);
+      // The dart rifle comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
       // awake wild one close by; a few seconds after that it goes back over the shoulder.
       const now = state.clock.elapsedTime;
       const hunting =
@@ -601,41 +607,21 @@ function GameLoop({
           (d) => d.mode !== 'sleep' && Math.hypot(d.x - hero.x, d.z - hero.z) < GUN_NEAR,
         );
       if (hunting) gunAt.current = now;
-      const gunWant = now - gunAt.current < GUN_KEEP ? 1 : 0;
-      gunT.current += (gunWant - gunT.current) * Math.min(1, dt * 6);
-      const t = gunT.current;
-      const armR = g.getObjectByName('armR');
-      if (armR) armR.rotation.x = (seat > 0 ? -0.6 : swing * 0.8) * (1 - t) - 0.9 * t;
-      const gun = g.getObjectByName('gun');
-      if (gun) {
-        gun.position.lerpVectors(GUN_BACK, GUN_HANDS, t);
-        gun.quaternion.slerpQuaternions(GUN_BACK_TURN, GUN_HANDS_TURN, t);
-      }
       // Crouching for a moment to pick up a caught dinosaur.
-      const since = state.clock.elapsedTime - crouchAt.current;
+      const since = now - crouchAt.current;
       const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
-      g.scale.set(1, 1 - crouch * 0.28, 1);
-      g.rotation.order = 'YXZ';
-      g.rotation.set(crouch * 0.3, hero.angle, 0);
-    }
-    const m = mountRef.current;
-    if (m) {
-      m.position.set(hero.x, groundY, hero.z);
-      m.rotation.y = hero.angle;
-      // A flyer leans into the flight and flaps; on the ground its wings rest.
-      m.rotation.x = flying && hero.moving ? 0.12 : 0;
-      const flap = flying
-        ? Math.sin(state.clock.elapsedTime * (hero.running ? 6 : 4)) * 0.55
-        : 0.15;
-      m.traverse((child) => {
-        if (child.name.startsWith('wing')) {
-          child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
-          return;
-        }
-        if (!child.name.startsWith('leg')) return;
-        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-        child.rotation.x = swing * 0.8 * odd;
-      });
+      g.rotation.set(0, hero.angle, 0);
+      const h = heroHandle(g);
+      if (h)
+        driveHero(h, {
+          dt,
+          time: now,
+          moving: hero.moving,
+          running: hero.running,
+          riding: seat > 0,
+          aim: now - gunAt.current < GUN_KEEP ? 1 : 0,
+          crouch,
+        });
     }
     frameState.insideBuilding = flying ? null : (world.buildingAt(hero)?.id ?? null);
 

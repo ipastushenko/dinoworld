@@ -1,41 +1,35 @@
+import type { Group, Vector3 } from 'three';
+
+import type { DinoMotion } from '@/components/world/dinoAssets';
 import type { Mount } from '@/game/world3d/hunt';
 
-/** A ridden dinosaur is drawn a bit bigger, so the hero fits on its back. */
-export const MOUNT_SCALE: Record<Mount, number> = {
-  raptor: 1.6,
-  longneck: 1,
-  quetzal: 1.25,
-  ptero: 2.6,
-};
+/** What the game loop moves on a mount: how it steps or flies, and where the saddle is. */
+export interface MountHandle {
+  motion: DinoMotion;
+  /** The saddle's top in the mount group's space (y < 0 until the body is made). */
+  seat: Vector3;
+}
 
-/** Height of the saddle above the ground, in metres (after MOUNT_SCALE). */
-export const MOUNT_SEAT: Record<Mount, number> = {
+export function mountHandle(g: Group | null): MountHandle | null {
+  return (g?.userData.mount as MountHandle | undefined) ?? null;
+}
+
+/**
+ * A ridden dinosaur is drawn bigger than its wild kin, so the explorer fits on its back: a
+ * raptor as big as a horse, a young-sized long-neck, the fliers with wings wide enough to
+ * carry a rider.
+ */
+export const MOUNT_GROW: Record<Mount, number> = {
   raptor: 1.7,
-  longneck: 4.1,
-  quetzal: 1.75,
-  ptero: 1.45,
+  longneck: 0.34,
+  quetzal: 0.5,
+  ptero: 3.2,
 };
 
-/** How far forward of the saddle the dinosaur's middle is. */
-export const MOUNT_FORWARD: Record<Mount, number> = {
-  raptor: 0.1,
-  longneck: 0.1,
-  quetzal: 0.05,
-  ptero: 0.05,
-};
-
-/** Where the little saddle sits on the model (before scaling). */
-export const SADDLE_Y: Record<Mount, number> = {
-  raptor: 1.08,
-  longneck: 2.02,
-  quetzal: 0.58,
-  ptero: 0.58,
-};
-
-/** The saddle's size on the model: flyers are drawn much bigger, so theirs is smaller. */
+/** The saddle's size (1 = a blanket about a metre across), to the width of the back. */
 export const SADDLE_SIZE: Record<Mount, number> = {
-  raptor: 1,
-  longneck: 1,
-  quetzal: 0.45,
-  ptero: 0.45,
+  raptor: 0.9,
+  longneck: 1.25,
+  quetzal: 0.8,
+  ptero: 0.8,
 };

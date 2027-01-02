@@ -42,6 +42,9 @@ export const shared = {
   uSkyHorizon: { value: new Color() },
   uSun: { value: new Color() },
   uSunDir: { value: new Vector3(0, 1, 0) },
+  /** The camera and the explorer's chest: plants between them thin out (see plantMaterial). */
+  uSeeCam: { value: new Vector3(0, -1000, 0) },
+  uSeeHero: { value: new Vector3(0, -1000, 0) },
 } satisfies Record<string, IUniform>;
 
 export const masksState = { ready: false };

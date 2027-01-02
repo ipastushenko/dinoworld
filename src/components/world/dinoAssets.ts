@@ -65,6 +65,8 @@ export interface DinoMotion {
   /** m/s over the ground (the legs step to it). */
   speed: number;
   mode: 'stand' | 'walk' | 'sleep' | 'eat' | 'cheer' | 'fly' | 'swim';
+  /** In flight: the body's height in its group (default 0.8 of its height). */
+  airY?: number;
 }
 
 /** How much a body is scaled to fit (the young without a body of their own; a pen). */

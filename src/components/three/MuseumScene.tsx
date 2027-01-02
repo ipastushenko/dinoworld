@@ -57,6 +57,7 @@ import { loadCreature } from '../jungle/creatures/creatureAsset';
 import { creatureLight } from '../jungle/creatures/creatureMaterial';
 
 import { Hero } from './Hero';
+import { driveHero, heroHandle } from './heroDrive';
 import { mergeParts, type Part } from './mergeParts';
 import { dioramaMaterial } from './museum/diorama';
 import { figureSpots, type FigureSpot } from './museum/figures';
@@ -414,11 +415,17 @@ function step(c: Ctx, t: number, rawDt: number) {
   if (h) {
     h.position.set(w.x, 0, w.z);
     h.rotation.y = w.angle;
-    const swing = Math.sin(w.stride * 2.2) * 0.6 * Math.min(1, Math.abs(input.forward));
-    const legL = h.getObjectByName('legL');
-    const legR = h.getObjectByName('legR');
-    if (legL) legL.rotation.x = swing;
-    if (legR) legR.rotation.x = -swing;
+    const hh = heroHandle(h);
+    if (hh)
+      driveHero(hh, {
+        dt,
+        time: w.stride,
+        moving: Math.abs(input.forward) > 0.01,
+        running: input.run,
+        riding: false,
+        aim: 0,
+        crouch: 0,
+      });
   }
   const moving = Math.abs(input.forward) > 0.01 || Math.abs(input.turn) > 0.01;
   if (c.active) settleLook(look, dt, moving, input.run);
