@@ -256,13 +256,15 @@ test.describe('a walk through the whole world', () => {
     const world = createWorld(
       await page.evaluate(() => (window.__dino?.world as { seed: number }).seed),
     );
+    let doorway: { minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
     const go = async (name: string, to: Vec2, near = 2.5) => {
       await setSpeed(page, SPEED);
       const parts: Leg[] = [];
       for (let k = 0; k < 80; k++) {
         const from = await hero(page);
         if (Math.hypot(to.x - from.x, to.z - from.z) < near) break;
-        const points = findPath(world, from, to, []);
+        // The museum's doorway takes you in just by walking through it: the way goes round it.
+        const points = findPath(world, from, to, doorway);
         const end = points.at(-1) ?? to;
         const last = Math.hypot(end.x - to.x, end.z - to.z) < 0.5;
         const part = await walkTo(page, name, points, { near: last ? near : 1.3 });
@@ -348,6 +350,9 @@ test.describe('a walk through the whole world', () => {
     if (mine) places.push({ name: 'mine', at: mineAt(1.8, 10), kind: 'mine' });
     const m = lm.museum;
     const front = { x: m.x + m.face.x * (m.d / 2 + 6), z: m.z + m.face.z * (m.d / 2 + 6) };
+    doorway = [
+      { minX: m.door.x - 2.5, maxX: m.door.x + 2.5, minZ: m.door.z - 2.5, maxZ: m.door.z + 2.5 },
+    ];
     places.push({ name: 'museum', at: front, kind: 'museum' });
 
     // Day: from the camp's fire.
@@ -391,7 +396,15 @@ test.describe('a walk through the whole world', () => {
               (window.__dino?.state as () => { arch: { museum: { inside: boolean } } })().arch
                 .museum.inside,
           );
-        await go('museum-door', { x: m.door.x + m.face.x * 1.5, z: m.door.z + m.face.z * 1.5 }, 1);
+        // From the front straight up the steps to the door.
+        legs.push(
+          await walkTo(
+            page,
+            'museum-door',
+            { x: m.door.x + m.face.x * 1.5, z: m.door.z + m.face.z * 1.5 },
+            { near: 1 },
+          ),
+        );
         await page.keyboard.down('ArrowUp');
         for (let k = 0; k < 40 && !(await inside()); k++) await page.waitForTimeout(250);
         await page.waitForTimeout(1200);
@@ -415,6 +428,8 @@ test.describe('a walk through the whole world', () => {
           await page.waitForTimeout(1500);
           await page.keyboard.up('ArrowUp');
           await stop('museum-out');
+          // Straight out, down the steps, away from the doorway.
+          legs.push(await walkTo(page, 'museum-steps', front, { near: 1.5 }));
         }
       }
       here = await hero(page);
