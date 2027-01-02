@@ -28,3 +28,12 @@ export function warmLater<M extends Material>(material: M): M {
   }
   return material;
 }
+
+/** Materials drawn as points (sparks, smoke puffs): warmed as points, whose shader differs. */
+export const WARM_POINTS: Material[] = [];
+
+/** Puts a points material on the warm list and gives it back. */
+export function warmPointsLater<M extends Material>(material: M): M {
+  if (!WARM_POINTS.includes(material)) WARM_POINTS.push(material);
+  return material;
+}

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
 import { TownGallery } from '@/components/towns/TownGallery';
+import { BuildingsGallery } from '@/components/world/BuildingsGallery';
 import { EffectsGallery } from '@/components/world/EffectsGallery';
 import { LandGallery } from '@/components/world/LandGallery';
 import { VolcanoGallery } from '@/components/world/VolcanoGallery';
@@ -27,7 +28,7 @@ import { TorchGallery } from './TorchGallery';
 
 /**
  * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town|effects|
- * volcano);
+ * volcano|buildings);
  * without a
  * name, the land.
  */
@@ -41,6 +42,7 @@ export function GalleryPage() {
   if (asked === 'town') return <TownGallery />;
   if (asked === 'effects') return <EffectsGallery />;
   if (asked === 'volcano') return <VolcanoGallery />;
+  if (asked === 'buildings') return <BuildingsGallery />;
   return <LandGallery />;
 }
 

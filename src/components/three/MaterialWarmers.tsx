@@ -9,9 +9,10 @@ import {
   Matrix4,
   Mesh,
   type Object3D,
+  Points,
 } from 'three';
 
-import { WARM_LIST } from './warmList';
+import { WARM_LIST, WARM_POINTS } from './warmList';
 
 /** How many frames the warming copies are drawn (the driver finishes a shader at its draw). */
 const FRAMES = 4;
@@ -46,6 +47,15 @@ export function MaterialWarmers() {
           out.add(m);
         }
       }
+    }
+    // Points get a shape of their own: only corners (a normal or a colour would change the key).
+    const dots = new BufferGeometry();
+    dots.setAttribute('position', new Float32BufferAttribute([0, 0, 0], 3));
+    for (const material of WARM_POINTS) {
+      const dot = new Points(dots, material);
+      dot.frustumCulled = false;
+      dot.position.set(0, -2000, 0);
+      out.add(dot);
     }
     return out;
   }, []);
