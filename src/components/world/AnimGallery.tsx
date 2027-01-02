@@ -11,6 +11,7 @@ import { Mount } from '@/components/three/Mount';
 import { mountHandle, sitRider } from '@/components/three/mountSeat';
 import type { Species } from '@/game/types';
 import type { Mount as MountKind } from '@/game/world3d/hunt';
+import { HERO_SPEED, MOUNT_SPEED } from '@/game/world3d/sim';
 
 import type { DinoMotion } from './dinoAssets';
 import { DinoBody } from './DinoBody';
@@ -137,7 +138,7 @@ function Rider({ item, at }: { item: Extract<Item, { kind: 'ride' }>; at: [numbe
     m.position.set(at[0], fly ? 3 : 0, at[1]);
     m.rotation.set(fly ? 0.12 : 0, 0.6, 0, 'YXZ');
     handle.motion.mode = fly ? 'fly' : 'walk';
-    handle.motion.speed = fly ? 12 : 3;
+    handle.motion.speed = fly ? 0 : HERO_SPEED * MOUNT_SPEED[item.mount];
     handle.motion.airY = 0;
     const sat = sitRider(m, handle.seat, g);
     const h = heroHandle(g);

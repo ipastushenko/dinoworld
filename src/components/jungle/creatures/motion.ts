@@ -118,6 +118,43 @@ const _toe = new Vector3();
 const _fwd = new Vector3();
 const _pole = new Vector3();
 
+/** How much longer than its natural step an animal strides when it hurries (the leg's reach). */
+export const STRIDE_MAX = 1.8;
+/** The quickest step cycle, as a multiple of the natural walking one. */
+export const CADENCE_MAX = 3;
+/** The shortest share of a cycle a foot stands (a gallop: all feet in the air for a moment). */
+export const DUTY_MIN = 0.25;
+
+export interface GaitNow {
+  stride: number;
+  duty: number;
+}
+
+const _gait: GaitNow = { stride: 0, duty: 0 };
+
+/**
+ * The step at a given pace: an animal hurrying takes longer steps (up to its leg's reach) and
+ * quicker ones (up to CADENCE_MAX its walking rate). Past that the steps stretch further and
+ * each foot stands for a shorter time, so the foot on the ground never has to reach further
+ * than a long natural step: a trot, then a gallop. A mount carrying the explorer at a ride's
+ * speed goes this way instead of whirling its legs.
+ */
+export function gaitFor(
+  g: { stride: number; speed: number; duty: number },
+  pace: number,
+  out: GaitNow,
+): GaitNow {
+  const r = Math.abs(pace) / g.speed;
+  let stride = g.stride * clamp(Math.sqrt(r), 1, STRIDE_MAX);
+  const cadenceMax = (CADENCE_MAX * g.speed) / g.stride;
+  if (Math.abs(pace) / stride > cadenceMax) stride = Math.abs(pace) / cadenceMax;
+  // The body goes stride × duty while a foot stands: no more than a long natural step.
+  const stanceMax = g.stride * g.duty * STRIDE_MAX;
+  out.stride = stride;
+  out.duty = clamp(Math.min(g.duty, stanceMax / stride), Math.min(DUTY_MIN, g.duty), g.duty);
+  return out;
+}
+
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x);
@@ -132,6 +169,9 @@ export class Rig {
   /** 0..1 how much the body is walking (for bob and sway). */
   walking = 0;
   phase = 0;
+  /** The step's length and the share of it a foot stands, fitted to the speed (see gaitFor). */
+  stride = 0;
+  duty = 0;
   time = Math.random() * 100;
   /** Eye controls for the eye shader. */
   blink = 0;
@@ -278,6 +318,27 @@ export class Rig {
     return out;
   }
 
+  /**
+   * Stepping in place (the parent moves the body over the land): the body goes back to the
+   * origin and the feet on the ground go back with the land, as on a treadmill, so they stay
+   * where they stood on the land instead of being carried along and thrown ever further ahead.
+   */
+  rebase(): void {
+    const x = this.x;
+    const z = this.z;
+    for (const s of this.legs) {
+      s.planted.x -= x;
+      s.planted.z -= z;
+      s.from.x -= x;
+      s.from.z -= z;
+      s.pos.x -= x;
+      s.pos.z -= z;
+    }
+    this.x = 0;
+    this.z = 0;
+    this.heading = 0;
+  }
+
   update(dt: number, cmd: Command, ground: Ground, onStep?: (e: StepEvent) => void): void {
     const d = this.d;
     const g = d.gait;
@@ -308,6 +369,16 @@ export class Rig {
       // their step. When all are parked, the cycle stops.
       const settle = g.speed * 0.6;
       const pace = Math.max(Math.abs(this.speed), settle);
+      gaitFor(g, pace, _gait);
+      if (this.stride === 0) {
+        this.stride = _gait.stride;
+        this.duty = _gait.duty;
+      }
+      this.stride += (_gait.stride - this.stride) * ease(3, dt);
+      this.duty += (_gait.duty - this.duty) * ease(3, dt);
+      const stride = this.stride;
+      const duty = this.duty;
+      const lift = g.lift * Math.min(1.6, stride / g.stride);
       const moving = Math.abs(this.speed) > 0.05 || Math.abs(this.turn) > 0.05;
       let allParked = true;
       for (const s of this.legs) {
@@ -317,19 +388,18 @@ export class Rig {
         else if (s.stance) s.parked = true;
         if (!s.parked) allParked = false;
       }
-      if (!allParked) this.phase = (this.phase + (dt * pace) / g.stride) % 1;
-      const cycle = g.stride / pace;
+      if (!allParked) this.phase = (this.phase + (dt * pace) / stride) % 1;
+      const cycle = stride / pace;
       for (const s of this.legs) {
         const lp = (this.phase + s.leg.phase) % 1;
-        const stance = s.parked || lp < g.duty;
+        const stance = s.parked || lp < duty;
         if (stance && !s.stance) {
           // The foot comes down: plant it where the swing aimed, and tell the world.
           const len = Math.hypot(s.pos.x - s.from.x, s.pos.z - s.from.z);
           s.planted.copy(s.pos);
           s.planted.y = ground(s.planted.x, s.planted.z);
           const force =
-            Math.min(1, len / (g.stride * 0.6)) *
-            Math.min(1, Math.abs(this.speed) / (g.speed * 0.5));
+            Math.min(1, len / (stride * 0.6)) * Math.min(1, Math.abs(this.speed) / (g.speed * 0.5));
           onStep?.({
             leg: s.leg,
             x: s.planted.x,
@@ -345,9 +415,9 @@ export class Rig {
         if (stance) {
           s.pos.copy(s.planted);
         } else {
-          const t = (lp - g.duty) / (1 - g.duty);
+          const t = (lp - duty) / (1 - duty);
           // Aim where the rest spot will be at mid-stance of the next step.
-          const ahead = (1 - t) * (1 - g.duty) * cycle + g.duty * cycle * 0.5;
+          const ahead = (1 - t) * (1 - duty) * cycle + duty * cycle * 0.5;
           const h = this.heading + this.turn * ahead;
           this.restSpot(
             s,
@@ -358,7 +428,7 @@ export class Rig {
             _v,
           );
           s.pos.lerpVectors(s.from, _v, smooth(t));
-          s.pos.y = ground(s.pos.x, s.pos.z) + g.lift * Math.sin(Math.PI * t);
+          s.pos.y = ground(s.pos.x, s.pos.z) + lift * Math.sin(Math.PI * t);
         }
       }
     }

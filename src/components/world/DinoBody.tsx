@@ -75,9 +75,7 @@ function stepBody(live: Live, motion: DinoMotion, camera: Camera, time: number, 
   const rig = c.rig;
   const cmd = live.cmd;
   const d = c.asset.desc;
-  rig.x = 0;
-  rig.z = 0;
-  rig.heading = 0;
+  rig.rebase();
   cmd.speed = motion.mode === 'walk' ? motion.speed / live.scale : 0;
   cmd.turn = 0;
   cmd.look = null;

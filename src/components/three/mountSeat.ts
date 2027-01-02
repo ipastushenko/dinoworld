@@ -56,7 +56,7 @@ export function mountHandle(g: Group | null): MountHandle | null {
  */
 export const MOUNT_GROW: Record<Mount, number> = {
   raptor: 1.7,
-  longneck: 0.34,
+  longneck: 0.6,
   quetzal: 0.5,
   ptero: 3.2,
 };

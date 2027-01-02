@@ -8,9 +8,11 @@ import { frameState } from '@/components/three/frameState';
 import { Hero } from '@/components/three/Hero';
 import { driveHero, heroHandle } from '@/components/three/heroDrive';
 import { Mount } from '@/components/three/Mount';
-import { mountHandle, sitRider } from '@/components/three/mountSeat';
+import { MOUNT_GROW, mountHandle, sitRider } from '@/components/three/mountSeat';
 import type { Species } from '@/game/types';
+import { BODY_SIZE } from '@/game/world3d/bodySize';
 import type { Mount as MountKind } from '@/game/world3d/hunt';
+import { HERO_SPEED, MOUNT_SPEED, RUN_FACTOR } from '@/game/world3d/sim';
 
 import type { DinoMotion } from './dinoAssets';
 
@@ -28,8 +30,8 @@ type Gait = 'stand' | 'walk' | 'run' | 'fly';
 const GAITS: Gait[] = ['stand', 'walk', 'run', 'fly'];
 const FLIERS: readonly MountKind[] = ['quetzal', 'ptero'];
 /** Room for each rider in the rows (x: gaits, z: kinds). */
-const STEP_X = 9;
-const STEP_Z = 11;
+const STEP_X = 14;
+const STEP_Z = 18;
 
 declare global {
   interface Window {
@@ -74,7 +76,9 @@ function Rider({ item }: { item: Item }) {
     m.rotation.set(fly ? 0.12 : 0, 0.5, 0, 'YXZ');
     const motion: DinoMotion = handle.motion;
     motion.mode = fly ? 'fly' : item.gait === 'stand' ? 'stand' : 'walk';
-    motion.speed = item.gait === 'run' ? 9 : item.gait === 'walk' ? 3 : fly ? 12 : 0;
+    // The game's own speeds: a mount walks and runs as fast as it carries the explorer.
+    const walk = HERO_SPEED * MOUNT_SPEED[item.body];
+    motion.speed = item.gait === 'run' ? walk * RUN_FACTOR : item.gait === 'walk' ? walk : 0;
     motion.airY = 0;
     const sat = sitRider(m, handle.seat, g);
     if (sat) seats.set(item.name, handle.seat.width);
@@ -119,14 +123,16 @@ export function RideGallery() {
     };
   }, []);
   const one = ITEMS[at];
+  // The camera stands back as far as the mount is big (the long-neck is 18 m long).
+  const size = one ? Math.max(1, (BODY_SIZE[one.body].length * MOUNT_GROW[one.body]) / 6) : 1;
   const aim: [number, number, number] = one
-    ? [one.x, one.gait === 'fly' ? 5 : 2.2, one.z]
+    ? [one.x, (one.gait === 'fly' ? 5 : 2.2) * size, one.z]
     : [0, 1, -STEP_Z * 2.5];
   const eye: [number, number, number] = one
     ? front
-      ? [aim[0] + 3.2, aim[1] + 1.2, aim[2] + 6.4]
-      : [aim[0] + 7.5, aim[1] + 1.8, aim[2] - 2.5]
-    : [0, 38, 30];
+      ? [aim[0] + 3.2 * size, aim[1] + 1.2 * size, aim[2] + 6.4 * size]
+      : [aim[0] + 7.5 * size, aim[1] + 1.8 * size, aim[2] - 2.5 * size]
+    : [0, 60, 50];
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
       <Canvas
