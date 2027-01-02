@@ -34,6 +34,7 @@ import { landUniforms } from './landLight';
 import { sharedUniforms } from './seeThrough';
 import { useShadersFirst } from './shadersFirst';
 import { glowTexture } from './sprites';
+import { warmLater, warmPointsLater } from './warmList';
 
 const night = () => Math.max(0, Math.min(1, 1 - frameState.daylight / 0.35));
 
@@ -67,13 +68,14 @@ function tongue(seed: number) {
 }
 const TONGUES = [tongue(0.13), tongue(3.7), tongue(7.9)];
 
-const FLAME = new ShaderMaterial({
-  uniforms: shared,
-  transparent: true,
-  depthWrite: false,
-  blending: AdditiveBlending,
-  toneMapped: false,
-  vertexShader: /* glsl */ `
+const FLAME = warmLater(
+  new ShaderMaterial({
+    uniforms: shared,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
 attribute float aSeed;
 varying vec2 vUv;
 varying float vSeed;
@@ -90,7 +92,7 @@ void main() {
   vFade = 1.0 - smoothstep(70.0, 140.0, distance(cameraPosition, center));
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`,
-  fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `
 uniform float uTime;
 uniform float uNight;
 varying vec2 vUv;
@@ -115,7 +117,8 @@ void main() {
   // Three tongues add up (additive): each one is dim on its own.
   gl_FragColor = vec4(col * (0.55 + 0.25 * uNight), a);
 }`,
-});
+  }),
+);
 
 /** Sparks: points that fly up from the embers, swirl, cool down and go out. */
 const SPARK_COUNT = 36;
@@ -129,13 +132,14 @@ const SPARKS = (() => {
   return g;
 })();
 
-const SPARK = new ShaderMaterial({
-  uniforms: shared,
-  transparent: true,
-  depthWrite: false,
-  blending: AdditiveBlending,
-  toneMapped: false,
-  vertexShader: /* glsl */ `
+const SPARK = warmPointsLater(
+  new ShaderMaterial({
+    uniforms: shared,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    toneMapped: false,
+    vertexShader: /* glsl */ `
 uniform float uTime;
 uniform float uPx;
 uniform vec2 uWind;
@@ -154,7 +158,7 @@ void main() {
   gl_PointSize = max(1.0, size * uPx / -mv.z);
   vLife = life;
 }`,
-  fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `
 varying float vLife;
 void main() {
   float d = length(gl_PointCoord - 0.5);
@@ -163,7 +167,8 @@ void main() {
   float a = (1.0 - smoothstep(0.15, 0.5, d)) * (1.0 - vLife) * smoothstep(0.0, 0.05, vLife);
   gl_FragColor = vec4(col * 1.6, a);
 }`,
-});
+  }),
+);
 
 /** Smoke: a few soft grey puffs that rise, spread, drift with the wind and fade. */
 const PUFF_COUNT = 9;
@@ -177,12 +182,13 @@ const PUFFS = (() => {
   return g;
 })();
 
-const SMOKE = new ShaderMaterial({
-  uniforms: shared,
-  transparent: true,
-  depthWrite: false,
-  blending: NormalBlending,
-  vertexShader: /* glsl */ `
+const SMOKE = warmPointsLater(
+  new ShaderMaterial({
+    uniforms: shared,
+    transparent: true,
+    depthWrite: false,
+    blending: NormalBlending,
+    vertexShader: /* glsl */ `
 uniform float uTime;
 uniform float uPx;
 uniform vec2 uWind;
@@ -200,7 +206,7 @@ void main() {
   vLife = life;
   vSeed = s;
 }`,
-  fragmentShader: /* glsl */ `
+    fragmentShader: /* glsl */ `
 uniform float uNight;
 varying float vLife;
 varying float vSeed;
@@ -215,7 +221,8 @@ void main() {
   if (a < 0.005) discard;
   gl_FragColor = vec4(col, a);
 }`,
-});
+  }),
+);
 
 const EMBER_GEO = new IcosahedronGeometry(0.09, 0);
 const EMBERS: [number, number, number, number][] = [
@@ -228,7 +235,9 @@ const EMBERS: [number, number, number, number][] = [
 ];
 
 /** Glowing coals in the bowl: bright orange that breathes, brighter at night. */
-const EMBER = new MeshBasicMaterial({ color: new Color(1, 0.36, 0.08), toneMapped: false });
+const EMBER = warmLater(
+  new MeshBasicMaterial({ color: new Color(1, 0.36, 0.08), toneMapped: false }),
+);
 
 /** Shared uniforms move once a frame, whichever fire draws first. */
 let lastTick = -1;

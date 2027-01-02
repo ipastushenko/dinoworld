@@ -39,6 +39,8 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
   const lastRenderEnd = useRef(0);
   const frameNo = useRef(0);
   const hiding = useRef(false);
+  /** `callsBy` waiting for frame starts: true once its one frame is counted. */
+  const countFrame = useRef<(() => boolean) | null>(null);
 
   // Wrap the renderer's draw: count the calls, time them on the graphics card.
   useEffect(() => {
@@ -90,6 +92,7 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
     }
     frameStart.current = performance.now();
     frameNo.current++;
+    if (countFrame.current?.()) countFrame.current = null;
     // Shadows drawn only every N frames.
     const light = sun();
     if (light) {
@@ -115,7 +118,7 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
     }
   }, -1000);
 
-  // `__dino.callsBy()`: the draw calls of one frame, by the gfx-* group they belong to and by
+  // `__dino.callsBy()`: the draw calls of exactly one frame, by the gfx-* group they belong to and by
   // pass (the screen or a shadow map): what makes the many calls.
   useEffect(() => {
     // `deep`: also by the part right under the group (its name, or its kind), to find the many.
@@ -126,7 +129,14 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
         };
         const original = gl.renderBufferDirect.bind(gl);
         const out: Record<string, number> = {};
+        // Exactly one frame: from the start of the next frame to the start of the one after
+        // (two animation frames could hold two renders).
+        let on = false;
         gl.renderBufferDirect = (...a: unknown[]) => {
+          if (!on) {
+            original(...a);
+            return;
+          }
           let o = a[4] as Object3D | null;
           let group = 'other';
           let below: Object3D | null = null;
@@ -146,12 +156,15 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
           out[key] = (out[key] ?? 0) + 1;
           original(...a);
         };
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            gl.renderBufferDirect = original;
-            done(out);
-          }),
-        );
+        countFrame.current = () => {
+          if (!on) {
+            on = true;
+            return false;
+          }
+          gl.renderBufferDirect = original;
+          done(out);
+          return true;
+        };
       });
   }, [get]);
 

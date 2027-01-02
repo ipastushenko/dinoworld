@@ -24,6 +24,7 @@ import { GameMines } from '@/components/towns/GameMines';
 import { airFrame, airGloom } from '@/components/world/airFrame';
 import { CutTrees } from '@/components/world/CutTrees';
 import { dinoAssets } from '@/components/world/dinoAssets';
+import { hybridsRead } from '@/components/world/hybridAssets';
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
 import { plantStreamInfo } from '@/components/world/plantStream';
@@ -31,9 +32,10 @@ import { WorldAir } from '@/components/world/WorldAir';
 import { WorldCritters } from '@/components/world/WorldCritters';
 import { WorldLand } from '@/components/world/WorldLand';
 import { WorldPlants } from '@/components/world/WorldPlants';
+import { WorldShafts } from '@/components/world/WorldShafts';
 import { WorldSky } from '@/components/world/WorldSky';
+import { WorldSteps } from '@/components/world/WorldSteps';
 import { WorldWonders } from '@/components/world/WorldWonders';
-import { HIP_Y } from '@/components/worldLook/heroModel';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -48,7 +50,7 @@ import type { Shot } from '@/game/photos';
 import { autoStep, type Quality } from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
-import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
+import { cameraSpot, EYE_HEIGHT, keepInTunnel, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { dayLight } from '@/game/world3d/dayNight';
@@ -108,9 +110,9 @@ import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
-import { BreathMist } from './BreathMist';
 import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
+import { cameraBlockers } from './cameraBlockers';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
@@ -122,18 +124,15 @@ import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { nearestFire } from './fireLight';
 import { LandLight } from './FireView';
-import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
 import { Hero } from './Hero';
 import { driveHero, heroHandle } from './heroDrive';
-import { Kickup } from './Kickup';
-import { LightShafts } from './LightShafts';
 import { MaterialWarmers } from './MaterialWarmers';
 import { Mount } from './Mount';
-import { mountHandle } from './mountSeat';
+import { mountHandle, sitRider } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
@@ -214,7 +213,6 @@ const MAX_STEP = 1 / 30;
 const CHUNK_BUDGET = 2;
 
 /** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
-const _seat = new Vector3();
 /** Where the hero was the frame before (the mount's legs step as fast as it really goes). */
 const _was = { x: 0, z: 0, speed: 0 };
 /** An awake wild dinosaur this close: the gun comes out. */
@@ -372,9 +370,17 @@ function GameLoop({
   const wantedRef = useRef<ChunkSlot[]>([]);
   const appearRef = useRef<Appear[]>([]);
 
+  const three = useThree((st) => st.get);
   useEffect(() => {
     debugApi.world = world;
     debugApi.mineVeins = MINE_VEINS;
+    /** What is drawn between the camera and the hero (see cameraBlockers). */
+    debugApi.cameraBlockers = () => {
+      const g = heroRef.current;
+      if (!g) return [];
+      const { scene, camera } = three();
+      return cameraBlockers(scene, camera, g.getWorldPosition(new Vector3()));
+    };
     debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
@@ -427,7 +433,7 @@ function GameLoop({
         for (const d of c.dinoSpots) caught[d.id] = sim.time + 100_000;
       simRef.current = { ...sim, hunt: { ...sim.hunt, wild: [], caught } };
     };
-  }, [world, simRef, rng, farmRef, viewDistance, flyView, detail]);
+  }, [world, simRef, rng, farmRef, viewDistance, flyView, detail, three]);
 
   // Sound: starts on the first press or click (browsers want that), then listens 10 times a
   // second to where the hero is.
@@ -597,14 +603,14 @@ function GameLoop({
     }
     _was.x = hero.x;
     _was.z = hero.z;
-    const seat = mountKind ? (rider && rider.seat.y > 0 ? rider.seat.y : 1.6) : 0;
+    const seat = mountKind ? (rider && rider.seat.at.y > 0 ? rider.seat.at.y : 1.6) : 0;
     if (g) {
-      if (m && rider && rider.seat.y > 0) {
-        m.updateMatrixWorld();
-        _seat.copy(rider.seat);
-        m.localToWorld(_seat);
-        g.position.set(_seat.x, _seat.y - HIP_Y + 0.08, _seat.z);
-      } else g.position.set(hero.x, groundY, hero.z);
+      // In the saddle: on the top of the back, turned with the mount and its back.
+      const sat = m !== null && rider !== null && sitRider(m, rider.seat, g);
+      if (!sat) {
+        g.position.set(hero.x, groundY, hero.z);
+        g.rotation.set(0, hero.angle, 0);
+      }
       // The dart rifle comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
       // awake wild one close by; a few seconds after that it goes back over the shoulder.
       const now = state.clock.elapsedTime;
@@ -619,7 +625,6 @@ function GameLoop({
       // Crouching for a moment to pick up a caught dinosaur.
       const since = now - crouchAt.current;
       const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
-      g.rotation.set(0, hero.angle, 0);
       const h = heroHandle(g);
       if (h)
         driveHero(h, {
@@ -628,6 +633,8 @@ function GameLoop({
           moving: hero.moving,
           running: hero.running,
           riding: seat > 0,
+          // The legs round the back as wide as it is; low along the neck in the air.
+          ride: sat ? { width: rider.seat.width, low: flying ? 1 : 0 } : null,
           aim: now - gunAt.current < GUN_KEEP ? 1 : 0,
           crouch,
           work: workOf(sim),
@@ -688,6 +695,8 @@ function GameLoop({
       cam.position.copy(camTarget);
       snapCamera.current = false;
     } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * (first ? 20 : 8)));
+    // In a mine the following camera keeps off the rock and under the beams on the bends.
+    if (indoors && !first) keepInTunnel(world, hero, cam.position);
     if (first) {
       lookAt.set(hero.x + fx * 10, camTarget.y - 0.6, hero.z + fz * 10);
     } else
@@ -1002,7 +1011,8 @@ const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;
 
 /** The land, the plants and the creatures near the start are all there. */
-const worldSettled = () => landInfo.settled && plantStreamInfo.settled && dinoAssets.settled;
+const worldSettled = () =>
+  landInfo.settled && plantStreamInfo.settled && dinoAssets.settled && hybridsRead();
 
 /**
  * "Auto": once the world near the start has loaded (loading frames say nothing of the speed),
@@ -1158,6 +1168,7 @@ export function World3D({
   setDrawsIntoPicture(q.effects);
   // Small things come where the fog hides them, and melt away a little before that.
   const detail = Math.min(q.view, hiddenAt(q.fog));
+  const riding = useCallback(() => getGear().mount !== null, [getGear]);
   const [fadeFrom, fadeTo] = q.grassFade;
   const [smallFrom, smallTo] = q.smallFade;
   useEffect(() => {
@@ -1251,20 +1262,18 @@ export function World3D({
       <FinaleShow world={world} />
       <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
       <WorldAir share={q.flakes / 800} rain={q.rain} />
-      {q.shafts && <LightShafts world={world} followRef={followRef} />}
+      {q.shafts && <WorldShafts world={world} followRef={followRef} />}
       <group name="gfx-dinos">
         <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       </group>
       <WorldCritters world={world} followRef={followRef} rich={q.effects} />
-      <Footprints world={world} simRef={simRef} />
-      {q.effects && <Kickup world={world} simRef={simRef} />}
+      <WorldSteps world={world} simRef={simRef} riding={riding} />
       <Volcanoes
         world={world}
         drops={quality.level === 'ultra' ? 280 : quality.level === 'high' ? 160 : 60}
         ash={quality.level === 'ultra'}
         heroAt={() => followRef.current}
       />
-      <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}
         simRef={simRef}

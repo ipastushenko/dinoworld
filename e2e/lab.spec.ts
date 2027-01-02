@@ -128,6 +128,14 @@ test('lab: DNA, crossing and my discoveries', async ({ page }) => {
   await waitForChunks(page);
   await page.waitForTimeout(3000);
   await shot(page, 'lab-07-farm-3d');
+  // They are drawn in their own body: the stegosaurus with the parasaurolophus' head (baked in
+  // the background the first time, a few seconds).
+  await expect
+    .poll(() => page.evaluate(() => (window.__dino?.hybridsShown as () => number)()), {
+      timeout: 60_000,
+    })
+    .toBeGreaterThan(0);
+  await shot(page, 'lab-07b-hybrid-bodies');
   // The lab up close: a glass dome with a glowing egg, tanks and an antenna; a ticket booth
   // beside it with visitors in line. Then the same at night, when the flasks glow brighter.
   const cellSize = 2;

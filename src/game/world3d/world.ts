@@ -52,6 +52,8 @@ export interface World {
   chunk: (cx: number, cz: number) => ChunkData;
   /** Chunks whose area is within `r` metres of the point. */
   chunksNear: (p: Vec2, r: number) => ChunkData[];
+  /** A chunk only if it is made already (nothing is made, nothing moves in the cache). */
+  chunkMade: (cx: number, cz: number) => ChunkData | undefined;
   /** Solid things within `r` metres. */
   solidsNear: (p: Vec2, r: number) => { circles: Circle[]; rects: Rect[] };
   /** The building whose walls surround the point, if any. */
@@ -248,6 +250,8 @@ export function createWorld(seed: number): World {
     return data;
   };
 
+  const chunkMade = (cx: number, cz: number) => chunkCache.get(chunkKey(cx, cz));
+
   const chunksNear = (p: Vec2, r: number) => {
     const out: ChunkData[] = [];
     for (let cx = chunkOf(p.x - r); cx <= chunkOf(p.x + r); cx++) {
@@ -319,6 +323,7 @@ export function createWorld(seed: number): World {
         : noise.biomeMix(x, z, h ?? height(x, z)),
     chunk,
     chunksNear,
+    chunkMade,
     solidsNear,
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, clear),

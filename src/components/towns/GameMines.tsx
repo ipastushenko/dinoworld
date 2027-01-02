@@ -184,9 +184,12 @@ function build(mine: MineSite): Built {
   root.position.set(mine.x, mine.floor, mine.z);
   root.rotation.y = mine.angle;
   const hill = new Mesh(kit.hill, m.rock.material);
+  hill.name = 'mine-hill';
   hill.castShadow = true;
   hill.receiveShadow = true;
-  root.add(hill, new Mesh(kit.outside, m.wood.material));
+  const outside = new Mesh(kit.outside, m.wood.material);
+  outside.name = 'mine-outside';
+  root.add(hill, outside);
   // The lantern at the mouth shines by day and night.
   const mouth = kit.lanterns[kit.lanterns.length - 1];
   if (mouth) {
@@ -198,7 +201,9 @@ function build(mine: MineSite): Built {
     root.add(c, s);
   }
   const inner = new Group();
-  inner.add(new Mesh(kit.inside, m.dark));
+  const tunnel = new Mesh(kit.inside, m.dark);
+  tunnel.name = 'mine-tunnel';
+  inner.add(tunnel);
   for (const p of kit.lanterns.slice(0, -1)) {
     const c = new Mesh(m.coreGeo, m.core);
     c.position.copy(p);
@@ -209,6 +214,7 @@ function build(mine: MineSite): Built {
   }
   const veins = MINE_VEINS.map((v, k) => {
     const mesh = new Mesh(kit.veins[k], m.dark);
+    mesh.name = 'mine-vein';
     mesh.position.set(v.x, v.y, v.z);
     inner.add(mesh);
     return mesh;

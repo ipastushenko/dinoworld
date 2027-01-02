@@ -20,6 +20,7 @@ import {
 import { SPECIES } from '@/game/species';
 import type { Species } from '@/game/types';
 import { nearestSpotFor } from '@/game/world3d/biomeMap';
+import { chunkOf, type ChunkData } from '@/game/world3d/chunk';
 import { dist, type Vec2 } from '@/game/world3d/geometry';
 import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
@@ -41,6 +42,29 @@ const SAMPLE = 6;
 const SNAP = 24;
 /** Signs this near the hero sit under the arrow: no need to show them. */
 const UNDER_FOOT = 8;
+
+/** Runs `job` when the page has time to spare; it is told how many milliseconds are left. */
+const idleApi = window as {
+  requestIdleCallback?: typeof window.requestIdleCallback;
+  cancelIdleCallback?: typeof window.cancelIdleCallback;
+};
+function whenIdle(job: (spare: () => number) => void): number {
+  if (idleApi.requestIdleCallback)
+    return idleApi.requestIdleCallback(
+      (d) => {
+        job(() => d.timeRemaining());
+      },
+      { timeout: 500 },
+    );
+  return window.setTimeout(() => {
+    const end = performance.now() + 8;
+    job(() => end - performance.now());
+  }, 50);
+}
+const cancelIdle = (id: number) => {
+  if (idleApi.cancelIdleCallback) idleApi.cancelIdleCallback(id);
+  else window.clearTimeout(id);
+};
 
 interface Marker {
   at: Vec2;
@@ -146,37 +170,95 @@ function markers(
   return list;
 }
 
-/** Renders the ground colours around a point into an offscreen canvas. */
-function paintTerrain(world: World, center: Vec2): HTMLCanvasElement {
-  const size = MAP_PX + SNAP * 2;
+/**
+ * The ground colours around a point, in an offscreen canvas. Painted a little at a time (a few
+ * milliseconds a go, never a whole frame): moved on from the last picture, only the new strip
+ * is painted, the rest is the last picture shifted; after a jump, all of it over a few frames.
+ */
+interface Terrain {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+  center: Vec2;
+  key: string;
+  /** Parts still to paint: [x0, y0, x1, y1] in canvas pixels, the first one from row `row`. */
+  todo: [number, number, number, number][];
+  row: number;
+  /** Grows with every painted part (the map is drawn again). */
+  ver: number;
+}
+
+const TERRAIN_SIZE = MAP_PX + SNAP * 2;
+const CELL = SAMPLE / SCALE;
+
+function newTerrain(center: Vec2, key: string, old: Terrain | null): Terrain {
+  const size = TERRAIN_SIZE;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-  const cell = SAMPLE / SCALE;
-  for (let py = 0; py < size; py += cell) {
-    for (let px = 0; px < size; px += cell) {
-      const x = center.x - (px - size / 2) * SCALE;
-      const z = center.z - (py - size / 2) * SCALE;
+  const t: Terrain = { canvas, ctx, center, key, todo: [], row: 0, ver: 0 };
+  // A world point sits (new centre - old centre) / SCALE further on the new canvas.
+  const ox = old ? (center.x - old.center.x) / SCALE : size;
+  const oy = old ? (center.z - old.center.z) / SCALE : size;
+  if (!old || old.todo.length || Math.abs(ox) >= size || Math.abs(oy) >= size || !ctx) {
+    t.todo.push([0, 0, size, size]);
+    return t;
+  }
+  ctx.drawImage(old.canvas, ox, oy);
+  if (ox > 0) t.todo.push([0, 0, ox, size]);
+  else if (ox < 0) t.todo.push([size + ox, 0, size, size]);
+  if (oy > 0) t.todo.push([0, 0, size, oy]);
+  else if (oy < 0) t.todo.push([0, size + oy, size, size]);
+  const first = t.todo[0];
+  if (first) t.row = first[1];
+  return t;
+}
+
+/** Paints what is left for a few milliseconds; true when something was painted. */
+function paintSome(world: World, t: Terrain, budgetMs: number): boolean {
+  const { ctx } = t;
+  if (!ctx || !t.todo.length) return false;
+  const until = performance.now() + budgetMs;
+  const half = TERRAIN_SIZE / 2;
+  while (t.todo.length && performance.now() < until) {
+    const part = t.todo[0];
+    if (!part) break;
+    const [x0, , x1, y1] = part;
+    // (on the same grid of cells as any other picture: a shifted one matches)
+    const py = Math.floor(t.row / CELL) * CELL;
+    for (let px = Math.floor(x0 / CELL) * CELL; px < x1; px += CELL) {
+      const x = t.center.x - (px - half) * SCALE;
+      const z = t.center.z - (py - half) * SCALE;
       const h = world.height(x, z);
       ctx.fillStyle = h < WATER_LEVEL ? '#3b8fd0' : BIOME_COLORS[world.biome(x, z, h)];
-      ctx.fillRect(px, py, cell + 0.5, cell + 0.5);
+      ctx.fillRect(px, py, CELL + 0.5, CELL + 0.5);
+    }
+    t.row = py + CELL;
+    if (t.row >= y1) {
+      t.todo.shift();
+      const next = t.todo[0];
+      if (next) t.row = next[1];
     }
   }
-  ctx.strokeStyle = '#d9b77a';
-  ctx.lineWidth = 2;
-  for (const road of world.landmarks.roads) {
-    ctx.beginPath();
-    road.forEach((p, i) => {
-      const px = size / 2 - (p.x - center.x) / SCALE;
-      const py = size / 2 - (p.z - center.z) / SCALE;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
-  }
-  return canvas;
+  t.ver++;
+  return true;
+}
+
+/**
+ * The houses on the map come from the world's chunks. A chunk not made yet is made later, one
+ * at a time when the page has time to spare (making them all at once after a long jump held a
+ * frame for a fifth of a second).
+ */
+function mapChunks(world: World, at: Vec2, missing: Set<string>): ChunkData[] {
+  const out: ChunkData[] = [];
+  const r = (MAP_PX / 2) * SCALE;
+  for (let cx = chunkOf(at.x - r); cx <= chunkOf(at.x + r); cx++)
+    for (let cz = chunkOf(at.z - r); cz <= chunkOf(at.z + r); cz++) {
+      const c = world.chunkMade(cx, cz);
+      if (c) out.push(c);
+      else missing.add(`${String(cx)},${String(cz)}`);
+    }
+  return out;
 }
 
 function drawMap(
@@ -184,7 +266,8 @@ function drawMap(
   dpr: number,
   world: World,
   sim: SimState,
-  terrain: { canvas: HTMLCanvasElement; center: Vec2; key: string },
+  terrain: Terrain,
+  houses: readonly ChunkData[],
   t: Text['t'],
   freed: readonly number[],
   stolen: readonly number[],
@@ -216,6 +299,8 @@ function drawMap(
   const step = (v: number) => Math.round(v * 2);
   const key = [
     terrain.key,
+    terrain.ver,
+    houses.length,
     step(hero.x / SCALE),
     step(hero.z / SCALE),
     Math.round(hero.angle * 40),
@@ -236,8 +321,21 @@ function drawMap(
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(terrain.canvas, half - size / 2 + offX, half - size / 2 - offY);
 
+  // The roads (over the ground, under the houses).
+  ctx.strokeStyle = '#d9b77a';
+  ctx.lineWidth = 2;
+  for (const road of world.landmarks.roads) {
+    ctx.beginPath();
+    road.forEach((p, i) => {
+      const s = toScreen(p);
+      if (i === 0) ctx.moveTo(s.x, s.y);
+      else ctx.lineTo(s.x, s.y);
+    });
+    ctx.stroke();
+  }
+
   ctx.fillStyle = '#5b4a3a';
-  for (const chunk of world.chunksNear(hero, MAP_PX)) {
+  for (const chunk of houses) {
     for (const b of chunk.buildings) {
       const s = toScreen(b);
       if (Math.abs(s.x - half) > half || Math.abs(s.y - half) > half) continue;
@@ -345,9 +443,12 @@ export function Navigator({
   const hidden = useSyncExternalStore(onHidden, getHidden);
 
   useEffect(() => {
-    let terrain: { canvas: HTMLCanvasElement; center: Vec2; key: string } | null = null;
+    let terrain: Terrain | null = null;
     // Props changed (a new sign, the lens): draw once more even if nothing moved.
     const last = { key: '' };
+    const missing = new Set<string>();
+    let frame = 0;
+    let idle = 0;
     const draw = () => {
       const sim = simRef.current;
       const el = mapRef.current;
@@ -359,18 +460,43 @@ export function Navigator({
         x: Math.round(sim.hero.x / SNAP) * SNAP,
         z: Math.round(sim.hero.z / SNAP) * SNAP,
       };
-      const key = `${snapped.x},${snapped.z}`;
-      if (terrain?.key !== key) {
-        terrain = { canvas: paintTerrain(world, snapped), center: snapped, key };
-      }
+      const key = `${String(snapped.x)},${String(snapped.z)}`;
+      if (terrain?.key !== key) terrain = newTerrain(snapped, key, terrain);
+      paintSome(world, terrain, 3);
       const { t } = textFor(getLang());
       const found = { flasks, diary, places, track, sniff, marks, digs };
-      drawMap(map, dpr, world, sim, terrain, t, freed, stolen, seek, found, last);
+      missing.clear();
+      const houses = mapChunks(world, sim.hero, missing);
+      drawMap(map, dpr, world, sim, terrain, houses, t, freed, stolen, seek, found, last);
+      // Still more ground to paint: again next frame, not in a tenth of a second.
+      if (terrain.todo.length && !frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          draw();
+        });
+      if (missing.size && !idle) idle = whenIdle(makeMissing);
+    };
+    // One chunk at a time, while the page has time to spare.
+    const makeMissing = (spare: () => number) => {
+      idle = 0;
+      let first = true;
+      for (const k of missing) {
+        // (at least one each time: a chunk takes a couple of milliseconds)
+        if (!first && spare() < 4) break;
+        first = false;
+        const [cx, cz] = k.split(',').map(Number);
+        if (cx !== undefined && cz !== undefined) if (!world.chunkMade(cx, cz)) world.chunk(cx, cz);
+        missing.delete(k);
+      }
+      last.key = '';
+      draw();
     };
     draw();
     const timer = window.setInterval(draw, 100);
     return () => {
       window.clearInterval(timer);
+      cancelAnimationFrame(frame);
+      if (idle) cancelIdle(idle);
     };
   }, [world, simRef, dpr, freed, stolen, seek, flasks, diary, places, track, sniff, marks, digs]);
 

@@ -27,6 +27,7 @@ import { World3D, type HudInfo } from '@/components/three/World3D';
 import { PlankButton } from '@/components/ui/Wood';
 import { useExplore } from '@/components/useExplore';
 import { usePhotoMode } from '@/components/usePhotoMode';
+import { ensureHybrid } from '@/components/world/hybridAssets';
 import { sitesWanted } from '@/game/arch';
 import {
   openBuild,
@@ -274,6 +275,11 @@ export function HomePage() {
   );
   // Tests of other things skip the cards and the show (`__dino.noShows`).
   const noShows = debugApi.noShows === true;
+  // The lab's hybrids in their own bodies: made (or read back) as soon as they exist.
+  const hybrids = state.lab.hybrids;
+  useEffect(() => {
+    for (const h of hybrids) ensureHybrid(h.body, h.parts);
+  }, [hybrids]);
   // A kind seen for the first time gets its big card (and hops in front of the hero).
   const newKind = state.newKinds[0] ?? null;
   const seenNewKind = useCallback(() => {
@@ -288,6 +294,7 @@ export function HomePage() {
         species,
         color: 'species' in newKind ? newKind.color : 'normal',
         since: performance.now() / 1000,
+        ...(h ? { parts: h.parts } : {}),
       };
     }
     // Only a new card starts a new hop.

@@ -87,7 +87,7 @@ function mesh(g: BufferGeometry, m: ShaderMaterial, order: number) {
 
 // ---- Light shafts ----------------------------------------------------------------------
 
-const SHAFT_VERT = /* glsl */ `
+export const SHAFT_VERT = /* glsl */ `
 attribute vec4 aShaft; // x, z, top, ground
 uniform vec3 uSunDir;
 uniform float uTime;
@@ -110,7 +110,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 
-const SHAFT_FRAG = /* glsl */ `
+export const SHAFT_FRAG = /* glsl */ `
 uniform vec3 uSunColor;
 uniform float uShafts;
 varying vec2 vUv;

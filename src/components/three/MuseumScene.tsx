@@ -803,7 +803,8 @@ export function MuseumScene({
   const [warmed, setWarmed] = useState(false);
   // Again whenever a hall opens (its meshes are new: drawn once, unseen, before it is walked in).
   const roomsKey = rooms.map((r) => r.id).join();
-  const warm = useRef('');
+  // (none yet at first: with no hall open the key is empty too, and the first warm-up is needed)
+  const warm = useRef<string | null>(null);
   useEffect(() => {
     if (warm.current === roomsKey) return;
     warm.current = roomsKey;
@@ -861,6 +862,8 @@ export function MuseumScene({
     });
   }, [gl, scene, camera, high, mats, roomsKey]);
 
+  const advance = useThree((st) => st.advance);
+  const firstFrame = useRef<string | null>(null);
   // The round hall seen from its way out, for the valley's vestibule (again when a door opens).
   const shooter = useMemo(() => new CubeShooter(ROTUNDA_SHOT), []);
   useEffect(
@@ -879,10 +882,27 @@ export function MuseumScene({
     while (!shooter.step(gl, scene)) {
       /* six faces at once: nobody is looking */
     }
+    // Then the first frame inside, once, drawn unseen the way the game draws it (the effects
+    // too): the round hall in its own light on the screen. The driver finishes a shader only at
+    // its first real draw, and walking in would wait for that otherwise.
+    if (firstFrame.current !== roomsKey) {
+      firstFrame.current = roomsKey;
+      showOnly(c, 'rotunda', false, null, 'rotunda', false);
+      applyMood(c, 'rotunda', _v.set(plan.start.x, 1.6, plan.start.z), 0, high);
+      const culled: Object3D[] = [];
+      scene.traverse((o) => {
+        if (o.frustumCulled) {
+          o.frustumCulled = false;
+          culled.push(o);
+        }
+      });
+      advance(performance.now());
+      for (const o of culled) o.frustumCulled = true;
+    }
     void shooter.read(gl, { centre: [0, 1.8, 0], radius: R - 0.3 }).then((shot) => {
       if (shot) museumPass.rotunda = shot;
     });
-  }, [warmed, inside, open, plan, gl, scene, shooter]);
+  }, [warmed, inside, open, plan, gl, scene, shooter, advance, roomsKey, high]);
 
   // The valley through the way out (its snapshot, when the valley has taken one).
   const valleyWindow = useMemo(() => snapshotMaterial(), []);

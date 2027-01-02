@@ -6,7 +6,7 @@ import type { Quality } from '@/game/quality';
 import { useText } from '@/i18n/lang';
 
 import { Atmosphere } from './Atmosphere';
-import { isBody } from './creatures/allBodies';
+import { bodyIdOf, isBody } from './creatures/allBodies';
 import { CreaturePage } from './creatures/CreaturePage';
 import { Dinosaurs } from './creatures/Dinosaurs';
 import { herdRef, herdState } from './creatures/herd';
@@ -121,12 +121,19 @@ const useJungle = () => useSyncExternalStore(onChange, changeVersion, changeVers
 /**
  * The jungle showcase (?scene=jungle): a new look for the game, made as a separate scene. No
  * game here: only the world, a walk and a flight, the time of day and the graphics level.
- * With &creature=trex|diplodocus|ptero: one dinosaur close up instead.
+ * With &creature=trex|diplodocus|ptero: one dinosaur close up instead; with
+ * &creature=hybrid:<body>+<head> a lab hybrid.
  */
 export function JunglePage() {
   const creature = new URLSearchParams(location.search).get('creature');
+  const asked: string = creature ?? '';
   if (isBody(creature)) {
     return <CreaturePage species={creature} />;
+  }
+  // A lab hybrid: hybrid:<body>+<head> (game species names).
+  const [body, head] = asked.startsWith('hybrid:') ? asked.slice(7).split(/[+ ,]/) : [];
+  if (body && head && isBody(bodyIdOf(body)) && isBody(bodyIdOf(head))) {
+    return <CreaturePage species={body} parts={head} />;
   }
   return <JungleScene />;
 }

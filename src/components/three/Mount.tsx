@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import { Group, Mesh, Vector3 } from 'three';
+import { BufferGeometry, Group, Mesh, Vector3 } from 'three';
 
 import type { DinoMotion } from '@/components/world/dinoAssets';
 import { DinoBody } from '@/components/world/DinoBody';
@@ -9,7 +9,7 @@ import type { DinoColor, Species } from '@/game/types';
 import type { Mount as MountKind } from '@/game/world3d/hunt';
 
 import { heroMaterial } from './heroMaterial';
-import { MOUNT_GROW, SADDLE_SIZE, type MountHandle } from './mountSeat';
+import { MOUNT_GROW, newSeat, type MountHandle, type SeatPose } from './mountSeat';
 
 interface MountProps {
   species: MountKind;
@@ -23,7 +23,7 @@ interface MountProps {
  * its back, with a red saddle over its spine. The parent moves and turns the group; the legs
  * step as fast as it goes, a flyer beats its wings.
  */
-export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color }, ref) {
+export const Mount = forwardRef<Group, MountProps>(function Mount({ species, color, parts }, ref) {
   const group = useMemo(() => {
     const g = new Group();
     g.name = 'valley-mount';
@@ -31,24 +31,33 @@ export const Mount = forwardRef<Group, MountProps>(function Mount({ species, col
   }, []);
   useImperativeHandle(ref, () => group, [group]);
   const motion = useRef<DinoMotion>({ speed: 0, mode: 'stand' });
-  const seat = useRef(new Vector3(0, -1, 0));
+  const seat = useRef(newSeat());
   const saddle = useMemo(() => {
-    const m = new Mesh(saddleBuilder().geometry(true), heroMaterial());
+    const m = new Mesh(SADDLE_LATER, heroMaterial());
     m.castShadow = true;
-    m.scale.setScalar(SADDLE_SIZE[species]);
     m.visible = false;
     return m;
-  }, [species]);
+  }, []);
   useEffect(() => {
     const g = group;
     const handle: MountHandle = { motion: motion.current, seat: seat.current };
     g.userData.mount = handle;
     return () => {
       delete g.userData.mount;
-      saddle.geometry.dispose();
+      if (saddle.geometry !== SADDLE_LATER) saddle.geometry.dispose();
     };
   }, [saddle, group]);
   useFrame(() => {
+    // Made to the back's width once the body is there (and again for another body).
+    const w = seat.current.width;
+    if (
+      seat.current.at.y > 0 &&
+      Math.abs(w - ((saddle.userData.width as number | undefined) ?? -1)) > 0.02
+    ) {
+      if (saddle.geometry !== SADDLE_LATER) saddle.geometry.dispose();
+      saddle.geometry = saddleBuilder(w).geometry(true);
+      saddle.userData.width = w;
+    }
     placeSaddle(saddle, seat.current);
   });
   return (
@@ -59,13 +68,20 @@ export const Mount = forwardRef<Group, MountProps>(function Mount({ species, col
         grow={MOUNT_GROW[species]}
         motion={motion}
         seat={seat}
+        parts={parts}
       />
       <primitive object={saddle} />
     </primitive>
   );
 });
 
-function placeSaddle(saddle: Mesh, seat: Vector3) {
-  saddle.visible = seat.y > 0;
-  saddle.position.set(seat.x, seat.y - 0.04, seat.z);
+const _down = new Vector3();
+/** (the saddle's shape until the back is known) */
+const SADDLE_LATER = new BufferGeometry();
+
+/** The saddle on the top of the back, turned with it, as wide as the back. */
+function placeSaddle(saddle: Mesh, seat: SeatPose) {
+  saddle.visible = seat.at.y > 0;
+  saddle.quaternion.copy(seat.turn);
+  saddle.position.copy(seat.at).sub(_down.set(0, 0.04, 0).applyQuaternion(seat.turn));
 }

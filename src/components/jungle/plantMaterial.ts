@@ -139,6 +139,7 @@ export function plantMaterial(o: PlantLook): PlantMaterial {
 uniform float uTime;
 uniform vec4 uPlantLook;
 varying vec3 vJWorld;
+${o.see ? 'varying vec3 vSeeRest;' : ''}
 ${fades ? 'varying vec2 vPlantFade;' : ''}
 float plantHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 ${o.crown ? CROWN_GLSL : ''}`,
@@ -157,6 +158,7 @@ ${o.crown ? CROWN_GLSL : ''}`,
   ${fade}
   plantW.xyz = plantO + (plantW.xyz - plantO) * plantShow;
   ${push}
+  ${o.see ? 'vSeeRest = plantW.xyz;' : ''}
   float plantH = max(plantW.y - plantO.y + ${f(o.lift ?? 0)}, 0.0) / ${f(o.windHeight)};
   float plantSway = plantH * plantH * ${f(o.wind)};
   float plantPh = uTime * 1.1 + plantSeed * 6.2832 + plantO.x * 0.02;
@@ -176,15 +178,17 @@ ${o.crown ? CROWN_GLSL : ''}`,
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform vec3 uSeeCam;\nuniform vec3 uSeeHero;',
+          '#include <common>\nuniform vec3 uSeeCam;\nuniform vec3 uSeeHero;\nvarying vec3 vSeeRest;',
         )
         .replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
   {
+    // (measured where the leaf rests, not where the wind has it: swaying in and out of the
+    // tube would make it shimmer)
     vec3 seeAB = uSeeHero - uSeeCam;
-    float seeT = dot(vJWorld - uSeeCam, seeAB) / max(dot(seeAB, seeAB), 0.0001);
-    float seeD = length(vJWorld - (uSeeCam + seeAB * clamp(seeT, 0.0, 1.0)));
+    float seeT = dot(vSeeRest - uSeeCam, seeAB) / max(dot(seeAB, seeAB), 0.0001);
+    float seeD = length(vSeeRest - (uSeeCam + seeAB * clamp(seeT, 0.0, 1.0)));
     float seeN = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     if (seeT > 0.0 && seeT < 0.9 && seeN > smoothstep(1.2, 2.8, seeD)) discard;
   }`,
@@ -204,5 +208,7 @@ ${o.crown ? CROWN_GLSL : ''}`,
     patchLight(shader, { ownWorld: true, canopy: o.canopy ?? !o.crown });
   };
   m.customProgramCacheKey = () => `jungle-plant-${o.key}`;
+  // (the camera checks count it as thinning out between the camera and the hero)
+  if (o.see) m.userData.see = true;
   return { material: m, look };
 }

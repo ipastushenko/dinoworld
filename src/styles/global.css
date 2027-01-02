@@ -1180,8 +1180,12 @@ button:disabled {
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 11rem;
-  overflow-y: auto;
+  /* Six tries to a column, then the next column beside it: the list never scrolls. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(6, auto);
+  column-gap: 1.2rem;
+  justify-content: start;
 }
 
 .lock-tries li {
@@ -1226,8 +1230,13 @@ button:disabled {
 }
 
 .field-puzzle {
-  max-width: 34rem;
   text-align: center;
+}
+
+/* As wide as its board and rules need (it was a narrow column: the lock's keys fell off). */
+.overlay > .panel.field-puzzle {
+  width: fit-content;
+  max-width: min(980px, 100%);
 }
 
 /* The big screen covers the message line too (it says the same, and more). */

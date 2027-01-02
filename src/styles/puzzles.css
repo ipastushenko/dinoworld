@@ -129,13 +129,15 @@ button:where(.p-cell):active:not(:disabled) {
   grid-template-columns: auto minmax(260px, 440px);
   grid-auto-flow: row dense;
   column-gap: 34px;
-  row-gap: 10px;
+  /* (no gaps between the rows: the board spans them all, and each gap made the window taller) */
+  row-gap: 0;
   align-items: start;
   justify-content: start;
 }
 
 .puzzle > :is(h3, p, .row) {
   grid-column: 2;
+  margin-bottom: 10px;
 }
 
 .puzzle > :not(h3, p, .row) {
@@ -147,10 +149,65 @@ button:where(.p-cell):active:not(:disabled) {
   justify-self: start;
 }
 
+/* The lock in two columns: the code being put together and its keys on the left, the colours,
+   the notes and the tries beside them (in one column it was taller than the window). */
+.puzzle .lock {
+  display: grid;
+  grid-template-columns: auto minmax(18rem, auto);
+  column-gap: 1.6rem;
+  row-gap: 0.6rem;
+  align-items: start;
+}
+
+.puzzle .lock > :is(.lock-help, .lock-clues, .lock-tries) {
+  grid-column: 2;
+}
+
+.puzzle .lock > .lock-pad {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.puzzle .lock .lock-keys {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+}
+
+/* Six tries to a column, the next column beside it. */
+.puzzle .lock .lock-symbols {
+  white-space: nowrap;
+}
+
+.puzzle .lock .lock-tries li {
+  font-size: 1.35rem;
+}
+
+/* A puzzle out in the world never scrolls (the frame drawn a little below its edge made it
+   scroll by a finger's width); its vines may hang over the frame. */
+.overlay > .panel.field-puzzle {
+  overflow: clip;
+  overflow-clip-margin: 64px;
+}
+
+/* Out in the world the lock gets the room it needs: its rules beside it are short. */
+.overlay > .panel.field-puzzle:has(.lock) {
+  /* (never under the wooden columns at the sides of the screen) */
+  max-width: min(1240px, 100vw - 280px);
+}
+
+.field-puzzle:has(.lock) {
+  grid-template-columns: auto minmax(200px, 260px);
+}
+
 /* Smaller tiles on a small screen, so the whole board fits. */
 @media (height <= 760px) {
   .p-grid {
     --p-cell: 52px;
+    margin-block: 8px;
   }
 
   .dig-grid {

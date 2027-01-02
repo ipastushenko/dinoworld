@@ -11,7 +11,7 @@ import {
 } from 'three';
 
 import { bodyOf, type BodyId } from './allBodies';
-import { unpackCreature, type BakedMesh } from './creatureFile';
+import { unpackCreature, type BakedCreature, type BakedMesh } from './creatureFile';
 import { Field } from './sdf';
 import type { CreatureDesc } from './species';
 
@@ -247,22 +247,27 @@ export function loadCreature(id: BodyId): Promise<CreatureAsset> {
       const baked = unpackCreature(buf);
       if (baked.joints !== desc.joints.length)
         throw new Error(`${id}: skeleton changed, bake again`);
-      return {
-        desc,
-        near: meshGeometry(baked.near),
-        far: meshGeometry(baked.far),
-        coarse: (() => {
-          let made: BufferGeometry | null = null;
-          return () => (made ??= meshGeometry(coarseMesh(baked.far, desc.cell * 5)));
-        })(),
-        ivory: meshGeometry(baked.ivory),
-        eyes: eyeGeometry(desc),
-        eyesFar: (() => {
-          let made: BufferGeometry | undefined;
-          return () => (made ??= eyeGeometry(desc, 10, 8));
-        })(),
-      };
+      return assetOf(desc, baked);
     });
   cache.set(id, p);
   return p;
+}
+
+/** A baked body made ready to show (a species' file, or a hybrid baked in the game). */
+export function assetOf(desc: CreatureDesc, baked: BakedCreature): CreatureAsset {
+  return {
+    desc,
+    near: meshGeometry(baked.near),
+    far: meshGeometry(baked.far),
+    coarse: (() => {
+      let made: BufferGeometry | null = null;
+      return () => (made ??= meshGeometry(coarseMesh(baked.far, desc.cell * 5)));
+    })(),
+    ivory: meshGeometry(baked.ivory),
+    eyes: eyeGeometry(desc),
+    eyesFar: (() => {
+      let made: BufferGeometry | undefined;
+      return () => (made ??= eyeGeometry(desc, 10, 8));
+    })(),
+  };
 }

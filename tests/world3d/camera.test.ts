@@ -7,12 +7,14 @@ import {
   CAMERA_MODES,
   cameraSpot,
   EYE_HEIGHT,
+  keepInTunnel,
   nextMode,
   viewSpot,
   ZOOM_MAX,
   ZOOM_MIN,
 } from '@/game/world3d/camera';
 import { dist } from '@/game/world3d/geometry';
+import { cameraRoom, inTunnel, MINE_WAY, toLocal, toWorld } from '@/game/world3d/mines';
 import { createWorld } from '@/game/world3d/world';
 
 import { chunksAround, findBuilding } from './helpers';
@@ -100,5 +102,37 @@ describe('camera views', () => {
     }
     expect(seen.size).toBe(4);
     expect(mode).toBe(CAMERA_MODES[0]);
+  });
+});
+
+describe('the camera in a mine', () => {
+  const mine = world.mines[0]!;
+  const hall = MINE_WAY[MINE_WAY.length - 1]!;
+  const hero = toWorld(mine, { x: hall.x + 0.6, z: hall.z + 1 });
+
+  it('hangs under the beams where it is, not as high as the hall the hero is in', () => {
+    const angle = mine.angle + Math.PI + 0.6;
+    const spot = cameraSpot(world, hero, angle, { mode: 'close', zoom: 1 });
+    const f = { x: Math.sin(angle), z: Math.cos(angle) };
+    const at = toLocal(mine, { x: hero.x - f.x * spot.distance, z: hero.z - f.z * spot.distance });
+    expect(spot.height).toBeLessThanOrEqual(cameraRoom(at) + 1e-6);
+  });
+
+  it('is pulled off the rock back into the hall, under its arch', () => {
+    // Out in the rock beside the hall's far end, and up in the arch.
+    const rock = toWorld(mine, { x: hall.x - 4, z: hall.z - 1.2 });
+    expect(inTunnel(toLocal(mine, rock), 0)).toBe(false);
+    const p = { x: rock.x, y: mine.floor + 9, z: rock.z };
+    keepInTunnel(world, hero, p);
+    const l = toLocal(mine, p);
+    expect(inTunnel(l, 0.5)).toBe(true);
+    expect(p.y - mine.floor).toBeLessThanOrEqual(cameraRoom(l) + 1e-6);
+  });
+
+  it('leaves the camera alone out in the open', () => {
+    const out = toWorld(mine, { x: 0, z: 14 });
+    const p = { x: out.x + 3, y: mine.floor + 6, z: out.z + 3 };
+    keepInTunnel(world, out, p);
+    expect(p).toEqual({ x: out.x + 3, y: mine.floor + 6, z: out.z + 3 });
   });
 });

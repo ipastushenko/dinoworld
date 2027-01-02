@@ -52,10 +52,13 @@ import {
   wallTop,
   weathered,
 } from './ruinParts';
+import { labRoof, stationParts, stationRoof } from './stationParts';
 import { hash } from './util';
 import { warmLater } from './warmList';
 
 const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
+/** Every part shaded from its foot to its top, like the showcases' models. */
+const KIT = { shade: true };
 
 const wallMaterial = townMaterial('walls', { ember: true });
 const propMaterial = townMaterial('props');
@@ -216,6 +219,7 @@ function wallParts(b: Building): Part[] {
     });
   }
   if (b.kind === 'lab') parts.push(...labExtras(b));
+  parts.push(...stationParts(b));
   parts.push(...roomParts(b));
   parts.push(...doorProps(b));
   parts.push(...overgrowth(b, pickOf(look.walls, b, 40)));
@@ -517,38 +521,6 @@ function labExtras(b: Building): Part[] {
   return parts;
 }
 
-function flatRoofParts(b: Building): Part[] {
-  const top = b.floor + WALL_HEIGHT + 0.08;
-  const gap = 1.4 + seed(b.id, 9) * 2;
-  const full = b.w + 0.4;
-  const left = full * 0.55;
-  const right = full - left - gap;
-  const parts: Part[] = [
-    {
-      size: [left, 0.16, b.d + 0.4],
-      position: [b.x - full / 2 + left / 2, top, b.z],
-      color: '#6d7377',
-    },
-    { size: [0.1, 2.4, 0.1], position: [b.x - b.w / 3, top + 1.2, b.z], color: '#9aa0a4' },
-  ];
-  if (right > 0.3) {
-    parts.push({
-      size: [right, 0.16, b.d + 0.4],
-      position: [b.x + full / 2 - right / 2, top, b.z],
-      color: '#6d7377',
-    });
-  }
-  if (b.kind === 'house') {
-    // The field lab has a satellite dish.
-    parts.push({
-      geometry: new SphereGeometry(0.7, 10, 5, 0, Math.PI * 2, 0, Math.PI / 3).rotateX(-0.8),
-      position: [b.x - b.w / 3, top + 2.4, b.z],
-      color: '#e2e6e8',
-    });
-  }
-  return parts;
-}
-
 /** Cave: a heap of rocks over the room. */
 function rockRoofParts(b: Building): Part[] {
   const look = { roofColors: STONES[b.style].blocks };
@@ -573,8 +545,9 @@ function rockRoofParts(b: Building): Part[] {
 
 function roofParts(b: Building): Part[] {
   if (b.kind === 'house') return ancientRoofParts(b);
-  // Centres and lost labs: a broken flat concrete roof.
-  return b.decay === 'half' ? rafterParts(b) : flatRoofParts(b);
+  // Stations: a ribbed tin roof; lost labs: a flat roof with a skylight; half fallen, rafters.
+  if (b.decay === 'half') return rafterParts(b);
+  return b.kind === 'center' ? stationRoof(b) : labRoof(b);
 }
 
 function fadeRoof(material: MeshLambertMaterial, mesh: Mesh | null, target: number, dt: number) {
@@ -585,7 +558,7 @@ function fadeRoof(material: MeshLambertMaterial, mesh: Mesh | null, target: numb
 
 /** The roof fades away while the hero is inside, so the camera can look in from above. */
 function Roof({ b }: { b: Building }) {
-  const geometry = useMemo(() => weather(mergeParts(roofParts(b)), b), [b]);
+  const geometry = useMemo(() => weather(mergeParts(roofParts(b), KIT), b), [b]);
   const material = useMemo(() => {
     return townMaterial('roof', { see: true, doubleSide: true, fade: true });
   }, []);
@@ -599,7 +572,7 @@ function Roof({ b }: { b: Building }) {
 }
 
 export function BuildingView({ b, close = false }: { b: Building; close?: boolean }) {
-  const walls = useMemo(() => weather(mergeParts(wallParts(b)), b), [b]);
+  const walls = useMemo(() => weather(mergeParts(wallParts(b), KIT), b), [b]);
   const level = useDrawLevel();
   const braziers = useMemo(
     () => (b.kind === 'house' ? brazierSpots(b, designRuin(b.id, b.style, b.decay)) : []),
@@ -616,7 +589,7 @@ export function BuildingView({ b, close = false }: { b: Building; close?: boolea
 
 /** Only for the gallery (?gallery=rooms): the walls and what is inside, without the roof. */
 export function RoomPreview({ b }: { b: Building }) {
-  const walls = useMemo(() => weather(mergeParts(wallParts(b)), b), [b]);
+  const walls = useMemo(() => weather(mergeParts(wallParts(b), KIT), b), [b]);
   return <mesh geometry={walls} material={wallMaterial} />;
 }
 

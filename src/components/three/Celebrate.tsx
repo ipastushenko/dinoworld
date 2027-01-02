@@ -28,13 +28,23 @@ function Hopper({
   color,
   fit,
   march = false,
+  parts,
 }: {
   species: Species;
   color: DinoColor;
   fit: number;
   march?: boolean;
+  parts?: Species | undefined;
 }) {
-  return <DinoBody species={species} color={color} fit={fit} motion={march ? MARCH : CHEER} />;
+  return (
+    <DinoBody
+      species={species}
+      color={color}
+      fit={fit}
+      motion={march ? MARCH : CHEER}
+      parts={parts}
+    />
+  );
 }
 
 /** Sparkles that fly up and fade: around a newcomer, or as fireworks in the sky. */
@@ -118,7 +128,13 @@ export function NewKindShow({
   return (
     <group ref={group} visible={false}>
       {shown && (
-        <Hopper key={shown.species} species={shown.species} color={shown.color} fit={3.5} />
+        <Hopper
+          key={shown.species}
+          species={shown.species}
+          color={shown.color}
+          fit={3.5}
+          parts={shown.parts}
+        />
       )}
       <Sparkles count={60} groupRef={group} />
     </group>

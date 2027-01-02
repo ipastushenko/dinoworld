@@ -4,6 +4,8 @@ export interface Part {
   /** Box size, or a ready geometry. */
   size?: [number, number, number];
   geometry?: BufferGeometry;
+  /** A ready geometry stretched along its own axes (a post as high as the wall). */
+  scale?: [number, number, number];
   /**
    * A worn stone block instead of the sharp box: which of the chipped shapes (any number; the
    * shape is stretched by `size` like the box).
@@ -20,15 +22,40 @@ export interface Part {
 interface Corners {
   position: Float32Array;
   normal: Float32Array;
+  /** The lowest and the highest y of the shape (for the shade from foot to top). */
+  low: number;
+  high: number;
 }
 
 function cornersOf(g: BufferGeometry): Corners {
   const flat = g.index ? g.toNonIndexed() : g.clone();
   if (!flat.hasAttribute('normal')) flat.computeVertexNormals();
+  const position = Float32Array.from(flat.getAttribute('position').array);
+  let low = Infinity;
+  let high = -Infinity;
+  for (let i = 1; i < position.length; i += 3) {
+    const y = position[i] ?? 0;
+    low = Math.min(low, y);
+    high = Math.max(high, y);
+  }
   return {
-    position: Float32Array.from(flat.getAttribute('position').array),
+    position,
     normal: Float32Array.from(flat.getAttribute('normal').array),
+    low,
+    high: Math.max(high, low + 1e-6),
   };
+}
+
+/**
+ * The showcases' shade (see worldLook/build.ts `box`): each part darker at its foot and a little
+ * lighter at its top, as if lit from above and in its own shadow below. Linear colour factors.
+ */
+const FOOT = Math.pow(0.72, 2.2);
+const TOP = Math.pow(1.05, 2.2);
+
+export interface MergeOptions {
+  /** Shade every part from its foot to its top (the cartoon look of the showcases' models). */
+  shade?: boolean;
 }
 
 /** A box of size 1; each part's box is this one stretched. */
@@ -76,7 +103,7 @@ const NO_TURN: [number, number, number] = [0, 0, 0];
  * Merges many coloured parts into one geometry, so they are drawn in a single call. Writes
  * straight into one set of arrays (no geometry per part): a building is made within a frame.
  */
-export function mergeParts(parts: readonly Part[]): BufferGeometry {
+export function mergeParts(parts: readonly Part[], o: MergeOptions = {}): BufferGeometry {
   // Nothing left (a roof whose every beam fell in): an empty geometry.
   if (parts.length === 0) return new BufferGeometry();
   const shapeOf = (p: Part): Corners => {
@@ -97,7 +124,7 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
   let at = 0;
   for (const p of parts) {
     const c = shapeOf(p);
-    const [sx, sy, sz] = p.geometry ? [1, 1, 1] : (p.size ?? [1, 1, 1]);
+    const [sx, sy, sz] = p.geometry ? (p.scale ?? [1, 1, 1]) : (p.size ?? [1, 1, 1]);
     matrix.makeRotationFromEuler(euler.set(...(p.rotation ?? NO_TURN), p.yawFirst ? 'YXZ' : 'XYZ'));
     const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10] = matrix.elements;
     const [tx, ty, tz] = p.position;
@@ -115,7 +142,7 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
       let a = c.normal[i] ?? 0;
       let b = c.normal[i + 1] ?? 0;
       let d = c.normal[i + 2] ?? 0;
-      if (p.block !== undefined) {
+      if (p.block !== undefined || p.scale) {
         a /= sx;
         b /= sy;
         d /= sz;
@@ -127,9 +154,14 @@ export function mergeParts(parts: readonly Part[]): BufferGeometry {
       nor[at + i] = m0 * a + m4 * b + m8 * d;
       nor[at + i + 1] = m1 * a + m5 * b + m9 * d;
       nor[at + i + 2] = m2 * a + m6 * b + m10 * d;
-      col[at + i] = color.r;
-      col[at + i + 1] = color.g;
-      col[at + i + 2] = color.b;
+      let k = 1;
+      if (o.shade) {
+        const t = ((c.position[i + 1] ?? 0) - c.low) / (c.high - c.low);
+        k = FOOT + (TOP - FOOT) * t;
+      }
+      col[at + i] = color.r * k;
+      col[at + i + 1] = color.g * k;
+      col[at + i + 2] = color.b * k;
     }
     at += n;
   }

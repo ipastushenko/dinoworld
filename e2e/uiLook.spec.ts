@@ -40,8 +40,12 @@ const scrolls = (page: Page, name: string) =>
         .filter((e) => {
           const o = getComputedStyle(e).overflowY;
           // A window, its pages and the map's side cut what does not fit: that is a miss too.
+          // (only when it stands at its tallest: a window shorter than that cuts nothing)
+          const tallest = parseFloat(getComputedStyle(e).maxHeight);
           const cuts =
-            (o === 'hidden' || o === 'clip') && e.matches('.panel, .pages-flow, .big-map-side');
+            (o === 'hidden' || o === 'clip') &&
+            e.matches('.panel, .pages-flow, .big-map-side') &&
+            !(e.getBoundingClientRect().height < tallest - 2);
           return (o === 'auto' || o === 'scroll' || cuts) && e.scrollHeight > e.clientHeight + 2;
         })
         .map((e) => `${e.className} +${e.scrollHeight - e.clientHeight}px`),
@@ -98,6 +102,64 @@ test.describe('the look of the interface (pictures)', () => {
         tooBig.join('\n') + '\n',
       );
     });
+
+  // The puzzles out in the world (a poachers' cage, the Dark Town's gate, door and tower, a
+  // golden crate's power), with a long row of tries on the lock: nothing may scroll.
+  for (const size of SIZES)
+    for (const [lang, label] of LANGS)
+      test(`the field puzzles, ${size.name}, ${lang}`, async ({ page }) => {
+        test.setTimeout(240_000);
+        await page.setViewportSize(size);
+        await openGame(page, { quality: 'low' });
+        if (lang !== 'en') await setLanguage(page, label);
+        const tooBig: string[] = [];
+        const tag = `${size.name}-${lang}`;
+        const look = async (name: string) => {
+          await snap(page, `field-${name}-${tag}`);
+          tooBig.push(...(await scrolls(page, `field-${name}-${tag}`)));
+        };
+        const leave = async () => {
+          await give(page, { field: null });
+          await page.waitForTimeout(200);
+        };
+        // A cage: first as it opens, then after many wrong tries.
+        await dispatch(page, { type: 'campVisit', camp: 0, guards: 0 });
+        await page.locator('.field-puzzle .lock').waitFor();
+        await look('camp-lock');
+        const slots = await page.locator('.field-puzzle .lock-slot').count();
+        for (let n = 0; n < 12; n++) {
+          if ((await page.locator('.field-puzzle .lock').count()) === 0) break;
+          if (await page.locator('.field-puzzle .lock-open, .field-puzzle button.attack').count())
+            break;
+          for (let k = 0; k < slots; k++)
+            await page
+              .locator('.field-puzzle .lock-keys button:not(.erase):enabled')
+              .nth(n % 2)
+              .click({ timeout: 5000 });
+        }
+        await look('camp-lock-tries');
+        await leave();
+        // A golden crate's power.
+        await dispatch(page, { type: 'crateLocked', id: 'ui-look' });
+        await page.locator('.field-puzzle').waitFor();
+        await look('crate-wires');
+        await leave();
+        // The Dark Town: gate, door (with the guards' notes), tower.
+        for (const dark of ['gate', 'door', 'tower'] as const) {
+          const st = await page.evaluate(() =>
+            (window.__dino?.state as () => { poachers: object; farm: object })(),
+          );
+          await give(page, {
+            poachers: { ...st.poachers, dark },
+            farm: { ...st.farm, stars: 99 },
+          });
+          await dispatch(page, { type: 'campVisit', camp: 3, guards: 0 });
+          await page.locator('.field-puzzle').waitFor();
+          await look(`dark-${dark}`);
+          await leave();
+        }
+        (await nodeFs()).writeFileSync(`${DIR}/scroll-field-${tag}.txt`, tooBig.join('\n') + '\n');
+      });
 
   /** Long windows turn in pages: a picture of the second page too, then back to the first. */
   const pageTwo = async (page: Page, name: string) => {

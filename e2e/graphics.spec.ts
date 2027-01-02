@@ -57,7 +57,8 @@ test.describe('graphics levels', () => {
     await page.evaluate(() => {
       if (window.__dino) window.__dino.fakeFps = 60;
     });
-    await expect.poll(() => quality(page), { timeout: 30_000 }).toBe('ultra');
+    // (after a reload the whole world and the museum get ready first: about 35 s in dev)
+    await expect.poll(() => quality(page), { timeout: 60_000 }).toBe('ultra');
   });
 
   test('a choice in ⚙️ is kept after a reload', async ({ page }) => {

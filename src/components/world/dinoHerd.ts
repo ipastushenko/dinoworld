@@ -12,7 +12,7 @@ import {
 import { Creature } from '@/components/jungle/creatures/creature';
 import type { CreatureAsset } from '@/components/jungle/creatures/creatureAsset';
 import { syncCreatureLight } from '@/components/jungle/creatures/creatureMaterial';
-import { idleCommand, type Command } from '@/components/jungle/creatures/motion';
+import { idleCommand, type Command, type StepEvent } from '@/components/jungle/creatures/motion';
 import { jointIndex, type Coloring } from '@/components/jungle/creatures/species';
 import { swimBeat, swimDip } from '@/components/jungle/creatures/swim';
 import { frameState } from '@/components/three/frameState';
@@ -26,6 +26,7 @@ import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
 import { dinoAssets } from './dinoAssets';
+import { STEPS_NEAR, worldSteps } from './worldSteps';
 
 /** What the scene needs to draw a wild dinosaur (set by the game's view, changes rarely). */
 export interface WildLook {
@@ -98,6 +99,10 @@ const _look = new Vector3();
 const COLLAR = warmLater(new MeshStandardMaterial({ color: '#d32f2f', emissive: '#5a0000' }));
 /** Beyond this the animal is hidden (the haze has it) and not worked out at all. */
 const HIDE = 420;
+
+/** The feet of the animals near the camera (one function each: nothing made per frame). */
+const heavyStep = (e: StepEvent) => worldSteps.current?.dinoStep(e, true);
+const lightStep = (e: StepEvent) => worldSteps.current?.dinoStep(e, false);
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -327,7 +332,12 @@ export class DinoHerd {
         cmd.brow = 1;
       }
     }
-    c.update(dt, cmd, ground, camera);
+    // Near the camera the feet leave prints and puffs (on land, not in the air or the sea).
+    const near =
+      !sp.water &&
+      cmd.air === null &&
+      Math.hypot(rig.x - camera.position.x, rig.z - camera.position.z) < STEPS_NEAR;
+    c.update(dt, cmd, ground, camera, near ? (desc.gait.heavy ? heavyStep : lightStep) : undefined);
 
     // The marks above the head: "Zzz" asleep, the sleep dots while it gets drowsy, a sparkle
     // for a rare colour.
@@ -408,10 +418,10 @@ export function herdFrame(
     warm.left = 4;
   }
   if (warm.left > 0 && --warm.left === 0) {
-    for (const c of warm.bodies) {
-      c.group.removeFromParent();
-      c.dispose();
-    }
+    // Out of the scene but not thrown away: while its materials live, their shaders stay built
+    // (thrown away, the last far dinosaur gone took the shader with it, and the next one seen
+    // had to wait for it to be built again).
+    for (const c of warm.bodies) c.group.removeFromParent();
     warm.left = -1;
   }
   if (herd.count < looks.length) herd.sync(looks, sim.hunt.wild);

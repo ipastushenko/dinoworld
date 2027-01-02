@@ -1,10 +1,5 @@
 import { Vector4, type WebGLProgramParametersWithUniforms } from 'three';
 
-import { CRATER_R } from '@/game/world3d/volcanoes';
-
-/** The streams start at the crater's rim. */
-const CRATER_RIM = CRATER_R;
-
 /**
  * Light that lies on the land, drawn by the materials themselves (no light objects, so no
  * shader is rebuilt and no light loop runs for every pixel):
@@ -16,13 +11,6 @@ export const landUniforms = {
   uFire: { value: new Vector4(0, -1000, 0, 0) },
   /** xy: how far the clouds have drifted, z: how dark their shadows are (0 = none), w: night 0…1. */
   uCloud: { value: new Vector4(0, 0, 0, 0) },
-  /**
-   * The erupting volcano nearest to the hero: xyz its crater (the lava lake), w how far down
-   * the slopes the lava streams have run, metres (0 = none).
-   */
-  uLava: { value: new Vector4(0, -1000, 0, 0) },
-  /** How bright the lava streams glow (0 = dark, they cool down after an eruption). */
-  uLavaGlow: { value: 0 },
 };
 
 /** How far the glow of a fire reaches, metres. */
@@ -128,45 +116,3 @@ export function glowCapPatch(shader: WebGLProgramParametersWithUniforms): void {
     #include <opaque_fragment>`,
   );
 }
-
-/**
- * Ground patch: the land light, and during an eruption glowing lava streams run down the
- * volcano's slopes from the crater (worked out here, from the place on the ground: nothing is
- * counted on the processor).
- */
-export function groundLightPatch(shader: WebGLProgramParametersWithUniforms): void {
-  landLightPatch(shader);
-  shader.uniforms.uLava = landUniforms.uLava;
-  shader.uniforms.uLavaGlow = landUniforms.uLavaGlow;
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      '#include <common>',
-      '#include <common>\nuniform vec4 uLava;\nuniform float uLavaGlow;',
-    )
-    .replace(
-      '#include <opaque_fragment>',
-      `if (uLavaGlow > 0.001) {
-      vec2 fromTop = vLandWorld.xz - uLava.xz;
-      float d = length(fromTop);
-      if (d > ${CRATER_RIM.toFixed(1)} && d < uLava.w) {
-        float a = atan(fromTop.y, fromTop.x);
-        // Seven streams that wind a little as they go down.
-        float wind = landNoise(vec2(d * 0.03, a * 2.0)) * 1.6;
-        float s = pow(max(0.0, cos(a * 7.0 + wind)), 10.0 + d * 0.12);
-        float front = smoothstep(uLava.w, uLava.w - 12.0, d);
-        float flow = landNoise(vec2(d * 0.12 - uTimeLava * 1.5, a * 9.0));
-        float hot = s * front * uLavaGlow * (0.6 + 0.6 * flow);
-        outgoingLight = mix(outgoingLight, vec3(1.0, 0.35, 0.05) * 2.2, clamp(hot, 0.0, 1.0));
-      }
-    }
-    #include <opaque_fragment>`,
-    );
-  shader.uniforms.uTimeLava = lavaTime;
-  shader.fragmentShader = shader.fragmentShader.replace(
-    'uniform float uLavaGlow;',
-    'uniform float uLavaGlow;\nuniform float uTimeLava;',
-  );
-}
-
-/** Seconds, for the lava creeping down (set by the volcano each frame). */
-export const lavaTime = { value: 0 };

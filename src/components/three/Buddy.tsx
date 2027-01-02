@@ -179,6 +179,7 @@ export function Buddy({
         baby={info.baby}
         fit={BUDDY_FIT}
         motion={motion}
+        parts={info.hybrid?.parts}
       />
       <sprite ref={bubble} scale={[0.7, 0.7, 1]} visible={false}>
         <spriteMaterial transparent depthWrite={false} />

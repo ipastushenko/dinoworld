@@ -3,7 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
 import { TownGallery } from '@/components/towns/TownGallery';
+import { AnimGallery } from '@/components/world/AnimGallery';
+import { BuildingsGallery } from '@/components/world/BuildingsGallery';
+import { EffectsGallery } from '@/components/world/EffectsGallery';
 import { LandGallery } from '@/components/world/LandGallery';
+import { RideGallery } from '@/components/world/RideGallery';
+import { VolcanoGallery } from '@/components/world/VolcanoGallery';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
@@ -24,7 +29,9 @@ import { skeletonSize } from './skeletonShapes';
 import { TorchGallery } from './TorchGallery';
 
 /**
- * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town); without a
+ * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town|effects|
+ * volcano|buildings|ride|anim);
+ * without a
  * name, the land.
  */
 export function GalleryPage() {
@@ -35,6 +42,11 @@ export function GalleryPage() {
   if (asked === 'museum') return <MuseumGallery />;
   if (asked === 'torch') return <TorchGallery />;
   if (asked === 'town') return <TownGallery />;
+  if (asked === 'effects') return <EffectsGallery />;
+  if (asked === 'volcano') return <VolcanoGallery />;
+  if (asked === 'buildings') return <BuildingsGallery />;
+  if (asked === 'ride') return <RideGallery />;
+  if (asked === 'anim') return <AnimGallery />;
   return <LandGallery />;
 }
 

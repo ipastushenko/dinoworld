@@ -90,7 +90,8 @@ const PLATED: Warp = merge(QUAD, {
 
 /** On two legs with a beak: the T-rex leaner, longer arms, a long horse-like head, no teeth. */
 const BILL: Warp = {
-  len: { neck: 1.6, '@front': 2.4, '@tail': 1.15 },
+  // (the arms half as long as before and stouter: they were thin stilts as long as the legs)
+  len: { neck: 1.6, '@front': 1.55, '@tail': 1.15 },
   thick: {
     '@head': [0.75, 0.82, 1.25],
     neck: [0.75, 0.78, 1],
@@ -98,7 +99,7 @@ const BILL: Warp = {
     spine: [0.92, 0.95, 1],
     chest: [0.88, 0.92, 1],
     '@tail': [0.85, 1.05, 1],
-    '@front': 1.15,
+    '@front': 1.5,
   },
   pitch: { neck: 0.35, head: -0.2 },
 };

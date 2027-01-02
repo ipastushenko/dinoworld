@@ -593,6 +593,12 @@ export class Rig {
     return out.copy(this.wp[i] ?? ZERO);
   }
 
+  /** A joint's turn in the world this frame (none at rest, facing +z). */
+  jointTurn(i: number, out: Quaternion): Quaternion {
+    const q = this.wq[i];
+    return q ? out.copy(q) : out.identity();
+  }
+
   /** Where the creature's group sits this frame: under the pelvis, on the ground. */
   groundY = 0;
   bodyX = 0;

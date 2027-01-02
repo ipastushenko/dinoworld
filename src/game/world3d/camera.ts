@@ -6,7 +6,6 @@ import {
   inMouthFrame,
   inTunnel,
   toLocal,
-  tunnelTop,
   underHill,
 } from '@/game/world3d/mines';
 import type { World } from '@/game/world3d/world';
@@ -18,6 +17,8 @@ export const CAMERA_HIGH = 8.5;
 const HEAD = 1.6;
 const MIN_DISTANCE = 1.6;
 const STEP = 0.35;
+/** In a mine the camera keeps this far off the rock (the veins stand out of it). */
+const CAMERA_OFF_ROCK = 0.6;
 /** Height of the camp's tents and fence, for the camera. */
 const CAMP_TOP = 2.6;
 /** Height of a roof ridge above the walls. */
@@ -83,8 +84,9 @@ function blockedAt(
     const l = toLocal(mine, p);
     if (inMouthFrame(l, y - mine.floor)) return true;
     if (underHill(l, 0.3)) {
-      if (!inTunnel(l, 0.35)) return true;
-      if (y > mine.floor + tunnelTop(l) - 0.25) return true;
+      if (!inTunnel(l, CAMERA_OFF_ROCK)) return true;
+      // (the timber frames' beams in the tunnel, the arch in the hall)
+      if (y > mine.floor + cameraRoom(l)) return true;
     }
   }
   // Tree trunks block; leaves do not (they fade out on screen, see seeThrough.ts).
@@ -148,10 +150,16 @@ export function cameraSpot(
   const own = world.buildingAt(hero)?.walls ?? [];
   // In a mine's tunnel the camera stays under the arch: it only comes closer, and hangs low,
   // under the timber frames' beams, looking over the hero's hat.
+  // The room where the camera itself would hang, not where the hero stands: from the high
+  // hall the camera may be back in the low tunnel, under its beams.
   const mine = world.mineAt(hero);
   const underground = inMine(mine, hero);
-  const room = mine && underground ? cameraRoom(toLocal(mine, hero)) : Infinity;
-  const heightAt = (d: number) => Math.min(cameraHeightAt(d, base), room);
+  const roomAt = (d: number) => {
+    if (!mine || !underground) return Infinity;
+    const l = toLocal(mine, { x: hero.x - f.x * d, z: hero.z - f.z * d });
+    return underHill(l, 0.3) ? cameraRoom(l) : Infinity;
+  };
+  const heightAt = (d: number) => Math.min(cameraHeightAt(d, base), roomAt(d));
   for (let d = base.distance; d >= MIN_DISTANCE; d -= STEP) {
     if (clearLine(world, hero, f, d, heightAt(d), near, rects, own)) {
       return { distance: d, height: heightAt(d) };
@@ -165,4 +173,22 @@ export function cameraSpot(
     }
   }
   return { distance: MIN_DISTANCE, height: heightAt(MIN_DISTANCE) };
+}
+
+/**
+ * In a mine the camera itself, following a little behind, stays in the tunnel's air: where it
+ * would cut through the rock on a bend it is pulled towards the hero, and it never rises above
+ * the beams or the arch over the spot where it is. Moves `p` (the camera's position).
+ */
+export function keepInTunnel(world: World, hero: Vec2, p: { x: number; y: number; z: number }) {
+  const mine = world.mineAt(hero);
+  if (!mine || !inMine(mine, hero)) return;
+  for (let k = 0; k < 16; k++) {
+    const l = toLocal(mine, p);
+    if (!underHill(l, 0.3) || inTunnel(l, CAMERA_OFF_ROCK)) break;
+    p.x += (hero.x - p.x) * 0.2;
+    p.z += (hero.z - p.z) * 0.2;
+  }
+  const l = toLocal(mine, p);
+  if (underHill(l, 0.3)) p.y = Math.min(p.y, mine.floor + cameraRoom(l));
 }
