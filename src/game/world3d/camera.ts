@@ -1,6 +1,14 @@
 import { WALL_HEIGHT, type Tree } from '@/game/world3d/chunk';
 import { dist, type Rect, type Vec2 } from '@/game/world3d/geometry';
-import { inMine, inTunnel, toLocal, tunnelTop, underHill } from '@/game/world3d/mines';
+import {
+  cameraRoom,
+  inMine,
+  inMouthFrame,
+  inTunnel,
+  toLocal,
+  tunnelTop,
+  underHill,
+} from '@/game/world3d/mines';
 import type { World } from '@/game/world3d/world';
 
 export const CAMERA_DISTANCE = 8;
@@ -73,6 +81,7 @@ function blockedAt(
   const mine = world.mineAt(p);
   if (mine) {
     const l = toLocal(mine, p);
+    if (inMouthFrame(l, y - mine.floor)) return true;
     if (underHill(l, 0.3)) {
       if (!inTunnel(l, 0.35)) return true;
       if (y > mine.floor + tunnelTop(l) - 0.25) return true;
@@ -129,7 +138,6 @@ export function cameraSpot(
 ): CameraSpot {
   const base = viewSpot(view);
   if (view.mode === 'first') return base;
-  const heightAt = (d: number) => cameraHeightAt(d, base);
   const high = Math.max(CAMERA_HIGH, base.height);
   const f = { x: Math.sin(angle), z: Math.cos(angle) };
   const reach = base.distance + 3;
@@ -138,8 +146,12 @@ export function cameraSpot(
     .flatMap((c) => c.trees.filter((t) => dist(t, hero) < reach));
   const { rects } = world.solidsNear(hero, reach);
   const own = world.buildingAt(hero)?.walls ?? [];
-  // In a mine's tunnel the camera stays under the arch: it only comes closer.
-  const underground = inMine(world.mineAt(hero), hero);
+  // In a mine's tunnel the camera stays under the arch: it only comes closer, and hangs low,
+  // under the timber frames' beams, looking over the hero's hat.
+  const mine = world.mineAt(hero);
+  const underground = inMine(mine, hero);
+  const room = mine && underground ? cameraRoom(toLocal(mine, hero)) : Infinity;
+  const heightAt = (d: number) => Math.min(cameraHeightAt(d, base), room);
   for (let d = base.distance; d >= MIN_DISTANCE; d -= STEP) {
     if (clearLine(world, hero, f, d, heightAt(d), near, rects, own)) {
       return { distance: d, height: heightAt(d) };

@@ -226,8 +226,12 @@ export interface Inside {
 /** The tunnel and the hall, their timber, rails and veins, lit by the lanterns. */
 export function insideGeometry(colors: [RGB, RGB, RGB], seed: number, veins = true): Inside {
   const b = new Builder();
-  const { p, d } = wayPoints();
-  const total = d[d.length - 1] ?? 1;
+  const way = wayPoints();
+  const total = way.d[way.d.length - 1] ?? 1;
+  // The tube starts just behind the mouth's frame: out in the open it would roof the way.
+  const keep = way.p.flatMap((c, i) => (c.z <= MOUTH_Z + 0.25 ? [i] : []));
+  const p = keep.map((i) => way.p[i] ?? new Vector3());
+  const d = keep.map((i) => way.d[i] ?? 0);
   const ARCH = 14;
   const rings: number[][] = [];
   const dir = new Vector3();

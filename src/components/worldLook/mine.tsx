@@ -20,6 +20,7 @@ import {
 import { hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder } from '@/components/jungle/plantShapes';
+import { MINE_CART_OUT } from '@/game/world3d/mines';
 
 import type { SoundScape } from '../biomes/sound';
 import type { BiomeId } from '../biomes/world';
@@ -121,7 +122,7 @@ function make(biome: BiomeId): Made {
   }
   for (const s of [-0.45, 0.45])
     beam(ob, new Vector3(s, 0.14, fz - 0.5), new Vector3(s, 0.14, 9.2), 0.035, IRON);
-  cartGeometry(ob, new Vector3(0, 0, 7.4), 0, true, true);
+  cartGeometry(ob, new Vector3(MINE_CART_OUT.x, 0, MINE_CART_OUT.z), 0, true, true);
   // A heap of ore by the rails, and a sign post of timber.
   for (let k = 0; k < 14; k++)
     crystal(

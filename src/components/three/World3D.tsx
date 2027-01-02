@@ -728,6 +728,8 @@ function GameLoop({
     }
     // Tests: how far up the camera looks (the y of its direction, 1 = straight up).
     debugApi.cameraUp ??= () => cam.getWorldDirection(new Vector3()).y;
+    // Tests: where the camera is.
+    debugApi.cameraAt ??= () => cam.position.toArray();
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
 

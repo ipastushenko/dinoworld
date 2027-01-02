@@ -33,6 +33,8 @@ export const MINE_WAY: readonly Vec2[] = [
 ];
 /** Where the mouth is (the timber frame). */
 export const MINE_MOUTH_Z = 1.6;
+/** The rock wall round the mouth reaches this far to each side (mineShapes: the rock face). */
+const MOUTH_WALL = 6.5;
 /** The flattened ground round a mine reaches this far from its hill's middle. */
 export const MINE_FLAT = MINE_HILL.r + 6;
 /** Metal from a vein, and from the golden one (which gives coins too). */
@@ -68,6 +70,8 @@ const HALL_END = 1.7;
 /** The cart at the end of the rails in the hall: walked round, not through. */
 export const MINE_CART: Vec2 = { x: END.x - MINE_END_DIR.x * 1.7, z: END.z - MINE_END_DIR.z * 1.7 };
 const CART_R = 0.8;
+/** The full cart outside, on the rails before the mouth: walked round too. */
+export const MINE_CART_OUT: Vec2 = { x: 0, z: 7.4 };
 
 export interface Vein {
   /** Local foot of the vein on the wall, and its height. */
@@ -168,6 +172,8 @@ export function inTunnel(p: Vec2, r: number): boolean {
 export function underHill(p: Vec2, grow = 0): boolean {
   // The hill's front is steep: the mouth's frame is its edge.
   if (p.z > MINE_MOUTH_Z + grow) return false;
+  // The craggy wall round the mouth closes the hill's front, 7 m to each side.
+  if (Math.abs(p.x) < MOUTH_WALL + grow && p.z > MINE_HILL.z) return true;
   return Math.hypot(p.x, p.z - MINE_HILL.z) < MINE_HILL.r * 0.86 + grow;
 }
 
@@ -182,6 +188,7 @@ export function inMine(m: MineSite | null, p: Vec2): boolean {
  */
 export function mineAllows(m: MineSite, p: Vec2, r: number): boolean {
   const l = toLocal(m, p);
+  if (dist(l, MINE_CART_OUT) < CART_R + 0.1 + r) return false;
   if (!underHill(l, r)) return true;
   return inTunnel(l, r) && dist(l, MINE_CART) > CART_R + r;
 }
@@ -191,6 +198,27 @@ export function tunnelTop(p: Vec2): number {
   const { u } = alongWay(p);
   const [, wall, arch] = mineSection(u);
   return wall + arch * 0.6;
+}
+
+/**
+ * How high the camera may hang over the tunnel's floor at a local point: under the timber
+ * frames' cross beams (at the wall's top) in the tunnel, under the arch in the hall.
+ */
+export function cameraRoom(p: Vec2): number {
+  const { u } = alongWay(p);
+  const [, wall, arch] = mineSection(u);
+  return u < 0.78 ? wall - 0.2 : wall + arch * 0.6 - 0.35;
+}
+
+/**
+ * Whether a point at height `y` over the floor is in the mouth's timber frame (the two posts
+ * and the lintel over them, GameMines: the mouth), with a margin for the camera.
+ */
+export function inMouthFrame(p: Vec2, y: number): boolean {
+  if (Math.abs(p.z - MINE_MOUTH_Z) > 0.7) return false;
+  const post = Math.abs(Math.abs(p.x) - 1.95) < 0.55;
+  const lintel = Math.abs(p.x) < 3 && y > 2.95 && y < 4.2;
+  return post || lintel;
 }
 
 /** The hill's footprint as a box (to find the mines near a point quickly). */

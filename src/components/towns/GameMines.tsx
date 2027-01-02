@@ -37,7 +37,7 @@ import {
   TIMBER_DARK,
   veinGeometry,
 } from '@/components/worldLook/mineShapes';
-import { MINE_VEINS, veinKey, type MineSite } from '@/game/world3d/mines';
+import { MINE_CART_OUT, MINE_VEINS, veinKey, type MineSite } from '@/game/world3d/mines';
 import type { SimState } from '@/game/world3d/sim';
 import { VEIN_REGROW } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
@@ -100,7 +100,7 @@ function kitOf(biomeKey: keyof typeof ROCK | 'other'): Kit {
     beam(ob, new Vector3(-0.7, 0.06, z), new Vector3(0.7, 0.06, z), 0.07, TIMBER_DARK);
   for (const s of [-0.45, 0.45])
     beam(ob, new Vector3(s, 0.14, fz - 0.5), new Vector3(s, 0.14, 9.2), 0.035, IRON);
-  cartGeometry(ob, new Vector3(0, 0, 7.4), 0, true, true);
+  cartGeometry(ob, new Vector3(MINE_CART_OUT.x, 0, MINE_CART_OUT.z), 0, true, true);
   for (let k = 0; k < 14; k++)
     crystal(
       ob,
