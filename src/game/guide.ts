@@ -49,7 +49,10 @@ export function nextGoal(state: GameState): Msg {
             ? 'guide.dark.door'
             : 'guide.dark.tower',
     );
-  if (!state.farm.buildings.some((b) => isPen(b.kind))) return msg('guide.pen');
+  if (!state.farm.buildings.some((b) => isPen(b.kind))) {
+    const short = ITEM.penPlants.cost.planks - state.planks;
+    return short > 0 ? msg('guide.planks', { item: 'penPlants', n: short }) : msg('guide.pen');
+  }
   // One of ours was led away at night: it waits in a poachers' cage.
   const camp = state.poachers.camps.findIndex((c) => !c.freed && c.captives.some((x) => x.stolen));
   const stolen = state.poachers.camps[camp]?.captives.find((x) => x.stolen);
@@ -63,6 +66,8 @@ export function nextGoal(state: GameState): Msg {
   if (first) {
     const item = penFor(first.species);
     if (stars >= ITEM[item].stars) {
+      const planks = ITEM[item].cost.planks - state.planks;
+      if (planks > 0) return msg('guide.planks', { item, n: planks });
       const short = ITEM[item].cost.metal - state.metal;
       if (short > 0) return msg('guide.metal', { item, n: short });
       if (!hasRoomFor(farmPlotOf(state), state.farm.buildings, item)) {

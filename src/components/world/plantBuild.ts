@@ -2,6 +2,7 @@ import { hash2 } from '@/components/jungle/noise';
 import { CHUNK_SIZE, type ChunkData } from '@/game/world3d/chunk';
 import { dist, type Circle } from '@/game/world3d/geometry';
 import { FARM_HALF_MAX } from '@/game/world3d/landmarks';
+import { toLocal, underHill } from '@/game/world3d/mines';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
@@ -187,8 +188,14 @@ function strew(
   }
 }
 
-/** The farm (its pens and barns grow) and the museum keep their own ground. */
+/** The farm (its pens and barns grow), the museum and the mines keep their own ground. */
 function taken(world: World, x: number, z: number): boolean {
+  const mine = world.mineAt({ x, z });
+  if (mine) {
+    const l = toLocal(mine, { x, z });
+    // Under the hill (the tunnel's floor), and the rails out of its mouth.
+    if (underHill(l, 1.5) || (l.z < 9.6 && l.z > -1 && Math.abs(l.x) < 2.4)) return true;
+  }
   const { farm, museum } = world.landmarks;
   if (Math.abs(x - farm.x) < FARM_HALF_MAX + 2 && Math.abs(z - farm.z) < FARM_HALF_MAX + 2)
     return true;

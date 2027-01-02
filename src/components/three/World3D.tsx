@@ -20,7 +20,9 @@ import {
 } from 'three';
 
 import { live as airLook } from '@/components/jungle/timeOfDay';
+import { GameMines } from '@/components/towns/GameMines';
 import { airFrame, airGloom } from '@/components/world/airFrame';
+import { CutTrees } from '@/components/world/CutTrees';
 import { dinoAssets } from '@/components/world/dinoAssets';
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
@@ -62,6 +64,7 @@ import {
   type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import { look, lookElevation, settleLook, tiltSpot } from '@/game/world3d/lookAround';
+import { inMine, MINE_VEINS } from '@/game/world3d/mines';
 import {
   frontToMuseum,
   headingToMuseum,
@@ -83,6 +86,7 @@ import {
   type SimEvent,
   type SimInput,
   type SimState,
+  WORK_SECONDS,
 } from '@/game/world3d/sim';
 import {
   hiddenAt,
@@ -270,6 +274,13 @@ function noteAppear(log: Appear[], before: readonly ChunkSlot[], after: readonly
   }
 }
 
+/** The axe or the pickaxe swinging now, and for how long (sim.work). */
+function workOf(sim: SimState): { kind: 'chop' | 'dig'; t: number } | null {
+  const w = sim.work;
+  if (!w || sim.time >= w.until) return null;
+  return { kind: w.kind, t: WORK_SECONDS - (w.until - sim.time) };
+}
+
 let museumCalled = 0;
 
 /**
@@ -364,6 +375,7 @@ function GameLoop({
 
   useEffect(() => {
     debugApi.world = world;
+    debugApi.mineVeins = MINE_VEINS;
     debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
@@ -621,6 +633,7 @@ function GameLoop({
           riding: seat > 0,
           aim: now - gunAt.current < GUN_KEEP ? 1 : 0,
           crouch,
+          work: workOf(sim),
         });
     }
     frameState.insideBuilding = flying ? null : (world.buildingAt(hero)?.id ?? null);
@@ -632,7 +645,9 @@ function GameLoop({
     settleLook(look, dt, hero.moving, hero.running || flying);
     const fx = Math.sin(hero.angle + look.yaw);
     const fz = Math.cos(hero.angle + look.yaw);
-    const indoors = frameState.insideBuilding !== null;
+    // In a mine's tunnel too: the rock all round leaves room only close behind.
+    const indoors =
+      frameState.insideBuilding !== null || (!flying && inMine(world.mineAt(hero), hero));
     const view =
       indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
         ? { mode: 'close' as const, zoom: Math.min(1, cameraView.zoom) }
@@ -1239,6 +1254,8 @@ export function World3D({
       <WorldLand seed={world.seed} detail={LAND_DETAIL[quality.level]} />
       <WorldPlants world={world} view={Math.min(600, detail + 60)} />
       <WorldWonders world={world} />
+      <GameMines world={world} simRef={simRef} />
+      <CutTrees world={world} simRef={simRef} />
       <group name="gfx-farm">
         <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       </group>

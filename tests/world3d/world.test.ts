@@ -54,16 +54,14 @@ describe('infinite chunked world', () => {
     for (const b of near) expect(['forest', 'lake', 'meadow', 'pine', 'rocky']).toContain(b);
   });
 
-  it('places abandoned houses and centres, each with dart boxes and debris', () => {
+  it("places abandoned houses and centres, empty but for the centres' golden safes", () => {
     const chunks = chunksAround(world, 6);
     const buildings = chunks.flatMap((c) => c.buildings);
     expect(buildings.filter((b) => b.kind === 'house').length).toBeGreaterThan(40);
     expect(buildings.filter((b) => b.kind === 'center').length).toBeGreaterThan(3);
     for (const c of chunks) {
-      for (const b of c.buildings) {
-        expect(c.boxes.some((box) => box.id.startsWith(`${b.id}/`))).toBe(true);
-        expect(c.debris.some((d) => d.id.startsWith(`${b.id}/`))).toBe(true);
-      }
+      expect(c.debris).toHaveLength(0);
+      for (const box of c.boxes) expect(box.gold).toBe(true);
     }
   });
 

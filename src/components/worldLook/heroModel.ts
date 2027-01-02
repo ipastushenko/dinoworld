@@ -580,6 +580,25 @@ function arm(look: HeroLook, tool: Tool, right: boolean): Builder {
   return b;
 }
 
+/**
+ * The axe or the pickaxe held in the right fist (in the arm's space: the arm hangs along -y, the
+ * fist at 0.61 down): the handle goes on along the arm, the head faces the way it swings (-z).
+ */
+export function handToolGeometry(kind: 'axe' | 'pickaxe'): BufferGeometry {
+  const b = new Builder();
+  const steel: RGB = [0.62, 0.64, 0.68];
+  if (kind === 'axe') {
+    beam(b, V(0, -0.5, 0), V(0, -1.3, 0), 0.028, WOOD);
+    block(b, 0, -1.22, -0.06, 0.05, 0.15, 0.15, steel);
+    block(b, 0, -1.22, -0.15, 0.03, 0.22, 0.04, [0.88, 0.9, 0.93]);
+  } else {
+    beam(b, V(0, -0.5, 0), V(0, -1.32, 0), 0.028, WOOD);
+    b.tube([V(0, -1.28, 0), V(0, -1.2, -0.22), V(0, -1.04, -0.36)], 0.045, 0.01, 5, steel, 0.85);
+    b.tube([V(0, -1.28, 0), V(0, -1.22, 0.16), V(0, -1.12, 0.24)], 0.04, 0.012, 5, steel, 0.85);
+  }
+  return b.geometry(true);
+}
+
 function thigh(): Builder {
   const b = new Builder();
   lathe(

@@ -234,6 +234,8 @@ export interface GameState {
   dinopedia: Dinopedia;
   planks: number;
   metal: number;
+  /** ⛏️ Bought in the shop: the veins in the mines can be dug (the axe the explorer has). */
+  pickaxe?: boolean;
   farm: FarmState;
   tally: Tally;
   quests: Quest[];

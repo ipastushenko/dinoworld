@@ -2,16 +2,20 @@ import { describe, expect, it } from 'vitest';
 
 import { createRng } from '@/game/rng';
 import { dist } from '@/game/world3d/geometry';
+import { NO_GEAR } from '@/game/world3d/hunt';
+import { MINE_VEINS, toLocal, toWorld, underHill, VEIN_METAL } from '@/game/world3d/mines';
 import {
-  BOX_REFILL_SECONDS,
+  CHOP_PLANKS,
   createSim,
-  DEBRIS_RESPAWN_SECONDS,
   HERO_SPEED,
   nearestInteraction,
   NO_INPUT,
   RUN_FACTOR,
   STEP_METERS,
   stepSim,
+  TREE_REGROW,
+  VEIN_REGROW,
+  WORK_SECONDS,
   type SimEvent,
   type SimInput,
   type SimState,
@@ -85,30 +89,65 @@ describe('stepSim', () => {
     expect(dist(sim.hero, t)).toBeGreaterThanOrEqual(t.r + 0.44);
   });
 
-  it('a dart box gives darts once, then refills later', () => {
+  it('the ruins are only to look at: no crates of darts or piles of planks in them', () => {
     const { chunk, building } = findBuilding(world, 'house');
-    const box = chunk.boxes.find((b) => b.id.startsWith(`${building.id}/`))!;
-    let sim = at(start, box.x, box.z + 0.3 * -building.doorSide);
-    let r = stepSim(world, sim, press, 0.05, rng);
-    expect(r.events).toContainEqual(expect.objectContaining({ type: 'darts', amount: box.darts }));
-    sim = r.sim;
-    r = stepSim(world, sim, press, 0.05, rng);
-    expect(r.events).toContainEqual({ type: 'boxEmpty' });
-    sim = { ...r.sim, time: r.sim.time + BOX_REFILL_SECONDS };
-    r = stepSim(world, sim, press, 0.05, rng);
-    expect(r.events).toContainEqual(expect.objectContaining({ type: 'darts' }));
+    expect(chunk.boxes.some((b) => b.id.startsWith(`${building.id}/`))).toBe(false);
+    expect(chunk.debris).toHaveLength(0);
   });
 
-  it('debris gives planks and metal, and comes back later', () => {
-    const { chunk, building } = findBuilding(world, 'center');
-    const pile = chunk.debris.find((d) => d.id.startsWith(`${building.id}/`))!;
-    const r = stepSim(world, at(start, pile.x + 0.5, pile.z), press, 0.05, rng);
-    expect(r.events).toContainEqual({ type: 'materials', planks: pile.planks, metal: pile.metal });
-    expect(stepSim(world, r.sim, press, 0.05, rng).events).toContainEqual({ type: 'debrisEmpty' });
-    const later = { ...r.sim, time: r.sim.time + DEBRIS_RESPAWN_SECONDS };
-    expect(stepSim(world, later, press, 0.05, rng).events).toContainEqual(
-      expect.objectContaining({ type: 'materials' }),
-    );
+  it('a tree cut with the axe gives planks, lets the hero through, and grows back in 3 days', () => {
+    const t = chunksAround(world, 3)
+      .flatMap((c) => c.trees)
+      .find((x) => x.kind !== 'cactus')!;
+    const by = at(start, t.x + t.r + 0.6, t.z);
+    expect(nearestInteraction(world, by)).toEqual({ kind: 'tree', id: t.id });
+    const r = stepSim(world, by, press, 0.05, rng);
+    expect(r.events).toContainEqual({ type: 'chop', id: t.id, planks: CHOP_PLANKS });
+    // The hero swings the axe, standing still, facing the tree.
+    const still = run(r.sim, forward, WORK_SECONDS * 0.5).sim;
+    expect(dist(still.hero, by.hero)).toBeLessThan(0.01);
+    // Cut down: nothing to cut there, and the hero walks through where it stood.
+    expect(nearestInteraction(world, still)?.kind).not.toBe('tree');
+    const through = run(
+      { ...still, time: still.time + WORK_SECONDS, hero: { ...still.hero, angle: -Math.PI / 2 } },
+      forward,
+      0.5,
+    ).sim;
+    expect(through.hero.x).toBeLessThan(t.x);
+    // Three days later it is back.
+    const later = { ...r.sim, time: r.sim.time + TREE_REGROW + 1, work: null };
+    expect(nearestInteraction(world, later)).toEqual({ kind: 'tree', id: t.id });
+  });
+
+  it('a vein in a mine gives metal with a pickaxe (none without), and grows back in a day', () => {
+    const mine = world.mines[0]!;
+    const v = MINE_VEINS[0]!;
+    const foot = toWorld(mine, { x: v.x + v.out.x * 1.2, z: v.z + v.out.z * 1.2 });
+    const by = at(start, foot.x, foot.z);
+    expect(nearestInteraction(world, by)).toMatchObject({ kind: 'vein', mine: mine.id, vein: 0 });
+    expect(stepSim(world, by, press, 0.05, rng).events).toContainEqual({ type: 'noPickaxe' });
+    const gear = { ...NO_GEAR, pickaxe: true };
+    const r = stepSim(world, by, press, 0.05, rng, gear);
+    expect(r.events).toContainEqual({ type: 'ore', gold: false, metal: VEIN_METAL, coins: 0 });
+    const done = { ...r.sim, work: null };
+    expect(nearestInteraction(world, done)?.kind).not.toBe('vein');
+    const later = { ...done, time: done.time + VEIN_REGROW + 1 };
+    expect(nearestInteraction(world, later)).toMatchObject({ kind: 'vein', vein: 0 });
+  });
+
+  it("a mine's hill is rock: the hero walks in only through its mouth", () => {
+    const mine = world.mines[0]!;
+    // Walking at the hill's side from outside: stopped at the rock.
+    const side = toWorld(mine, { x: 16, z: -14 });
+    const toward = Math.atan2(mine.x - side.x, mine.z - side.z);
+    const blocked = run(at(start, side.x, side.z, toward), forward, 3).sim;
+    expect(underHill(toLocal(mine, blocked.hero))).toBe(false);
+    // In through the mouth and along the tunnel, the way it goes.
+    const mouth = toWorld(mine, { x: 0, z: 5 });
+    const inside = run(at(start, mouth.x, mouth.z, mine.angle + Math.PI), forward, 1.5).sim;
+    const l = toLocal(mine, inside.hero);
+    expect(l.z).toBeLessThan(0);
+    expect(underHill(l)).toBe(true);
   });
 
   it('a bush has nothing to search: E there does nothing', () => {
@@ -166,12 +205,12 @@ describe('stepSim', () => {
   });
 
   it('world changes are kept by id, so they survive unloading the chunk', () => {
-    const { chunk, building } = findBuilding(world, 'house');
-    const box = chunk.boxes.find((b) => b.id.startsWith(`${building.id}/`))!;
-    const r = stepSim(world, at(start, box.x, box.z + 0.3 * -building.doorSide), press, 0.05, rng);
-    // A brand-new world object (as if everything was unloaded) still sees the box as empty.
+    const t = chunksAround(world, 3)
+      .flatMap((c) => c.trees)
+      .find((x) => x.kind !== 'cactus')!;
+    const r = stepSim(world, at(start, t.x + t.r + 0.6, t.z), press, 0.05, rng);
+    // A brand-new world object (as if everything was unloaded) still sees the tree as cut.
     const fresh = createWorld(11);
-    const again = stepSim(fresh, r.sim, press, 0.05, rng);
-    expect(again.events).toContainEqual({ type: 'boxEmpty' });
+    expect(nearestInteraction(fresh, { ...r.sim, work: null })?.kind).not.toBe('tree');
   });
 });

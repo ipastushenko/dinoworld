@@ -20,7 +20,7 @@ import {
 const DAY = 600;
 
 test(
-  'huge world: streaming chunks, roofs, salvage, biomes, night, save',
+  'huge world: streaming chunks, roofs, empty ruins, biomes, night, save',
   { tag: '@critical' },
   async ({ page }) => {
     test.setTimeout(900_000);
@@ -73,25 +73,12 @@ test(
     await waitForChunks(page);
     await shot(page, '03-house-roof');
 
-    // Inside: the roof fades, the camera looks from above. Open a box, take debris.
-    const box = house.boxes[0];
-    const pile = house.debris[0];
-    expect(box && pile).toBeTruthy();
-    if (!box || !pile) return;
-    const before = await state(page);
-    const atBox = { x: box.x, z: box.z + b.doorSide * 1 };
-    await teleport(page, atBox.x, atBox.z, facing(atBox, box), 2500);
-    await shot(page, '04-inside-box');
-    await page.keyboard.press('KeyE');
-    await page.waitForTimeout(500);
-    expect((await state(page)).darts).toBe(before.darts + box.darts);
-    const atPile = { x: pile.x, z: pile.z + b.doorSide * 1 };
-    await teleport(page, atPile.x, atPile.z, facing(atPile, pile), 800);
-    await page.keyboard.press('KeyE');
-    await page.waitForTimeout(500);
-    const afterPile = await state(page);
-    expect(afterPile.planks).toBe(before.planks + pile.planks);
-    await shot(page, '05-debris-taken');
+    // Inside: the roof fades, the camera looks from above. The ruins are only to look at now.
+    expect(house.boxes.filter((x) => !(x as { gold?: boolean }).gold)).toEqual([]);
+    expect(house.debris).toEqual([]);
+    const inside = { x: b.x, z: b.z };
+    await teleport(page, inside.x, inside.z, b.doorSide > 0 ? 0 : Math.PI, 2500);
+    await shot(page, '04-inside');
 
     // An abandoned centre.
     const center = await findBuilding(page, 'center');
@@ -158,6 +145,7 @@ test(
 
     // Save and reload: the hero is where they were, the bag is the same.
     const here = (await sim(page)).hero;
+    const bag = await state(page);
     await page.evaluate(() => {
       (window.__dino?.save as () => void)();
     });
@@ -166,7 +154,7 @@ test(
     await waitForChunks(page);
     const restored = (await sim(page)).hero;
     expect(Math.hypot(restored.x - here.x, restored.z - here.z)).toBeLessThan(1);
-    expect((await state(page)).planks).toBe(afterPile.planks);
+    expect((await state(page)).planks).toBe(bag.planks);
     await page.waitForTimeout(1500);
     await shot(page, '16-after-reload');
 

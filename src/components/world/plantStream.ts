@@ -18,6 +18,7 @@ import {
 } from '@/components/jungle/plantMaterial';
 import { CHUNK_SIZE, chunkOf } from '@/game/world3d/chunk';
 
+import { cutMatrix, cutTrees, spotKey } from './cutRecord';
 import { plantKey, STRIDE, type PlantData } from './plantBuild';
 import type { PlantJob } from './plants.worker';
 
@@ -201,7 +202,9 @@ export class PlantStream {
     const e = camera.matrixWorld.elements;
     const yaw = Math.atan2(e[8], e[10]);
     const moved = (p.x - this.lastX) ** 2 + (p.z - this.lastZ) ** 2 > 9;
-    if (!moved && Math.abs(yaw - this.lastYaw) < 0.12 && this.since < 0.35) return;
+    // (a falling tree is drawn anew every frame)
+    if (!moved && !cutTrees.falling && Math.abs(yaw - this.lastYaw) < 0.12 && this.since < 0.35)
+      return;
     this.since = 0;
     if (moved) {
       this.lastX = p.x;
@@ -327,9 +330,14 @@ export class PlantStream {
         const stretch = role === 'tall' ? 1 + 0.35 * air : 1;
         if (near > k.src.reach * stretch) continue;
         const d = k.data;
+        // Trees cut with the axe fall, are gone, then grow back (cutRecord.ts).
+        const cutting = role === 'tall' && cutTrees.byKey.size > 0;
         for (let i = 0; i < k.n; i++) {
           const o = i * STRIDE;
-          const dist = Math.hypot((d[o] ?? 0) - p.x, (d[o + 2] ?? 0) - p.z) / stretch;
+          const x = d[o] ?? 0;
+          const z = d[o + 2] ?? 0;
+          const dist = Math.hypot(x - p.x, z - p.z) / stretch;
+          const cut = cutting ? cutTrees.byKey.get(spotKey(x, z)) : undefined;
           for (let part = 0; part < k.src.layers.length; part++) {
             const steps = k.src.layers[part] ?? [];
             const src = k.mats[part];
@@ -340,7 +348,9 @@ export class PlantStream {
               const dst = l.mesh.instanceMatrix.array;
               const from = i * 16;
               const to = l.n * 16;
-              for (let c = 0; c < 16; c++) dst[to + c] = src[from + c] ?? 0;
+              if (cut) {
+                if (!cutMatrix(cut, x, d[o + 1] ?? 0, z, src, from, dst, to)) continue;
+              } else for (let c = 0; c < 16; c++) dst[to + c] = src[from + c] ?? 0;
               l.n++;
             }
           }

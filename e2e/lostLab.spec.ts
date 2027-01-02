@@ -57,7 +57,7 @@ const cellsOf = (page: Page, kind: string) =>
   page.locator(kind === 'wires' ? '.field-puzzle .wire-cell' : '.field-puzzle .p-grid button');
 
 test(
-  'a lost lab: debris, darts and a flask whose puzzle wakes a rare dinosaur',
+  'a lost lab: a flask whose puzzle wakes a rare dinosaur',
   {
     tag: '@critical',
   },

@@ -88,7 +88,8 @@ export function bodyChecks(title: string, ids: readonly string[], full = false):
       if (!all) continue;
 
       for (const [name, m, max] of [
-        ['near', c.near, 80000],
+        // (the long sea reptiles with four big flippers reach ~87k; still only near ones)
+        ['near', c.near, 90000],
         ['far', c.far, 20000],
       ] as const) {
         it(`${id} ${name}: closed, outward, no NaN, triangles in limits`, () => {

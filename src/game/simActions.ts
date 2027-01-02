@@ -109,5 +109,11 @@ export function actionFor(event: SimEvent): GameAction {
       return note('msg.fly.water');
     case 'landFirst':
       return note('msg.fly.landFirst');
+    case 'chop':
+      return { type: 'chopped', planks: event.planks };
+    case 'ore':
+      return { type: 'dugOre', metal: event.metal, coins: event.coins, gold: event.gold };
+    case 'noPickaxe':
+      return note('msg.noPickaxe');
   }
 }

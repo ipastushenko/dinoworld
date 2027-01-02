@@ -23,6 +23,7 @@ import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import { dist, type Vec2 } from '@/game/world3d/geometry';
 import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
+import { mouthOf } from '@/game/world3d/mines';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
@@ -102,6 +103,8 @@ function markers(
     else if (dist(lab, sim.hero) < LAB_SEEN) list.push({ at: lab, icon: '🧪', group: 'lab' });
   }
   for (const d of found.digs) list.push({ at: d, icon: '⛏️', group: 'dig' });
+  // The mines (metal): every one, at its mouth.
+  for (const m of world.mines) list.push({ at: mouthOf(m), icon: '⚒️', group: 'mine' });
   // Mystery places show up when the hero is near (the giant bones are only to look at).
   for (const m of world.mysteries()) {
     if (dist(m, sim.hero) >= MYSTERY_SEEN || m.kind === 'bones') continue;

@@ -36,7 +36,6 @@ import { encodeSave, decodeSave } from '@/game/save';
 import { actionFor } from '@/game/simActions';
 import { MEALS_TO_GROW } from '@/game/species';
 import type { Dino, GameState, Species } from '@/game/types';
-import { FAR_METAL_DISTANCE } from '@/game/world3d/chunk';
 import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { createSim } from '@/game/world3d/sim';
 import { createWorld } from '@/game/world3d/world';
@@ -396,22 +395,13 @@ describe('metal', () => {
     expect(shopPrice(city, 'metal', 1)).toBe(METAL_MAX_PRICE);
   });
 
-  // Builds many chunks: slow when the computer is busy with other work.
-  it('ruins far from home have more metal', { timeout: 30_000 }, () => {
+  it('metal comes from the mines: one not far from home, in the rocks', () => {
     const world = createWorld(SEED);
     const { home } = world.landmarks;
-    const piles = (near: boolean) =>
-      world
-        .chunksNear(home, 900)
-        .flatMap((c) => c.debris)
-        .filter((d) => Math.hypot(d.x - home.x, d.z - home.z) > FAR_METAL_DISTANCE + 20 !== near);
-    const avg = (list: { metal: number }[]) =>
-      list.reduce((s, d) => s + d.metal, 0) / Math.max(1, list.length);
-    const near = piles(true);
-    const far = piles(false);
-    expect(near.length).toBeGreaterThan(3);
-    expect(far.length).toBeGreaterThan(3);
-    expect(avg(far)).toBeGreaterThan(avg(near) + 0.5);
+    const near = world.mines[0];
+    expect(near).toBeDefined();
+    expect(Math.hypot((near?.x ?? 0) - home.x, (near?.z ?? 0) - home.z)).toBeLessThan(600);
+    for (const m of world.mines) expect(['rocky', 'snow', 'volcano', 'desert']).toContain(m.biome);
   });
 
   it('the guide says where homeless dinosaurs live and where to get metal', () => {

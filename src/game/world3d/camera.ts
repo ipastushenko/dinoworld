@@ -1,5 +1,6 @@
 import { WALL_HEIGHT, type Tree } from '@/game/world3d/chunk';
 import { dist, type Rect, type Vec2 } from '@/game/world3d/geometry';
+import { inMine, inTunnel, toLocal, tunnelTop, underHill } from '@/game/world3d/mines';
 import type { World } from '@/game/world3d/world';
 
 export const CAMERA_DISTANCE = 8;
@@ -68,6 +69,15 @@ function blockedAt(
   own: readonly Rect[],
 ): boolean {
   if (y < world.height(p.x, p.z) + 0.4) return true;
+  // In a mine's hill only the tunnel is air, up to its arch.
+  const mine = world.mineAt(p);
+  if (mine) {
+    const l = toLocal(mine, p);
+    if (underHill(l, 0.3)) {
+      if (!inTunnel(l, 0.35)) return true;
+      if (y > mine.floor + tunnelTop(l) - 0.25) return true;
+    }
+  }
   // Tree trunks block; leaves do not (they fade out on screen, see seeThrough.ts).
   for (const t of near) {
     if (dist(p, t) < t.r + 0.3 && y < t.y + 1.6 * t.scale) return true;
@@ -128,11 +138,17 @@ export function cameraSpot(
     .flatMap((c) => c.trees.filter((t) => dist(t, hero) < reach));
   const { rects } = world.solidsNear(hero, reach);
   const own = world.buildingAt(hero)?.walls ?? [];
+  // In a mine's tunnel the camera stays under the arch: it only comes closer.
+  const underground = inMine(world.mineAt(hero), hero);
   for (let d = base.distance; d >= MIN_DISTANCE; d -= STEP) {
     if (clearLine(world, hero, f, d, heightAt(d), near, rects, own)) {
       return { distance: d, height: heightAt(d) };
     }
-    if (d >= base.distance * 0.6 && clearLine(world, hero, f, d, high, near, rects, own)) {
+    if (
+      !underground &&
+      d >= base.distance * 0.6 &&
+      clearLine(world, hero, f, d, high, near, rects, own)
+    ) {
       return { distance: d, height: high };
     }
   }

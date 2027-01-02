@@ -139,6 +139,8 @@ export interface Bush extends Circle {
 }
 
 export interface Tree extends Circle {
+  /** Stable id (`chunk/t3`, rocks `chunk/r3`): a cut tree is kept by it. */
+  id: string;
   /** Ground height at the trunk. */
   y: number;
   scale: number;
@@ -306,6 +308,8 @@ export interface WorldContext {
   segmentsNear: (cx: number, cz: number) => Segment[];
   /** The big forms of the places near a point (wonders.ts). */
   wonders: (x: number, z: number, r: number) => Wonder[];
+  /** Places kept clear: the landmarks' (landmarkZones) and the mines' hills. */
+  zones: Circle[];
 }
 
 /** Places that must stay clear of buildings and trees: cities and camps. */
@@ -391,7 +395,7 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
   const centre = { x: x0 + CHUNK_SIZE / 2, z: z0 + CHUNK_SIZE / 2 };
-  const zones = landmarkZones(ctx.landmarks);
+  const zones = ctx.zones;
   const segments = ctx.segmentsNear(cx, cz);
   const buildings: Omit<Building, 'floor'>[] = [];
   const fromHome = Math.hypot(centre.x, centre.z);
@@ -644,7 +648,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   const rng = createRng(chunkSeed(ctx.seed, cx, cz, 0xc0ffee));
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
-  const zones = landmarkZones(ctx.landmarks);
+  const zones = ctx.zones;
   const segments = ctx.segmentsNear(cx, cz);
   const buildings: Building[] = features.buildings.map((b, i) => ({
     ...b,
@@ -724,10 +728,11 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     2.6,
     true,
     TREE_ROOM,
-  ).map((t) => {
+  ).map((t, i) => {
     const scale = t.r / 0.45;
     const kind = treeKind(t.biome, rng.next());
     return {
+      id: `${key}/t${i}`,
       x: t.x,
       z: t.z,
       r: t.r,
@@ -739,7 +744,8 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     };
   });
   const rocks: Tree[] = place(45, ROCK_DENSITY, (r) => 0.7 * (0.6 + r.next() * 1.1), 2, true).map(
-    (t) => ({
+    (t, i) => ({
+      id: `${key}/r${i}`,
       x: t.x,
       z: t.z,
       r: t.r,
@@ -779,18 +785,15 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     ...placePlants(ctx, cx, cz, trees, taken, zones, segments),
     ...placeRiverside(ctx, cx, cz, taken, zones, segments),
   ];
-  for (const d of decor) {
-    if (d.kind === 'skeleton')
-      boxes.push({ x: d.x, z: d.z, id: `${key}/sk`, darts: SKELETON_DARTS, gold: false });
-  }
-
   return {
     key,
     cx,
     cz,
     buildings,
-    boxes,
-    debris,
+    // Ruins are only to look at: no darts or planks in them, only the centres' golden safes
+    // (upgrades behind a puzzle). Their old spots are still rolled, so the rest stays put.
+    boxes: boxes.filter((b) => b.gold),
+    debris: [],
     flasks,
     pages,
     mystery,
@@ -997,7 +1000,7 @@ function placeDinos(ctx: WorldContext, cx: number, cz: number, taken: Circle[]):
   const rng = createRng(chunkSeed(ctx.seed, cx, cz, 0xd1d0));
   const x0 = cx * CHUNK_SIZE;
   const z0 = cz * CHUNK_SIZE;
-  const zones = landmarkZones(ctx.landmarks);
+  const zones = ctx.zones;
   const spots: DinoSpot[] = [];
   const groups = rng.next() < 0.5 ? 1 : rng.next() < 0.5 ? 2 : 0;
   for (let g = 0; g < groups; g++) {

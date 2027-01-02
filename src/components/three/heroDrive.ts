@@ -18,6 +18,9 @@ import {
 export interface HeroHandle {
   rig: HeroRig;
   rifle: Mesh;
+  /** The axe and the pickaxe in the right hand (shown only while working). */
+  axe: Mesh;
+  pickaxe: Mesh;
   /** Stride phase, radians. */
   phase: number;
   /** 0 walking .. 1 running, eased. */
@@ -69,6 +72,18 @@ export interface HeroMoves {
   aim: number;
   /** 0..1: how deep the crouch is. */
   crouch: number;
+  /** Cutting a tree or digging ore: the tool and the seconds since the work began. */
+  work?: { kind: 'chop' | 'dig'; t: number } | null;
+}
+
+/** One swing: up over the shoulder, then down hard, twice in the work's time. */
+const SWING_SECONDS = 0.8;
+
+function swing(t: number): number {
+  const u = (t % SWING_SECONDS) / SWING_SECONDS;
+  if (u < 0.55) return -0.4 - 2.4 * Math.sin((u / 0.55) * Math.PI * 0.5);
+  if (u < 0.72) return -2.8 + 2.3 * ((u - 0.55) / 0.17);
+  return -0.5 + 0.1 * ((u - 0.72) / 0.28);
 }
 
 export function driveHero(h: HeroHandle, m: HeroMoves) {
@@ -105,6 +120,21 @@ export function driveHero(h: HeroHandle, m: HeroMoves) {
     pose.lean = (pose.lean ?? 0) + 0.5 * c;
     pose.armL = (pose.armL ?? 0) - 0.8 * c;
     pose.armR = (pose.armR ?? 0) - 0.8 * c;
+  }
+  const w = m.work;
+  h.axe.visible = w?.kind === 'chop';
+  h.pickaxe.visible = w?.kind === 'dig';
+  if (w && !m.riding) {
+    // Both hands on the handle, up and down together; a lean into each blow.
+    const arm = swing(w.t);
+    pose.armR = arm;
+    pose.armL = arm + 0.15;
+    pose.outR = -0.18;
+    pose.outL = -0.42;
+    pose.lean = (pose.lean ?? 0) + 0.12 + 0.12 * Math.max(0, (arm + 1.5) / 1.5);
+    pose.legL = -0.25;
+    pose.kneeL = 0.35;
+    pose.legR = 0.15;
   }
   poseHero(h.rig, pose as HeroPose);
   h.rifle.position.lerpVectors(BACK, HANDS, a);

@@ -6,6 +6,7 @@ import { BODY_SIZE } from '@/game/world3d/bodySize';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { hourAt } from '@/game/world3d/dayNight';
 import { dist, pushOutOfCircle, pushOutOfRect, type Vec2 } from '@/game/world3d/geometry';
+import { toLocal, underHill } from '@/game/world3d/mines';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
@@ -165,6 +166,8 @@ export interface Gear {
   places?: Readonly<Record<string, true>>;
   /** Open dig sites (see arch.ts). */
   digs?: readonly DigPoint[];
+  /** Bought in the shop: veins in the mines can be dug. */
+  pickaxe?: boolean;
 }
 
 /** Where a dig site is, for the E key. */
@@ -414,6 +417,9 @@ function moveDino(world: World, d: WildDino, angle: number, speed: number, dt: n
       for (const c of circles) p = pushOutOfCircle(p, r, c);
       for (const rect of rects) p = pushOutOfRect(p, r, rect);
     }
+    // The mines' hills are rock (the dinosaurs keep out of the tunnels too).
+    const mine = world.mineAt(p);
+    if (mine && underHill(toLocal(mine, p), r)) p = d;
   }
   const moved = dist(d, p);
   // Stuck against a tree or a wall: think again soon and pick another way.

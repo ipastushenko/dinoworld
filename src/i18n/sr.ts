@@ -387,6 +387,18 @@ export const sr: Dict = {
     'msg.solved.night': '🗿 Kamenje sada ćuti. Ali noću, kad izađu zvezde, pokazaće ti još nešto…',
     'ui.field.place.stones': '🗿 Zagonetka drevnog kamenja',
     'ui.field.place.stars': '✨ Zvezde nad kamenjem',
+    'prompt.tree': '{@E} — poseci drvo 🪓',
+    'prompt.vein': '{@E} — kopaj rudu ⛏️',
+    'prompt.vein.gold': '{@E} — kopaj zlatnu žicu ⛏️✨',
+    'msg.chop':
+      '🪓 Pazi! Drvo pada: 🪵 +{n} {n#daska|daske|dasaka}. Ostao je panj, a za tri dana izraste novo drvo.',
+    'msg.ore': '⛏️ Iskopao si rudu: 🔩 +{n} metala! Žica ponovo izraste za dan.',
+    'msg.ore.gold': '⛏️✨ Zlatna žica! 🔩 +{n} metala i 🪙 +{coins}! Ponovo izraste za dan.',
+    'msg.noPickaxe': '⛏️ Za kopanje rude treba ti pijuk. Prodaje se u šatoru-prodavnici u kampu.',
+    'msg.shop.pickaxe': '⛏️ Kupio si pijuk! Sada kopaj rudu u rudnicima u stenama.',
+    'msg.shop.pickaxeHave': '⛏️ Pijuk već imaš.',
+    'guide.planks':
+      'Za „{item}” {item:emoji} nedostaje {n} 🪵 dasaka: poseci drveće sekirom 🪓 — stani pored drveta i pritisni {@E}',
     'prompt.dig': '{@E} — kopaj ovde ⛏️',
     'ui.journal.tab.finds': '🦴 Nalazi',
     'ui.finds.intro':
@@ -773,6 +785,7 @@ export const sr: Dict = {
     'ui.shop.toolLocked': 'prvo pronađi stari alat u muzeju',
     'ui.outfit.hat.digger': 'Šlem arheologa',
     'ui.field.dig': '⛏️ Iskopavanje',
+    'ui.bigMap.mine': 'Rudnik (metal)',
     'ui.bigMap.dig': 'Mesto iskopavanja: pod zemljom leži nešto drevno',
     'ui.dig.brush': 'Četkica',
     'ui.dig.shovel': 'Lopata',
@@ -896,7 +909,7 @@ export const sr: Dict = {
     'msg.volcano.awake':
       '🌋 Vulkan se probudio! Iz kratera leti lava i teče niz padine. Odavde je bezbedno gledati. Mira je o tome pisala u svojim beleškama u rancu.',
     'msg.noDarts':
-      'Nema više strelica! Potraži kutije 📦 u starim ruševinama ili kupi u prodavnici.',
+      'Nema više strelica! Kupi ih u šatoru-prodavnici u kampu ili ih zaradi zadacima.',
     'msg.dartHit':
       '🎯 Pogodak! {species:emoji} {species}: još {left} {left#strelica|strelice|strelica} — i zaspaće.',
     'msg.asleep': '😴 {species:emoji} {species} je zaspao! Priđi i pritisni {@E} dok spava.',
@@ -961,7 +974,7 @@ export const sr: Dict = {
     'guide.stolen':
       '🔓 Krivolovci su odveli tvog dinosaurusa: {species:lc}! Čeka u njihovom kavezu: {dir}, oko {dist} m od farme. Otvori bravu i vrati ga kući',
     'guide.metal':
-      'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: kupi u šatoru-prodavnici u kampu ili ga nađi u ruševinama (daleko od kuće ima ga više)',
+      'Za „{item}” {item:emoji} nedostaje {n} 🔩 metala: iskopaj rudu u rudniku ⛏️ u stenama (pijuk se prodaje u šatoru-prodavnici) ili tamo kupi metal',
     'guide.rare':
       'Nađi još {n} {n#dinosaurusa|dinosaurusa|dinosaurusa} retke boje ✨ (uhvati ga u dolini, sačekaj mladunče srećnog para na farmi ili ga napravi u laboratoriji)',
     'guide.kassa': 'Napravi blagajnu 🎟️ — doći će posetioci',
@@ -1135,10 +1148,11 @@ export const sr: Dict = {
       'Hrana za biljojede: stavi je u hranilice njihovih tora. Bobice se beru u šumi, šargarepa raste u bašti, a prodaje se i u prodavnici.',
     'ui.bag.feasts': 'Beba koja pojede veliki obrok odmah odraste. Kupuje se u prodavnici.',
     'ui.bag.darts':
-      'Strelice za spavanje: dinosaurus zaspi i možeš ga odneti na farmu. Još strelica ima u prodavnici i u sanducima.',
-    'ui.bag.planks': 'Za gradnju na farmi. Nalaze se u starim ruševinama i sanducima.',
+      'Strelice za spavanje: dinosaurus zaspi i možeš ga odneti na farmu. Još strelica ima u prodavnici i za zadatke.',
+    'ui.bag.planks':
+      'Za gradnju na farmi. Poseci drvo sekirom 🪓: stani pored njega i pritisni E. Ostaće panj, a za tri dana drvo ponovo izraste.',
     'ui.bag.metal':
-      'Za velike građevine. Nalazi se u ruševinama (što dalje od kuće, to više) ili se kupuje u prodavnici.',
+      'Za velike građevine. Kopaj žice rude pijukom ⛏️ u rudnicima u stenama (žica ponovo izraste za dan) ili ga kupi u prodavnici.',
     'ui.bag.eggs': 'Stavi jaje u gnezdo u kampu i iz njega će se izleći beba.',
     'ui.bag.babies': 'Hrani bebe u gnezdu dok ne odrastu.',
     'ui.bag.adults': 'Odrasli dinosaurusi u torovima donose zvezdice farmi.',
@@ -2261,6 +2275,7 @@ export const sr: Dict = {
     veg: { name: 'Šargarepa ×3', about: 'hrana za biljojede' },
     feast: { name: 'Veliki obrok', about: 'beba odmah odraste' },
     darts: { name: 'Strelice ×20', about: 'za pušku sa uspavljujućim strelicama' },
+    pickaxe: { name: 'Pijuk', about: 'kopa rudu u rudnicima: metal za velike građevine' },
     metal: { name: 'Metal ×3', about: 'za torove, bazen i laboratoriju — svaki put malo skuplji' },
     land: {
       name: 'Još zemlje',

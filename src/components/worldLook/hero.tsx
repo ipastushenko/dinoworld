@@ -25,6 +25,7 @@ import type { BiomeId } from '../biomes/world';
 import { ball, beam, block, faceted, lathe, mix, smooth, V } from './build';
 import { makeCritters, poseCritter, type Critters } from './critters';
 import {
+  handToolGeometry,
   heroParts,
   heroRig,
   HIP_Y,
@@ -319,7 +320,23 @@ function make(biome: BiomeId): Made {
   aimRig.root.position.copy(AIM);
   aimRig.root.rotation.y = Math.PI / 2;
   root.add(aimRig.root);
-  const aimer: HeroHandle = { rig: aimRig, rifle, phase: 0, run: 0, aim: 0 };
+  const toolGeos = [handToolGeometry('axe'), handToolGeometry('pickaxe')];
+  geos.push(...toolGeos);
+  const [axe, pickaxe] = toolGeos.map((g) => {
+    const t = new Mesh(g, mat);
+    t.visible = false;
+    aimRig.armR.add(t);
+    return t;
+  });
+  const aimer: HeroHandle = {
+    rig: aimRig,
+    rifle,
+    axe: axe ?? rifle,
+    pickaxe: pickaxe ?? rifle,
+    phase: 0,
+    run: 0,
+    aim: 0,
+  };
 
   const b = new Builder();
   const flat = new Builder();

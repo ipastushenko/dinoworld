@@ -5,7 +5,8 @@ import { DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import type { Species } from '@/game/types';
 import { tentAt, type TentTab } from '@/game/world3d/camp';
-import { dayLight, hourAt } from '@/game/world3d/dayNight';
+import type { Tree } from '@/game/world3d/chunk';
+import { DAY_LENGTH, dayLight, hourAt } from '@/game/world3d/dayNight';
 import {
   dist,
   pushOutOfCircle,
@@ -29,6 +30,18 @@ import {
   type HuntState,
 } from '@/game/world3d/hunt';
 import type { FlaskPuzzle } from '@/game/world3d/labs';
+import {
+  GOLD_VEIN_COINS,
+  GOLD_VEIN_METAL,
+  MINE_VEINS,
+  mineAllows,
+  toLocal,
+  toWorld,
+  underHill,
+  VEIN_METAL,
+  VEIN_REACH,
+  veinKey,
+} from '@/game/world3d/mines';
 import { placeKey, type MysteryKind } from '@/game/world3d/mystery';
 import { WATER_LEVEL, type Biome } from '@/game/world3d/noise';
 import { CAMP_RADIUS, type World } from '@/game/world3d/world';
@@ -64,6 +77,14 @@ export const FOOD_RESPAWN_SECONDS = 120;
 export const FARM_TICK_SECONDS = 2;
 /** Poachers set off when the clock passes this hour. */
 export const NIGHTFALL_HOUR = 21;
+/** Planks from a tree; a cut tree grows back in three days, a dug vein in one. */
+export const CHOP_PLANKS = 3;
+export const TREE_REGROW = 3 * DAY_LENGTH;
+export const VEIN_REGROW = DAY_LENGTH;
+/** Seconds the hero swings the axe or the pickaxe (standing still). */
+export const WORK_SECONDS = 1.6;
+/** Trees that give planks (a cactus or a rock gives none). */
+export const WOODY: ReadonlySet<Tree['kind']> = new Set(['leafy', 'pine', 'palm', 'dead']);
 
 export interface Hero extends Vec2 {
   /** Facing angle around the vertical axis; 0 looks towards +z. */
@@ -91,6 +112,12 @@ export interface SimState {
   debris: Record<string, number>;
   /** Food that was eaten: id → time when it grows back. */
   food: Record<string, number>;
+  /** Trees cut down: id → the time they were cut (they grow back in TREE_REGROW). */
+  cut?: Record<string, number>;
+  /** Veins dug: `mine/vein` → the time they were dug (they grow back in VEIN_REGROW). */
+  mined?: Record<string, number>;
+  /** The hero is swinging the axe or the pickaxe until then, standing still. */
+  work?: { kind: 'chop' | 'dig'; until: number; at: Vec2 } | null;
   hunt: HuntState;
 }
 
@@ -148,6 +175,12 @@ export type SimEvent =
   | { type: 'volcano' }
   | { type: 'goldCrate' }
   | { type: 'farmUse'; id: number; use: FarmUse }
+  /** A tree cut down with the axe: planks. */
+  | { type: 'chop'; id: string; planks: number }
+  /** A vein dug with the pickaxe: metal (and coins from the golden one). */
+  | { type: 'ore'; gold: boolean; metal: number; coins: number }
+  /** A vein, but no pickaxe yet (it is sold in the shop). */
+  | { type: 'noPickaxe' }
   | { type: 'farmTick'; seconds: number }
   | HuntEvent;
 
@@ -166,6 +199,10 @@ export type Interaction =
   | { kind: 'place'; id: string; place: MysteryKind }
   /** An open dig site. */
   | { kind: 'dig'; id: number }
+  /** A tree to cut down with the axe. */
+  | { kind: 'tree'; id: string }
+  /** A vein of ore in a mine's hall. */
+  | { kind: 'vein'; mine: number; vein: number; gold: boolean }
   | { kind: 'museum' }
   /** The camp gate (opens the quests) or the door of one of its tents. */
   | { kind: 'home'; tab: TentTab; tent: boolean }
@@ -215,15 +252,23 @@ export function settle(world: World, p: Vec2, extra: readonly Rect[] = []): Vec2
   return q;
 }
 
+/** True while a cut tree is gone (a stump, then a sapling too small to bump into). */
+export const treeGone = (cut: Readonly<Record<string, number>>, id: string, time: number) => {
+  const at = cut[id];
+  return at !== undefined && time - at < TREE_REGROW;
+};
+
 export function moveWithCollisions(
   world: World,
   from: Vec2,
   to: Vec2,
   extra: readonly Rect[] = [],
+  cut: Readonly<Record<string, number>> = {},
+  time = 0,
 ): Vec2 {
   let p = to;
   const solids = world.solidsNear(to, 3);
-  const { circles } = solids;
+  const circles = solids.circles.filter((c) => !('id' in c) || !treeGone(cut, String(c.id), time));
   const rects = [...solids.rects, ...nearRects(extra, to, 3)];
   for (let pass = 0; pass < 3; pass++) {
     for (const c of circles) p = pushOutOfCircle(p, HERO_RADIUS, c);
@@ -231,6 +276,9 @@ export function moveWithCollisions(
   }
   // A push can never move the hero further than the step itself plus a little.
   if (dist(from, p) > dist(from, to) + 1) return from;
+  // A mine's hill is rock: only its tunnel is walked in (out of the rock always works).
+  const mine = world.mineAt(p);
+  if (mine && !mineAllows(mine, p, HERO_RADIUS) && mineAllows(mine, from, HERO_RADIUS)) return from;
   return p;
 }
 
@@ -306,6 +354,27 @@ export function nearestInteraction(
   for (const g of digs) {
     const d = Math.max(0, dist(h, g) - DIG_REACH);
     if (d < INTERACT_DISTANCE) options.push({ d: d + 0.15, i: { kind: 'dig', id: g.id } });
+  }
+  // Trees to cut (after everything else close by: a crate or a page by a tree comes first).
+  const cut = sim.cut ?? {};
+  for (const chunk of world.chunksNear(h, INTERACT_DISTANCE + 1)) {
+    for (const t of chunk.trees) {
+      if (!WOODY.has(t.kind) || treeGone(cut, t.id, sim.time)) continue;
+      const d = Math.max(0, dist(h, t) - t.r);
+      if (d < INTERACT_DISTANCE - 0.6) options.push({ d: d + 0.6, i: { kind: 'tree', id: t.id } });
+    }
+  }
+  // Veins in a mine's hall.
+  const mine = world.mineAt(h);
+  if (mine && underHill(toLocal(mine, h))) {
+    const mined = sim.mined ?? {};
+    MINE_VEINS.forEach((v, k) => {
+      const at = mined[veinKey(mine.id, k)];
+      if (at !== undefined && sim.time - at < VEIN_REGROW) return;
+      const d = dist(h, toWorld(mine, v));
+      if (d < VEIN_REACH)
+        options.push({ d, i: { kind: 'vein', mine: mine.id, vein: k, gold: v.gold } });
+    });
   }
   // The museum's door.
   const door = world.landmarks.museum.door;
@@ -442,6 +511,42 @@ function interact(
     case 'dig':
       events.push({ type: 'dig', id: target.id });
       return sim;
+    case 'tree': {
+      const tree = world
+        .chunksNear(sim.hero, INTERACT_DISTANCE + 1)
+        .flatMap((c) => c.trees)
+        .find((t) => t.id === target.id);
+      if (!tree) return sim;
+      events.push({ type: 'chop', id: tree.id, planks: CHOP_PLANKS });
+      return {
+        ...sim,
+        cut: { ...sim.cut, [tree.id]: sim.time },
+        work: { kind: 'chop', until: sim.time + WORK_SECONDS, at: { x: tree.x, z: tree.z } },
+        hero: { ...sim.hero, angle: Math.atan2(tree.x - sim.hero.x, tree.z - sim.hero.z) },
+      };
+    }
+    case 'vein': {
+      if (!gear.pickaxe) {
+        events.push({ type: 'noPickaxe' });
+        return sim;
+      }
+      const mine = world.mines[target.mine];
+      const vein = MINE_VEINS[target.vein];
+      if (!mine || !vein) return sim;
+      const at = toWorld(mine, vein);
+      events.push({
+        type: 'ore',
+        gold: vein.gold,
+        metal: vein.gold ? GOLD_VEIN_METAL : VEIN_METAL,
+        coins: vein.gold ? GOLD_VEIN_COINS : 0,
+      });
+      return {
+        ...sim,
+        mined: { ...sim.mined, [veinKey(mine.id, target.vein)]: sim.time },
+        work: { kind: 'dig', until: sim.time + WORK_SECONDS, at },
+        hero: { ...sim.hero, angle: Math.atan2(at.x - sim.hero.x, at.z - sim.hero.z) },
+      };
+    }
     case 'museum':
       events.push({ type: 'museum' });
       return sim;
@@ -607,6 +712,9 @@ export function stepSim(
   farm: FarmLink = NO_FARM,
 ): { sim: SimState; events: SimEvent[] } {
   const events: SimEvent[] = [];
+  // Swinging the axe or the pickaxe: the hero stands still until the work is done.
+  if (sim.work && sim.time < sim.work.until)
+    input = { ...input, forward: 0, turn: 0, run: false, interact: false };
   const angle = sim.hero.angle + input.turn * TURN_SPEED * dt;
   const running = input.run && input.forward > 0;
   const flight = fly(world, sim.hero, input, dt, gear, events);
@@ -622,7 +730,7 @@ export function stepSim(
       ? sim.hero
       : airborne
         ? wanted
-        : moveWithCollisions(world, sim.hero, wanted, farm.rects);
+        : moveWithCollisions(world, sim.hero, wanted, farm.rects, sim.cut, sim.time);
   if (airborne && input.forward !== 0 && inNets(world, wanted) && !inNets(world, sim.hero)) {
     // Nets over the Dark Town: the flyer turns away and goes down outside.
     moved = sim.hero;
@@ -704,6 +812,10 @@ export function interactionLabel(i: Interaction | null): Msg | null {
       return msg(`prompt.place.${i.place}`);
     case 'dig':
       return msg('prompt.dig');
+    case 'tree':
+      return msg('prompt.tree');
+    case 'vein':
+      return msg(i.gold ? 'prompt.vein.gold' : 'prompt.vein');
     case 'museum':
       return msg('prompt.museum');
     case 'trail':

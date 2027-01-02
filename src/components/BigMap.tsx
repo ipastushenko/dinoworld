@@ -45,6 +45,7 @@ import { nearestSpotFor } from '@/game/world3d/biomeMap';
 import type { Vec2 } from '@/game/world3d/geometry';
 import type { DigPoint } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
+import { mouthOf } from '@/game/world3d/mines';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { SimState } from '@/game/world3d/sim';
@@ -198,6 +199,10 @@ function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
     else if (seen(lab)) list.push({ at: lab, icon: '🧪', group: 'lab' });
   }
   for (const d of p.digs) list.push({ at: d, icon: '⛏️', group: 'dig' });
+  // The mines: the nearest always (metal is needed early), the others once seen.
+  world.mines.forEach((m, i) => {
+    if (i === 0 || seen(m)) list.push({ at: mouthOf(m), icon: '⚒️', group: 'mine' });
+  });
   for (const m of world.mysteries()) {
     // The giant bones are only to look at now; digs open there.
     if (!seen(m) || m.kind === 'bones') continue;
