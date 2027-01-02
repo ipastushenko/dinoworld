@@ -395,7 +395,13 @@ test.describe('the look of the world (pictures)', () => {
     // About 900 m away, looking at it: the smoke column over the land.
     const far = { x: v.x - 640, z: v.z - 640 };
     const look = Math.atan2(v.x - far.x, v.z - far.z);
+    // The eruption note comes once, when an eruption is first seen, and goes by itself later:
+    // watch the notes from now on.
     await page.evaluate(() => {
+      const w = window as unknown as { sawVolcano?: boolean };
+      new MutationObserver(() => {
+        if (document.querySelector('.notes')?.textContent.includes('🌋')) w.sawVolcano = true;
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
       (window.__dino?.erupt as () => void)();
     });
     await standAndShoot(page, far.x, far.z, look, 'volcano-far');
@@ -417,7 +423,9 @@ test.describe('the look of the world (pictures)', () => {
     });
     await page.waitForTimeout(12_000);
     await page.screenshot({ path: `${DIR}/volcano-near-night.png` });
-    await expect(page.locator('.hud-message')).toContainText('🌋');
+    expect(
+      await page.evaluate(() => (window as unknown as { sawVolcano?: boolean }).sawVolcano),
+    ).toBe(true);
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 

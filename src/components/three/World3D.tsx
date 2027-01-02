@@ -408,9 +408,7 @@ function GameLoop({
     debugApi.chunksReady = () =>
       wantedRef.current.length > 0 &&
       streamReady(slotsRef.current, wantedRef.current) &&
-      landInfo.settled &&
-      plantStreamInfo.settled &&
-      dinoAssets.settled;
+      worldSettled();
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -1003,8 +1001,12 @@ const MYSTERY_NOTICE = 14;
 const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;
 
+/** The land, the plants and the creatures near the start are all there. */
+const worldSettled = () => landInfo.settled && plantStreamInfo.settled && dinoAssets.settled;
+
 /**
- * "Auto": after a warm-up, counts the frames for a few seconds and moves a step up or down
+ * "Auto": once the world near the start has loaded (loading frames say nothing of the speed),
+ * after a warm-up, counts the frames for a few seconds and moves a step up or down
  * (tests can pretend a speed with `__dino.fakeFps`). The F1 panel shows the countdown and the
  * result.
  */
@@ -1012,7 +1014,7 @@ function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) =
   const s = useRef({ elapsed: 0, frames: 0, done: false, shownLeft: -1 });
   useFrame((_, dt) => {
     const m = s.current;
-    if (m.done) return;
+    if (m.done || !worldSettled()) return;
     m.elapsed += dt;
     const left = Math.ceil(WARMUP_SECONDS + MEASURE_SECONDS - m.elapsed);
     if (left !== m.shownLeft) {
