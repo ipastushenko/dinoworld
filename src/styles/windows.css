@@ -344,8 +344,9 @@ main.game:has(.notes.in-window) .overlay {
   break-inside: avoid;
 }
 
-/* A small screen: the side flows in two columns, the list going on into the second. */
-@media (height <= 760px) {
+/* A small or low screen (the parent's wide one too: Russian names are long): the side flows in
+   two columns, the list going on into the second. */
+@media (height <= 860px) {
   .big-map .big-map-side {
     overflow: hidden;
     columns: 2;

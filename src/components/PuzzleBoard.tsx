@@ -188,41 +188,43 @@ function LockCells({ board, onMove }: { board: LockPuzzle; onMove: (index: numbe
           </li>
         ))}
       </ol>
-      <div className="lock-slots" aria-label={t('ui.work.lockNow')}>
-        {slots.map((s, i) => (
-          <span key={i} className="lock-slot">
-            {s === undefined ? '' : LOCK_SYMBOLS[s]}
-          </span>
-        ))}
-      </div>
-      {!lock.open && (
-        <div className="lock-keys">
-          {LOCK_SYMBOLS.map((symbol, i) => (
+      <div className="lock-pad">
+        <div className="lock-slots" aria-label={t('ui.work.lockNow')}>
+          {slots.map((s, i) => (
+            <span key={i} className="lock-slot">
+              {s === undefined ? '' : LOCK_SYMBOLS[s]}
+            </span>
+          ))}
+        </div>
+        {!lock.open && (
+          <div className="lock-keys">
+            {LOCK_SYMBOLS.map((symbol, i) => (
+              <button
+                key={symbol}
+                type="button"
+                className="p-cell"
+                disabled={attempt.includes(i)}
+                onClick={() => {
+                  onMove(i);
+                }}
+              >
+                {symbol}
+              </button>
+            ))}
             <button
-              key={symbol}
               type="button"
-              className="p-cell"
-              disabled={attempt.includes(i)}
+              className="p-cell erase"
+              aria-label={t('ui.work.erase')}
+              disabled={attempt.length === 0}
               onClick={() => {
-                onMove(i);
+                onMove(LOCK_ERASE);
               }}
             >
-              {symbol}
+              ⌫
             </button>
-          ))}
-          <button
-            type="button"
-            className="p-cell erase"
-            aria-label={t('ui.work.erase')}
-            disabled={attempt.length === 0}
-            onClick={() => {
-              onMove(LOCK_ERASE);
-            }}
-          >
-            ⌫
-          </button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
