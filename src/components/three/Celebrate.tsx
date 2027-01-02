@@ -10,22 +10,31 @@ import {
   type PointsMaterial,
 } from 'three';
 
+import { DinoBody } from '@/components/world/DinoBody';
 import type { DinoColor, Species } from '@/game/types';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
 import { FINALE_SECONDS, NEW_KIND_SECONDS, now } from './celebrateShow';
-import { DinoMeshes } from './DinoMeshes';
 import { DOT } from './dot';
 import { frameState } from './frameState';
 
-/** A small model of a kind, hopping on the spot. */
-function Hopper({ species, color }: { species: Species; color: DinoColor }) {
-  return (
-    <group>
-      <DinoMeshes species={species} color={color} />
-    </group>
-  );
+const CHEER = { current: { speed: 0, mode: 'cheer' as const } };
+const MARCH = { current: { speed: 2.5, mode: 'walk' as const } };
+
+/** A small model of a kind in its new body, cheering on the spot (or marching out). */
+function Hopper({
+  species,
+  color,
+  fit,
+  march = false,
+}: {
+  species: Species;
+  color: DinoColor;
+  fit: number;
+  march?: boolean;
+}) {
+  return <DinoBody species={species} color={color} fit={fit} motion={march ? MARCH : CHEER} />;
 }
 
 /** Sparkles that fly up and fade: around a newcomer, or as fireworks in the sky. */
@@ -108,7 +117,9 @@ export function NewKindShow({
   });
   return (
     <group ref={group} visible={false}>
-      {shown && <Hopper key={shown.species} species={shown.species} color={shown.color} />}
+      {shown && (
+        <Hopper key={shown.species} species={shown.species} color={shown.color} fit={3.5} />
+      )}
       <Sparkles count={60} groupRef={group} />
     </group>
   );
@@ -200,8 +211,8 @@ function Parade({ world, parade }: { world: World; parade: Species[] }) {
   return (
     <group ref={group}>
       {parade.map((p, i) => (
-        <group key={i} scale={Math.min(1, 0.55 + 0.2 * i)}>
-          <Hopper species={p} color="normal" />
+        <group key={i}>
+          <Hopper species={p} color="normal" fit={4 + i} march />
         </group>
       ))}
     </group>

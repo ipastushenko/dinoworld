@@ -1,25 +1,17 @@
 import { useFrame } from '@react-three/fiber';
-import { useRef, type RefObject } from 'react';
-import {
-  AdditiveBlending,
-  type Group,
-  type Mesh,
-  type MeshBasicMaterial,
-  type Sprite,
-} from 'three';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { AdditiveBlending, type Group, type Mesh, type MeshBasicMaterial } from 'three';
 
-import { SPECIES } from '@/game/species';
-import type { Species } from '@/game/types';
-import { flyHeight, needOf, sizeOf, type Trap, type WildDino } from '@/game/world3d/hunt';
-import { WATER_LEVEL } from '@/game/world3d/noise';
+import type { Creature } from '@/components/jungle/creatures/creature';
+import { loadDinoAssets } from '@/components/world/dinoAssets';
+import { DinoHerd, herdFrame, leashAt } from '@/components/world/dinoHerd';
+import { bodyOf, type Trap, type WildDino } from '@/game/world3d/hunt';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
+import { debugApi } from '@/hooks/debugApi';
 
-import { DinoMeshes } from './DinoMeshes';
-import { dinoGeometry } from './dinoShapes';
 import { frameState } from './frameState';
 import { PoacherBody } from './Places';
-import { sleepTexture, sparkleTexture, zzzTexture } from './sprites';
 
 /** What the scene needs to draw a wild dinosaur. */
 export type WildView = Pick<WildDino, 'id' | 'species' | 'color' | 'baby'> & {
@@ -29,139 +21,58 @@ export type WildView = Pick<WildDino, 'id' | 'species' | 'color' | 'baby'> & {
   leash: boolean;
 };
 
-/** Plays the animation of one dinosaur from its state in the simulation. */
-function animate(
-  group: Group,
-  body: Group,
-  d: WildDino,
-  world: World,
-  time: number,
-  dt: number,
-  phase: { value: number },
-  parts: { zzz: Sprite | null; dots: Sprite | null },
-) {
-  const size = sizeOf(d);
-  const sleeping = d.mode === 'sleep';
-  const land = world.height(d.x, d.z);
-  // Sea reptiles float with their backs out of the water.
-  const ground = SPECIES[d.species].water ? Math.max(land, WATER_LEVEL - 0.3 * size) : land;
-  group.position.set(d.x, ground + flyHeight(d, time), d.z);
-  const turn = Math.atan2(
-    Math.sin(d.angle - group.rotation.y),
-    Math.cos(d.angle - group.rotation.y),
-  );
-  group.rotation.y += turn * Math.min(1, dt * 8);
-  body.scale.setScalar(size);
-  // Lying on its side while asleep (the Zzz above stays upright).
-  const lie = sleeping ? 1.35 : 0;
-  body.rotation.z += (lie - body.rotation.z) * Math.min(1, dt * 4);
-  body.position.y = -(body.rotation.z / 1.35) * 0.35 * size;
-  // Little calm things: grazing with the head down, looking round, scratching.
-  const calm = d.mode === 'idle' ? d.act : undefined;
-  const bob = Math.sin(time * 3 + d.x);
-  const pitch = calm === 'graze' ? 0.28 + bob * 0.04 : calm === 'scratch' ? bob * 0.05 : 0;
-  const look = calm === 'look' ? Math.sin(time * 1.3 + d.z) * 0.55 : 0;
-  body.rotation.x += (pitch - body.rotation.x) * Math.min(1, dt * 5);
-  body.rotation.y += (look - body.rotation.y) * Math.min(1, dt * 4);
-  phase.value += d.speed * dt * (3.2 / Math.max(0.6, size));
-  const swing = d.speed > 0.05 ? Math.sin(phase.value) * Math.min(0.7, 0.25 + d.speed * 0.08) : 0;
-  const flap = SPECIES[d.species].flies && !sleeping ? Math.sin(time * 7 + d.x) * 0.6 : 0;
-  for (const child of body.children) {
-    if (child.name.startsWith('leg')) {
-      const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-      // Scratching: one leg kicks fast, like a dog scratching behind an ear.
-      const kick =
-        calm === 'scratch' && child.name === 'leg1' ? Math.sin(time * 18) * 0.5 - 0.4 : 0;
-      child.rotation.x = swing * odd + kick;
-    } else if (child.name.startsWith('wing')) {
-      child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
-    }
-  }
-  if (parts.zzz) {
-    parts.zzz.visible = sleeping;
-    // Lying down, the dinosaur is about half as tall; the Zzz rises well above the grass,
-    // floats up and fades, then starts again.
-    const big = Math.max(1, size);
-    const rise = (time * 0.45 + d.x * 0.1) % 1;
-    const base = Math.max(1.2, dinoTop(d.species) * 0.55 * size + 0.6);
-    parts.zzz.position.y = base + rise * 1.4 * big;
-    parts.zzz.position.x = 0.3 + Math.sin(time * 2 + d.z) * 0.2;
-    parts.zzz.scale.set(1.9 * big * (0.8 + rise * 0.3), 0.95 * big * (0.8 + rise * 0.3), 1);
-    parts.zzz.material.opacity = rise < 0.15 ? rise / 0.15 : rise > 0.75 ? (1 - rise) / 0.25 : 1;
-  }
-  if (parts.dots) {
-    const show = !sleeping && (d.sleepiness > 0 || frameState.target === d.id);
-    parts.dots.visible = show;
-    if (show) {
-      const material = parts.dots.material;
-      const texture = sleepTexture(d.sleepiness, needOf(d));
-      if (material.map !== texture) {
-        material.map = texture;
-        material.needsUpdate = true;
-      }
-    }
-  }
-}
-
-const dinoTop = (species: Species) => dinoGeometry(species, 'normal').top;
-
-function DinoView({
-  dino,
+/** The wild dinosaurs in their new bodies (see DinoHerd), following the simulation. */
+function Herd({
   world,
   simRef,
+  wild,
 }: {
-  dino: WildView;
   world: World;
   simRef: RefObject<SimState | null>;
+  wild: WildView[];
 }) {
-  const group = useRef<Group>(null);
-  const body = useRef<Group>(null);
-  const zzz = useRef<Sprite>(null);
-  const dots = useRef<Sprite>(null);
-  const phase = useRef({ value: 0 });
-  const geometry = dinoGeometry(dino.species, dino.color);
-  useFrame((state, dt) => {
+  const herd = useMemo(() => {
+    void loadDinoAssets();
+    return new DinoHerd(world);
+  }, [world]);
+  const warm = useRef<{ left: number; bodies: Creature[] }>({ left: 0, bodies: [] });
+  useEffect(() => {
+    herd.sync(wild, simRef.current?.hunt.wild ?? []);
+  }, [herd, wild, simRef]);
+  useEffect(() => {
+    debugApi.dinoBodies = () => herd.count;
+    return () => {
+      herd.dispose();
+    };
+  }, [herd]);
+  useFrame(({ camera, clock }, dt) => {
     const sim = simRef.current;
-    const g = group.current;
-    const b = body.current;
-    const d = sim?.hunt.wild.find((w) => w.id === dino.id);
-    if (!g || !b || !sim || !d) return;
-    animate(g, b, d, world, state.clock.elapsedTime, Math.min(dt, 0.1), phase.current, {
-      zzz: zzz.current,
-      dots: dots.current,
-    });
+    if (!sim) return;
+    herdFrame(herd, warm.current, wild, sim, camera, clock.elapsedTime, dt);
   });
-  // Sprites sit outside the scaled body, so they are placed by the real size.
-  const top = geometry.top * sizeOf(dino);
+  return <primitive object={herd.root} />;
+}
+
+/** A poacher walks behind his predator on a raid, holding the leash. */
+function Leash({
+  id,
+  simRef,
+  world,
+}: {
+  id: string;
+  simRef: RefObject<SimState | null>;
+  world: World;
+}) {
+  const ref = useRef<Group>(null);
+  useFrame(() => {
+    const g = ref.current;
+    const d = simRef.current?.hunt.wild.find((w) => w.id === id);
+    if (!g || !d) return;
+    leashAt(g, d, world);
+  });
   return (
-    <group ref={group}>
-      <group ref={body}>
-        <DinoMeshes species={dino.species} color={dino.color} />
-      </group>
-      <sprite ref={zzz} position={[0.3, top + 0.4, 0]} scale={[0.9, 0.45, 1]} visible={false}>
-        <spriteMaterial map={zzzTexture()} transparent depthWrite={false} />
-      </sprite>
-      <sprite ref={dots} position={[0, top + 0.35, 0]} scale={[1, 0.5, 1]} visible={false}>
-        <spriteMaterial transparent depthWrite={false} depthTest={false} />
-      </sprite>
-      {dino.collar && (
-        // The poachers' trained predators wear a red harness.
-        <mesh position={[0, geometry.top * sizeOf(dino) * 0.62, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.42 * sizeOf(dino), 0.07 * Math.max(1, sizeOf(dino)), 6, 16]} />
-          <meshStandardMaterial color="#d32f2f" emissive="#5a0000" />
-        </mesh>
-      )}
-      {dino.leash && (
-        // The poacher walks behind, holding the leash.
-        <group position={[0.6, 0, -1.6 - sizeOf(dino)]}>
-          <PoacherBody />
-        </group>
-      )}
-      {dino.color !== 'normal' && (
-        <sprite position={[0, top + 0.95, 0]} scale={[0.6, 0.3, 1]}>
-          <spriteMaterial map={sparkleTexture()} transparent depthWrite={false} />
-        </sprite>
-      )}
+    <group ref={ref}>
+      <PoacherBody />
     </group>
   );
 }
@@ -175,7 +86,8 @@ function TargetRing({ world, simRef }: { world: World; simRef: RefObject<SimStat
     if (!mesh) return;
     mesh.visible = Boolean(d);
     if (!d) return;
-    const r = 0.6 + sizeOf(d) * 0.6;
+    const b = bodyOf(d);
+    const r = 0.6 + Math.max(b.width * 0.5, b.length * 0.3);
     mesh.position.set(d.x, world.height(d.x, d.z) + 0.08, d.z);
     mesh.scale.setScalar(r * (1 + Math.sin(clock.elapsedTime * 6) * 0.06));
   });
@@ -295,9 +207,12 @@ export function WildDinos({
 }) {
   return (
     <>
-      {wild.map((d) => (
-        <DinoView key={d.id} dino={d} world={world} simRef={simRef} />
-      ))}
+      <Herd world={world} simRef={simRef} wild={wild} />
+      {wild
+        .filter((d) => d.leash)
+        .map((d) => (
+          <Leash key={d.id} id={d.id} simRef={simRef} world={world} />
+        ))}
       {traps.map((t) => (
         <NetTrap key={t.id} trap={t} world={world} />
       ))}

@@ -23,6 +23,7 @@ import {
 
 import { live as airLook } from '@/components/jungle/timeOfDay';
 import { airFrame, airGloom } from '@/components/world/airFrame';
+import { dinoAssets } from '@/components/world/dinoAssets';
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
 import { plantStreamInfo } from '@/components/world/plantStream';
@@ -399,7 +400,8 @@ function GameLoop({
       wantedRef.current.length > 0 &&
       streamReady(slotsRef.current, wantedRef.current) &&
       landInfo.settled &&
-      plantStreamInfo.settled;
+      plantStreamInfo.settled &&
+      dinoAssets.settled;
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;

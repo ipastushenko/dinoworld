@@ -2,13 +2,12 @@ import { useFrame } from '@react-three/fiber';
 import { useRef, useState } from 'react';
 import type { Group } from 'three';
 
+import { DinoBody } from '@/components/world/DinoBody';
 import type { Captive, CampState } from '@/game/poachers';
-import { SPECIES } from '@/game/species';
 import { campCenter } from '@/game/world3d/hunt';
 import type { City } from '@/game/world3d/landmarks';
 import type { World } from '@/game/world3d/world';
 
-import { DinoMeshes } from './DinoMeshes';
 import { FireView } from './FireView';
 import { ResearchCamp } from './ResearchCamp';
 import { hash } from './util';
@@ -97,12 +96,13 @@ function DarkCity({ city, ground, defeated }: { city: City; ground: number; defe
   );
 }
 
+const SAD = { current: { speed: 0, mode: 'stand' as const } };
+
 /** A sad dinosaur in a cage, made small enough to fit. */
 function CaptiveDino({ captive, x, z }: { captive: Captive; x: number; z: number }) {
-  const scale = Math.min(SPECIES[captive.species].size, 0.8);
   return (
-    <group position={[x, 0.12, z]} rotation={[0, Math.PI / 2 + x, 0]} scale={scale}>
-      <DinoMeshes species={captive.species} color={captive.color} />
+    <group position={[x, 0.12, z]} rotation={[0, Math.PI / 2 + x, 0]}>
+      <DinoBody species={captive.species} color={captive.color} fit={2.4} motion={SAD} />
     </group>
   );
 }

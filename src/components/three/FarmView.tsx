@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
+import { bodyScale, bodyTop, type DinoMotion } from '@/components/world/dinoAssets';
+import { DinoBody } from '@/components/world/DinoBody';
 import { walkingBuddy } from '@/game/buddy';
 import { isTool, previewBuild, type BuildMode } from '@/game/farm/buildMode';
 import { isPen, PEN_CAPACITY, PEN_EMOJI, type FarmKind } from '@/game/farm/catalog';
@@ -22,8 +24,6 @@ import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { useText } from '@/i18n/lang';
 
-import { DinoMeshes } from './DinoMeshes';
-import { dinoGeometry } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
 import { FM, GHOST_BAD, GHOST_OK, gridMaterial, setFarmNight } from './farmMaterials';
 import { FarmModel } from './FarmModels';
@@ -210,6 +210,9 @@ interface Walk {
 const POP_SECONDS = 2.5;
 
 /** A dinosaur strolling around its pen. Only for the eyes: the game does not need where it is. */
+/** The longest a dinosaur is drawn in a pen (the giants too: a farm, not a wild valley). */
+const PEN_FIT = 4.5;
+
 function FarmDino({
   world,
   plot,
@@ -222,19 +225,19 @@ function FarmDino({
   farmRef: RefObject<FarmLive | null>;
 }) {
   const group = useRef<Group>(null);
-  const body = useRef<Group>(null);
   const mood = useRef<Sprite>(null);
   const pop = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
-  const geometry = dinoGeometry(dino.species, dino.color, dino.hybrid?.parts);
-  const size = SPECIES[dino.species].size * (dino.baby ? 0.5 : 1);
+  const motion = useRef<DinoMotion>({ speed: 0, mode: 'stand' });
+  // The body is drawn small enough to walk about its pen.
+  const fit = PEN_FIT;
+  const size = bodyScale(dino.species, dino.baby, fit) * (dino.baby ? 0.5 : 1);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const live = farmRef.current;
     const g = group.current;
-    const b = body.current;
-    if (!live || !g || !b) return;
+    if (!live || !g) return;
     const pen = live.state.farm.buildings.find((x) => x.id === dino.pen);
     if (!pen || live.state.riding === dino.id) {
       g.visible = false;
@@ -292,24 +295,12 @@ function FarmDino({
       }
     }
     // Sea reptiles swim half under the water of their pool.
-    const sink = SPECIES[dino.species].water ? -0.3 * size : 0;
+    const sink = 0;
     g.position.set(w.x, world.height(w.x, w.z) + sink, w.z);
     live.dinoPos.set(dino.id, { x: w.x, z: w.z });
     g.rotation.y = w.angle;
-    b.scale.setScalar(size);
-    w.phase += speed * dt * (3.2 / Math.max(0.6, size));
-    const swing = speed > 0 ? Math.sin(w.phase) * 0.45 : 0;
-    for (const child of b.children) {
-      if (child.name.startsWith('leg')) {
-        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-        child.rotation.x = swing * odd;
-      } else if (child.name.startsWith('wing')) {
-        child.rotation.z =
-          Math.sin(state.clock.elapsedTime * 3 + dino.id) *
-          0.25 *
-          (child.name === 'wing-1' ? -1 : 1);
-      }
-    }
+    motion.current.speed = speed;
+    motion.current.mode = SPECIES[dino.species].water ? 'swim' : speed > 0 ? 'walk' : 'stand';
     // The mood bubble: how this dinosaur feels about its home.
     const s = mood.current;
     const now = state.clock.elapsedTime;
@@ -331,13 +322,17 @@ function FarmDino({
     }
   });
 
-  const top = geometry.top * size;
+  const top = bodyTop(dino.species, dino.baby, fit);
   const popMap = labelTexture(jobOf(dino).popup || '+');
   return (
     <group ref={group}>
-      <group ref={body}>
-        <DinoMeshes species={dino.species} color={dino.color} parts={dino.hybrid?.parts} />
-      </group>
+      <DinoBody
+        species={dino.species}
+        color={dino.color}
+        baby={dino.baby}
+        fit={fit}
+        motion={motion}
+      />
       <sprite ref={mood} position={[0, top + 0.6, 0]} scale={[0.8, 0.8, 1]}>
         <spriteMaterial transparent depthWrite={false} />
       </sprite>
