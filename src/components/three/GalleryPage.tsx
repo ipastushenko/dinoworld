@@ -2,6 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
+import { TownGallery } from '@/components/towns/TownGallery';
 import { LandGallery } from '@/components/world/LandGallery';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
@@ -66,6 +67,7 @@ export function GalleryPage() {
   if (asked === 'museum') return <MuseumGallery />;
   if (asked === 'torch') return <TorchGallery />;
   if (asked === 'land') return <LandGallery />;
+  if (asked === 'town') return <TownGallery />;
   return <FloraGallery asked={asked} />;
 }
 

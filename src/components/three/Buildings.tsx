@@ -12,6 +12,7 @@ import {
   type Mesh,
 } from 'three';
 
+import { propShapes } from '@/components/towns/props';
 import { townMaterial } from '@/components/towns/townMaterial';
 import { mapOf } from '@/game/maps';
 import {
@@ -593,14 +594,7 @@ function Roof({ b }: { b: Building }) {
     fadeRoof(material, ref.current, frameState.insideBuilding === b.id ? 0 : 1, dt);
   });
   return (
-    <mesh
-      ref={ref}
-      geometry={geometry}
-      material={material}
-      castShadow
-      receiveShadow
-      matrixAutoUpdate={false}
-    />
+    <mesh ref={ref} geometry={geometry} material={material} castShadow matrixAutoUpdate={false} />
   );
 }
 
@@ -614,13 +608,7 @@ export function BuildingView({ b, close = false }: { b: Building; close?: boolea
   return (
     <group>
       {close && braziers.length > 0 && level === 'ultra' && <NightFires spots={braziers} />}
-      <mesh
-        geometry={walls}
-        material={wallMaterial}
-        castShadow
-        receiveShadow
-        matrixAutoUpdate={false}
-      />
+      <mesh geometry={walls} material={wallMaterial} castShadow matrixAutoUpdate={false} />
       {hasRoof(b) && <Roof b={b} />}
     </group>
   );
@@ -646,33 +634,18 @@ function NightFires({ spots }: { spots: [number, number, number][] }) {
     <>
       {spots.map(([x, y, z]) => (
         <group key={`${x}/${z}`} position={[x, y, z]}>
-          <FireView size={0.45} bare />
+          <FireView size={0.45} />
         </group>
       ))}
     </>
   );
 }
 
-const DEBRIS = mergeParts([
-  ...[0, 1, 2, 3].map((i): Part => ({
-    size: [1.3, 0.07, 0.22],
-    position: [(i - 1.5) * 0.12, 0.08 + i * 0.07, (i % 2) * 0.1],
-    rotation: [0, i * 0.7, (i % 2) * 0.15],
-    color: i % 2 ? '#a0703c' : '#8a5f33',
-  })),
-  {
-    geometry: new TorusGeometry(0.18, 0.06, 6, 12),
-    position: [0.35, 0.35, -0.15],
-    rotation: [0.4, 0.3, 0.2],
-    color: '#9aa1a8',
-  },
-]);
-
 /** A pile of old planks and scrap metal that can be taken apart. */
 export function DebrisView({ spot, ground }: { spot: DebrisSpot; ground: number }) {
   return (
     <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 1) * 6, 0]}>
-      <mesh geometry={DEBRIS} material={propMaterial} castShadow />
+      <mesh geometry={propShapes().debris} material={propMaterial} castShadow />
       <mesh position={[0, 0.75, 0]}>
         <octahedronGeometry args={[0.1]} />
         <meshStandardMaterial color="#ffd27a" emissive="#ffae2a" emissiveIntensity={2.5} />
@@ -681,20 +654,6 @@ export function DebrisView({ spot, ground }: { spot: DebrisSpot; ground: number 
   );
 }
 
-const FLASK_TABLE = mergeParts([
-  { size: [1.3, 0.08, 0.8], position: [0, 0.82, 0], color: '#d8dedb' },
-  ...[-0.55, 0.55].flatMap((dx) =>
-    [-0.32, 0.32].map((dz): Part => ({
-      size: [0.07, 0.82, 0.07],
-      position: [dx, 0.41, dz],
-      color: '#8a9390',
-    })),
-  ),
-  // A stand that holds the flask, and old tubes.
-  { size: [0.5, 0.06, 0.5], position: [0, 0.89, 0], color: '#5d6663' },
-  { size: [0.08, 0.3, 0.08], position: [0.42, 1.0, 0.2], color: '#cfe9df' },
-  { size: [0.08, 0.24, 0.08], position: [0.5, 0.97, -0.15], color: '#cfe9df' },
-]);
 const flaskGlass = new MeshStandardMaterial({
   color: '#d8fff0',
   transparent: true,
@@ -721,7 +680,7 @@ const SLEEPER = mergeParts([
     color: '#2c4a3a',
   },
 ]);
-const sleeperMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const sleeperMaterial = townMaterial('props');
 
 /**
  * The flask of a lost lab on its table: green light, bubbles and a tiny dinosaur asleep inside.
@@ -755,7 +714,7 @@ export function FlaskView({
   });
   return (
     <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 2) * 0.6 - 0.3, 0]}>
-      <mesh geometry={FLASK_TABLE} material={propMaterial} castShadow receiveShadow />
+      <mesh geometry={propShapes().flaskTable} material={propMaterial} castShadow />
       {opened ? (
         <>
           <mesh

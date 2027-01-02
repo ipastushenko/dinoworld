@@ -18,6 +18,7 @@ import {
   type FarmBuilding,
 } from '@/game/farm/layout';
 import { visitorRoute } from '@/game/farm/visitors';
+import { createOutfit, JACKETS, type HatId, type Outfit, type PackId } from '@/game/outfit';
 import { SPECIES } from '@/game/species';
 import type { FarmPlot } from '@/game/world3d/landmarks';
 import type { SimState } from '@/game/world3d/sim';
@@ -28,6 +29,8 @@ import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
 import { FM, GHOST_BAD, GHOST_OK, gridMaterial, setFarmNight } from './farmMaterials';
 import { FarmModel } from './FarmModels';
 import { frameState } from './frameState';
+import { Hero } from './Hero';
+import { driveHero, heroHandle } from './heroDrive';
 import { alertTexture, emojiTexture, labelTexture } from './sprites';
 
 const turnOf = (rot: number) => (rot * Math.PI) / 2;
@@ -388,8 +391,6 @@ function FarmNight() {
 const MAX_WALKERS = 6;
 const WALK_SPEED = 1.7;
 const STOP_SECONDS = 2.2;
-const SHIRTS = ['#e0533a', '#3a7be0', '#f2b134', '#7bc043', '#b05cc6', '#f07aa8'];
-const shirt = (k: number) => SHIRTS[k % SHIRTS.length] ?? '#e0533a';
 
 interface Walker {
   /** Distance along the route, in route points (fractional). */
@@ -415,6 +416,20 @@ function penFeeling(live: FarmLive, penId: number): string {
  * People who came to see the dinosaurs: they walk from the entrance to the ticket booth and
  * past the pens (on the paths when they can), then leave. Only for the eyes.
  */
+const VISITOR_HATS: HatId[] = ['cap', 'safari', 'top', 'hood', 'cap', 'safari'];
+const VISITOR_PACKS: PackId[] = ['leather', 'dino', 'rocket', 'leather', 'golden', 'dino'];
+
+/** Visitors dress like explorers, each a little differently. */
+function visitorOutfit(k: number): Outfit {
+  return {
+    ...createOutfit(),
+    hat: VISITOR_HATS[k % VISITOR_HATS.length] ?? 'cap',
+    pack: VISITOR_PACKS[(k * 5) % VISITOR_PACKS.length] ?? 'leather',
+    kind: k % 2 ? 'girl' : 'boy',
+    jacket: JACKETS[(k * 7 + 2) % JACKETS.length] ?? JACKETS[0],
+  };
+}
+
 function Visitors({
   world,
   plot,
@@ -429,6 +444,7 @@ function Visitors({
   const route = useMemo(() => visitorRoute(plot, buildings), [plot, buildings]);
   const groups = useRef<(Group | null)[]>([]);
   const bubbles = useRef<(Sprite | null)[]>([]);
+  const heroes = useRef<(Group | null)[]>([]);
   const walkers = useRef<(Walker | null)[]>([]);
   const seen = useRef<number | null>(null);
 
@@ -493,12 +509,18 @@ function Visitors({
       g.visible = true;
       g.position.set(x, world.height(x, z), z);
       if (moving && (b.x !== a.x || b.z !== a.z)) g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-      w.phase += moving ? dt * 9 : 0;
-      const swing = moving ? Math.sin(w.phase) * 0.5 : 0;
-      const legL = g.getObjectByName('legL');
-      const legR = g.getObjectByName('legR');
-      if (legL) legL.rotation.x = swing;
-      if (legR) legR.rotation.x = -swing;
+      const h = heroHandle(heroes.current[k] ?? null);
+      if (h)
+        driveHero(h, {
+          dt,
+          time: w.phase,
+          moving,
+          running: false,
+          riding: false,
+          aim: 0,
+          crouch: 0,
+        });
+      w.phase += dt;
       const s = bubbles.current[k];
       if (s) s.visible = w.wait > 0;
     }
@@ -514,26 +536,12 @@ function Visitors({
             groups.current[k] = g;
           }}
         >
-          <mesh name="legL" position={[-0.11, 0.35, 0]} castShadow>
-            <boxGeometry args={[0.15, 0.7, 0.16]} />
-            <meshStandardMaterial color="#3d4a63" />
-          </mesh>
-          <mesh name="legR" position={[0.11, 0.35, 0]} castShadow>
-            <boxGeometry args={[0.15, 0.7, 0.16]} />
-            <meshStandardMaterial color="#3d4a63" />
-          </mesh>
-          <mesh position={[0, 0.98, 0]} castShadow>
-            <boxGeometry args={[0.46, 0.6, 0.28]} />
-            <meshStandardMaterial color={shirt(k)} flatShading />
-          </mesh>
-          <mesh position={[0, 1.47, 0]} castShadow>
-            <sphereGeometry args={[0.19, 10, 8]} />
-            <meshStandardMaterial color="#f1c9a0" />
-          </mesh>
-          <mesh position={[0, 1.6, 0]}>
-            <cylinderGeometry args={[0.2, 0.22, 0.12, 10]} />
-            <meshStandardMaterial color={shirt(k + 3)} />
-          </mesh>
+          <Hero
+            ref={(h) => {
+              heroes.current[k] = h;
+            }}
+            outfit={visitorOutfit(k)}
+          />
           <sprite
             ref={(s) => {
               bubbles.current[k] = s;

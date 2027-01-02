@@ -1,12 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import {
-  CylinderGeometry,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  SphereGeometry,
-  TorusGeometry,
-} from 'three';
+import { CylinderGeometry, PlaneGeometry, SphereGeometry, TorusGeometry } from 'three';
 
+import { townMaterial } from '@/components/towns/townMaterial';
 import type { DigSite } from '@/game/arch';
 import type { World } from '@/game/world3d/world';
 
@@ -16,7 +11,7 @@ import { mergeParts, type Part } from './mergeParts';
  * The same kind of material as the ground and the walls (the boxes have their own flat
  * normals): no new shader when the first dig site comes into view.
  */
-const DIG_MATERIAL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const DIG_MATERIAL = townMaterial('digs');
 
 const STAKE = '#8a6236';
 const ROPE = '#e8d9a8';

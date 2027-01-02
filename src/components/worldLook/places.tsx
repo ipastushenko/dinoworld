@@ -17,6 +17,9 @@ import { state } from '@/components/jungle/jungleState';
 import { fbm, hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { SCENE_OF } from '@/components/towns/sceneOf';
+import { townMaterial } from '@/components/towns/townMaterial';
+import type { MysteryKind, MysterySite } from '@/game/world3d/mystery';
 
 import type { SoundScape } from '../biomes/sound';
 import type { BiomeId } from '../biomes/world';
@@ -229,8 +232,8 @@ function lab(b: Builder, glow: Builder, look: RuinLook): Vector3[] {
 }
 
 /** The old explorers' camp: a sagging tent, a cold fire, a crate with a map, a backpack. */
-function oldCamp(b: Builder) {
-  const { x, z } = CAMP;
+function oldCamp(b: Builder, at: { x: number; z: number } = CAMP) {
+  const { x, z } = at;
   const L = 3;
   const W = 2.6;
   const H = 1.8;
@@ -464,8 +467,13 @@ function earthGeometry(b: Builder) {
 }
 
 /** A ring of standing stones; the carved signs on them glow (apart). */
-function stones(b: Builder, glow: Builder, look: RuinLook): Vector3[] {
-  const { x, z } = STONES;
+function stones(
+  b: Builder,
+  glow: Builder,
+  look: RuinLook,
+  at: { x: number; z: number } = STONES,
+): Vector3[] {
+  const { x, z } = at;
   const out: Vector3[] = [];
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * Math.PI * 2;
@@ -520,8 +528,8 @@ function stones(b: Builder, glow: Builder, look: RuinLook): Vector3[] {
 }
 
 /** A wild nest of sticks and mud with four eggs. */
-function wildNest(b: Builder) {
-  const c = V(NEST.x, 0, NEST.z);
+function wildNest(b: Builder, at: { x: number; z: number } = NEST) {
+  const c = V(at.x, 0, at.z);
   b.tube([c.clone().setY(-0.05), c.clone().setY(0.3)], 1.4, 1.1, 14, [0.42, 0.32, 0.22], 0.75);
   for (let k = 0; k < 40; k++) {
     const a = (k / 40) * Math.PI * 2;
@@ -944,4 +952,49 @@ export function PlacesShow({
     show.label = pose(made, t, clock.elapsedTime);
   });
   return <primitive object={made.root} position={[at.x, at.y, at.z]} />;
+}
+
+interface MysteryShape {
+  solid: BufferGeometry;
+  signs: BufferGeometry;
+}
+
+/** Each kind of mystery place in each look, made once and shared by all its places. */
+const mysteryShapes = new Map<string, MysteryShape>();
+let mysteryMats: { solid: Material; signs: MeshBasicMaterial } | null = null;
+
+function mysteryShape(kind: MysteryKind, biome: BiomeId): MysteryShape {
+  const look = RUIN_LOOK[biome] ?? RUIN_DEFAULT;
+  const key = `${kind}:${biome}`;
+  const had = mysteryShapes.get(key);
+  if (had) return had;
+  const b = new Builder();
+  const signB = new Builder();
+  const at = { x: 0, z: 0 };
+  if (kind === 'bones') skeleton(b, V(0, -0.35, 0), 1.2, 0);
+  else if (kind === 'stones') stones(b, signB, look, at);
+  else if (kind === 'camp') oldCamp(b, at);
+  else wildNest(b, at);
+  const shape = { solid: faceted(b), signs: signB.geometry(false) };
+  mysteryShapes.set(key, shape);
+  return shape;
+}
+
+/**
+ * A mystery place in the wild (mystery.ts) in its new look: a giant skeleton half in the earth,
+ * a ring of standing stones with carved signs, an old explorers' camp, or a wild nest of sticks
+ * with eggs; in the stone of its place.
+ */
+export function GameMystery({ site, ground }: { site: MysterySite; ground: number }) {
+  const shape = useMemo(() => mysteryShape(site.kind, SCENE_OF[site.biome]), [site]);
+  mysteryMats ??= {
+    solid: townMaterial('places', { doubleSide: true }),
+    signs: new MeshBasicMaterial({ color: new Color(0.25, 0.22, 0.2), toneMapped: false }),
+  };
+  return (
+    <group position={[site.x, ground - 0.05, site.z]} rotation={[0, site.angle, 0]}>
+      <mesh geometry={shape.solid} material={mysteryMats.solid} castShadow receiveShadow />
+      <mesh geometry={shape.signs} material={mysteryMats.signs} />
+    </group>
+  );
 }

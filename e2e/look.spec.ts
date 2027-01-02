@@ -442,9 +442,83 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
+  test("the towns in the game: a farm with every building, the Dark Town, a poachers' camp", async ({
+    page,
+  }) => {
+    test.skip(!wanted('towns'), 'not in LOOK_ONLY');
+    test.setTimeout(400_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    const marks = await page.evaluate(
+      () =>
+        (
+          window.__dino?.world as {
+            landmarks: {
+              farm: { rect: { minX: number; maxX: number; minZ: number; maxZ: number } };
+              dark: { x: number; z: number; half: number; gate: P };
+              camps: P[];
+            };
+          }
+        ).landmarks,
+    );
+    const farm = await page.evaluate(() => (window.__dino?.state as () => { farm: object })().farm);
+    await page.evaluate((f) => {
+      (window.__dino?.give as (x: unknown) => void)({
+        coins: 99999,
+        planks: 9999,
+        metal: 9999,
+        veg: 99,
+        food: 99,
+        farm: { ...f, stars: 7 },
+      });
+    }, farm);
+    const all: [string, number, number][] = [
+      ['penPlants', 1, 1],
+      ['penMeat', 7, 1],
+      ['penPool', 13, 1],
+      ['garden', 1, 8],
+      ['trough', 5, 8],
+      ['incubator', 7, 8],
+      ['pond', 10, 8],
+      ['tree', 15, 8],
+      ['flowers', 16, 8],
+      ['lantern', 17, 8],
+      ['path', 18, 8],
+      ['playground', 1, 12],
+      ['kassa', 4, 12],
+      ['fountain', 7, 12],
+      ['statue', 10, 12],
+      ['arch', 13, 12],
+      ['dinoFountain', 1, 15],
+      ['tower', 5, 15],
+      ['lab', 8, 15],
+      ['pump', 12, 15],
+      ['autoFeeder', 15, 15],
+    ];
+    for (const [kind, i, j] of all)
+      await page.evaluate(
+        (a) => {
+          (window.__dino?.dispatch as (x: unknown) => void)(a);
+        },
+        { type: 'build', kind, i, j, rot: 0 },
+      );
+    const r = marks.farm.rect;
+    const cx = (r.minX + r.maxX) / 2;
+    await standAndShoot(page, cx, r.maxZ + 6, Math.PI, 'towns-farm-front');
+    await standAndShoot(page, cx, (r.minZ + r.maxZ) / 2 + 6, Math.PI, 'towns-farm-inside');
+    await skipTime(page, 12 * 25);
+    await standAndShoot(page, cx, r.maxZ + 6, Math.PI, 'towns-farm-night');
+    await skipTime(page, 12 * 25);
+    const d = marks.dark;
+    const out = { x: d.gate.x + (d.gate.x - d.x) * 0.8, z: d.gate.z + (d.gate.z - d.z) * 0.8 };
+    await standAndShoot(page, out.x, out.z, Math.atan2(d.x - out.x, d.z - out.z), 'towns-dark');
+    const c = marks.camps[0];
+    if (c) await standAndShoot(page, c.x + 9, c.z + 9, Math.atan2(-9, -9), 'towns-poachers');
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms']) {
+    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms', 'town']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
       await page.waitForTimeout(1500);

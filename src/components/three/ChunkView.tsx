@@ -1,6 +1,7 @@
 import { memo, useMemo, useRef, type ReactNode } from 'react';
 import { MeshStandardMaterial, type Group } from 'three';
 
+import { GameMystery } from '@/components/worldLook/places';
 import { NO_PAGES } from '@/game/diary';
 import type { ChunkData } from '@/game/world3d/chunk';
 import type { World } from '@/game/world3d/world';
@@ -10,7 +11,6 @@ import { terrainGeometry } from './chunkGeometry';
 import { CrateView } from './Crates';
 import { ChunkDecor } from './DecorView';
 import { groundLightPatch } from './landLight';
-import { MysteryView } from './MysteryView';
 import { FoodView, PageView } from './Pickups';
 import { useShadersFirst } from './shadersFirst';
 import { TrailView } from './TrailView';
@@ -117,7 +117,7 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
                 empty.has(f.id) ? null : <FoodView key={f.id} world={world} food={f} />,
               )}
             {chunk.mystery.map((m) => (
-              <MysteryView key={m.id} world={world} site={m} />
+              <GameMystery key={m.id} site={m} ground={world.height(m.x, m.z)} />
             ))}
             {close && chunk.trails.map((t) => <TrailView key={t.id} world={world} trail={t} />)}
             {chunk.pages.map((p) =>

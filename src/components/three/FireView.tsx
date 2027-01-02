@@ -1,22 +1,21 @@
 /**
- * A campfire: logs charred underneath and, while it burns, a flame.
+ * A fire in a brazier's bowl.
  *
- * On "Beautiful" the flame is alive: tongues of fire drawn by their own shader (noise running
+ * The flame is alive: tongues of fire drawn by their own shader (noise running
  * up, white-yellow in the middle, orange and red at the edges), glowing embers that breathe,
  * sparks flying up and swirling, soft smoke drifting with the wind, a flickering glow, and the
- * one warm point light of the nearest fire (see fireLight.ts). On the other levels it is the
- * old cone, a little livelier. Nothing here casts or takes a shadow.
+ * one warm point light of the nearest fire (see fireLight.ts). Sparks and smoke only on
+ * "Beautiful". Nothing here casts or takes a shadow.
  */
 import { useFrame, useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
-  CylinderGeometry,
   IcosahedronGeometry,
-  MeshStandardMaterial,
+  MeshBasicMaterial,
   NormalBlending,
   PlaneGeometry,
   ShaderMaterial,
@@ -31,54 +30,12 @@ import {
 import { useDrawLevel } from './drawLevel';
 import { addFire, flicker, nearestFire } from './fireLight';
 import { frameState } from './frameState';
-import { Glow } from './Glow';
 import { landUniforms } from './landLight';
 import { sharedUniforms } from './seeThrough';
 import { useShadersFirst } from './shadersFirst';
 import { glowTexture } from './sprites';
 
 const night = () => Math.max(0, Math.min(1, 1 - frameState.daylight / 0.35));
-
-/* ---------- logs and stones (every level) ---------- */
-
-/** A log lying on its side, black where the fire licks it (the lower half). */
-const LOG = (() => {
-  const g = new CylinderGeometry(0.075, 0.085, 0.95, 7, 3);
-  const pos = g.getAttribute('position');
-  const col = new Float32Array(pos.count * 3);
-  const wood = new Color('#6b4423');
-  const char = new Color('#1c1410');
-  const c = new Color();
-  for (let i = 0; i < pos.count; i++) {
-    // The log is turned on its side (z by π/2): its local x points down.
-    const burnt = Math.min(1, Math.max(0, (pos.getX(i) + 0.03) / 0.09));
-    const middle = 1 - Math.abs(pos.getY(i)) / 0.48;
-    c.copy(wood).lerp(char, Math.max(1 - burnt, middle * 0.7));
-    c.toArray(col, i * 3);
-  }
-  g.setAttribute('color', new BufferAttribute(col, 3));
-  return g;
-})();
-const LOG_MATERIAL = new MeshStandardMaterial({
-  vertexColors: true,
-  flatShading: true,
-  roughness: 1,
-});
-const STONE = new MeshStandardMaterial({ color: '#8d8a82', flatShading: true, roughness: 0.95 });
-const ASH = new MeshStandardMaterial({ color: '#3b3632', roughness: 1 });
-const CONE = new MeshStandardMaterial({
-  color: '#ffb030',
-  emissive: new Color('#ff7a10'),
-  emissiveIntensity: 2.4,
-  flatShading: true,
-});
-const EMBER = new MeshStandardMaterial({
-  color: '#3a1a08',
-  emissive: new Color('#ff5a10'),
-  emissiveIntensity: 1.5,
-  flatShading: true,
-  roughness: 1,
-});
 
 /* ---------- the flame (Beautiful) ---------- */
 
@@ -270,6 +227,9 @@ const EMBERS: [number, number, number, number][] = [
   [0, 0.06, 0, 1.2],
 ];
 
+/** Glowing coals in the bowl: bright orange that breathes, brighter at night. */
+const EMBER = new MeshBasicMaterial({ color: new Color(1, 0.36, 0.08), toneMapped: false });
+
 /** Shared uniforms move once a frame, whichever fire draws first. */
 let lastTick = -1;
 function tick(t: number, px: number) {
@@ -279,7 +239,8 @@ function tick(t: number, px: number) {
   shared.uNight.value = night();
   shared.uPx.value = px;
   // Embers breathe slowly, brighter at night.
-  EMBER.emissiveIntensity = (1.1 + 0.9 * night()) * (0.75 + 0.25 * Math.sin(t * 1.7));
+  const glow = (0.55 + 0.45 * night()) * (0.75 + 0.25 * Math.sin(t * 1.7));
+  EMBER.color.setRGB(glow, 0.36 * glow, 0.08 * glow);
 }
 
 function LiveFlame({ size, smoke }: { size: number; smoke: boolean }) {
@@ -346,40 +307,8 @@ function LiveFlame({ size, smoke }: { size: number; smoke: boolean }) {
   );
 }
 
-/** The old cone, a little livelier: it flickers and has a soft glow around it. */
-function SimpleFlame({ size }: { size: number }) {
-  const cone = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    const c = cone.current;
-    if (!c) return;
-    const t = clock.elapsedTime;
-    const s = flicker(t, 1.3) * 1.25;
-    c.scale.set(s * size, (1 + Math.sin(t * 9) * 0.15) * size, s * size);
-    c.rotation.y = t * 0.8;
-  });
-  return (
-    <>
-      <mesh ref={cone} position={[0, 0.45 * size, 0]} material={CONE}>
-        <coneGeometry args={[0.25, 0.7, 7]} />
-      </mesh>
-      <Glow position={[0, 0.8 * size, 0]} color="#ff8a2a" size={4 * size} />
-    </>
-  );
-}
-
-export function FireView({
-  size = 1,
-  lit = true,
-  stones = false,
-  bare = false,
-}: {
-  size?: number;
-  lit?: boolean;
-  /** A ring of stones around it (the explorers' camp). */
-  stones?: boolean;
-  /** Only the fire, no logs or ashes (in a brazier's bowl). */
-  bare?: boolean;
-}) {
+/** A fire in a brazier's bowl: the live flame, with sparks and smoke only on "Beautiful". */
+export function FireView({ size = 1, lit = true }: { size?: number; lit?: boolean }) {
   const level = useDrawLevel();
   const where = useRef<Group>(null);
   useLayoutEffect(() => {
@@ -389,34 +318,7 @@ export function FireView({
     const p = g.getWorldPosition(new Vector3());
     return addFire({ x: p.x, y: p.y, z: p.z, size });
   }, [lit, size]);
-  const logs = useMemo(() => [0, Math.PI / 3, (2 * Math.PI) / 3], []);
-  return (
-    <group ref={where}>
-      {stones && (
-        <mesh position={[0, 0.1, 0]} rotation={[Math.PI / 2, 0, 0]} material={STONE} scale={size}>
-          <torusGeometry args={[0.5, 0.14, 5, 9]} />
-        </mesh>
-      )}
-      {!bare && (
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={ASH} scale={size}>
-          <circleGeometry args={[0.38, 9]} />
-        </mesh>
-      )}
-      {!bare &&
-        logs.map((a) => (
-          <mesh
-            key={a}
-            geometry={LOG}
-            material={LOG_MATERIAL}
-            position={[0, 0.12 * size, 0]}
-            rotation={[0, a, Math.PI / 2 - 0.12]}
-            scale={size}
-          />
-        ))}
-      {lit &&
-        (level === 'ultra' ? <LiveFlame size={size} smoke={!bare} /> : <SimpleFlame size={size} />)}
-    </group>
-  );
+  return <group ref={where}>{lit && <LiveFlame size={size} smoke={level === 'ultra'} />}</group>;
 }
 
 /**

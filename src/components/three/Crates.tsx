@@ -3,8 +3,6 @@ import {
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
-  DoubleSide,
-  MeshStandardMaterial,
   PerspectiveCamera,
   ShaderMaterial,
   Sphere,
@@ -12,6 +10,7 @@ import {
   Vector3,
 } from 'three';
 
+import { townMaterial } from '@/components/towns/townMaterial';
 import type { BoxSpot } from '@/game/world3d/chunk';
 
 import {
@@ -24,16 +23,9 @@ import {
 } from './crateShapes';
 import { glowTexture } from './sprites';
 
-const CRATE_MATERIAL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-const CHEST_MATERIAL = new MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.45,
-  metalness: 0.35,
-  emissive: '#ffb000',
-  emissiveIntensity: 0.12,
-  // The rounded lid is half a log: open, its inside faces the camera.
-  side: DoubleSide,
-});
+const CRATE_MATERIAL = townMaterial('props');
+// The rounded lid is half a log: open, its inside faces the camera.
+const CHEST_MATERIAL = townMaterial('chest', { doubleSide: true });
 
 // The shimmer: a soft breathing glow and little sparks that rise around a full crate and go out.
 const tick = { time: { value: 0 }, px: { value: 400 } };
