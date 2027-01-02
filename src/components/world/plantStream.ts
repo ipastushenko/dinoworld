@@ -69,6 +69,8 @@ export const plantStreamInfo = { drawn: 0, chunks: 0, pending: 0, settled: false
 
 const frustum = new Frustum();
 const pv = new Matrix4();
+/** Where the warming copies stand: tiny, far under the ground. */
+const WARM_SPOT = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(0, -2000, 0);
 const box = new Box3();
 
 /** The look's program depends only on its code, not its name: equal looks share one. */
@@ -195,6 +197,24 @@ export class PlantStream {
   }
 
   /** Every frame: asks for the chunks around, and gathers again after a move or a turn. */
+  /**
+   * While `on`, every kind not drawn yet shows one tiny copy far under the ground: all their
+   * shaders (and shadow shaders) are built at the start, not on the way when a kind first comes
+   * into sight (the driver finishes a shader only at its first real draw).
+   */
+  warm(on: boolean): void {
+    for (const s of this.sources.values())
+      for (const l of s.layers.flat()) {
+        if (l.n > 0) continue;
+        if (on) {
+          l.mesh.setMatrixAt(0, WARM_SPOT);
+          l.mesh.instanceMatrix.needsUpdate = true;
+        }
+        l.mesh.count = on ? 1 : 0;
+        l.mesh.visible = on;
+      }
+  }
+
   update(camera: Camera, dt: number, air: number, vx: number, vz: number): void {
     this.tick++;
     this.since += dt;

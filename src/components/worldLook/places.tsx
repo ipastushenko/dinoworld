@@ -17,6 +17,7 @@ import { state } from '@/components/jungle/jungleState';
 import { fbm, hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { warmLater } from '@/components/three/warmList';
 import { SCENE_OF } from '@/components/towns/sceneOf';
 import { townMaterial } from '@/components/towns/townMaterial';
 import type { MysteryKind, MysterySite } from '@/game/world3d/mystery';
@@ -961,7 +962,11 @@ interface MysteryShape {
 
 /** Each kind of mystery place in each look, made once and shared by all its places. */
 const mysteryShapes = new Map<string, MysteryShape>();
-let mysteryMats: { solid: Material; signs: MeshBasicMaterial } | null = null;
+// Made when the module loads, so the world's warm-up builds their shaders at the start.
+const mysteryMats: { solid: Material; signs: MeshBasicMaterial } = {
+  solid: townMaterial('places', { doubleSide: true }),
+  signs: warmLater(new MeshBasicMaterial({ color: new Color(0.25, 0.22, 0.2), toneMapped: false })),
+};
 
 function mysteryShape(kind: MysteryKind, biome: BiomeId): MysteryShape {
   const look = RUIN_LOOK[biome] ?? RUIN_DEFAULT;
@@ -987,10 +992,6 @@ function mysteryShape(kind: MysteryKind, biome: BiomeId): MysteryShape {
  */
 export function GameMystery({ site, ground }: { site: MysterySite; ground: number }) {
   const shape = useMemo(() => mysteryShape(site.kind, SCENE_OF[site.biome]), [site]);
-  mysteryMats ??= {
-    solid: townMaterial('places', { doubleSide: true }),
-    signs: new MeshBasicMaterial({ color: new Color(0.25, 0.22, 0.2), toneMapped: false }),
-  };
   return (
     <group position={[site.x, ground - 0.05, site.z]} rotation={[0, site.angle, 0]}>
       <mesh geometry={shape.solid} material={mysteryMats.solid} castShadow receiveShadow />

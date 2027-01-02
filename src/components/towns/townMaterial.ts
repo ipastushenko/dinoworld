@@ -1,6 +1,7 @@
 import type { MeshLambertMaterial, WebGLProgramParametersWithUniforms } from 'three';
 
 import { plantMaterial } from '@/components/jungle/plantMaterial';
+import { warmLater } from '@/components/three/warmList';
 
 /**
  * The look of everything people made in the valley (walls, roofs, crates, pens, tents): vertex
@@ -47,5 +48,5 @@ export function townMaterial(key: string, o: TownLook = {}): MeshLambertMaterial
     // again each time.
     m.forceSinglePass = true;
   }
-  return m;
+  return warmLater(m);
 }

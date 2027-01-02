@@ -1288,6 +1288,8 @@ export function GameDarkTown({
   won: boolean;
 }) {
   const has = camp !== undefined;
+  // By value: the camp's spot comes as a new object on every render of the places.
+  const { x: campX, z: campZ } = campAt;
   const made = useMemo(
     () =>
       make({
@@ -1295,9 +1297,9 @@ export function GameDarkTown({
         camp: has,
         dino: false,
         light: false,
-        campAt: V(campAt.x - city.x, 0, campAt.z - city.z),
+        campAt: V(campX - city.x, 0, campZ - city.z),
       }),
-    [city, campAt, has],
+    [city, campX, campZ, has],
   );
   const at = useMemo(() => ({ x: city.x, y: ground, z: city.z }), [city, ground]);
   const clock = useRef<CampClock>({ t: 0, wasFreed: camp?.freed ?? false });

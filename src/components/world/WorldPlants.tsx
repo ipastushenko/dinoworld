@@ -10,10 +10,14 @@ import { PlantStream } from './plantStream';
  * The game's trees, stones, bushes and ground cover in the new look, streamed around the camera
  * (PlantStream). All the kinds are made at the start (the models load upfront).
  */
+const WARM_FRAMES = 4;
+
 export function WorldPlants({ world, view }: { world: World; view: number }) {
   const kinds = useMemo(() => worldPlantKinds(), []);
   const stream = useMemo(() => new PlantStream(world.seed, kinds, view), [world, kinds, view]);
   const last = useRef({ x: 0, z: 0, vx: 0, vz: 0, first: true });
+  // The first frames draw one tiny copy of every kind, to build all their shaders then.
+  const warming = useRef(WARM_FRAMES);
 
   useEffect(() => {
     stream.start();
@@ -38,6 +42,10 @@ export function WorldPlants({ world, view }: { world: World; view: number }) {
     l.z = c.z;
     // How high the eye is over the ground: low flight still shows the grass.
     const air = Math.min(1, Math.max(0, (c.y - world.height(c.x, c.z) - 6) / 12));
+    if (warming.current > 0) {
+      warming.current--;
+      stream.warm(warming.current > 0);
+    }
     stream.update(camera, dt, air, l.vx, l.vz);
   });
 

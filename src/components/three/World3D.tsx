@@ -131,6 +131,7 @@ import { Hero } from './Hero';
 import { driveHero, heroHandle } from './heroDrive';
 import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
+import { MaterialWarmers } from './MaterialWarmers';
 import { Mount } from './Mount';
 import { mountHandle } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
@@ -1078,9 +1079,10 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
   }, [get]);
   useEffect(() => {
     // For the speed bench: which shaders exist (to see what a hitch had to build).
+    debugApi.programFull = () => (get().gl.info.programs ?? []).map((p) => p.cacheKey);
     debugApi.programNames = () =>
       (get().gl.info.programs ?? []).map((p) =>
-        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? p.cacheKey.slice(0, 120) : p.cacheKey}`.replace(
+        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? `${p.cacheKey.slice(0, 60)} … ${p.cacheKey.slice(-90)}` : p.cacheKey}`.replace(
           /\s+/g,
           ' ',
         ),
@@ -1290,6 +1292,7 @@ export function World3D({
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
       <GpuWatch />
       <ShadowWarmers />
+      <MaterialWarmers />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

@@ -17,6 +17,7 @@ import { jointIndex, type Coloring } from '@/components/jungle/creatures/species
 import { swimBeat, swimDip } from '@/components/jungle/creatures/swim';
 import { frameState } from '@/components/three/frameState';
 import { sleepTexture, sparkleTexture, zzzTexture } from '@/components/three/sprites';
+import { warmLater } from '@/components/three/warmList';
 import { SPECIES } from '@/game/species';
 import type { DinoColor } from '@/game/types';
 import { BODY_SIZE } from '@/game/world3d/bodySize';
@@ -94,7 +95,7 @@ interface Walker {
 
 const _v = new Vector3();
 const _look = new Vector3();
-const COLLAR = new MeshStandardMaterial({ color: '#d32f2f', emissive: '#5a0000' });
+const COLLAR = warmLater(new MeshStandardMaterial({ color: '#d32f2f', emissive: '#5a0000' }));
 /** Beyond this the animal is hidden (the haze has it) and not worked out at all. */
 const HIDE = 420;
 

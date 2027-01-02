@@ -53,6 +53,7 @@ import {
   weathered,
 } from './ruinParts';
 import { hash } from './util';
+import { warmLater } from './warmList';
 
 const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
 
@@ -640,15 +641,17 @@ function NightFires({ spots }: { spots: [number, number, number][] }) {
   );
 }
 
-const flaskGlass = new MeshStandardMaterial({
-  color: '#d8fff0',
-  transparent: true,
-  opacity: 0.32,
-  roughness: 0.05,
-  metalness: 0.1,
-  depthWrite: false,
-});
-const brokenGlass = new MeshStandardMaterial({ color: '#c8e6da', roughness: 0.3 });
+const flaskGlass = warmLater(
+  new MeshStandardMaterial({
+    color: '#d8fff0',
+    transparent: true,
+    opacity: 0.32,
+    roughness: 0.05,
+    metalness: 0.1,
+    depthWrite: false,
+  }),
+);
+const brokenGlass = warmLater(new MeshStandardMaterial({ color: '#c8e6da', roughness: 0.3 }));
 const FLASK_BODY = new CylinderGeometry(0.24, 0.24, 0.62, 16, 1, true);
 const FLASK_TOP = new SphereGeometry(0.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
 const FLASK_NECK = new CylinderGeometry(0.08, 0.1, 0.18, 10);

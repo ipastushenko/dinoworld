@@ -8,12 +8,15 @@ import {
 } from 'three';
 
 import { landLightPatch } from './landLight';
+import { warmLater } from './warmList';
 
 const std = (color: string, extra: Partial<MeshStandardMaterial> = {}) =>
-  Object.assign(
-    new MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }),
-    { onBeforeCompile: landLightPatch },
-    extra,
+  warmLater(
+    Object.assign(
+      new MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }),
+      { onBeforeCompile: landLightPatch },
+      extra,
+    ),
   );
 
 /** Materials shared by every farm building. */
