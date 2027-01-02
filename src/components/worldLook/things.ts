@@ -18,6 +18,8 @@ export const PLACES_END = 8;
 export const HERO_END = 8;
 /** How long feeding in the dinosaur park lasts, seconds. */
 export const ZOO_END = 6;
+/** How long the walk and the ride through the portals take, seconds. */
+export const PORTAL_END = 14;
 
 export const LOOK_THINGS = [
   'chop',
@@ -28,6 +30,7 @@ export const LOOK_THINGS = [
   'places',
   'hero',
   'zoo',
+  'portals',
 ] as const;
 export type LookThing = (typeof LOOK_THINGS)[number];
 export const isThing = (s: string | null): s is LookThing =>
@@ -165,6 +168,19 @@ export const THINGS: Record<LookThing, Thing> = {
       neighbours: { dx: 3, dz: -45, up: 2.4, ax: 0, az: -69, aim: 0.8 },
       fliers: { dx: 31.5, dz: -31.5, up: 3, ax: 60, az: -60, aim: 16.5 },
       pond: { dx: 0, dz: 40, up: 24, ax: 0, az: 0, aim: 0.8 },
+    },
+  },
+  portals: {
+    stage: 30,
+    end: PORTAL_END,
+    biomes: ['meadow', 'forest', 'desert', 'rocks', 'snow', 'swamp', 'lake', 'taiga', 'volcano'],
+    views: {
+      both: { dx: 0, dz: 27, up: 4, ax: 0, az: 0, aim: 2.4 },
+      arch: { dx: -9, dz: 8.5, up: 1.8, ax: -12, az: 0, aim: 2.6 },
+      through: { dx: -12.6, dz: 11, up: 1.8, ax: -12, az: 0, aim: 2.2 },
+      'arch-b': { dx: 9, dz: 8.5, up: 1.8, ax: 12, az: 0, aim: 2.6 },
+      back: { dx: 0, dz: -16, up: 3, ax: 0, az: 0, aim: 2.4 },
+      'from-air': { dx: 0, dz: 30, up: 22, ax: 0, az: 0, aim: 0 },
     },
   },
 };

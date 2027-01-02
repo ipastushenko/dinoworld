@@ -26,6 +26,7 @@ const OWN: Record<string, string[]> = {
   zoo: ['lake', 'meadow', 'forest'],
   hero: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'snow', 'rocks', 'volcano'],
   camp: ['meadow', 'forest', 'taiga', 'swamp', 'lake', 'desert', 'rocks', 'snow', 'volcano'],
+  portals: ['meadow', 'forest', 'desert', 'rocks', 'snow', 'swamp', 'lake', 'taiga', 'volcano'],
 };
 const BIOMES = (process.env.LOOK_BIOMES ?? (OWN[THING] ?? ALL).join(','))
   .split(',')
@@ -101,9 +102,21 @@ const MOMENTS: Record<string, [string, number, string, string?][]> = {
     ['12-night', 6, 'plant-eaters', 'night'],
     ['13-pond-sunset', 6, 'pond', 'sunset'],
   ],
+  portals: [
+    ['10-asleep', 0, 'both'],
+    ['11-waking', 1, 'arch'],
+    ['12-awake', 2.2, 'arch'],
+    ['13-walking-in', 4.2, 'through'],
+    ['14-flash', 5, 'both'],
+    ['15-out-of-b', 6.2, 'arch-b'],
+    ['16-riding-in', 10, 'arch-b'],
+    ['17-ride-flash', 11, 'both'],
+    ['18-ride-out', 12.4, 'arch'],
+    ['19-awake-night', 3, 'arch', 'night'],
+  ],
 };
 /** The moment the views are shown at (the camp is shown with its lamps lit). */
-const OPEN: Record<string, number> = { camp: 8 };
+const OPEN: Record<string, number> = { camp: 8, portals: 3 };
 
 interface Recorded {
   fps: number;

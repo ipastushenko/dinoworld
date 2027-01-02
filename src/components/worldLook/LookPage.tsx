@@ -22,6 +22,7 @@ import { farmRecipe, farmWorld } from './farmPlan';
 import { HeroShow } from './hero';
 import { MineShow } from './mine';
 import { PlacesShow } from './places';
+import { PortalShow } from './portal';
 import { freeze, play, show } from './show';
 import { stageSpot, stageWorld, workerName } from './stage';
 import { isThing, THINGS, type LookThing, type Thing } from './things';
@@ -166,13 +167,15 @@ function LookScene({
         sound={sound}
         loading={t('look.loading')}
         scene={`look:${thing}`}
-        noDinos={thing === 'dark' || thing === 'hero' || thing === 'zoo'}
+        noDinos={thing === 'dark' || thing === 'hero' || thing === 'zoo' || thing === 'portals'}
         onBiome={(id) => {
           go({ biome: id });
         }}
         extra={
           thing === 'zoo' ? (
             <ZooShow at={at} />
+          ) : thing === 'portals' ? (
+            <PortalShow biome={biome} at={at} sound={sound} />
           ) : thing === 'mine' ? (
             <MineShow biome={biome} at={at} sound={sound} />
           ) : thing === 'hero' ? (
