@@ -24,7 +24,10 @@ import { state } from '@/components/jungle/jungleState';
 import { fbm, hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { addFire } from '@/components/three/fireLight';
+import { frameState } from '@/components/three/frameState';
 import { emojiTexture } from '@/components/three/sprites';
+import { isNight } from '@/components/towns/sceneOf';
 import { campLayout, type Tent, type TentTab } from '@/game/world3d/camp';
 import type { City } from '@/game/world3d/landmarks';
 
@@ -45,7 +48,7 @@ import { CAMP_END } from './things';
  * tents from inside.
  */
 
-const HOME: City = {
+const SHOW_HOME: City = {
   kind: 'home',
   x: 0,
   z: 0,
@@ -53,6 +56,16 @@ const HOME: City = {
   gate: { x: 7, z: 0 },
   rect: { minX: -7, maxX: 7, minZ: -7, maxZ: 7 },
 };
+/** The camp being built: the showcase's, or the game's home moved to the origin. */
+let HOME: City = SHOW_HOME;
+const atOrigin = (c: City): City => ({
+  kind: c.kind,
+  x: 0,
+  z: 0,
+  half: c.half,
+  gate: { x: c.gate.x - c.x, z: c.gate.z - c.z },
+  rect: { minX: -c.half, maxX: c.half, minZ: -c.half, maxZ: c.half },
+});
 
 interface Look {
   ground: RGB;
@@ -693,7 +706,8 @@ const FIRE = { on: 0.3, full: 1.6 };
 const LAMP_AT = (k: number) => 1.8 + k * 0.42;
 const DOOR_AT = (k: number) => 5.6 + k * 0.35;
 
-function make(biome: BiomeId): Made {
+function make(biome: BiomeId, city: City = SHOW_HOME, inGame = false): Made {
+  HOME = atOrigin(city);
   const look = LOOKS[biome] ?? LOOK_DEFAULT;
   const lay = campLayout(HOME);
   const root = new Group();
@@ -938,7 +952,8 @@ function make(biome: BiomeId): Made {
   root.add(fireHalo);
   const fireLight = new PointLight(new Color(1, 0.6, 0.3), 0, 12, 1.6);
   fireLight.position.set(fire.x, 1.2, fire.z);
-  root.add(fireLight);
+  // In the game one shared light serves every fire (fireLight.ts): no light of its own.
+  if (!inGame) root.add(fireLight);
 
   const smokeGeo = keep(new BufferGeometry());
   smokeGeo.setAttribute(
@@ -1033,7 +1048,7 @@ function make(biome: BiomeId): Made {
 }
 
 /** Poses the camp at show time `t` (the lights) and live time `now` (flames, smoke, wind). */
-function pose(m: Made, t: number, now: number, fireAt: Vector3) {
+function pose(m: Made, t: number, now: number, fireAt: Vector3, day = state.time === 'day') {
   const fire = smooth(FIRE.on, FIRE.full, t);
   const flick = 0.85 + 0.15 * Math.sin(now * 13) * Math.sin(now * 7.3 + 1);
   m.flames.forEach((f, k) => {
@@ -1045,7 +1060,7 @@ function pose(m: Made, t: number, now: number, fireAt: Vector3) {
     );
     f.position.y = 0.2 + 0.45 * s;
   });
-  m.fireHalo.material.opacity = fire * (state.time === 'day' ? 0.35 : 0.8) * flick;
+  m.fireHalo.material.opacity = fire * (day ? 0.35 : 0.8) * flick;
   m.fireLight.intensity = fire * 5 * flick;
   // Smoke rises and leans with the wind, growing and fading.
   const sp = m.smoke.geometry.getAttribute('position') as BufferAttribute;
@@ -1084,12 +1099,11 @@ function pose(m: Made, t: number, now: number, fireAt: Vector3) {
     const on = smooth(l.on, l.on + 0.25, t);
     const c = (l.core.material as MeshBasicMaterial).color;
     c.setRGB(0.1 + 2.3 * on, 0.08 + 1.6 * on, 0.05 + 0.8 * on);
-    l.halo.material.opacity =
-      on * (state.time === 'day' ? 0.3 : 0.9) * (1 + 0.1 * Math.sin(now * 5 + l.on * 9));
+    l.halo.material.opacity = on * (day ? 0.3 : 0.9) * (1 + 0.1 * Math.sin(now * 5 + l.on * 9));
   }
   for (const d of m.doors) {
     const on = smooth(d.on, d.on + 0.5, t);
-    const k = on * (state.time === 'day' ? 0.12 : 0.7);
+    const k = on * (day ? 0.12 : 0.7);
     d.mat.color.setRGB(0.03 + 0.95 * k, 0.025 + 0.6 * k, 0.02 + 0.25 * k);
   }
   m.rotor.rotation.y = now * 0.5;
@@ -1116,7 +1130,7 @@ export function CampShow({
 }) {
   const made = useMemo(() => make(biome), [biome]);
   const fireAt = useMemo(() => {
-    const l = campLayout(HOME);
+    const l = campLayout(SHOW_HOME);
     return V(l.fire.x, 0, l.fire.z);
   }, []);
   useEffect(
@@ -1147,4 +1161,39 @@ export function CampShow({
   });
 
   return <primitive object={made.root} position={[at.x, at.y, at.z]} />;
+}
+
+/** Lamps and tents light from dusk to dawn; the fire burns all day. */
+const gameLit = { t: 0, night: false };
+function gameCampFrame(m: Made, dt: number, now: number, fireAt: Vector3) {
+  gameLit.night = isNight(frameState.daylight, gameLit.night);
+  const want = gameLit.night ? CAMP_END : FIRE.full + 0.1;
+  gameLit.t += Math.sign(want - gameLit.t) * Math.min(Math.abs(want - gameLit.t), dt);
+  pose(m, gameLit.t, now, fireAt, !gameLit.night);
+}
+
+/**
+ * The home camp in the game, in the look of its place: built once where campLayout puts it (the
+ * hero bumps into the same tents and stakes), its fire warming through the shared fire light.
+ */
+export function GameCamp({ city, biome, ground }: { city: City; biome: BiomeId; ground: number }) {
+  const made = useMemo(() => make(biome, city, true), [biome, city]);
+  const fireAt = useMemo(() => {
+    const l = campLayout(atOrigin(city));
+    return V(l.fire.x, 0, l.fire.z);
+  }, [city]);
+  useEffect(
+    () => addFire({ x: city.x + fireAt.x, y: ground + 0.4, z: city.z + fireAt.z, size: 1 }),
+    [city, fireAt, ground],
+  );
+  useEffect(
+    () => () => {
+      made.dispose();
+    },
+    [made],
+  );
+  useFrame(({ clock }, dt) => {
+    gameCampFrame(made, Math.min(dt, 0.1), clock.elapsedTime, fireAt);
+  });
+  return <primitive object={made.root} position={[city.x, ground, city.z]} />;
 }

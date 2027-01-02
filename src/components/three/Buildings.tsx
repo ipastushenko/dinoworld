@@ -5,13 +5,14 @@ import {
   CylinderGeometry,
   type BufferGeometry,
   DodecahedronGeometry,
-  DoubleSide,
   SphereGeometry,
   MeshStandardMaterial,
+  type MeshLambertMaterial,
   TorusGeometry,
   type Mesh,
 } from 'three';
 
+import { townMaterial } from '@/components/towns/townMaterial';
 import { mapOf } from '@/game/maps';
 import {
   WALL_HEIGHT,
@@ -40,7 +41,6 @@ import {
 import { useDrawLevel } from './drawLevel';
 import { FireView } from './FireView';
 import { frameState } from './frameState';
-import { landLightPatch, wallLightPatch } from './landLight';
 import { mergeParts, type Part } from './mergeParts';
 import { designRuin } from './ruinDesign';
 import {
@@ -52,15 +52,12 @@ import {
   wallTop,
   weathered,
 } from './ruinParts';
-import { applySeeThrough } from './seeThrough';
 import { hash } from './util';
 
 const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
 
-const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-const propMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-wallMaterial.onBeforeCompile = wallLightPatch;
-propMaterial.onBeforeCompile = landLightPatch;
+const wallMaterial = townMaterial('walls', { ember: true });
+const propMaterial = townMaterial('props');
 
 function seed(id: string, salt: number): number {
   let h = salt;
@@ -579,7 +576,7 @@ function roofParts(b: Building): Part[] {
   return b.decay === 'half' ? rafterParts(b) : flatRoofParts(b);
 }
 
-function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: number, dt: number) {
+function fadeRoof(material: MeshLambertMaterial, mesh: Mesh | null, target: number, dt: number) {
   material.opacity += (target - material.opacity) * Math.min(1, dt * 6);
   material.depthWrite = material.opacity > 0.95;
   if (mesh) mesh.visible = material.opacity > 0.04;
@@ -589,17 +586,7 @@ function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: num
 function Roof({ b }: { b: Building }) {
   const geometry = useMemo(() => weather(mergeParts(roofParts(b)), b), [b]);
   const material = useMemo(() => {
-    const m = new MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.9,
-      transparent: true,
-      side: DoubleSide,
-    });
-    m.onBeforeCompile = applySeeThrough;
-    // One pass: three draws a see-through two-sided thing twice (back, then front) and works out
-    // its shader again each time, for every roof in view and every frame.
-    m.forceSinglePass = true;
-    return m;
+    return townMaterial('roof', { see: true, doubleSide: true, fade: true });
   }, []);
   const ref = useRef<Mesh>(null);
   useFrame((_, dt) => {

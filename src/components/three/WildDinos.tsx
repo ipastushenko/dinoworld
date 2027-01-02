@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { AdditiveBlending, type Group, type Mesh, type MeshBasicMaterial } from 'three';
 
 import type { Creature } from '@/components/jungle/creatures/creature';
+import { followWalk, poacherRig } from '@/components/towns/poacher';
 import { loadDinoAssets } from '@/components/world/dinoAssets';
 import { DinoHerd, herdFrame, leashAt } from '@/components/world/dinoHerd';
 import { bodyOf, type Trap, type WildDino } from '@/game/world3d/hunt';
@@ -11,7 +12,7 @@ import type { World } from '@/game/world3d/world';
 import { debugApi } from '@/hooks/debugApi';
 
 import { frameState } from './frameState';
-import { PoacherBody } from './Places';
+import { heroMaterial } from './heroMaterial';
 
 /** What the scene needs to draw a wild dinosaur. */
 export type WildView = Pick<WildDino, 'id' | 'species' | 'color' | 'baby'> & {
@@ -63,18 +64,14 @@ function Leash({
   simRef: RefObject<SimState | null>;
   world: World;
 }) {
-  const ref = useRef<Group>(null);
-  useFrame(() => {
-    const g = ref.current;
+  const rig = useMemo(() => poacherRig(heroMaterial()), []);
+  useFrame((_, dt) => {
     const d = simRef.current?.hunt.wild.find((w) => w.id === id);
-    if (!g || !d) return;
-    leashAt(g, d, world);
+    if (!d) return;
+    leashAt(rig.g, d, world);
+    followWalk(rig, dt);
   });
-  return (
-    <group ref={ref}>
-      <PoacherBody />
-    </group>
-  );
+  return <primitive object={rig.g} />;
 }
 
 /** A glowing ring on the ground under the dinosaur the dart gun aims at. */
