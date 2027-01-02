@@ -5,6 +5,7 @@ import { ACESFilmicToneMapping } from 'three';
 import { TownGallery } from '@/components/towns/TownGallery';
 import { EffectsGallery } from '@/components/world/EffectsGallery';
 import { LandGallery } from '@/components/world/LandGallery';
+import { VolcanoGallery } from '@/components/world/VolcanoGallery';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
@@ -25,7 +26,8 @@ import { skeletonSize } from './skeletonShapes';
 import { TorchGallery } from './TorchGallery';
 
 /**
- * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town|effects);
+ * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town|effects|
+ * volcano);
  * without a
  * name, the land.
  */
@@ -38,6 +40,7 @@ export function GalleryPage() {
   if (asked === 'torch') return <TorchGallery />;
   if (asked === 'town') return <TownGallery />;
   if (asked === 'effects') return <EffectsGallery />;
+  if (asked === 'volcano') return <VolcanoGallery />;
   return <LandGallery />;
 }
 
