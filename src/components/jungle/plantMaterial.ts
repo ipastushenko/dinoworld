@@ -204,5 +204,7 @@ ${o.crown ? CROWN_GLSL : ''}`,
     patchLight(shader, { ownWorld: true, canopy: o.canopy ?? !o.crown });
   };
   m.customProgramCacheKey = () => `jungle-plant-${o.key}`;
+  // (the camera checks count it as thinning out between the camera and the hero)
+  if (o.see) m.userData.see = true;
   return { material: m, look };
 }

@@ -51,7 +51,7 @@ import type { Shot } from '@/game/photos';
 import { autoStep, type Quality } from '@/game/quality';
 import { createRng } from '@/game/rng';
 import type { DinoColor, Species } from '@/game/types';
-import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
+import { cameraSpot, EYE_HEIGHT, keepInTunnel, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { dayLight } from '@/game/world3d/dayNight';
@@ -113,6 +113,7 @@ import type { Msg } from '@/i18n/msg';
 
 import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
+import { cameraBlockers } from './cameraBlockers';
 import { FinaleShow, NewKindShow } from './Celebrate';
 import { showCamera } from './celebrateShow';
 import { ChunkView } from './ChunkView';
@@ -371,9 +372,17 @@ function GameLoop({
   const wantedRef = useRef<ChunkSlot[]>([]);
   const appearRef = useRef<Appear[]>([]);
 
+  const three = useThree((st) => st.get);
   useEffect(() => {
     debugApi.world = world;
     debugApi.mineVeins = MINE_VEINS;
+    /** What is drawn between the camera and the hero (see cameraBlockers). */
+    debugApi.cameraBlockers = () => {
+      const g = heroRef.current;
+      if (!g) return [];
+      const { scene, camera } = three();
+      return cameraBlockers(scene, camera, g.getWorldPosition(new Vector3()));
+    };
     debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
@@ -426,7 +435,7 @@ function GameLoop({
         for (const d of c.dinoSpots) caught[d.id] = sim.time + 100_000;
       simRef.current = { ...sim, hunt: { ...sim.hunt, wild: [], caught } };
     };
-  }, [world, simRef, rng, farmRef, viewDistance, flyView, detail]);
+  }, [world, simRef, rng, farmRef, viewDistance, flyView, detail, three]);
 
   // Sound: starts on the first press or click (browsers want that), then listens 10 times a
   // second to where the hero is.
@@ -687,6 +696,8 @@ function GameLoop({
       cam.position.copy(camTarget);
       snapCamera.current = false;
     } else cam.position.lerp(camTarget, 1 - Math.exp(-dt * (first ? 20 : 8)));
+    // In a mine the following camera keeps off the rock and under the beams on the bends.
+    if (indoors && !first) keepInTunnel(world, hero, cam.position);
     if (first) {
       lookAt.set(hero.x + fx * 10, camTarget.y - 0.6, hero.z + fz * 10);
     } else

@@ -67,6 +67,8 @@ export const MINE_HALL_SIDE: Vec2 = { x: -MINE_END_DIR.z, z: MINE_END_DIR.x };
 
 /** The hall's far wall stands this far past the way's last point. */
 const HALL_END = 1.7;
+/** Past the way's last point the hall's sides close in, meeting this far on. */
+const CAP = 2.1;
 /** The cart at the end of the rails in the hall: walked round, not through. */
 export const MINE_CART: Vec2 = { x: END.x - MINE_END_DIR.x * 1.7, z: END.z - MINE_END_DIR.z * 1.7 };
 const CART_R = 0.8;
@@ -161,11 +163,16 @@ export function alongWay(p: Vec2): { d: number; u: number } {
 
 /** True where a body of radius `r` fits in the tunnel or the hall (local point). */
 export function inTunnel(p: Vec2, r: number): boolean {
+  const past = (p.x - END.x) * MINE_END_DIR.x + (p.z - END.z) * MINE_END_DIR.z;
   // The far wall is flat, not round like the way's end.
-  if ((p.x - END.x) * MINE_END_DIR.x + (p.z - END.z) * MINE_END_DIR.z > HALL_END - r) return false;
+  if (past > HALL_END - r) return false;
   const { d, u } = alongWay(p);
   const [hw] = mineSection(u);
-  return d < hw - r;
+  if (past <= 0) return d < hw - r;
+  // Past the way's last point the hall closes like its drawing (mineShapes: the far wall's
+  // rings), narrowing to nothing about CAP metres on.
+  const across = Math.abs((p.x - END.x) * MINE_HALL_SIDE.x + (p.z - END.z) * MINE_HALL_SIDE.z);
+  return across < hw * (1 - past / CAP) - r;
 }
 
 /** True if the local point is under the hill (outside it is the open land). */
@@ -191,13 +198,6 @@ export function mineAllows(m: MineSite, p: Vec2, r: number): boolean {
   if (dist(l, MINE_CART_OUT) < CART_R + 0.1 + r) return false;
   if (!underHill(l, r)) return true;
   return inTunnel(l, r) && dist(l, MINE_CART) > CART_R + r;
-}
-
-/** The top of the tunnel's room over the floor at a local point (for the camera). */
-export function tunnelTop(p: Vec2): number {
-  const { u } = alongWay(p);
-  const [, wall, arch] = mineSection(u);
-  return wall + arch * 0.6;
 }
 
 /**
