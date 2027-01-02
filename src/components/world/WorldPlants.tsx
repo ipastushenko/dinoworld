@@ -16,10 +16,12 @@ export function WorldPlants({ world, view }: { world: World; view: number }) {
   const kinds = useMemo(() => worldPlantKinds(), []);
   const stream = useMemo(() => new PlantStream(world.seed, kinds, view), [world, kinds, view]);
   const last = useRef({ x: 0, z: 0, vx: 0, vz: 0, first: true });
-  // The first frames draw one tiny copy of every kind, to build all their shaders then.
+  // The first frames draw one tiny copy of every kind, to build all their shaders then; again
+  // after the plants are made anew (another view: the graphics level changed).
   const warming = useRef(WARM_FRAMES);
 
   useEffect(() => {
+    warming.current = WARM_FRAMES;
     stream.start();
     return () => {
       stream.stop();

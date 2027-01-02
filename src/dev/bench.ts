@@ -256,13 +256,18 @@ const SWITCHES: { name: string; gfx: object }[] = [
   { name: 'dpr 1', gfx: { dpr: 1 } },
 ];
 
-/** `bench=parts`: what each part of the world costs (the new flora, grass, trees, shadows). */
+/** `bench=parts`: what each part of the new world costs (by its gfx-* group), shadows, bloom. */
 const PARTS: { name: string; gfx: object }[] = [
-  { name: 'hide flora', gfx: { hide: ['flora'] } },
-  { name: 'hide grass', gfx: { hide: ['grass'] } },
-  { name: 'hide trees and rocks', gfx: { hide: ['trees'] } },
-  { name: 'hide near', gfx: { hide: ['near'] } },
+  { name: 'hide trees and plants', gfx: { hide: ['trees'] } },
+  { name: 'hide ground', gfx: { hide: ['ground'] } },
+  { name: 'hide water', gfx: { hide: ['water'] } },
+  { name: 'hide near (chunks)', gfx: { hide: ['near'] } },
+  { name: 'hide places', gfx: { hide: ['places'] } },
+  { name: 'hide dinos', gfx: { hide: ['dinos'] } },
+  { name: 'hide air', gfx: { hide: ['air'] } },
+  { name: 'hide wildlife', gfx: { hide: ['wildlife'] } },
   { name: 'no shadows', gfx: { shadows: false } },
+  { name: 'no bloom', gfx: { bloom: false } },
   { name: 'view 150 m', gfx: { view: 150 } },
 ];
 
@@ -406,15 +411,18 @@ export async function runBench(mode: string, name: string) {
   const recMs = quick ? 2000 : 4000;
 
   const all = scenes(w);
+  const split = parts
+    ? ['start', 'forest', 'poachers camp', 'Dark Town']
+    : ['start', 'Dark Town', 'flight circling'];
   const list = diag
-    ? all.filter((s) => ['start', 'Dark Town', 'flight circling'].includes(s.name))
+    ? all.filter((s) => split.includes(s.name) || (!parts && s.name === 'flight circling'))
     : all;
   for (const s of list) {
     say(s.name);
     await s.go();
     rows.push({ scene: s.name, change: 'as it is', ...(await record(recMs)) });
     if ((quick && !parts) || s.name === 'farm at night') continue;
-    if (!['start', 'Dark Town', 'flight circling'].includes(s.name)) continue;
+    if (!split.includes(s.name)) continue;
     for (const sw of parts ? PARTS : SWITCHES) {
       say(`${s.name}: ${sw.name}`);
       call('setGfx', sw.gfx);

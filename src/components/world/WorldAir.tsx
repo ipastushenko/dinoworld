@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { Points, ShaderMaterial, Vector3 } from 'three';
 
 import { airPoints, type AirSpec } from '@/components/biomes/airPoints';
@@ -10,6 +10,9 @@ import type { Biome } from '@/game/world3d/noise';
 
 import { BIOMES, placeWeight } from './airFrame';
 import { PLACE_AIR } from './biomeAir';
+
+/** Frames at the start when every kind is drawn once, unseen (its shader is built then). */
+const WARM_FRAMES = 4;
 
 /** Rain: long streaks round the eye, as thick as the rain is. */
 const RAIN: AirSpec = {
@@ -39,7 +42,14 @@ interface Part {
 }
 
 /** Shows each kind as much as its place counts, and plays the places' calls. */
-function airParts(parts: readonly Part[], eye: Vector3, px: number, dt: number) {
+function airParts(
+  parts: readonly Part[],
+  eye: Vector3,
+  px: number,
+  dt: number,
+  /** The first frames: every kind is drawn (unseen, uShow 0) so all shaders are ready. */
+  warm: boolean,
+) {
   const w = frameState.weather;
   const raining = w.kind === 'rain' || w.kind === 'storm';
   const wet = raining ? w.strength * (w.kind === 'storm' ? 1 : 0.75) : 0;
@@ -61,7 +71,7 @@ function airParts(parts: readonly Part[], eye: Vector3, px: number, dt: number) 
     // Rain and storms keep the small flyers away; indoors nothing of it shows.
     const show = inside ? 0 : p.place ? time * placeWeight(p.place) * (1 - wet * 0.8) : wet;
     if (u.uShow) u.uShow.value = show;
-    p.points.visible = show > 0.01;
+    p.points.visible = warm || show > 0.01;
     if (!p.points.visible) continue;
     if (u.uTime) u.uTime.value = ((u.uTime.value as number) + dt) % 3600;
     (u.uEye?.value as Vector3 | undefined)?.copy(eye);
@@ -93,11 +103,18 @@ export function WorldAir({ share, rain }: { share: number; rain: number }) {
     }
     return list;
   }, [share, rain]);
+  const warmLeft = useRef(WARM_FRAMES);
+  // Made anew (the graphics level changed): the new ones are drawn unseen first too.
+  useEffect(() => {
+    warmLeft.current = WARM_FRAMES;
+  }, [parts]);
   useFrame((root, dt) => {
+    const warm = warmLeft.current > 0;
+    if (warm) warmLeft.current--;
     const px =
       (root.size.height * root.viewport.dpr * 0.5) /
       Math.tan((((root.camera as { fov?: number }).fov ?? 60) * Math.PI) / 360);
-    airParts(parts, root.camera.position, px, dt);
+    airParts(parts, root.camera.position, px, dt, warm);
   });
   return (
     <group name="gfx-air">

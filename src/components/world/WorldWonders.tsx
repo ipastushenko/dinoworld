@@ -49,7 +49,7 @@ export function WorldWonders({ world }: { world: World }) {
   // behind, would take its shaders with it).
   const warm = useMemo(() => {
     const g = new Group();
-    g.name = 'gfx-places-warm';
+    g.name = 'warm-places';
     for (const kind of WONDER_KINDS) {
       const part = { x: 0, z: 0, r: 1, h: 3, seed: 1, ...(kind === 'arch' ? { span: 4 } : {}) };
       const o = wonderModel(

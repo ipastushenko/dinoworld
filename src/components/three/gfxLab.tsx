@@ -38,6 +38,7 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
   const frameStart = useRef(0);
   const lastRenderEnd = useRef(0);
   const frameNo = useRef(0);
+  const hiding = useRef(false);
 
   // Wrap the renderer's draw: count the calls, time them on the graphics card.
   useEffect(() => {
@@ -97,15 +98,20 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
       if (every > 1 && frameNo.current % every === 0) light.shadow.needsUpdate = true;
       light.castShadow = gfx.shadows !== false;
     }
-    // Hidden groups (looked at again now and then: new chunks come in).
+    // Hidden groups (looked at again now and then: new chunks come in). Only while some are
+    // hidden, and once more after: otherwise the game's own hiding (the places' warm copies, far
+    // places) stays as the game set it.
     if (frameNo.current % 15 === 0) {
       const hide: GfxGroup[] = [
         ...(gfx.hide ?? []),
         ...(gfx.grass === false ? ['grass' as const] : []),
       ];
-      get().scene.traverse((o) => {
-        if (o.name.startsWith('gfx-')) o.visible = !hide.includes(o.name.slice(4) as GfxGroup);
-      });
+      if (hide.length > 0 || hiding.current) {
+        get().scene.traverse((o) => {
+          if (o.name.startsWith('gfx-')) o.visible = !hide.includes(o.name.slice(4) as GfxGroup);
+        });
+      }
+      hiding.current = hide.length > 0;
     }
   }, -1000);
 
