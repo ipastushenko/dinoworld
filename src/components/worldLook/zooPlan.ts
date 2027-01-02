@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { GROUPS } from '@/components/jungle/creatures/catalog';
 
 /** Where everyone lives in the dinosaur park (zoo.tsx): paddocks round a pond. */
-export const POND_R = 24;
+export const POND_R = 36;
 export type Kind = 'walk' | 'fly' | 'swim';
 export interface Spot {
   id: string;
@@ -26,7 +26,7 @@ const SECTORS: { group: readonly string[]; from: number; to: number }[] = [
 ];
 
 /** How big a round each one walks: by its length. */
-const roundOf = (len: number) => Math.max(1.4, Math.min(11, len * 0.42));
+const roundOf = (len: number) => Math.max(2.1, Math.min(16.5, len * 0.42));
 
 /** Laying out the park: each paddock in rows along its arc, the biggest farthest out. */
 export function layout(lengths: Record<string, number>, water: Set<string>): Spot[] {
@@ -35,16 +35,16 @@ export function layout(lengths: Record<string, number>, water: Set<string>): Spo
     const ids = s.group
       .filter((id) => !water.has(id))
       .sort((a, b) => (lengths[a] ?? 1) - (lengths[b] ?? 1));
-    let rr = POND_R + 9;
+    let rr = POND_R + 13;
     let along = 0;
     let row = 0;
     const mid = (s.from + s.to) / 2;
-    const feed = new Vector3(Math.cos(mid) * (POND_R + 6), 0, Math.sin(mid) * (POND_R + 6));
+    const feed = new Vector3(Math.cos(mid) * (POND_R + 9), 0, Math.sin(mid) * (POND_R + 9));
     for (const id of ids) {
       const r = roundOf(lengths[id] ?? 2);
-      const w = 2 * r + 1.5;
+      const w = 2 * r + 2.2;
       if (along + w > rr * (s.to - s.from)) {
-        rr += row + 2;
+        rr += row + 3;
         along = 0;
         row = 0;
       }
@@ -59,7 +59,7 @@ export function layout(lengths: Record<string, number>, water: Set<string>): Spo
         cz: Math.sin(a) * (rr + r),
         r: fly ? r * 2.2 : r,
         feed,
-        h: fly ? 9 + (spots.length % 5) * 3 : 0,
+        h: fly ? 13 + (spots.length % 5) * 4.5 : 0,
       });
     }
   }
@@ -71,7 +71,7 @@ export function layout(lengths: Record<string, number>, water: Set<string>): Spo
       kind: 'swim',
       cx: 0,
       cz: 0,
-      r: 6 + (k / Math.max(1, swimmers.length - 1)) * (POND_R - 12),
+      r: 9 + (k / Math.max(1, swimmers.length - 1)) * (POND_R - 18),
       feed: new Vector3(0, 0, 0),
       h: 0,
     });

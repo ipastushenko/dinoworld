@@ -311,7 +311,9 @@ export class Herd {
         }
         const leaves = new Vector3(lx, ground(lx, lz) + head[1] * 1.3, lz);
         const foot = ground(tx, tz);
-        const tree = feedTree(19, leaves.y - 1 - foot, 2.5, this.feedStyle);
+        // A tree tall enough that its low bough is where the head gets to (grown animals, tall trees).
+        const low = leaves.y - 1 - foot;
+        const tree = feedTree(Math.max(19, low * 1.45), low, 2.5, this.feedStyle);
         tree.position.set(tx, foot - 0.2, tz);
         tree.rotation.y = Math.atan2(-ux, -uz);
         this.trees.push(tree);

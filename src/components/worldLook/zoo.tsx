@@ -141,10 +141,10 @@ function animate(park: Park, t: number, dt: number, camera: Camera, feeding: boo
     a.owed += dt;
     a.skip--;
     if (a.skip > 0) continue;
-    a.skip = dist > 160 ? 4 : dist > 80 ? 2 : 1;
+    a.skip = dist > 240 ? 4 : dist > 120 ? 2 : 1;
     const step = Math.min(0.2, a.owed);
     a.owed = 0;
-    if (dist < 80) near++;
+    if (dist < 120) near++;
     const d = c.asset.desc;
     const g = d.gait;
     const cmd: Command = idleCommand();
@@ -181,7 +181,7 @@ function animate(park: Park, t: number, dt: number, camera: Camera, feeding: boo
       (spot.kind === 'fly' ? spot.h : 0) + Math.max(head, 1) * 1.25 + 0.6,
       c.rig.bodyZ,
     );
-    a.label.visible = dist < 45;
+    a.label.visible = dist < 65;
   }
   return near;
 }
@@ -233,7 +233,7 @@ async function loadPark(park: Park, names: Record<string, { name: string } | und
     );
     // In a crowd the near body only close up, and a much lighter far body: a hundred bending
     // bodies cost the graphics card most in their vertices.
-    c.nearDistance = 40;
+    c.nearDistance = 60;
     c.useCoarseFar();
     park.root.add(c.group);
     const n = names[spot.id]?.name ?? spot.id;
