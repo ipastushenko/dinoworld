@@ -903,6 +903,7 @@ export const sr: Dict = {
     'ui.bigMap.ruin': 'Stare ruševine',
     'ui.bigMap.lab': 'Nestala laboratorija',
     'ui.bigMap.mystery': 'Tajanstvena mesta: kamenje, kosti, gnezda, logor ekspedicije',
+    'ui.bigMap.portal': 'Lukovi-portali drevnog naroda (✓ probuđen)',
     'ui.bigMap.page': 'Ovde leži stranica dnevnika',
     'ui.bigMap.goal': 'Kuda ići: koga naći',
     'ui.bigMap.mark': 'Tvoje oznake',

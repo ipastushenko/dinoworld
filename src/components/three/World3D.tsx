@@ -170,8 +170,14 @@ function emptyIds(
   sim: SimState,
   flasks: Readonly<Record<string, true>> = {},
   diary: Diary = {},
+  places: Readonly<Record<string, true>> = {},
 ): string[] {
-  const ids: string[] = [...Object.keys(flasks), ...pagesGone(diary)];
+  const ids: string[] = [
+    ...Object.keys(flasks),
+    ...pagesGone(diary),
+    // The awake portal arches (kept among the done places).
+    ...Object.keys(places).filter((k) => k.startsWith('portal:')),
+  ];
   for (const record of [sim.boxes, sim.debris, sim.food]) {
     for (const [id, t] of Object.entries(record)) if (t > sim.time) ids.push(id);
   }
@@ -179,8 +185,13 @@ function emptyIds(
   return ids.sort();
 }
 
-const viewKeyOf = (sim: SimState, flasks?: Readonly<Record<string, true>>, diary?: Diary) =>
-  `${emptyIds(sim, flasks, diary).join('|')}#${sim.hunt.wild
+const viewKeyOf = (
+  sim: SimState,
+  flasks?: Readonly<Record<string, true>>,
+  diary?: Diary,
+  places?: Readonly<Record<string, true>>,
+) =>
+  `${emptyIds(sim, flasks, diary, places).join('|')}#${sim.hunt.wild
     .map((d) => (d.raid === undefined ? d.id : `${d.id}!`))
     .join('|')}#${sim.hunt.traps.map((t) => t.id).join('|')}`;
 
@@ -188,8 +199,9 @@ const dynamicView = (
   sim: SimState,
   flasks?: Readonly<Record<string, true>>,
   diary?: Diary,
+  places?: Readonly<Record<string, true>>,
 ): DynamicView => ({
-  empty: new Set(emptyIds(sim, flasks, diary)),
+  empty: new Set(emptyIds(sim, flasks, diary, places)),
   wild: sim.hunt.wild.map(({ id, species, color, baby, guard, raid, leaving }) => ({
     id,
     species,
@@ -843,10 +855,11 @@ function GameLoop({
     }
     const flasks = getGear().labs;
     const diary = getGear().diary;
-    const vk = viewKeyOf(sim, flasks, diary);
+    const places = getGear().places;
+    const vk = viewKeyOf(sim, flasks, diary, places);
     if (vk !== viewKey.current) {
       viewKey.current = vk;
-      onView(dynamicView(sim, flasks, diary));
+      onView(dynamicView(sim, flasks, diary, places));
     }
   });
 

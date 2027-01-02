@@ -48,6 +48,7 @@ import { flaskId } from '@/game/world3d/labs';
 import { mouthOf } from '@/game/world3d/mines';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
+import { portalKey } from '@/game/world3d/portals';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { useText } from '@/i18n/lang';
@@ -191,6 +192,17 @@ function signsFor(p: BigMapProps, hero: Vec2): Sign[] {
   }
   for (const s of Object.values(p.mapSeen))
     if (s.kind === 'ruin') list.push({ at: s, icon: '🏚️', group: 'ruin' });
+  // The portal arches: the first always, the others once seen; ✓ when awake.
+  const first = world.portals.first;
+  list.push({
+    at: first,
+    icon: '🌀',
+    done: p.places[portalKey(first.id)] === true,
+    group: 'portal',
+  });
+  for (const [id, s] of Object.entries(p.mapSeen))
+    if (s.kind === 'portal')
+      list.push({ at: s, icon: '🌀', done: p.places[id] === true, group: 'portal' });
   for (const [id, s] of Object.entries(p.mapSeen))
     if (s.kind === 'page' && pageWaits(p.diary, id))
       list.push({ at: s, icon: '📖', group: 'page' });

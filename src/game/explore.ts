@@ -33,7 +33,7 @@ export interface MapMark extends Vec2 {
 
 /** Something seen on the way, drawn on the big map. */
 export interface MapSeen extends Vec2 {
-  kind: 'ruin' | 'page';
+  kind: 'ruin' | 'page' | 'portal';
 }
 
 /** The explored blocks away from home, by "i,j". */

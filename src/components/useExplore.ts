@@ -5,11 +5,13 @@ import { isExplored, REVEAL, type MapSeen } from '@/game/explore';
 import type { GameAction } from '@/game/game';
 import type { GameState } from '@/game/types';
 import { dist } from '@/game/world3d/geometry';
+import { portalKey } from '@/game/world3d/portals';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
 /** Ruins and diary pages are noticed this close. */
 const NOTICE = 50;
+const PORTAL_NOTICE = 120;
 
 /**
  * Once a second while walking in the forest: the fog of the big map lifts around the hero,
@@ -41,6 +43,11 @@ export function useExplore(
         for (const p of chunk.pages)
           if (dist(p, hero) < NOTICE && !(p.id in s.mapSeen) && pageWaits(s.diary, p.id))
             seen.push({ id: p.id, kind: 'page', x: p.x, z: p.z });
+      }
+      // A portal arch stands tall: it is noticed from farther.
+      for (const a of world.portals.near(hero.x, hero.z, PORTAL_NOTICE)) {
+        const id = portalKey(a.id);
+        if (!a.first && !(id in s.mapSeen)) seen.push({ id, kind: 'portal', x: a.x, z: a.z });
       }
       // Only when something new is seen: most seconds nothing changes.
       const around = [0, Math.PI / 2, Math.PI, -Math.PI / 2].some(

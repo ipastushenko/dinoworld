@@ -36,6 +36,7 @@ import { hillMiddle, MINE_FLAT, mineRect, mineSites, type MineSite } from '@/gam
 import { museumSolids } from '@/game/world3d/museumFront';
 import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
+import { portalMap, PORTAL_RADIUS, type PortalMap } from '@/game/world3d/portals';
 import type { Volcano } from '@/game/world3d/volcanoes';
 import { wonderAt, wonderCells, type Wonder, type WonderContext } from '@/game/world3d/wonders';
 
@@ -65,6 +66,9 @@ export interface World {
   labs: () => LabSite[];
   /** The mystery places of this world (bones, stones, camps, nests). */
   mysteries: () => MysterySite[];
+  /** The portal arches of the ancient people (the first by the museum; the rest square by
+   * square, as they are asked for). */
+  portals: PortalMap;
   /** Where digs can open (worked out once, on first use). */
   digSpots: () => DigSpot[];
   /** Bridges where the roads cross rivers (worked out once, on first use). */
@@ -125,6 +129,16 @@ export function createWorld(seed: number): World {
   );
   const mineZones: Circle[] = mines.map((m) => ({ ...hillMiddle(m), r: MINE_FLAT }));
   const clear = [...landmarkZones(landmarks), ...mineZones];
+  // The portal arches, away from the labs and the mystery places (which stay where they always
+  // were); their levelled steps and the ground they keep clear come with the chunks' features.
+  const portals = portalMap({
+    seed,
+    noise,
+    landmarks,
+    zones: clear,
+    labs: () => labSites(seed, noise, landmarks, clear),
+    mysteries: () => mysterySites(seed, noise, landmarks, clear),
+  });
 
   const zones: (Circle & { level: number })[] = [
     { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 8, level: 2 },
@@ -204,6 +218,8 @@ export function createWorld(seed: number): World {
       for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++)
         for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++)
           for (const f of features(cx, cz).flat) if (dist(f, { x, z }) < r + f.r) return true;
+      // (an arch's own step is small: its whole ground is kept clear)
+      if (portals.near(x, z, r + PORTAL_RADIUS + 6).length > 0) return true;
       return mysteries.some((m) => dist(m, { x, z }) < r + 12);
     },
   };
@@ -230,6 +246,7 @@ export function createWorld(seed: number): World {
     segmentsNear,
     wonders,
     zones: clear,
+    portals,
   };
 
   const chunkCache = new Map<string, ChunkData>();
@@ -328,6 +345,7 @@ export function createWorld(seed: number): World {
     buildingAt,
     labs: () => labSites(seed, noise, landmarks, clear),
     mysteries: () => mysterySites(seed, noise, landmarks, clear),
+    portals,
     digSpots: () =>
       digSpotsOf(
         seed,

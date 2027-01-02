@@ -27,6 +27,7 @@ import { flaskId } from '@/game/world3d/labs';
 import { mouthOf } from '@/game/world3d/mines';
 import { MYSTERY_ICON, placeKey } from '@/game/world3d/mystery';
 import { WATER_LEVEL } from '@/game/world3d/noise';
+import { portalKey } from '@/game/world3d/portals';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { getLang, textFor, useText, type Text } from '@/i18n/lang';
@@ -85,6 +86,8 @@ const LAB_SEEN = 120;
 const PAGE_SEEN = 45;
 /** Mystery places show on the compass this close. */
 const MYSTERY_SEEN = 110;
+/** A portal arch stands tall: it shows on the minimap from farther. */
+const PORTAL_SEEN = 220;
 
 /** What the explorer has found: opened flasks and diary pages. */
 interface Found {
@@ -136,6 +139,13 @@ function markers(
       found.places[placeKey(m.id, m.kind, false)] === true &&
       (m.kind !== 'stones' || found.places[placeKey(m.id, m.kind, true)] === true);
     list.push({ at: m, icon: MYSTERY_ICON[m.kind], done, group: 'mystery' });
+  }
+  // The portal arches: the first always, the others when the hero is near.
+  const arches = world.portals.near(sim.hero.x, sim.hero.z, PORTAL_SEEN);
+  if (!arches.includes(world.portals.first)) arches.push(world.portals.first);
+  for (const a of arches) {
+    const awake = found.places[portalKey(a.id)] === true;
+    list.push({ at: a, icon: '🌀', done: awake, group: 'portal' });
   }
   // A page of the old diary shows up when the hero is near.
   for (const chunk of world.chunksNear(sim.hero, PAGE_SEEN)) {

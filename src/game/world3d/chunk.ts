@@ -26,6 +26,13 @@ import {
   type Biome,
   type TerrainNoise,
 } from '@/game/world3d/noise';
+import {
+  portalFlat,
+  portalSolids,
+  PORTAL_RADIUS,
+  type PortalMap,
+  type PortalSite,
+} from '@/game/world3d/portals';
 import { makeTrails, type Trail } from '@/game/world3d/trails';
 import type { Wonder } from '@/game/world3d/wonders';
 
@@ -205,6 +212,8 @@ export interface ChunkData {
   pages: PageSpot[];
   /** Mystery places whose middle is in this chunk (see mystery.ts). */
   mystery: MysterySite[];
+  /** Portal arches whose middle is in this chunk (see portals.ts). */
+  portals: PortalSite[];
   trees: Tree[];
   rocks: Tree[];
   bushes: Bush[];
@@ -310,6 +319,8 @@ export interface WorldContext {
   wonders: (x: number, z: number, r: number) => Wonder[];
   /** Places kept clear: the landmarks' (landmarkZones) and the mines' hills. */
   zones: Circle[];
+  /** The portal arches (portals.ts): houses and trees keep out of their ground. */
+  portals: PortalMap;
 }
 
 /** Places that must stay clear of buildings and trees: cities and camps. */
@@ -399,6 +410,7 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
   const segments = ctx.segmentsNear(cx, cz);
   const buildings: Omit<Building, 'floor'>[] = [];
   const fromHome = Math.hypot(centre.x, centre.z);
+  const arches = ctx.portals.near(centre.x, centre.z, CHUNK_SIZE);
 
   for (const site of labSites(ctx.seed, ctx.noise, ctx.landmarks, zones)) {
     if (chunkOf(site.x) !== cx || chunkOf(site.z) !== cz) continue;
@@ -440,6 +452,7 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
         z: z0 + 12 + rng.next() * (CHUNK_SIZE - 24),
       };
       if (zones.some((zone) => dist(zone, p) < zone.r + radius + 4)) continue;
+      if (arches.some((a) => dist(a, p) < PORTAL_RADIUS + radius + 4)) continue;
       if (nearRoad(segments, p, radius + 2.5)) continue;
       // Keep the flattened ground around each building apart.
       if (buildings.some((b) => dist(b, p) < radius + Math.hypot(b.w, b.d) / 2 + 18)) continue;
@@ -470,17 +483,25 @@ export function generateFeatures(ctx: WorldContext, cx: number, cz: number): Chu
     cx,
     cz,
     buildings,
-    flat: buildings.map((b) => ({
-      x: b.x,
-      z: b.z,
-      r: Math.hypot(b.w, b.d) / 2 + 1,
-      // Old houses sit on a terrace at most 16 m high; a lost lab stays where the ground is,
-      // so it never ends up in a pit on a mountain.
-      level:
-        b.kind === 'lab'
-          ? Math.max(WATER_LEVEL + 1, ctx.noise.base(b.x, b.z))
-          : Math.max(WATER_LEVEL + 1, Math.min(ctx.noise.base(b.x, b.z), 16)),
-    })),
+    flat: buildings
+      .map((b) => ({
+        x: b.x,
+        z: b.z,
+        r: Math.hypot(b.w, b.d) / 2 + 1,
+        // Old houses sit on a terrace at most 16 m high; a lost lab stays where the ground is,
+        // so it never ends up in a pit on a mountain.
+        level:
+          b.kind === 'lab'
+            ? Math.max(WATER_LEVEL + 1, ctx.noise.base(b.x, b.z))
+            : Math.max(WATER_LEVEL + 1, Math.min(ctx.noise.base(b.x, b.z), 16)),
+      }))
+      .concat(
+        // The arches' levelled steps (after the buildings': a building's floor is found by its
+        // index).
+        arches
+          .filter((a) => chunkOf(a.x) === cx && chunkOf(a.z) === cz)
+          .map((a) => portalFlat(a, ctx.noise)),
+      ),
   };
 }
 
@@ -689,6 +710,9 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
   const mystery = mysterySites(ctx.seed, ctx.noise, ctx.landmarks, zones).filter(
     (m) => chunkOf(m.x) === cx && chunkOf(m.z) === cz,
   );
+  const arches = ctx.portals.near(x0 + CHUNK_SIZE / 2, z0 + CHUNK_SIZE / 2, CHUNK_SIZE);
+  const portals = arches.filter((p) => chunkOf(p.x) === cx && chunkOf(p.z) === cz);
+  for (const p of arches) taken.push({ x: p.x, z: p.z, r: PORTAL_RADIUS });
   for (const m of mystery) {
     taken.push({ x: m.x, z: m.z, r: MYSTERY_RADIUS });
     if (m.page) pages.push({ id: mysteryPageId(m), ...mysteryPage(m) });
@@ -797,6 +821,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
     flasks,
     pages,
     mystery,
+    portals,
     trees,
     rocks,
     bushes,
@@ -812,6 +837,7 @@ export function generateChunk(ctx: WorldContext, features: ChunkFeatures): Chunk
         .filter((d) => d.kind === 'jeep' || d.kind === 'wreck')
         .map((d) => ({ x: d.x, z: d.z, r: WRECK_RADIUS })),
       ...mystery.flatMap(mysterySolids),
+      ...portals.flatMap(portalSolids),
     ],
     solidRects: buildings.flatMap((b) => b.walls),
   };

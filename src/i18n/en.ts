@@ -913,6 +913,7 @@ export const EN_TEXT = {
   'ui.bigMap.ruin': 'Old ruins',
   'ui.bigMap.lab': 'A lost lab',
   'ui.bigMap.mystery': 'Mystery places: stones, bones, nests, the expedition’s camp',
+  'ui.bigMap.portal': 'Portal arches of the ancient people (✓ awake)',
   'ui.bigMap.page': 'A page of the diary lies here',
   'ui.bigMap.goal': 'Where to go: who to find',
   'ui.bigMap.mark': 'Your own signs',

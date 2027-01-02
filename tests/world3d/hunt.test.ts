@@ -405,10 +405,15 @@ describe('lively wild dinosaurs', () => {
   const far = { x: spot.x + 80, z: spot.z + 80, angle: 0, running: false };
 
   /** Steps the hunt with time that keeps going and looks at it every half second. */
-  function watch(hunt: HuntState, seconds: number, look: (h: HuntState, t: number) => void) {
+  function watch(
+    hunt: HuntState,
+    seconds: number,
+    look: (h: HuntState, t: number) => void,
+    dice = rng,
+  ) {
     let h = hunt;
     for (let i = 0; i * 0.05 < seconds; i++) {
-      h = stepHunt(world, h, far, home, NONE, GEAR, i * 0.05, 0.05, rng).hunt;
+      h = stepHunt(world, h, far, home, NONE, GEAR, i * 0.05, 0.05, dice).hunt;
       if (i % 10 === 0) look(h, i * 0.05);
     }
   }
@@ -419,12 +424,18 @@ describe('lively wild dinosaurs', () => {
     expect(motherOf([mother, baby], baby)?.id).toBe(mother.id);
     let played = false;
     let maxAway = 0;
-    watch({ ...createHunt(), wild: [mother, baby] }, 120, (h, t) => {
-      const b = h.wild.find((d) => d.baby)!;
-      const m = h.wild.find((d) => !d.baby)!;
-      if (b.act === 'play') played = true;
-      if (t > 10) maxAway = Math.max(maxAway, dist(b, m));
-    });
+    watch(
+      { ...createHunt(), wild: [mother, baby] },
+      120,
+      (h, t) => {
+        const b = h.wild.find((d) => d.baby)!;
+        const m = h.wild.find((d) => !d.baby)!;
+        if (b.act === 'play') played = true;
+        if (t > 10) maxAway = Math.max(maxAway, dist(b, m));
+        // (its own dice: what the tests before it drew does not change its walk)
+      },
+      createRng(3),
+    );
     expect(maxAway).toBeLessThan(MOTHER_NEAR + 5);
     expect(played).toBe(true);
   });

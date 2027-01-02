@@ -1,8 +1,10 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import type { Group } from 'three';
 
+import { GamePortal } from '@/components/worldLook/gamePortal';
 import { GameMystery } from '@/components/worldLook/places';
 import { NO_PAGES } from '@/game/diary';
+import { portalKey } from '@/game/world3d/portals';
 import type { World } from '@/game/world3d/world';
 
 import { BuildingView, FlaskView } from './Buildings';
@@ -51,6 +53,15 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
         <group name="gfx-buildings">
           {chunk.buildings.map((b) => (
             <BuildingView key={b.id} b={b} close={close} />
+          ))}
+          {/* The portal arches stand tall: seen from afar, like the buildings. */}
+          {chunk.portals.map((p) => (
+            <GamePortal
+              key={p.id}
+              site={p}
+              ground={world.height(p.x, p.z)}
+              awake={empty.has(portalKey(p.id))}
+            />
           ))}
         </group>
         {lod === 0 && (
