@@ -39,6 +39,7 @@ export const PRINT_KINDS: readonly PrintKind[] = [
   'diploFront',
   'pteroFoot',
   'pteroHand',
+  'boot',
 ];
 export const CAPACITY = 400;
 const CELL = 128;
@@ -112,6 +113,18 @@ function shape(kind: PrintKind, x: number, y: number): [number, number] {
       let d = ellipse(x, y, 0, -0.45, 0.18, 0.3);
       for (const tx of [-0.45, 0, 0.45]) d = smin(d, capsule(x, y, 0, -0.25, tx, 0.65, 0.09), 0.08);
       return [d, 9];
+    }
+    case 'boot': {
+      // The explorer's boot: a sole wide at the toes, a narrow waist, a heel, and the bars of
+      // its tread pressed deeper.
+      const toe = ellipse(x, y, 0, 0.3, 0.42, 0.5);
+      const heel = ellipse(x, y, 0, -0.58, 0.34, 0.3);
+      const d = smin(toe, heel, 0.35);
+      let bars = 9;
+      for (const ty of [0.62, 0.38, 0.14, -0.1, -0.5, -0.68]) {
+        bars = Math.min(bars, Math.max(capsule(x, y, -0.3, ty, 0.3, ty, 0.05), d + 0.06));
+      }
+      return [d, bars];
     }
     case 'pteroHand': {
       let d = ellipse(x, y, 0.1, -0.2, 0.16, 0.42);

@@ -31,7 +31,9 @@ import { WorldAir } from '@/components/world/WorldAir';
 import { WorldCritters } from '@/components/world/WorldCritters';
 import { WorldLand } from '@/components/world/WorldLand';
 import { WorldPlants } from '@/components/world/WorldPlants';
+import { WorldShafts } from '@/components/world/WorldShafts';
 import { WorldSky } from '@/components/world/WorldSky';
+import { WorldSteps } from '@/components/world/WorldSteps';
 import { WorldWonders } from '@/components/world/WorldWonders';
 import { HIP_Y } from '@/components/worldLook/heroModel';
 import type { DigSite } from '@/game/arch';
@@ -108,7 +110,6 @@ import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
-import { BreathMist } from './BreathMist';
 import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
 import { FinaleShow, NewKindShow } from './Celebrate';
@@ -122,15 +123,12 @@ import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
 import { nearestFire } from './fireLight';
 import { LandLight } from './FireView';
-import { Footprints } from './Footprints';
 import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
 import { Hero } from './Hero';
 import { driveHero, heroHandle } from './heroDrive';
-import { Kickup } from './Kickup';
-import { LightShafts } from './LightShafts';
 import { MaterialWarmers } from './MaterialWarmers';
 import { Mount } from './Mount';
 import { mountHandle } from './mountSeat';
@@ -1158,6 +1156,7 @@ export function World3D({
   setDrawsIntoPicture(q.effects);
   // Small things come where the fog hides them, and melt away a little before that.
   const detail = Math.min(q.view, hiddenAt(q.fog));
+  const riding = useCallback(() => getGear().mount !== null, [getGear]);
   const [fadeFrom, fadeTo] = q.grassFade;
   const [smallFrom, smallTo] = q.smallFade;
   useEffect(() => {
@@ -1251,20 +1250,18 @@ export function World3D({
       <FinaleShow world={world} />
       <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
       <WorldAir share={q.flakes / 800} rain={q.rain} />
-      {q.shafts && <LightShafts world={world} followRef={followRef} />}
+      {q.shafts && <WorldShafts world={world} followRef={followRef} />}
       <group name="gfx-dinos">
         <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       </group>
       <WorldCritters world={world} followRef={followRef} rich={q.effects} />
-      <Footprints world={world} simRef={simRef} />
-      {q.effects && <Kickup world={world} simRef={simRef} />}
+      <WorldSteps world={world} simRef={simRef} riding={riding} />
       <Volcanoes
         world={world}
         drops={quality.level === 'ultra' ? 280 : quality.level === 'high' ? 160 : 60}
         ash={quality.level === 'ultra'}
         heroAt={() => followRef.current}
       />
-      <BreathMist world={world} simRef={simRef} />
       <GameLoop
         world={world}
         simRef={simRef}

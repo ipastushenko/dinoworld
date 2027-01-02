@@ -72,7 +72,8 @@ export interface Eye {
   dir: V3;
 }
 
-export type PrintKind = 'trex' | 'diploHind' | 'diploFront' | 'pteroFoot' | 'pteroHand';
+/** The shapes of the footprints' atlas; 'boot' is the explorer's. */
+export type PrintKind = 'trex' | 'diploHind' | 'diploFront' | 'pteroFoot' | 'pteroHand' | 'boot';
 
 export interface Leg {
   hip: string;
