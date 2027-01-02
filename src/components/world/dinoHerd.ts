@@ -418,10 +418,10 @@ export function herdFrame(
     warm.left = 4;
   }
   if (warm.left > 0 && --warm.left === 0) {
-    for (const c of warm.bodies) {
-      c.group.removeFromParent();
-      c.dispose();
-    }
+    // Out of the scene but not thrown away: while its materials live, their shaders stay built
+    // (thrown away, the last far dinosaur gone took the shader with it, and the next one seen
+    // had to wait for it to be built again).
+    for (const c of warm.bodies) c.group.removeFromParent();
     warm.left = -1;
   }
   if (herd.count < looks.length) herd.sync(looks, sim.hunt.wild);

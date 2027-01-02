@@ -47,8 +47,13 @@ function Herd({
   }, [herd, wild, simRef]);
   useEffect(() => {
     debugApi.dinoBodies = () => herd.count;
+    const w = warm.current;
     return () => {
       herd.dispose();
+      // (the body that keeps the shaders built goes with the herd)
+      for (const c of w.bodies) c.dispose();
+      w.bodies = [];
+      w.left = 0;
     };
   }, [herd]);
   useFrame(({ camera, clock }, dt) => {
