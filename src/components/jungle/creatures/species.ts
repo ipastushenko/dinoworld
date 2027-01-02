@@ -134,9 +134,12 @@ export interface Gait {
   wings?: Wings;
   /**
    * Swimmers: the flipper bones (left, right), front pair first; in the water (an air pose
-   * below the surface) they row one after another and the tail beats side to side.
+   * below the surface). How they swim (`style`): 'flap' — the flippers beat up and down like
+   * wings, turning their edge on the way back (plesiosaurs, pliosaurs); 'tail' — the tail beats
+   * and the flippers only steer (the ichthyosaur); 'wave' — the whole body waves from the chest
+   * to the tail's fin (mosasaurs, the sea crocodile).
    */
-  swim?: { paddles: [string, string][]; tail: number };
+  swim?: { paddles: [string, string][]; tail: number; style?: 'flap' | 'tail' | 'wave' };
 }
 
 export interface Coloring {
@@ -1188,12 +1191,18 @@ export function grown(d: CreatureDesc, k: number): CreatureDesc {
   };
 }
 
+/**
+ * Every animal is drawn half as big again as the real one (the family's choice, 2027-01-02:
+ * "many dinosaurs look small"). The catalog's real lengths are grown by this too.
+ */
+export const SIZE = 1.5;
+
 export const SPECIES: Record<SpeciesId, CreatureDesc> = {
-  trex: trex(),
-  diplodocus: diplodocus(),
-  // Half as big again as first drawn (the family's choice): ~2.1 m across the wings, easier
-  // to see on the arch and in the sky.
-  ptero: grown(ptero(), 1.5),
+  trex: grown(trex(), SIZE),
+  diplodocus: grown(diplodocus(), SIZE),
+  // Half as big again as first drawn (the family's choice): easier to see on the arch and in
+  // the sky; then grown like every animal.
+  ptero: grown(ptero(), 1.5 * SIZE),
 };
 
 /**

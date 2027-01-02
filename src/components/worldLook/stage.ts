@@ -10,14 +10,17 @@ import { WORLDS } from '../biomes/worlds';
  * page and the land worker (named "look:<biome>:<radius>") make the same place.
  */
 
-/** Where the glade is: ahead of the start along the path, off to the side of it. */
-export function stageSpot(w: BiomeWorld): { x: number; z: number } {
-  return { x: w.start.x + 16, z: w.start.z - 44 };
+/**
+ * Where the glade is: ahead of the start along the path, off to the side of it. A glade wider
+ * than the park's first one (110 m) moves further in, so it stays inside the plot.
+ */
+export function stageSpot(w: BiomeWorld, r = 0): { x: number; z: number } {
+  return { x: w.start.x + 16, z: w.start.z - 44 - Math.max(0, r - 110) };
 }
 
 /** The biome's world with a level glade of radius `r` at the stage spot. */
 export function stageWorld(w: BiomeWorld, r: number): BiomeWorld {
-  const spot = stageSpot(w);
+  const spot = stageSpot(w, r);
   const spec = w.land.spec;
   // Never under water: the lake's shore is raised a little there.
   const h = Math.max(w.land.heightAt(spot.x, spot.z), 0.8);

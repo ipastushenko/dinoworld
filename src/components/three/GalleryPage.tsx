@@ -1,7 +1,9 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ACESFilmicToneMapping } from 'three';
 
+import { TownGallery } from '@/components/towns/TownGallery';
+import { LandGallery } from '@/components/world/LandGallery';
 import type { DigSite } from '@/game/arch';
 import { boneId, BONE_PARTS, type FindId } from '@/game/finds';
 import { HALLS } from '@/game/museum';
@@ -9,62 +11,31 @@ import { museumPlan, PASSAGE, ROTUNDA_R, roomToRotunda, WALL } from '@/game/muse
 import { createOutfit } from '@/game/outfit';
 import type { Quality } from '@/game/quality';
 import { EVERY_SPECIES } from '@/game/species';
-import { CHUNK_SIZE } from '@/game/world3d/chunk';
 import { look } from '@/game/world3d/lookAround';
 import { createWorld } from '@/game/world3d/world';
 
 import { RoomPreview } from './Buildings';
-import { ChunkGround } from './ChunkView';
 import { CrateModel } from './Crates';
 import type { CrateKind } from './crateShapes';
 import { DigSites } from './DigSites';
-import { FAMILIES, floraShape, type FloraClass } from './flora/catalog';
-import {
-  floraMediumMaterial,
-  floraRockMaterial,
-  floraSmallMaterial,
-  floraTreeMaterial,
-} from './flora/materials';
-import { frameState } from './frameState';
 import { MuseumScene } from './MuseumScene';
 import type { Walker } from './museumWalk';
-import { sharedUniforms } from './seeThrough';
-import { bushMaterial } from './shapes';
 import { skeletonSize } from './skeletonShapes';
 import { TorchGallery } from './TorchGallery';
-import { Volcanoes } from './Volcano';
-import { forcedEruption } from './volcanoMaterials';
-
-const MATERIAL = {
-  tree: floraTreeMaterial,
-  bush: bushMaterial,
-  rock: floraRockMaterial,
-  medium: floraMediumMaterial,
-  small: floraSmallMaterial,
-};
-
-/** How far apart the shapes of a class stand, and how the camera looks at them. */
-const LAYOUT: Record<FloraClass, { gap: number; cam: [number, number, number] }> = {
-  tree: { gap: 4.5, cam: [0, 26, 44] },
-  bush: { gap: 2.4, cam: [0, 9, 15] },
-  rock: { gap: 3, cam: [0, 9, 15] },
-  medium: { gap: 6, cam: [0, 40, 62] },
-  small: { gap: 0.9, cam: [0, 5.5, 8.5] },
-};
 
 /**
- * Only for development (?gallery=tree|bush|rock|medium|small): every variant of every family
- * of plants and stones, one family per row, to look at the shapes.
+ * The showcases of single things (?gallery=crates|rooms|digs|museum|torch|land|town); without a
+ * name, the land.
  */
 export function GalleryPage() {
   const asked = new URLSearchParams(location.search).get('gallery');
   if (asked === 'crates') return <CrateGallery />;
   if (asked === 'rooms') return <RoomGallery />;
-  if (asked === 'volcano') return <VolcanoGallery />;
   if (asked === 'digs') return <DigGallery />;
   if (asked === 'museum') return <MuseumGallery />;
   if (asked === 'torch') return <TorchGallery />;
-  return <FloraGallery asked={asked} />;
+  if (asked === 'town') return <TownGallery />;
+  return <LandGallery />;
 }
 
 /** ?gallery=rooms: a station and a lost lab of a real world, from above without roofs. */
@@ -137,129 +108,11 @@ function CrateGallery() {
   );
 }
 
-function FloraGallery({ asked }: { asked: string | null }) {
-  const cls: FloraClass =
-    asked === 'bush' || asked === 'rock' || asked === 'medium' || asked === 'small'
-      ? asked
-      : 'tree';
-  const families = FAMILIES.filter((f) => f.cls === cls);
-  // No hero here: nothing stands between the camera and the hero, nothing turns see-through.
-  useEffect(() => {
-    sharedUniforms.uSeeCam.value.set(0, -1000, 0);
-    sharedUniforms.uSeeHero.value.set(0, -1001, 0);
-  }, []);
-  const { gap, cam } = LAYOUT[cls];
-  return (
-    <div style={{ width: '100vw', height: '100vh', background: '#bcd8e8' }} className="gallery">
-      <Canvas camera={{ position: cam, fov: 40 }} gl={{ preserveDrawingBuffer: true }}>
-        <ambientLight intensity={1.1} />
-        <hemisphereLight args={['#dfefff', '#6a7a4a', 0.8]} />
-        <directionalLight position={[6, 12, 8]} intensity={2.2} />
-        {families.map((f, row) =>
-          Array.from({ length: f.variants }, (_, v) => (
-            <mesh
-              key={`${f.id}/${v}`}
-              geometry={floraShape(f.id, v)}
-              material={MATERIAL[cls]}
-              position={[
-                (v - (f.variants - 1) / 2) * gap,
-                0,
-                (row - (families.length - 1) / 2) * gap * 1.2,
-              ]}
-            />
-          )),
-        )}
-      </Canvas>
-      <div style={{ position: 'absolute', top: 8, left: 8, fontSize: 14, lineHeight: 1.4 }}>
-        {families.map((f) => (
-          <div key={f.id}>
-            {f.id} × {f.variants}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * ?gallery=volcano: the nearest volcano of world 7919 from its slope, with a button that makes
- * it erupt now (`&erupt` erupts at once, `&night` shows it at night).
- */
-function VolcanoGallery() {
-  const params = new URLSearchParams(location.search);
-  const night = params.has('night');
-  const world = useMemo(() => createWorld(7919), []);
-  const v = useMemo(
-    () =>
-      world
-        .volcanoes(0, 0, 2200)
-        .sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0] ?? { id: 0, x: 0, z: 0 },
-    [world],
-  );
-  const chunks = useMemo(() => {
-    const list: ReturnType<typeof world.chunk>[] = [];
-    const reach = 5;
-    const c0x = Math.floor(v.x / CHUNK_SIZE);
-    const c0z = Math.floor(v.z / CHUNK_SIZE);
-    for (let i = -reach; i <= reach; i++)
-      for (let j = -reach; j <= reach; j++) list.push(world.chunk(c0x + i, c0z + j));
-    return list;
-  }, [world, v]);
-  const top = world.height(v.x, v.z);
-  const from: [number, number, number] = [v.x + 230, top + 40, v.z + 260];
-  const [erupting, setErupting] = useState(() => {
-    frameState.daylight = night ? 0.1 : 1;
-    if (!params.has('erupt')) return false;
-    forcedEruption.at = 0;
-    return true;
-  });
-  return (
-    <div
-      style={{ width: '100vw', height: '100vh', background: night ? '#141a2c' : '#bcd8e8' }}
-      className="gallery"
-    >
-      <button
-        type="button"
-        className="erupt-now"
-        style={{ position: 'absolute', zIndex: 2, left: 12, top: 12 }}
-        onClick={() => {
-          forcedEruption.at = frameState.time;
-          setErupting(true);
-        }}
-      >
-        🌋 {erupting ? '…' : 'Erupt'}
-      </button>
-      <Canvas camera={{ position: from, fov: 50, far: 3000 }} gl={{ preserveDrawingBuffer: true }}>
-        <LookAt x={v.x} y={top + 30} z={v.z} />
-        <WorldClock />
-        <ambientLight intensity={night ? 0.25 : 1.0} />
-        <hemisphereLight args={['#dfefff', '#6a7a4a', night ? 0.2 : 0.8]} />
-        <directionalLight
-          position={[v.x + 100, top + 200, v.z + 60]}
-          intensity={night ? 0.2 : 2.2}
-        />
-        {chunks.map((c) => (
-          <ChunkGround key={`${c.cx},${c.cz}`} world={world} chunk={c} />
-        ))}
-        <Volcanoes world={world} drops={280} ash heroAt={() => ({ x: v.x + 150, z: v.z + 170 })} />
-      </Canvas>
-    </div>
-  );
-}
-
 function LookAt({ x, y, z }: { x: number; y: number; z: number }) {
-  const camera = useThree((s) => s.camera);
+  const camera = useThree((st) => st.camera);
   useLayoutEffect(() => {
     camera.lookAt(x, y, z);
   }, [camera, x, y, z]);
-  return null;
-}
-
-/** The showcase has no game: its own clock drives the eruptions. */
-function WorldClock() {
-  useFrame((_, dt) => {
-    frameState.time += Math.min(dt, 0.1);
-  });
   return null;
 }
 

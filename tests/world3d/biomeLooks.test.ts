@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHUNK_SIZE, SKELETON_DARTS, type ChunkData } from '@/game/world3d/chunk';
+import { CHUNK_SIZE, type ChunkData } from '@/game/world3d/chunk';
 import { createTerrainNoise, type Biome } from '@/game/world3d/noise';
 import { createWorld } from '@/game/world3d/world';
 
@@ -143,18 +143,17 @@ describe('biome marks', () => {
   });
 
   // Generates far chunks: slow when the whole suite runs at once.
-  it('a skeleton in the desert hides a crate of darts', { timeout: 30_000 }, () => {
-    const big = [...all, ...chunksFar()];
-    const withBones = big.filter((c) => c.decor.some((d) => d.kind === 'skeleton'));
-    expect(withBones.length).toBeGreaterThan(0);
-    for (const c of withBones) {
-      const bones = c.decor.find((d) => d.kind === 'skeleton');
-      const box = c.boxes.find((b) => b.id === `${c.key}/sk`);
-      expect(box).toBeDefined();
-      expect(box?.darts).toBe(SKELETON_DARTS);
-      expect(box?.x).toBe(bones?.x);
-    }
-  });
+  it(
+    'skeletons lie in the desert, only to look at (no crate of darts)',
+    { timeout: 30_000 },
+    () => {
+      const big = [...all, ...chunksFar()];
+      const withBones = big.filter((c) => c.decor.some((d) => d.kind === 'skeleton'));
+      expect(withBones.length).toBeGreaterThan(0);
+      for (const c of withBones)
+        expect(c.boxes.find((b) => b.id === `${c.key}/sk`)).toBeUndefined();
+    },
+  );
 
   it('the same world gives the same marks again', () => {
     const again = createWorld(7919);

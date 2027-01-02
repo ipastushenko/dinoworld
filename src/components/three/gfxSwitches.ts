@@ -20,6 +20,7 @@ export type GfxGroup =
   | 'places'
   | 'farm'
   | 'rain'
+  | 'air'
   | 'sky';
 
 export interface GfxOverride {

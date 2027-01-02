@@ -59,10 +59,14 @@ const museumTo = (page: Page, x: number, z: number, space = 'rotunda') =>
 
 /** In at the museum door, the shovel and the brush from the table, and out again. */
 async function fetchTools(page: Page) {
-  const door = await page.evaluate(
-    () => (window.__dino?.world as { landmarks: { museum: { door: Spot } } }).landmarks.museum.door,
+  const { door, face } = await page.evaluate(
+    () =>
+      (window.__dino?.world as { landmarks: { museum: { door: Spot; face: Spot } } }).landmarks
+        .museum,
   );
-  await teleport(page, door.x, door.z, 0);
+  // A step out from the door, facing it: the camera stays outside (in the vestibule behind the
+  // hero it would take the hero in by itself).
+  await teleport(page, door.x + face.x * 1.5, door.z + face.z * 1.5, Math.atan2(-face.x, -face.z));
   await expect(page.locator('.hud-prompt')).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('KeyE');
   await expect(page.locator('.museum-view')).toBeVisible();
@@ -270,10 +274,14 @@ test('a skeleton: bones from the bag go onto their places at the pedestal @criti
       },
     });
   });
-  const door = await page.evaluate(
-    () => (window.__dino?.world as { landmarks: { museum: { door: Spot } } }).landmarks.museum.door,
+  const { door, face } = await page.evaluate(
+    () =>
+      (window.__dino?.world as { landmarks: { museum: { door: Spot; face: Spot } } }).landmarks
+        .museum,
   );
-  await teleport(page, door.x, door.z, 0);
+  // A step out from the door, facing it: the camera stays outside (in the vestibule behind the
+  // hero it would take the hero in by itself).
+  await teleport(page, door.x + face.x * 1.5, door.z + face.z * 1.5, Math.atan2(-face.x, -face.z));
   await expect(page.locator('.hud-prompt')).toBeVisible({ timeout: 5000 });
   await page.keyboard.press('KeyE');
   await expect(page.locator('.museum-view')).toBeVisible();

@@ -2,9 +2,11 @@ import { CAMP_GUARDS, DARK_CAMP } from '@/game/poachers';
 import type { Rng } from '@/game/rng';
 import { dartsToSleep, SPECIES } from '@/game/species';
 import type { DinoColor, Species, Upgrades } from '@/game/types';
+import { BODY_SIZE } from '@/game/world3d/bodySize';
 import type { DinoSpot } from '@/game/world3d/chunk';
 import { hourAt } from '@/game/world3d/dayNight';
 import { dist, pushOutOfCircle, pushOutOfRect, type Vec2 } from '@/game/world3d/geometry';
+import { toLocal, underHill } from '@/game/world3d/mines';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import type { World } from '@/game/world3d/world';
 
@@ -164,6 +166,8 @@ export interface Gear {
   places?: Readonly<Record<string, true>>;
   /** Open dig sites (see arch.ts). */
   digs?: readonly DigPoint[];
+  /** Bought in the shop: veins in the mines can be dug. */
+  pickaxe?: boolean;
 }
 
 /** Where a dig site is, for the E key. */
@@ -278,13 +282,31 @@ function raider(
   };
 }
 
+/** Every animal is half as big again as the real one (its body in the world is). */
+export const BODY_SCALE = 1.5;
 export const sizeOf = (d: Pick<WildDino, 'species' | 'baby'>) =>
-  SPECIES[d.species].size * (d.baby ? 0.5 : 1);
+  SPECIES[d.species].size * BODY_SCALE * (d.baby ? 0.5 : 1);
+/** The body's real size in the world, metres (the young half as big). */
+export function bodyOf(d: Pick<WildDino, 'species' | 'baby'>) {
+  const b = BODY_SIZE[d.species];
+  const k = d.baby ? 0.5 : 1;
+  return { length: b.length * k, width: b.width * k, height: b.height * k };
+}
 export const needOf = (d: Pick<WildDino, 'species' | 'baby'>) => dartsToSleep(d.species, d.baby);
-const radiusOf = (d: WildDino) => 0.35 + sizeOf(d) * 0.35;
-/** The hero gets a fright when a predator comes this close. */
-export const scareDistance = (d: WildDino) => 1.2 + sizeOf(d) * 0.6;
-export const catchDistance = (d: WildDino) => 2.2 + sizeOf(d) * 0.6;
+/** How much room an animal needs between trees and walls (not all of a big body: it squeezes). */
+const radiusOf = (d: WildDino) => 0.35 + Math.min(1.2, bodyOf(d).width * 0.25);
+/** The hero gets a fright when a predator comes this close (from its middle). */
+export const scareDistance = (d: WildDino) => 1.2 + bodyOf(d).length * 0.3;
+/** A sleeping animal is picked up from its side: half its width, or a bit of its length. */
+export const catchDistance = (d: WildDino) => {
+  const b = bodyOf(d);
+  return 2.2 + Math.max(b.width * 0.5, b.length * 0.3);
+};
+/** A dart hits anywhere on the body. */
+const hitDistance = (d: WildDino) => {
+  const b = bodyOf(d);
+  return 0.6 + Math.max(b.width * 0.5, b.length * 0.3);
+};
 const awake = (d: WildDino) => d.mode !== 'sleep';
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const headingTo = (from: Vec2, to: Vec2) => Math.atan2(to.x - from.x, to.z - from.z);
@@ -395,6 +417,9 @@ function moveDino(world: World, d: WildDino, angle: number, speed: number, dt: n
       for (const c of circles) p = pushOutOfCircle(p, r, c);
       for (const rect of rects) p = pushOutOfRect(p, r, rect);
     }
+    // The mines' hills are rock (the dinosaurs keep out of the tunnels too).
+    const mine = world.mineAt(p);
+    if (mine && underHill(toLocal(mine, p), r)) p = d;
   }
   const moved = dist(d, p);
   // Stuck against a tree or a wall: think again soon and pick another way.
@@ -712,7 +737,7 @@ export function stepHunt(
         z: s.z + Math.cos(angle) * step,
         travelled: s.travelled + step,
       };
-      if (target && awake(target) && dist(moved, target) < 0.6 + sizeOf(target) * 0.5) {
+      if (target && awake(target) && dist(moved, target) < hitDistance(target)) {
         if (outOfOrder(wild, target)) {
           events.push({ type: 'yardWake', species: target.species });
           wild = wakeYard(wild, time);

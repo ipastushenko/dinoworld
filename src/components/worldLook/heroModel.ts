@@ -422,7 +422,7 @@ function pack(b: Builder, id: PackId) {
   }
 }
 
-function torso(look: HeroLook): Builder {
+function torso(look: HeroLook, withRifle = true): Builder {
   const b = new Builder();
   const j = look.jacket;
   const sz = 0.64;
@@ -474,11 +474,65 @@ function torso(look: HeroLook): Builder {
   }
   pack(b, look.pack);
   // The sleep-dart rifle slung across the back (darts only: the hunter never shoots).
-  const a = V(-0.32, 0.05, -0.48);
-  const e = V(0.34, 0.75, -0.48);
+  if (withRifle) rifleOn(b, V(-0.32, 0.05, -0.48), V(0.34, 0.75, -0.48));
+  return b;
+}
+
+function rifleOn(b: Builder, a: ReturnType<typeof V>, e: ReturnType<typeof V>) {
   beam(b, a, e, 0.04, [0.4, 0.44, 0.5]);
   beam(b, a, a.clone().lerp(e, 0.3), 0.05, WOOD);
   ball(b, e, 0.06, 0.06, 0.06, [0.7, 0.55, 1], 8);
+}
+
+/**
+ * The sleep-dart rifle on its own (the game moves it from the back to the hands when a
+ * dinosaur is near): along +z from the stock at the origin to the glowing dart tip.
+ */
+export function rifleGeometry(): BufferGeometry {
+  const b = new Builder();
+  rifleOn(b, V(0, 0, -0.38), V(0, 0, 0.38));
+  // The grip under it.
+  block(b, 0, -0.1, -0.12, 0.06, 0.16, 0.08, WOOD);
+  return b.geometry(true);
+}
+
+/** A saddle: a red blanket over the back, the seat with a horn, straps and stirrups. */
+export function saddleBuilder(): Builder {
+  const b = new Builder();
+  const red: RGB = [0.75, 0.2, 0.18];
+  const leather: RGB = [0.45, 0.28, 0.15];
+  for (const [from, to] of [
+    [Math.PI, Math.PI * 2],
+    [0, Math.PI],
+  ] as const) {
+    lathe(
+      b,
+      V(0, -0.05, 0),
+      [
+        [0, 0.42],
+        [0.08, 0.4],
+      ],
+      14,
+      red,
+      { sz: 1.3, from, to },
+    );
+  }
+  ball(b, V(0, 0.03, 0), 0.24, 0.07, 0.3, leather, 12);
+  ball(b, V(0, 0.09, 0.22), 0.06, 0.08, 0.05, leather, 8);
+  ball(b, V(0, 0.1, -0.24), 0.18, 0.06, 0.05, leather, 8);
+  for (const s of [-1, 1]) {
+    beam(b, V(s * 0.3, 0, 0.02), V(s * 0.45, -0.55, 0.12), 0.015, leather);
+    lathe(
+      b,
+      V(s * 0.45, -0.6, 0.12),
+      [
+        [0, 0.06],
+        [0.03, 0.06],
+      ],
+      8,
+      [0.6, 0.6, 0.62],
+    );
+  }
   return b;
 }
 
@@ -524,6 +578,25 @@ function arm(look: HeroLook, tool: Tool, right: boolean): Builder {
     block(b, 0, -1.44, 0, 0.08, 0.06, 0.05, [0.45, 0.47, 0.5]);
   }
   return b;
+}
+
+/**
+ * The axe or the pickaxe held in the right fist (in the arm's space: the arm hangs along -y, the
+ * fist at 0.61 down): the handle goes on along the arm, the head faces the way it swings (-z).
+ */
+export function handToolGeometry(kind: 'axe' | 'pickaxe'): BufferGeometry {
+  const b = new Builder();
+  const steel: RGB = [0.62, 0.64, 0.68];
+  if (kind === 'axe') {
+    beam(b, V(0, -0.5, 0), V(0, -1.3, 0), 0.028, WOOD);
+    block(b, 0, -1.22, -0.06, 0.05, 0.15, 0.15, steel);
+    block(b, 0, -1.22, -0.15, 0.03, 0.22, 0.04, [0.88, 0.9, 0.93]);
+  } else {
+    beam(b, V(0, -0.5, 0), V(0, -1.32, 0), 0.028, WOOD);
+    b.tube([V(0, -1.28, 0), V(0, -1.2, -0.22), V(0, -1.04, -0.36)], 0.045, 0.01, 5, steel, 0.85);
+    b.tube([V(0, -1.28, 0), V(0, -1.22, 0.16), V(0, -1.12, 0.24)], 0.04, 0.012, 5, steel, 0.85);
+  }
+  return b.geometry(true);
 }
 
 function thigh(): Builder {
@@ -595,9 +668,9 @@ export interface HeroParts {
   dispose: () => void;
 }
 
-export function heroParts(look: HeroLook, tool: Tool): HeroParts {
+export function heroParts(look: HeroLook, tool: Tool, withRifle = true): HeroParts {
   const parts = {
-    torso: torso(look).geometry(true),
+    torso: torso(look, withRifle).geometry(true),
     head: head(look).geometry(true),
     armL: arm(look, 'none', false).geometry(true),
     armR: arm(look, tool, true).geometry(true),

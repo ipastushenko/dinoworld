@@ -97,7 +97,7 @@ function LookScene({
 }) {
   const { t } = useText();
   const w = recipe.world;
-  const spot = stageSpot(w);
+  const spot = stageSpot(w, spec.stage);
   const at = useMemo(() => ({ ...spot, y: w.land.heightAt(spot.x, spot.z) }), [spot, w]);
   const sound = useMemo(() => new SoundScape(recipe.sound), [recipe]);
   const [label, setLabel] = useState(0);

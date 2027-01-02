@@ -58,8 +58,9 @@ test('the explorer: boy or girl, a jacket colour, arms and a face', async ({ pag
 });
 
 test('the explorers from the front: faces, braids and jackets', async ({ page }) => {
-  await page.goto('/?zoo&heroes');
-  await expect(page.locator('.heroes canvas')).toBeVisible();
-  await page.waitForTimeout(1500);
+  // The explorer showcase: boy and girl, jackets, a hunter who aims.
+  await page.goto('/?look=hero');
+  await expect(page.locator('canvas').first()).toBeVisible();
+  await page.waitForTimeout(4000);
   await shot(page, 'heroLook-4-front');
 });

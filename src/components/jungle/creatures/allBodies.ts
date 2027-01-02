@@ -23,4 +23,8 @@ export function bodyOf(id: BodyId): CreatureDesc {
   return d;
 }
 
+/** The body of a species of the game (their names match but for one). */
+const RENAMED: Record<string, BodyId> = { argentino: 'argentinosaurus' };
+export const bodyIdOf = (species: string): BodyId => RENAMED[species] ?? species;
+
 export const isBody = (id: string | null): id is BodyId => id !== null && BODY_IDS.includes(id);

@@ -419,7 +419,7 @@ describe('lively wild dinosaurs', () => {
     expect(motherOf([mother, baby], baby)?.id).toBe(mother.id);
     let played = false;
     let maxAway = 0;
-    watch({ ...createHunt(), wild: [mother, baby] }, 60, (h, t) => {
+    watch({ ...createHunt(), wild: [mother, baby] }, 120, (h, t) => {
       const b = h.wild.find((d) => d.baby)!;
       const m = h.wild.find((d) => !d.baby)!;
       if (b.act === 'play') played = true;

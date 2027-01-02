@@ -159,7 +159,9 @@ export function createTerrainNoise(seed: number): TerrainNoise {
     const gx = riverNoise((bx + 1) * RIVER_FREQ, bz * RIVER_FREQ) - n;
     const gz = riverNoise(bx * RIVER_FREQ, (bz + 1) * RIVER_FREQ) - n;
     const d = Math.abs(n) / Math.max(Math.hypot(gx, gz), 1e-6);
-    let k = fade;
+    // The cut fades out before the river's reach ends: no wall where it stops (it cut the
+    // ground down to its bank, then stopped at once, leaving a cliff of several metres).
+    let k = fade * smooth(RIVER_REACH, RIVER_REACH * 0.7, Math.abs(n));
     for (const c of dry) {
       const far = Math.hypot(x - c.x, z - c.z);
       if (far < c.r + 60) k *= smooth(c.r, c.r + 60, far);

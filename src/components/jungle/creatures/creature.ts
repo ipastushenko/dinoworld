@@ -10,7 +10,7 @@ import {
   type Skin,
 } from './creatureMaterial';
 import { Rig, type Command, type Ground, type StepEvent } from './motion';
-import { jointIndex } from './species';
+import { jointIndex, type Coloring } from './species';
 
 const _body = new Vector3();
 
@@ -46,6 +46,8 @@ export class Creature {
   private readonly eyeDistance: number;
   /** While shaders are being built every part is shown, hidden ones too. */
   private warming = false;
+  /** 0..1: the eyelids held shut (asleep), over the blinking. */
+  closed = 0;
 
   constructor(
     asset: CreatureAsset,
@@ -111,6 +113,17 @@ export class Creature {
     this.eyeLook.set(c);
   }
 
+  /** A colouring of one's own (the rare colours of the game: gold, white, black...). */
+  paint(c: Coloring): void {
+    this.skin.set(c);
+    this.eyeLook.set(c);
+  }
+
+  /** The body and the ivory cast shadows (the eyes never do). */
+  castShadows(on: boolean): void {
+    for (const m of [this.near, this.far, this.ivory]) m.castShadow = on;
+  }
+
   /** A flier's wings folded at once (as after a long while on the ground). */
   foldWings(): void {
     if (this.armJoints.length) this.skin.fold.value = 1;
@@ -162,7 +175,7 @@ export class Creature {
     }
     const u = this.eyeLook.uniforms;
     u.uLookAt.value.set(this.rig.eyeLook.yaw, this.rig.eyeLook.pitch);
-    u.uLid.value.set(this.rig.blink, 0);
+    u.uLid.value.set(Math.max(this.rig.blink, this.closed), 0);
   }
 
   /** Show every part (near and far bodies, eyes, ivory) so that compiling builds them all. */

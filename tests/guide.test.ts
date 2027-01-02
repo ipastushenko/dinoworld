@@ -27,9 +27,10 @@ const withFarm = (state: GameState, buildings: FarmBuilding[]): GameState => ({
 });
 
 describe('the next goal', () => {
-  it('starts with a pen, then a dinosaur', () => {
-    const start = openForest();
+  it('starts with a pen (planks first, if short), then a dinosaur', () => {
+    const start = { ...openForest(), planks: 20 };
     expect(nextGoal(start).key).toBe('guide.pen');
+    expect(nextGoal({ ...start, planks: 2 }).key).toBe('guide.planks');
     const built = withFarm(start, [pen(1)]);
     expect(nextGoal(built).key).toBe('guide.catch');
   });

@@ -32,10 +32,12 @@ import {
   type Landmarks,
   type Segment,
 } from '@/game/world3d/landmarks';
+import { hillMiddle, MINE_FLAT, mineRect, mineSites, type MineSite } from '@/game/world3d/mines';
 import { museumSolids } from '@/game/world3d/museumFront';
 import { mysterySites, type MysterySite } from '@/game/world3d/mystery';
 import { createTerrainNoise, WATER_LEVEL, type Biome, type BiomeMix } from '@/game/world3d/noise';
 import type { Volcano } from '@/game/world3d/volcanoes';
+import { wonderAt, wonderCells, type Wonder, type WonderContext } from '@/game/world3d/wonders';
 
 export const CAMP_RADIUS = 1.8;
 
@@ -67,6 +69,12 @@ export interface World {
   bridges: () => Bridge[];
   /** Volcano mountains in a square of half side `r` around a point. */
   volcanoes: (x: number, z: number, r: number) => Volcano[];
+  /** The big forms of the places (a great oak, pillars, an arch...) reaching within `r`. */
+  wonders: (x: number, z: number, r: number) => Wonder[];
+  /** The mines of this world, the nearest to home first. */
+  mines: MineSite[];
+  /** The mine whose hill (or its mouth) covers the point, if any. */
+  mineAt: (p: Vec2) => MineSite | null;
 }
 
 const CHUNK_CACHE = 160;
@@ -105,6 +113,17 @@ export function createWorld(seed: number): World {
     return best;
   };
 
+  // The mines' hills stand on flattened ground, clear of trees, buildings and the rest.
+  const mines = mineSites(
+    seed,
+    noise,
+    landmarks.home,
+    landmarks.segments,
+    landmarkZones(landmarks),
+  );
+  const mineZones: Circle[] = mines.map((m) => ({ ...hillMiddle(m), r: MINE_FLAT }));
+  const clear = [...landmarkZones(landmarks), ...mineZones];
+
   const zones: (Circle & { level: number })[] = [
     { x: landmarks.home.x, z: landmarks.home.z, r: landmarks.home.half * 1.6 + 8, level: 2 },
     { x: landmarks.farm.x, z: landmarks.farm.z, r: FARM_HALF_MAX * 1.45, level: 2 },
@@ -114,6 +133,10 @@ export function createWorld(seed: number): World {
     ...landmarks.camps.map((c) => ({ x: c.x, z: c.z, r: 9, level: 0 })),
     { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH, level: 0 },
   ].map((z) => ({ ...z, level: z.level || Math.max(1.5, Math.min(noise.base(z.x, z.z), 14)) }));
+  mines.forEach((m, i) => {
+    const c = mineZones[i];
+    if (c) zones.push({ ...c, r: MINE_FLAT - 3, level: m.floor });
+  });
 
   const featureCache = new Map<string, ChunkFeatures>();
   const features = (cx: number, cz: number) => {
@@ -149,7 +172,10 @@ export function createWorld(seed: number): World {
     if (road < 7) {
       // Over a river the road is held up only under the bridge's deck: water on both sides.
       const river = h < WATER_LEVEL + 0.8 ? noise.river(x, z) : null;
-      const k = river && river.k > 0.3 ? smoothstep(3.4, 2.3, road) : smoothstep(7, 2.5, road);
+      // (blended where the river fades: a sudden switch left a wall under the water)
+      const held = river ? smoothstep(0.2, 0.4, river.k) : 0;
+      const k =
+        smoothstep(7, 2.5, road) + (smoothstep(3.4, 2.3, road) - smoothstep(7, 2.5, road)) * held;
       h += (Math.max(WATER_LEVEL + 0.8, Math.min(h, 12)) - h) * k;
     }
     for (const zone of zones) {
@@ -163,7 +189,46 @@ export function createWorld(seed: number): World {
     return h;
   };
 
-  const ctx: WorldContext = { seed, noise, landmarks, height, segmentsNear };
+  // The big forms of the places (wonders.ts), one chance per square of the world.
+  const wonderZones = [...clear, { x: landmarks.museum.x, z: landmarks.museum.z, r: MUSEUM_REACH }];
+  const mysteries = mysterySites(seed, noise, landmarks, clear);
+  const wonderCtx: WonderContext = {
+    seed,
+    noise,
+    height,
+    roadDistance,
+    zones: wonderZones,
+    busy: (x, z, r) => {
+      for (let cx = chunkOf(x - r); cx <= chunkOf(x + r); cx++)
+        for (let cz = chunkOf(z - r); cz <= chunkOf(z + r); cz++)
+          for (const f of features(cx, cz).flat) if (dist(f, { x, z }) < r + f.r) return true;
+      return mysteries.some((m) => dist(m, { x, z }) < r + 12);
+    },
+  };
+  const wonderCache = new Map<string, Wonder | null>();
+  const wonderOf = (ix: number, iz: number): Wonder | null => {
+    const k = `${ix},${iz}`;
+    if (!wonderCache.has(k)) wonderCache.set(k, wonderAt(wonderCtx, ix, iz));
+    return wonderCache.get(k) ?? null;
+  };
+  const wonders = (x: number, z: number, r: number): Wonder[] => {
+    const out: Wonder[] = [];
+    for (const [ix, iz] of wonderCells(x - r, z - r, x + r, z + r)) {
+      const w = wonderOf(ix, iz);
+      if (w && dist(w, { x, z }) < r + w.reach) out.push(w);
+    }
+    return out;
+  };
+
+  const ctx: WorldContext = {
+    seed,
+    noise,
+    landmarks,
+    height,
+    segmentsNear,
+    wonders,
+    zones: clear,
+  };
 
   const chunkCache = new Map<string, ChunkData>();
   const chunk = (cx: number, cz: number): ChunkData => {
@@ -209,8 +274,18 @@ export function createWorld(seed: number): World {
       for (const s of c.solidRects) if (rectOverlapsCircle(s, { ...p, r: r + 0.5 })) rects.push(s);
     }
     for (const s of landmarkCircles) if (dist(s, p) < r + s.r) circles.push(s);
+    for (const w of wonders(p.x, p.z, r))
+      for (const s of w.solids) if (dist(s, p) < r + s.r) circles.push(s);
     for (const s of landmarkRects) if (rectOverlapsCircle(s, { ...p, r })) rects.push(s);
     return { circles, rects };
+  };
+
+  const mineAt = (p: Vec2): MineSite | null => {
+    for (const m of mines) {
+      const r = mineRect(m);
+      if (p.x > r.minX && p.x < r.maxX && p.z > r.minZ && p.z < r.maxZ) return m;
+    }
+    return null;
   };
 
   const buildingAt = (p: Vec2): Building | null => {
@@ -246,21 +321,22 @@ export function createWorld(seed: number): World {
     chunksNear,
     solidsNear,
     buildingAt,
-    labs: () => labSites(seed, noise, landmarks, landmarkZones(landmarks)),
-    mysteries: () => mysterySites(seed, noise, landmarks, landmarkZones(landmarks)),
-    digSpots: () => {
-      const zones = landmarkZones(landmarks);
-      return digSpotsOf(
+    labs: () => labSites(seed, noise, landmarks, clear),
+    mysteries: () => mysterySites(seed, noise, landmarks, clear),
+    digSpots: () =>
+      digSpotsOf(
         seed,
         noise,
         landmarks,
-        zones,
-        mysterySites(seed, noise, landmarks, zones),
-        labSites(seed, noise, landmarks, zones),
-      );
-    },
+        clear,
+        mysterySites(seed, noise, landmarks, clear),
+        labSites(seed, noise, landmarks, clear),
+      ),
+    mines,
+    mineAt,
     bridges: () => (bridges ??= findBridges(noise, landmarks)),
     volcanoes: noise.volcanoes,
+    wonders,
     roadDistance,
     camp,
   };

@@ -116,6 +116,7 @@ export function useDinoGame() {
       diary: s.diary,
       places: s.solvedPlaces,
       digs: s.arch.sites,
+      pickaxe: s.pickaxe === true,
     };
   }, []);
 

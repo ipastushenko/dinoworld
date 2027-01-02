@@ -1,5 +1,5 @@
 import { withExtras, type Extra } from '../addons';
-import { grown, type Coloring, type CreatureDesc } from '../species';
+import { grown, SIZE, type Coloring, type CreatureDesc } from '../species';
 import { extent, warp, type Warp } from '../warp';
 
 /**
@@ -64,7 +64,7 @@ export interface Make {
   base: CreatureDesc;
   shape: Warp;
   extras?: (d: CreatureDesc) => Extra[];
-  /** Nose to tail tip, metres (the real animal's size). */
+  /** Nose to tail tip, metres (the real animal's size; drawn `SIZE` times bigger). */
   length: number;
   colors: CreatureDesc['colorings'];
   headAccent?: boolean;
@@ -77,7 +77,7 @@ export interface Make {
 export function make(m: Make): CreatureDesc {
   const shaped: CreatureDesc = { ...warp(m.base, m.shape), id: m.id };
   const dressed = withExtras(shaped, ...(m.extras?.(shaped) ?? []));
-  const sized = grown(dressed, m.length / extent(dressed).length);
+  const sized = grown(dressed, (m.length * SIZE) / extent(dressed).length);
   const cell = sized.cell * (m.detail ?? 1);
   // Thin parts (feathers, crests, frills) no thinner than the bake's cell, or they vanish.
   const shapes = sized.shapes.map((sh) =>

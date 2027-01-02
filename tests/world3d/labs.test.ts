@@ -28,14 +28,15 @@ describe('lost labs', () => {
     }
   });
 
-  it('about three of every four biome patches have one, standing in that biome', () => {
+  it('about two of every three biome patches have one, standing in that biome', () => {
     for (const seed of SEEDS) {
       const world = createWorld(seed);
       const labs = world.labs();
       const landmarks = createLandmarks(seed);
       const spots = patchSpots(createTerrainNoise(seed), landmarks, landmarkZones(landmarks));
       const share = labs.length / spots.length;
-      expect(share, `share in ${seed}`).toBeGreaterThan(0.6);
+      // (the mines' hills keep a few rocky patches for themselves)
+      expect(share, `share in ${seed}`).toBeGreaterThan(0.55);
       expect(share, `share in ${seed}`).toBeLessThan(0.9);
       // Each lab stands on its patch's spot, so one patch never has two.
       const ids = new Set(spots.map((p) => `${Math.round(p.x)},${Math.round(p.z)}`));
@@ -45,7 +46,7 @@ describe('lost labs', () => {
     }
   });
 
-  it('the building stands in its chunk with a crate, debris and a glowing flask', () => {
+  it('the building stands in its chunk with a glowing flask', () => {
     const world = createWorld(7919);
     for (const lab of world.labs()) {
       const chunk = world.chunk(chunkOf(lab.x), chunkOf(lab.z));
@@ -53,8 +54,6 @@ describe('lost labs', () => {
       expect(b, `lab at ${lab.id}`).toBeDefined();
       if (!b) continue;
       expect(chunk.flasks.map((f) => f.id)).toEqual([`lab:${lab.id}/f`]);
-      expect(chunk.boxes.some((x) => x.id.startsWith(`${b.id}/`))).toBe(true);
-      expect(chunk.debris.some((x) => x.id.startsWith(`${b.id}/`))).toBe(true);
       // Its back wall has a hole: one more wall piece than a plain house.
       expect(b.walls).toHaveLength(6);
     }

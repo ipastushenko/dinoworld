@@ -36,7 +36,7 @@ test('the big map: fog, signs and own marks', async ({ page }) => {
   await page.keyboard.press('KeyM');
   const map = page.locator('.big-map');
   await expect(map).toBeVisible();
-  await expect(map.locator('.big-map-legend li')).toHaveCount(14);
+  await expect(map.locator('.big-map-legend li')).toHaveCount(15);
   await expect(map.locator('.big-map-explored')).toContainText('%');
   await page.waitForTimeout(600);
   await shot(page, 'bigMap-1');

@@ -1,4 +1,3 @@
-import { Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   useCallback,
@@ -7,14 +6,10 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentRef,
   type RefObject,
 } from 'react';
 import {
-  Color,
-  Euler,
   FogExp2,
-  Quaternion,
   Vector3,
   type AmbientLight,
   type DirectionalLight,
@@ -24,6 +19,21 @@ import {
   type Object3D,
 } from 'three';
 
+import { live as airLook } from '@/components/jungle/timeOfDay';
+import { GameMines } from '@/components/towns/GameMines';
+import { airFrame, airGloom } from '@/components/world/airFrame';
+import { CutTrees } from '@/components/world/CutTrees';
+import { dinoAssets } from '@/components/world/dinoAssets';
+import { landInfo } from '@/components/world/landManager';
+import { LAND_DETAIL } from '@/components/world/landNodes';
+import { plantStreamInfo } from '@/components/world/plantStream';
+import { WorldAir } from '@/components/world/WorldAir';
+import { WorldCritters } from '@/components/world/WorldCritters';
+import { WorldLand } from '@/components/world/WorldLand';
+import { WorldPlants } from '@/components/world/WorldPlants';
+import { WorldSky } from '@/components/world/WorldSky';
+import { WorldWonders } from '@/components/world/WorldWonders';
+import { HIP_Y } from '@/components/worldLook/heroModel';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
 import { listen } from '@/game/audio/listen';
@@ -54,6 +64,7 @@ import {
   type Mount as MountKindType,
 } from '@/game/world3d/hunt';
 import { look, lookElevation, settleLook, tiltSpot } from '@/game/world3d/lookAround';
+import { inMine, MINE_VEINS } from '@/game/world3d/mines';
 import {
   frontToMuseum,
   headingToMuseum,
@@ -75,6 +86,7 @@ import {
   type SimEvent,
   type SimInput,
   type SimState,
+  WORK_SECONDS,
 } from '@/game/world3d/sim';
 import {
   hiddenAt,
@@ -96,7 +108,6 @@ import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
-import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
 import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
@@ -109,7 +120,6 @@ import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
-import { Fireflies } from './Fireflies';
 import { nearestFire } from './fireLight';
 import { LandLight } from './FireView';
 import { Footprints } from './Footprints';
@@ -117,31 +127,24 @@ import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
-import { Grass } from './Grass';
-import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
+import { driveHero, heroHandle } from './heroDrive';
 import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
-import { MorningMist } from './MorningMist';
+import { MaterialWarmers } from './MaterialWarmers';
 import { Mount } from './Mount';
-import { MOUNT_SEAT } from './mountSeat';
+import { mountHandle } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
 import { Places, type CampScene } from './Places';
-import { Scatter, type ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
 import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
-import { skyColors } from './skyColors';
-import { SkyDome } from './SkyDome';
 import { useQuality } from './useQuality';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
-import { Water } from './Water';
-import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
-import { Wildlife } from './Wildlife';
 
 export interface HudInfo {
   prompt: Msg | null;
@@ -210,28 +213,15 @@ const MAX_STEP = 1 / 30;
 /** New chunks built per frame. */
 const CHUNK_BUDGET = 2;
 
-const DAY_HORIZON = new Color('#cfe6f2');
-const DAY_TOP = new Color('#4f9fe0');
-const NIGHT_HORIZON = new Color('#1c2846');
-const NIGHT_TOP = new Color('#070d1e');
-const DUSK_HORIZON = new Color('#f2a774');
-const DUSK_TOP = new Color('#6a7fc0');
-const SUN_DAY = new Color('#fff1d6');
-const SUN_LOW = new Color('#ffb070');
-const MOON = new Color('#9fb4ff');
-const RAIN_GREY = new Color('#7a838c');
 /** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
-const GUN_HANDS = new Vector3(0.32, 1.12, 0.25);
-const GUN_HANDS_TURN = new Quaternion();
-const GUN_BACK = new Vector3(0.02, 1.22, -0.36);
-const GUN_BACK_TURN = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0.75, 'ZYX'));
+const _seat = new Vector3();
+/** Where the hero was the frame before (the mount's legs step as fast as it really goes). */
+const _was = { x: 0, z: 0, speed: 0 };
 /** An awake wild dinosaur this close: the gun comes out. */
 const GUN_NEAR = 16;
 /** Seconds without hunting before the gun goes back. */
 const GUN_KEEP = 4;
-const FOG_GREY = new Color('#d4d9dc');
-const FLASH = new Color('#eef2ff');
-const tmpColor = new Color();
+const sunVec = new Vector3();
 /** How long the hero crouches to pick up a caught dinosaur (seconds). */
 const CROUCH_TIME = 0.7;
 
@@ -260,8 +250,8 @@ interface LoopProps {
   /** Shadow map size and soft edges: nicer shadows on "Beautiful". */
   shadowSize: number;
   softShadows: boolean;
-  /** Raindrops around the hero in the rain. */
-  rainDrops: number;
+  /** How much thicker than the places' own the haze is (shorter views on lower quality). */
+  haze: number;
   /** Walked in through the museum's front door (the camera is in the vestibule). */
   onMuseum?: (() => void) | undefined;
 }
@@ -281,6 +271,13 @@ function noteAppear(log: Appear[], before: readonly ChunkSlot[], after: readonly
     if (s.shown && !h?.shown) log.push({ kind: 'chunk', d: s.d });
     if (s.lod === 0 && h?.lod !== 0) log.push({ kind: 'detail', d: s.d });
   }
+}
+
+/** The axe or the pickaxe swinging now, and for how long (sim.work). */
+function workOf(sim: SimState): { kind: 'chop' | 'dig'; t: number } | null {
+  const w = sim.work;
+  if (!w || sim.time >= w.until) return null;
+  return { kind: w.kind, t: WORK_SECONDS - (w.until - sim.time) };
 }
 
 let museumCalled = 0;
@@ -341,7 +338,7 @@ function GameLoop({
   outfit,
   shadowSize,
   softShadows,
-  rainDrops,
+  haze,
   onMuseum,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
@@ -349,7 +346,6 @@ function GameLoop({
   const crouchAt = useRef(-10);
   /** When the hero last hunted, and how far the gun is out (0 on the back, 1 in the hands). */
   const gunAt = useRef(-100);
-  const gunT = useRef(0);
   const mountRef = useRef<Group>(null);
   const mountKind = mount && isMountKind(mount.species) ? mount.species : null;
   // The drawn height of a flyer: follows the sim's height smoothly (hills come and go below).
@@ -365,7 +361,6 @@ function GameLoop({
   }, [shadowSize]);
   const hemiRef = useRef<HemisphereLight>(null);
   const ambientRef = useRef<AmbientLight>(null);
-  const starsRef = useRef<ComponentRef<typeof Stars>>(null);
   const hudKey = useRef('');
   const viewKey = useRef('');
   const lookAt = useMemo(() => new Vector3(), []);
@@ -379,6 +374,7 @@ function GameLoop({
 
   useEffect(() => {
     debugApi.world = world;
+    debugApi.mineVeins = MINE_VEINS;
     debugApi.mapOf = mapOf;
     debugApi.look = look;
     debugApi.sim = () => simRef.current;
@@ -410,7 +406,9 @@ function GameLoop({
     debugApi.chunks = () => slotsRef.current.filter((s) => s.shown).length;
     /** Every chunk in view is there (fewer on "Fast", it sees less far). */
     debugApi.chunksReady = () =>
-      wantedRef.current.length > 0 && streamReady(slotsRef.current, wantedRef.current);
+      wantedRef.current.length > 0 &&
+      streamReady(slotsRef.current, wantedRef.current) &&
+      worldSettled();
     /** Puts a wild dinosaur somewhere (tests only). */
     debugApi.placeDino = (spot: DinoSpot, extra?: Partial<WildDino>) => {
       const sim = simRef.current;
@@ -582,24 +580,32 @@ function GameLoop({
     const groundY = alt === 0 ? land : flyY.current;
     const flying = alt > 0.2;
     // On a dinosaur the hero sits in the saddle and the camera rises with them.
-    const seat = mountKind ? MOUNT_SEAT[mountKind] : 0;
+    const m = mountRef.current;
+    const rider = mountHandle(m);
     const g = heroRef.current;
-    const speed = hero.running ? 18 : 12;
-    const swing = hero.moving
-      ? Math.sin(state.clock.elapsedTime * speed) * (hero.running ? 0.8 : 0.5)
-      : 0;
+    if (m) {
+      m.position.set(hero.x, groundY, hero.z);
+      m.rotation.set(flying && hero.moving ? 0.12 : 0, hero.angle, 0, 'YXZ');
+      if (rider) {
+        // A flyer beats its wings in the air; on the ground every mount steps as fast as it goes.
+        rider.motion.mode = flying ? 'fly' : hero.moving ? 'walk' : 'stand';
+        const went = Math.hypot(hero.x - _was.x, hero.z - _was.z) / Math.max(dt, 1e-3);
+        _was.speed += (Math.min(went, 40) - _was.speed) * Math.min(1, dt * 8);
+        rider.motion.speed = hero.moving ? _was.speed : 0;
+        rider.motion.airY = 0;
+      }
+    }
+    _was.x = hero.x;
+    _was.z = hero.z;
+    const seat = mountKind ? (rider && rider.seat.y > 0 ? rider.seat.y : 1.6) : 0;
     if (g) {
-      g.position.set(hero.x, groundY + (seat > 0 ? seat - 0.75 : 0), hero.z);
-      g.rotation.y = hero.angle;
-      const legL = g.getObjectByName('legL');
-      const legR = g.getObjectByName('legR');
-      if (legL) legL.rotation.x = seat > 0 ? -1.3 : swing;
-      if (legR) legR.rotation.x = seat > 0 ? -1.3 : -swing;
-      if (legL) legL.rotation.z = seat > 0 ? -0.5 : 0;
-      if (legR) legR.rotation.z = seat > 0 ? 0.5 : 0;
-      const armL = g.getObjectByName('armL');
-      if (armL) armL.rotation.x = seat > 0 ? -0.6 : -swing * 0.8;
-      // The dart gun comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
+      if (m && rider && rider.seat.y > 0) {
+        m.updateMatrixWorld();
+        _seat.copy(rider.seat);
+        m.localToWorld(_seat);
+        g.position.set(_seat.x, _seat.y - HIP_Y + 0.08, _seat.z);
+      } else g.position.set(hero.x, groundY, hero.z);
+      // The dart rifle comes out for hunting: a dinosaur to aim at, a dart or cloud flying, an
       // awake wild one close by; a few seconds after that it goes back over the shoulder.
       const now = state.clock.elapsedTime;
       const hunting =
@@ -610,41 +616,22 @@ function GameLoop({
           (d) => d.mode !== 'sleep' && Math.hypot(d.x - hero.x, d.z - hero.z) < GUN_NEAR,
         );
       if (hunting) gunAt.current = now;
-      const gunWant = now - gunAt.current < GUN_KEEP ? 1 : 0;
-      gunT.current += (gunWant - gunT.current) * Math.min(1, dt * 6);
-      const t = gunT.current;
-      const armR = g.getObjectByName('armR');
-      if (armR) armR.rotation.x = (seat > 0 ? -0.6 : swing * 0.8) * (1 - t) - 0.9 * t;
-      const gun = g.getObjectByName('gun');
-      if (gun) {
-        gun.position.lerpVectors(GUN_BACK, GUN_HANDS, t);
-        gun.quaternion.slerpQuaternions(GUN_BACK_TURN, GUN_HANDS_TURN, t);
-      }
       // Crouching for a moment to pick up a caught dinosaur.
-      const since = state.clock.elapsedTime - crouchAt.current;
+      const since = now - crouchAt.current;
       const crouch = since < CROUCH_TIME ? Math.sin((since / CROUCH_TIME) * Math.PI) : 0;
-      g.scale.set(1, 1 - crouch * 0.28, 1);
-      g.rotation.order = 'YXZ';
-      g.rotation.set(crouch * 0.3, hero.angle, 0);
-    }
-    const m = mountRef.current;
-    if (m) {
-      m.position.set(hero.x, groundY, hero.z);
-      m.rotation.y = hero.angle;
-      // A flyer leans into the flight and flaps; on the ground its wings rest.
-      m.rotation.x = flying && hero.moving ? 0.12 : 0;
-      const flap = flying
-        ? Math.sin(state.clock.elapsedTime * (hero.running ? 6 : 4)) * 0.55
-        : 0.15;
-      m.traverse((child) => {
-        if (child.name.startsWith('wing')) {
-          child.rotation.z = flap * (child.name === 'wing-1' ? -1 : 1);
-          return;
-        }
-        if (!child.name.startsWith('leg')) return;
-        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-        child.rotation.x = swing * 0.8 * odd;
-      });
+      g.rotation.set(0, hero.angle, 0);
+      const h = heroHandle(g);
+      if (h)
+        driveHero(h, {
+          dt,
+          time: now,
+          moving: hero.moving,
+          running: hero.running,
+          riding: seat > 0,
+          aim: now - gunAt.current < GUN_KEEP ? 1 : 0,
+          crouch,
+          work: workOf(sim),
+        });
     }
     frameState.insideBuilding = flying ? null : (world.buildingAt(hero)?.id ?? null);
 
@@ -655,7 +642,9 @@ function GameLoop({
     settleLook(look, dt, hero.moving, hero.running || flying);
     const fx = Math.sin(hero.angle + look.yaw);
     const fz = Math.cos(hero.angle + look.yaw);
-    const indoors = frameState.insideBuilding !== null;
+    // In a mine's tunnel too: the rock all round leaves room only close behind.
+    const indoors =
+      frameState.insideBuilding !== null || (!flying && inMine(world.mineAt(hero), hero));
     const view =
       indoors && cameraView.mode !== 'first' && cameraView.mode !== 'close'
         ? { mode: 'close' as const, zoom: Math.min(1, cameraView.zoom) }
@@ -738,6 +727,8 @@ function GameLoop({
     }
     // Tests: how far up the camera looks (the y of its direction, 1 = straight up).
     debugApi.cameraUp ??= () => cam.getWorldDirection(new Vector3()).y;
+    // Tests: where the camera is.
+    debugApi.cameraAt ??= () => cam.position.toArray();
     sharedUniforms.uSeeCam.value.copy(cam.position);
     sharedUniforms.uSeeHero.value.set(hero.x, groundY + 1.2, hero.z);
 
@@ -750,52 +741,34 @@ function GameLoop({
       sun.position.set(hero.x + sx * 50, groundY + sy * 50, hero.z + sz * 50);
       sun.target.position.set(hero.x, groundY, hero.z);
       sun.target.updateMatrixWorld();
-      const low = 1 - Math.min(1, light.sun[1] * 2.5);
-      sun.color.copy(light.isNight ? MOON : SUN_DAY).lerp(SUN_LOW, light.isNight ? 0 : low * 0.8);
-      sun.intensity = light.isNight ? 0.55 : 0.6 + 2.0 * light.daylight;
     }
-    if (hemiRef.current) hemiRef.current.intensity = 0.35 + 0.6 * light.daylight;
-    if (ambientRef.current) ambientRef.current.intensity = 0.18 + 0.12 * light.daylight;
-    const dusk = light.isNight ? 0 : Math.max(0, 1 - Math.abs(light.daylight - 0.35) * 3.5);
-    skyColors.horizon
-      .copy(NIGHT_HORIZON)
-      .lerp(DAY_HORIZON, light.daylight)
-      .lerp(DUSK_HORIZON, dusk * 0.7);
-    skyColors.top
-      .copy(NIGHT_TOP)
-      .lerp(DAY_TOP, light.daylight)
-      .lerp(DUSK_TOP, dusk * 0.4);
-    skyColors.sun.copy(SUN_DAY).lerp(SUN_LOW, dusk);
-    skyColors.sunDir.set(sx, sy, sz);
-    skyColors.sunStrength = light.isNight ? 0 : Math.min(1, light.daylight * 1.5);
-    skyColors.gold = light.isNight
-      ? 0
-      : Math.max(0, 1 - light.sun[1] * 3.2) * Math.min(1, light.daylight * 4);
-    // Clouds, rain and fog grey the sky and dim the sun; lightning lights it all up.
+    // The light, sky and haze of the places around, at the game's hour (see WorldAir).
+    sunVec.set(sx, sy, sz);
+    airFrame(
+      world,
+      hero.x,
+      hero.z,
+      light.hour,
+      sunVec,
+      isAirborne(hero),
+      haze,
+      state.scene.fog instanceof FogExp2 ? state.scene.fog : null,
+      dt,
+    );
+    if (sun) {
+      sun.color.copy(airLook.sun);
+      sun.intensity = airLook.sunIntensity;
+    }
+    const hemi = hemiRef.current;
+    if (hemi) {
+      hemi.color.copy(airLook.hemiSky);
+      hemi.groundColor.copy(airLook.hemiGround);
+      hemi.intensity = airLook.hemiIntensity;
+    }
+    if (ambientRef.current) {
+      ambientRef.current.intensity = (0.18 + 0.12 * light.daylight) * (1 - airGloom() * 0.4);
+    }
     const w = frameState.weather;
-    const gloom =
-      w.strength *
-      (w.kind === 'storm'
-        ? 0.8
-        : w.kind === 'rain'
-          ? 0.6
-          : w.kind === 'fog'
-            ? 0.45
-            : w.kind === 'cloudy'
-              ? 0.28
-              : 0);
-    if (gloom > 0) {
-      const grey = w.kind === 'fog' ? FOG_GREY : RAIN_GREY;
-      skyColors.horizon.lerp(
-        tmpColor.copy(grey).multiplyScalar(0.35 + 0.65 * light.daylight),
-        gloom,
-      );
-      skyColors.top.lerp(tmpColor.copy(grey).multiplyScalar(0.3 + 0.6 * light.daylight), gloom);
-      skyColors.sunStrength *= 1 - gloom;
-      if (sun) sun.intensity *= 1 - gloom * 0.85;
-      if (hemiRef.current) hemiRef.current.intensity *= 1 - gloom * 0.5;
-      if (ambientRef.current) ambientRef.current.intensity *= 1 - gloom * 0.4;
-    }
     sharedUniforms.uWind.value +=
       (1 +
         w.strength * (w.kind === 'storm' ? 1.4 : w.kind === 'rain' ? 0.6 : 0) -
@@ -814,22 +787,14 @@ function GameLoop({
       st.thunderIn -= dt;
       if (st.thunderIn <= 0) soundEngine.onEvents([{ type: 'thunder' }]);
     }
-    if (frameState.flash > 0) {
-      const f = frameState.flash;
-      skyColors.horizon.lerp(FLASH, f * 0.5);
-      skyColors.top.lerp(FLASH, f * 0.4);
-      if (hemiRef.current) hemiRef.current.intensity += f * 0.9;
-      frameState.flash = Math.max(0, f - dt * 5);
-    }
+    if (frameState.flash > 0) frameState.flash = Math.max(0, frameState.flash - dt * 5);
     // A rainbow came out: say so, once.
     const spell = Math.floor(sim.time / SPELL);
     if (w.rainbow > 0.3 && st.rainbowSaid !== spell && active) {
       st.rainbowSaid = spell;
       onEvents([{ type: 'rainbow' }]);
     }
-    if (state.scene.fog instanceof FogExp2) state.scene.fog.color.copy(skyColors.horizon);
-    if (starsRef.current) starsRef.current.visible = light.daylight < 0.4;
-    state.scene.background = skyColors.horizon;
+    state.scene.background = airLook.fog;
 
     const live = farmRef.current;
     const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
@@ -889,12 +854,7 @@ function GameLoop({
         />
       )}
       <group name="gfx-sky">
-        <SkyDome world={world} followRef={followRef} />
-        <Rainbow />
-        <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
-      </group>
-      <group name="gfx-rain">
-        <Rain drops={rainDrops} />
+        <WorldSky world={world} followRef={followRef} />
       </group>
       {(import.meta.env.DEV || import.meta.env.VITE_DEBUG_API) && (
         <GfxProbe sun={() => sunRef.current} />
@@ -952,36 +912,24 @@ interface World3DProps {
   onPhoto: (url: string, shot: Shot) => void;
 }
 
-/** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
-const field = (near: number, radius: number): GrassField => ({
-  cell: 1.1,
-  scale: 1.35,
-  near,
-  radius,
-  step: 6,
-});
-
 interface QualityLook {
   view: number;
   fog: number;
-  grass: GrassField;
   /**
    * Between these distances from the camera each tuft melts away at its own point (the grass
    * field is laid out around the hero, a few metres off the camera: it ends a bit past this).
    */
   grassFade: [number, number];
-  /** Small things around the hero (mushrooms, pebbles, leaves): how far, how many, fade. */
-  small: ScatterField;
+  /** Small things (flowers, decor) melt away between these distances. */
   smallFade: [number, number];
-  /** The share of bigger scattered things (logs, old stones, bones) kept. */
-  medium: number;
   /** Bloom, tone mapping and multisampling. */
   effects: boolean;
   shadowSize: number;
   softShadows: boolean;
   dpr: [number, number];
   flakes: number;
-  shinyWater: boolean;
+  /** The places' haze times this (the land reaches less far on lower quality). */
+  haze: number;
   rain: number;
   /** Beams of sunlight through the jungle leaves. */
   shafts: boolean;
@@ -991,52 +939,42 @@ const QUALITY: Record<Quality, QualityLook> = {
   ultra: {
     view: 280,
     fog: 0.0065,
-    // Out to the fog, where it hides 85%: no edge of the grass to see.
-    grass: field(34, 210),
     grassFade: [130, 190],
-    small: { radius: 58, density: 0.6, step: 4 },
     smallFade: [32, 56],
-    medium: 1,
     effects: true,
     shadowSize: 4096,
     softShadows: true,
     dpr: [1, 2],
     flakes: 800,
-    shinyWater: true,
+    haze: 1,
     rain: 2400,
     shafts: true,
   },
   high: {
     view: 210,
     fog: 0.0085,
-    grass: field(26, 75),
     grassFade: [38, 58],
-    small: { radius: 46, density: 0.4, step: 4 },
     smallFade: [24, 44],
-    medium: 0.7,
     effects: true,
     shadowSize: 2048,
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 500,
-    shinyWater: false,
+    haze: 1.1,
     rain: 1600,
     shafts: false,
   },
   low: {
     view: 150,
     fog: 0.012,
-    grass: field(13, 38),
     grassFade: [18, 24],
-    small: { radius: 26, density: 0.25, step: 3 },
     smallFade: [12, 24],
-    medium: 0.5,
     effects: false,
     shadowSize: 2048,
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 180,
-    shinyWater: false,
+    haze: 1.5,
     rain: 700,
     shafts: false,
   },
@@ -1063,8 +1001,12 @@ const MYSTERY_NOTICE = 14;
 const WARMUP_SECONDS = 6;
 const MEASURE_SECONDS = 4;
 
+/** The land, the plants and the creatures near the start are all there. */
+const worldSettled = () => landInfo.settled && plantStreamInfo.settled && dinoAssets.settled;
+
 /**
- * "Auto": after a warm-up, counts the frames for a few seconds and moves a step up or down
+ * "Auto": once the world near the start has loaded (loading frames say nothing of the speed),
+ * after a warm-up, counts the frames for a few seconds and moves a step up or down
  * (tests can pretend a speed with `__dino.fakeFps`). The F1 panel shows the countdown and the
  * result.
  */
@@ -1072,7 +1014,7 @@ function AutoQuality({ level, onStep }: { level: Quality; onStep: (q: Quality) =
   const s = useRef({ elapsed: 0, frames: 0, done: false, shownLeft: -1 });
   useFrame((_, dt) => {
     const m = s.current;
-    if (m.done) return;
+    if (m.done || !worldSettled()) return;
     m.elapsed += dt;
     const left = Math.ceil(WARMUP_SECONDS + MEASURE_SECONDS - m.elapsed);
     if (left !== m.shownLeft) {
@@ -1139,9 +1081,10 @@ function StatsProbe({ level, auto }: { level: Quality; auto: boolean }) {
   }, [get]);
   useEffect(() => {
     // For the speed bench: which shaders exist (to see what a hitch had to build).
+    debugApi.programFull = () => (get().gl.info.programs ?? []).map((p) => p.cacheKey);
     debugApi.programNames = () =>
       (get().gl.info.programs ?? []).map((p) =>
-        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? p.cacheKey.slice(0, 120) : p.cacheKey}`.replace(
+        `${p.name} #${String(p.id)} ${p.cacheKey.length > 600 ? `${p.cacheKey.slice(0, 60)} … ${p.cacheKey.slice(-90)}` : p.cacheKey}`.replace(
           /\s+/g,
           ' ',
         ),
@@ -1222,11 +1165,6 @@ export function World3D({
     sharedUniforms.uFadeSmall.value.set(smallFrom, smallTo);
     sharedUniforms.uFadeMedium.value.set(detail - 70, detail - 25);
   }, [fadeFrom, fadeTo, smallFrom, smallTo, detail]);
-  // Bigger scattered things reach the fog; laid out again every 16 m.
-  const mediumField = useMemo(
-    () => ({ radius: detail - 15, density: q.medium, step: 16 }),
-    [detail, q.medium],
-  );
   useEffect(() => {
     debugApi.quality = () => quality.level;
     dinoDetail.on = quality.level !== 'low';
@@ -1290,32 +1228,14 @@ export function World3D({
         <MuseumFacade world={world} rich={quality.level !== 'low'} />
         <Bridges bridges={world.bridges()} />
       </group>
-      <group name="gfx-water">
-        <Water followRef={followRef} shiny={q.shinyWater} />
-      </group>
-      <group name="gfx-grass">
-        <Grass
-          world={world}
-          followRef={followRef}
-          field={q.grass}
-          farm={farm.buildings}
-          plot={farm.plot}
-        />
-      </group>
-      <group name="gfx-flora">
-        <Scatter world={world} followRef={followRef} cls="small" field={q.small} />
-        <Scatter
-          world={world}
-          followRef={followRef}
-          cls="medium"
-          field={mediumField}
-          shadows={quality.level === 'ultra'}
-        />
-      </group>
+      <WorldLand seed={world.seed} detail={LAND_DETAIL[quality.level]} />
+      <WorldPlants world={world} view={Math.min(600, detail + 60)} />
+      <WorldWonders world={world} />
+      <GameMines world={world} simRef={simRef} />
+      <CutTrees world={world} simRef={simRef} />
       <group name="gfx-farm">
         <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       </group>
-      <Fireflies world={world} followRef={followRef} />
       <NewKindShow world={world} simRef={simRef} />
       {farm.buddy && (
         <Buddy
@@ -1330,17 +1250,14 @@ export function World3D({
       )}
       <FinaleShow world={world} />
       <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
-      <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
+      <WorldAir share={q.flakes / 800} rain={q.rain} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       <group name="gfx-dinos">
         <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       </group>
-      <group name="gfx-wildlife">
-        <Wildlife world={world} followRef={followRef} rich={q.effects} />
-      </group>
+      <WorldCritters world={world} followRef={followRef} rich={q.effects} />
       <Footprints world={world} simRef={simRef} />
       {q.effects && <Kickup world={world} simRef={simRef} />}
-      {(quality.level === 'ultra' || quality.level === 'high') && <MorningMist simRef={simRef} />}
       <Volcanoes
         world={world}
         drops={quality.level === 'ultra' ? 280 : quality.level === 'high' ? 160 : 60}
@@ -1370,13 +1287,14 @@ export function World3D({
         outfit={farm.outfit}
         shadowSize={q.shadowSize}
         softShadows={q.softShadows}
-        rainDrops={q.rain}
+        haze={q.haze}
         onMuseum={onMuseum}
       />
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}
       <StatsProbe level={quality.level} auto={quality.choseAuto} />
       <GpuWatch />
       <ShadowWarmers />
+      <MaterialWarmers />
       {quality.auto && (
         <AutoQuality key={quality.level} level={quality.level} onStep={quality.step} />
       )}

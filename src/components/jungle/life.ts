@@ -134,7 +134,7 @@ function shafts(data: Float32Array): Mesh {
 
 // ---- Butterflies -----------------------------------------------------------------------
 
-const FLY_VERT = /* glsl */ `
+export const FLY_VERT = /* glsl */ `
 attribute vec4 aHome; // x, y, z, seed
 attribute vec4 aWing; // side (or across), u (out from the body), v (back to front), part
 uniform float uTime;
@@ -181,7 +181,7 @@ void main() {
   #include <fog_vertex>
 }`;
 
-const FLY_FRAG = /* glsl */ `
+export const FLY_FRAG = /* glsl */ `
 uniform float uLightLevel;
 varying vec4 vWing;
 varying float vSeed;
@@ -226,7 +226,7 @@ void main() {
   #include <fog_fragment>
 }`;
 
-function wingGeometry(): BufferGeometry {
+export function wingGeometry(): BufferGeometry {
   // Per side a fore and a hind wing (quads u × v), and a body of two crossed strips.
   const wing: number[] = [];
   const idx: number[] = [];

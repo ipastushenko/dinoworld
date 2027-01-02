@@ -2,6 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef, type RefObject } from 'react';
 import { Mesh as ThreeMesh, type Group, type Mesh, type Sprite } from 'three';
 
+import { bodyScale, bodyTop, type DinoMotion } from '@/components/world/dinoAssets';
+import { DinoBody } from '@/components/world/DinoBody';
 import { walkingBuddy } from '@/game/buddy';
 import { isTool, previewBuild, type BuildMode } from '@/game/farm/buildMode';
 import { isPen, PEN_CAPACITY, PEN_EMOJI, type FarmKind } from '@/game/farm/catalog';
@@ -16,18 +18,19 @@ import {
   type FarmBuilding,
 } from '@/game/farm/layout';
 import { visitorRoute } from '@/game/farm/visitors';
+import { createOutfit, JACKETS, type HatId, type Outfit, type PackId } from '@/game/outfit';
 import { SPECIES } from '@/game/species';
 import type { FarmPlot } from '@/game/world3d/landmarks';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 import { useText } from '@/i18n/lang';
 
-import { DinoMeshes } from './DinoMeshes';
-import { dinoGeometry } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive, FarmSceneData } from './farmLive';
 import { FM, GHOST_BAD, GHOST_OK, gridMaterial, setFarmNight } from './farmMaterials';
 import { FarmModel } from './FarmModels';
 import { frameState } from './frameState';
+import { Hero } from './Hero';
+import { driveHero, heroHandle } from './heroDrive';
 import { alertTexture, emojiTexture, labelTexture } from './sprites';
 
 const turnOf = (rot: number) => (rot * Math.PI) / 2;
@@ -210,6 +213,9 @@ interface Walk {
 const POP_SECONDS = 2.5;
 
 /** A dinosaur strolling around its pen. Only for the eyes: the game does not need where it is. */
+/** The longest a dinosaur is drawn in a pen (the giants too: a farm, not a wild valley). */
+const PEN_FIT = 4.5;
+
 function FarmDino({
   world,
   plot,
@@ -222,19 +228,19 @@ function FarmDino({
   farmRef: RefObject<FarmLive | null>;
 }) {
   const group = useRef<Group>(null);
-  const body = useRef<Group>(null);
   const mood = useRef<Sprite>(null);
   const pop = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
-  const geometry = dinoGeometry(dino.species, dino.color, dino.hybrid?.parts);
-  const size = SPECIES[dino.species].size * (dino.baby ? 0.5 : 1);
+  const motion = useRef<DinoMotion>({ speed: 0, mode: 'stand' });
+  // The body is drawn small enough to walk about its pen.
+  const fit = PEN_FIT;
+  const size = bodyScale(dino.species, dino.baby, fit) * (dino.baby ? 0.5 : 1);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const live = farmRef.current;
     const g = group.current;
-    const b = body.current;
-    if (!live || !g || !b) return;
+    if (!live || !g) return;
     const pen = live.state.farm.buildings.find((x) => x.id === dino.pen);
     if (!pen || live.state.riding === dino.id) {
       g.visible = false;
@@ -292,24 +298,12 @@ function FarmDino({
       }
     }
     // Sea reptiles swim half under the water of their pool.
-    const sink = SPECIES[dino.species].water ? -0.3 * size : 0;
+    const sink = 0;
     g.position.set(w.x, world.height(w.x, w.z) + sink, w.z);
     live.dinoPos.set(dino.id, { x: w.x, z: w.z });
     g.rotation.y = w.angle;
-    b.scale.setScalar(size);
-    w.phase += speed * dt * (3.2 / Math.max(0.6, size));
-    const swing = speed > 0 ? Math.sin(w.phase) * 0.45 : 0;
-    for (const child of b.children) {
-      if (child.name.startsWith('leg')) {
-        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-        child.rotation.x = swing * odd;
-      } else if (child.name.startsWith('wing')) {
-        child.rotation.z =
-          Math.sin(state.clock.elapsedTime * 3 + dino.id) *
-          0.25 *
-          (child.name === 'wing-1' ? -1 : 1);
-      }
-    }
+    motion.current.speed = speed;
+    motion.current.mode = SPECIES[dino.species].water ? 'swim' : speed > 0 ? 'walk' : 'stand';
     // The mood bubble: how this dinosaur feels about its home.
     const s = mood.current;
     const now = state.clock.elapsedTime;
@@ -331,13 +325,17 @@ function FarmDino({
     }
   });
 
-  const top = geometry.top * size;
+  const top = bodyTop(dino.species, dino.baby, fit);
   const popMap = labelTexture(jobOf(dino).popup || '+');
   return (
     <group ref={group}>
-      <group ref={body}>
-        <DinoMeshes species={dino.species} color={dino.color} parts={dino.hybrid?.parts} />
-      </group>
+      <DinoBody
+        species={dino.species}
+        color={dino.color}
+        baby={dino.baby}
+        fit={fit}
+        motion={motion}
+      />
       <sprite ref={mood} position={[0, top + 0.6, 0]} scale={[0.8, 0.8, 1]}>
         <spriteMaterial transparent depthWrite={false} />
       </sprite>
@@ -393,8 +391,6 @@ function FarmNight() {
 const MAX_WALKERS = 6;
 const WALK_SPEED = 1.7;
 const STOP_SECONDS = 2.2;
-const SHIRTS = ['#e0533a', '#3a7be0', '#f2b134', '#7bc043', '#b05cc6', '#f07aa8'];
-const shirt = (k: number) => SHIRTS[k % SHIRTS.length] ?? '#e0533a';
 
 interface Walker {
   /** Distance along the route, in route points (fractional). */
@@ -420,6 +416,20 @@ function penFeeling(live: FarmLive, penId: number): string {
  * People who came to see the dinosaurs: they walk from the entrance to the ticket booth and
  * past the pens (on the paths when they can), then leave. Only for the eyes.
  */
+const VISITOR_HATS: HatId[] = ['cap', 'safari', 'top', 'hood', 'cap', 'safari'];
+const VISITOR_PACKS: PackId[] = ['leather', 'dino', 'rocket', 'leather', 'golden', 'dino'];
+
+/** Visitors dress like explorers, each a little differently. */
+function visitorOutfit(k: number): Outfit {
+  return {
+    ...createOutfit(),
+    hat: VISITOR_HATS[k % VISITOR_HATS.length] ?? 'cap',
+    pack: VISITOR_PACKS[(k * 5) % VISITOR_PACKS.length] ?? 'leather',
+    kind: k % 2 ? 'girl' : 'boy',
+    jacket: JACKETS[(k * 7 + 2) % JACKETS.length] ?? JACKETS[0],
+  };
+}
+
 function Visitors({
   world,
   plot,
@@ -434,6 +444,7 @@ function Visitors({
   const route = useMemo(() => visitorRoute(plot, buildings), [plot, buildings]);
   const groups = useRef<(Group | null)[]>([]);
   const bubbles = useRef<(Sprite | null)[]>([]);
+  const heroes = useRef<(Group | null)[]>([]);
   const walkers = useRef<(Walker | null)[]>([]);
   const seen = useRef<number | null>(null);
 
@@ -498,12 +509,18 @@ function Visitors({
       g.visible = true;
       g.position.set(x, world.height(x, z), z);
       if (moving && (b.x !== a.x || b.z !== a.z)) g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
-      w.phase += moving ? dt * 9 : 0;
-      const swing = moving ? Math.sin(w.phase) * 0.5 : 0;
-      const legL = g.getObjectByName('legL');
-      const legR = g.getObjectByName('legR');
-      if (legL) legL.rotation.x = swing;
-      if (legR) legR.rotation.x = -swing;
+      const h = heroHandle(heroes.current[k] ?? null);
+      if (h)
+        driveHero(h, {
+          dt,
+          time: w.phase,
+          moving,
+          running: false,
+          riding: false,
+          aim: 0,
+          crouch: 0,
+        });
+      w.phase += dt;
       const s = bubbles.current[k];
       if (s) s.visible = w.wait > 0;
     }
@@ -519,26 +536,12 @@ function Visitors({
             groups.current[k] = g;
           }}
         >
-          <mesh name="legL" position={[-0.11, 0.35, 0]} castShadow>
-            <boxGeometry args={[0.15, 0.7, 0.16]} />
-            <meshStandardMaterial color="#3d4a63" />
-          </mesh>
-          <mesh name="legR" position={[0.11, 0.35, 0]} castShadow>
-            <boxGeometry args={[0.15, 0.7, 0.16]} />
-            <meshStandardMaterial color="#3d4a63" />
-          </mesh>
-          <mesh position={[0, 0.98, 0]} castShadow>
-            <boxGeometry args={[0.46, 0.6, 0.28]} />
-            <meshStandardMaterial color={shirt(k)} flatShading />
-          </mesh>
-          <mesh position={[0, 1.47, 0]} castShadow>
-            <sphereGeometry args={[0.19, 10, 8]} />
-            <meshStandardMaterial color="#f1c9a0" />
-          </mesh>
-          <mesh position={[0, 1.6, 0]}>
-            <cylinderGeometry args={[0.2, 0.22, 0.12, 10]} />
-            <meshStandardMaterial color={shirt(k + 3)} />
-          </mesh>
+          <Hero
+            ref={(h) => {
+              heroes.current[k] = h;
+            }}
+            outfit={visitorOutfit(k)}
+          />
           <sprite
             ref={(s) => {
               bubbles.current[k] = s;

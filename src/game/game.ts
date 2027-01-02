@@ -81,6 +81,9 @@ export type GameAction =
   | { type: 'pickupDarts'; amount: number }
   | { type: 'pickupFood'; kind: 'berry' | 'meat' }
   | { type: 'pickupMaterials'; planks: number; metal: number }
+  /** A tree cut down, or a vein dug in a mine. */
+  | { type: 'chopped'; planks: number }
+  | { type: 'dugOre'; metal: number; coins: number; gold: boolean }
   | { type: 'dartFired' }
   | { type: 'cloudThrown' }
   | { type: 'trapPlaced' }
@@ -428,6 +431,26 @@ function reduce(state: GameState, action: GameAction): GameState {
             planks: state.planks + action.planks,
             metal: state.metal + action.metal,
             message: materialsMessage(action.planks, action.metal),
+          }
+        : state;
+    case 'chopped':
+      return inForest
+        ? {
+            ...state,
+            planks: state.planks + action.planks,
+            message: msg('msg.chop', { n: action.planks }),
+          }
+        : state;
+    case 'dugOre':
+      return inForest
+        ? {
+            ...state,
+            metal: state.metal + action.metal,
+            coins: state.coins + action.coins,
+            message: msg(action.gold ? 'msg.ore.gold' : 'msg.ore', {
+              n: action.metal,
+              coins: action.coins,
+            }),
           }
         : state;
     case 'dartFired':

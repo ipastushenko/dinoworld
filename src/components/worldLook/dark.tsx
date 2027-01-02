@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -9,8 +9,10 @@ import {
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
+  Object3D,
   OctahedronGeometry,
   PointLight,
   Points,
@@ -26,6 +28,13 @@ import { state } from '@/components/jungle/jungleState';
 import { fbm, hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { addFire } from '@/components/three/fireLight';
+import { frameState } from '@/components/three/frameState';
+import { useShadersFirst } from '@/components/three/shadersFirst';
+import { poacherRig } from '@/components/towns/poacher';
+import { DinoBody } from '@/components/world/DinoBody';
+import type { Captive, CampState } from '@/game/poachers';
+import type { City } from '@/game/world3d/landmarks';
 
 import type { SoundScape } from '../biomes/sound';
 
@@ -60,8 +69,6 @@ const PLASTER: RGB = [0.64, 0.58, 0.62];
 const COBBLE: RGB = [0.42, 0.4, 0.44];
 const CANVAS: RGB = [0.54, 0.46, 0.34];
 const PATCH: RGB = [0.42, 0.46, 0.34];
-const COAT: RGB = [0.32, 0.26, 0.36];
-const SKIN: RGB = [0.88, 0.7, 0.55];
 const DINO: RGB = [0.48, 0.74, 0.36];
 const WARM: RGB = [1, 0.7, 0.35];
 
@@ -669,24 +676,6 @@ function legGeometry(b: Builder, r: number) {
   b.tube([V(0, 0, 0), V(0, -0.3, 0.02), V(0, -0.5, 0)], r, r * 0.85, 6, DINO, 0.8);
 }
 
-/** A poacher: coat, hat, the black mask; legs and arms apart, to run. */
-function poacherBody(b: Builder, tint: number) {
-  const coat = mix(COAT, [0.35, 0.25, 0.2], tint);
-  block(b, 0, 1.25, 0, 0.56, 0.7, 0.32, coat);
-  block(b, 0, 0.88, 0, 0.62, 0.22, 0.36, mix(coat, [0, 0, 0], 0.2));
-  block(b, 0, 1.0, 0.17, 0.58, 0.05, 0.03, [0.4, 0.3, 0.15]);
-  b.tube([V(0, 1.6, 0), V(0, 1.75, 0), V(0, 1.98, 0)], 0.17, 0.15, 8, SKIN, 0.9);
-  block(b, 0, 1.82, 0.08, 0.36, 0.09, 0.22, [0.06, 0.06, 0.07]);
-  // The hat: a wide brim and a crown.
-  b.tube([V(0, 1.98, 0), V(0, 2.0, 0)], 0.36, 0.36, 10, [0.12, 0.1, 0.1], 1);
-  b.tube([V(0, 2.0, 0), V(0, 2.2, 0)], 0.2, 0.17, 10, [0.12, 0.1, 0.1], 0.9);
-}
-
-function limbGeometry(b: Builder, len: number, r: number, color: RGB, foot: boolean) {
-  b.tube([V(0, 0, 0), V(0, -len, 0)], r, r * 0.85, 6, color, 0.85);
-  if (foot) block(b, 0, -len - 0.04, 0.06, 0.16, 0.1, 0.28, [0.1, 0.08, 0.07]);
-}
-
 interface Runner {
   g: Group;
   legs: Group[];
@@ -707,14 +696,29 @@ interface Made {
   crystalHalo: Sprite;
   crystalAt: Vector3;
   windows: MeshBasicMaterial;
-  lamps: { halo: Sprite; core: MeshBasicMaterial }[];
-  flames: Mesh[];
+  /** All the lamps' cores one set of copies, their halos one cloud of points. */
+  lampCount: number;
+  cores: InstancedMesh;
+  halos: Points;
+  /** All the braziers' (and the camp fire's) flames one set of copies; the camp's two last. */
+  flames: InstancedMesh;
+  flameAt: Vector3[];
+  /** The camp fire is out (its camp freed). */
+  campOut: boolean;
   fireLight: PointLight;
   smoke: Points;
   chimneys: Vector3[];
   campFire: Vector3;
+  cageAt: Vector3;
   dispose: () => void;
 }
+
+/** The poachers by the fire: where (from the camp's middle), facing, and the way they run. */
+const POACHERS = [
+  [1.8, 0.4, -1.9, -0.8, -0.6],
+  [-0.6, -0.9, 0.8, -1, 0.35],
+  [1.4, 2.2, -2.6, -0.6, -1],
+] as const;
 
 const SMOKE_PER = 8;
 const FLEE = { start: 0.6, run: 1.0, gone: 4.6 };
@@ -723,7 +727,23 @@ const WALK = { from: 3.0, to: 6.4 };
 const HOPS = [5.3, 6.6];
 const SHINE = { from: 6.8, to: 8.3 };
 
-function make(): Made {
+interface MakeOpts {
+  /** The walled town with its towers, houses, citadel and crystal. */
+  town: boolean;
+  /** The poachers' camp (tents, fire, crates, cage, poachers). */
+  camp: boolean;
+  /** The showcase's little dinosaur in the cage (the game puts its captives in themselves). */
+  dino: boolean;
+  /** A point light of its own at the fire (the game shares one for all fires). */
+  light: boolean;
+  /** Where the camp is, in the made thing's own space. */
+  campAt: Vector3;
+}
+
+const SHOWCASE: MakeOpts = { town: true, camp: true, dino: true, light: true, campAt: CAMP };
+
+function make(o: MakeOpts = SHOWCASE): Made {
+  const C = o.campAt;
   const root = new Group();
   const geos: BufferGeometry[] = [];
   const mats: Material[] = [];
@@ -743,83 +763,91 @@ function make(): Made {
 
   const b = new Builder();
   const glow = new Builder();
-  // The walls, with a gap for the gate on the -x side.
-  wall(b, V(-HALF, 0, -HALF), V(HALF, 0, -HALF), WALL_H, 1, 11);
-  wall(b, V(-HALF, 0, HALF), V(HALF, 0, HALF), WALL_H, 1, 12);
-  wall(b, V(HALF, 0, -HALF), V(HALF, 0, HALF), WALL_H, 1, 13);
-  wall(b, V(-HALF, 0, -HALF), V(-HALF, 0, -4.1), WALL_H, 1, 14);
-  wall(b, V(-HALF, 0, 4.1), V(-HALF, 0, HALF), WALL_H, 1, 15);
-  for (const [sx, sz] of [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ] as const)
-    tower(b, glow, sx * HALF, sz * HALF, 1.7, 7.5, sx * 5 + sz * 2);
-  const braziers = gatehouse(b, glow);
-  const crystalAt = citadel(b, glow);
-  streets(b);
-  const chimneys = HOUSES.map((hs, k) => house(b, glow, hs, k));
-  const lampAt = [
-    lampPost(b, -10, -2.3),
-    lampPost(b, -6.2, 2.3),
-    lampPost(b, -3.6, -2.3),
-    lampPost(b, -0.8, 2.3),
-    lampPost(b, -2.2 + 1.6, -7),
-    lampPost(b, -2.2 - 1.6, 7.5),
-  ];
-  yard(b);
-  // The poachers' camp before the gate: tents, a fire ring, crates and a barrel.
-  poacherTent(b, CAMP.x - 3.2, CAMP.z - 2.4, 0.5, 1);
-  poacherTent(b, CAMP.x - 4, CAMP.z + 2.6, 2.4, 0.85);
-  poacherTent(b, CAMP.x + 0.5, CAMP.z - 4.6, 0.2, 0.9);
-  const fire = CAMP.clone().add(V(0.5, 0, 0.6));
-  for (let k = 0; k < 9; k++) {
-    const a = (k / 9) * Math.PI * 2;
-    const p = fire.clone().add(V(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6));
-    b.tube(
-      [p.clone().setY(-0.02), p.clone().setY(0.12), p.clone().setY(0.2)],
-      0.16,
-      0.08,
-      6,
-      mix(STONE, [0.15, 0.15, 0.15], hash2(k, 3, 80)),
-      0.75,
-    );
+  let braziers: Vector3[] = [];
+  let crystalAt = V(0, -100, 0);
+  let chimneys: Vector3[] = [];
+  let lampAt: Vector3[] = [];
+  if (o.town) {
+    // The walls, with a gap for the gate on the -x side.
+    wall(b, V(-HALF, 0, -HALF), V(HALF, 0, -HALF), WALL_H, 1, 11);
+    wall(b, V(-HALF, 0, HALF), V(HALF, 0, HALF), WALL_H, 1, 12);
+    wall(b, V(HALF, 0, -HALF), V(HALF, 0, HALF), WALL_H, 1, 13);
+    wall(b, V(-HALF, 0, -HALF), V(-HALF, 0, -4.1), WALL_H, 1, 14);
+    wall(b, V(-HALF, 0, 4.1), V(-HALF, 0, HALF), WALL_H, 1, 15);
+    for (const [sx, sz] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const)
+      tower(b, glow, sx * HALF, sz * HALF, 1.7, 7.5, sx * 5 + sz * 2);
+    braziers = gatehouse(b, glow);
+    crystalAt = citadel(b, glow);
+    streets(b);
+    chimneys = HOUSES.map((hs, k) => house(b, glow, hs, k));
+    lampAt = [
+      lampPost(b, -10, -2.3),
+      lampPost(b, -6.2, 2.3),
+      lampPost(b, -3.6, -2.3),
+      lampPost(b, -0.8, 2.3),
+      lampPost(b, -2.2 + 1.6, -7),
+      lampPost(b, -2.2 - 1.6, 7.5),
+    ];
+    yard(b);
   }
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2 + 0.4;
+  const fire = C.clone().add(V(0.5, 0, 0.6));
+  if (o.camp) {
+    // The poachers' camp before the gate: tents, a fire ring, crates and a barrel.
+    poacherTent(b, C.x - 3.2, C.z - 2.4, 0.5, 1);
+    poacherTent(b, C.x - 4, C.z + 2.6, 2.4, 0.85);
+    poacherTent(b, C.x + 0.5, C.z - 4.6, 0.2, 0.9);
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2;
+      const p = fire.clone().add(V(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6));
+      b.tube(
+        [p.clone().setY(-0.02), p.clone().setY(0.12), p.clone().setY(0.2)],
+        0.16,
+        0.08,
+        6,
+        mix(STONE, [0.15, 0.15, 0.15], hash2(k, 3, 80)),
+        0.75,
+      );
+    }
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
+      b.tube(
+        [
+          fire.clone().add(V(Math.cos(a) * 0.4, 0.02, Math.sin(a) * 0.4)),
+          fire.clone().add(V(0, 0.6, 0)),
+        ],
+        0.06,
+        0.035,
+        5,
+        [0.25, 0.17, 0.1],
+        0.5,
+      );
+    }
+    for (const [dx, dz, s, y] of [
+      [2.6, -1.6, 0.6, 0.2],
+      [3.1, -1, 0.5, -0.3],
+      [2.8, -1.3, 0.45, 0.6],
+    ] as const) {
+      const p = C.clone().add(V(dx, 0, dz));
+      block(b, p.x, s / 2, p.z, s, s, s, [0.4, 0.28, 0.17], y);
+    }
     b.tube(
       [
-        fire.clone().add(V(Math.cos(a) * 0.4, 0.02, Math.sin(a) * 0.4)),
-        fire.clone().add(V(0, 0.6, 0)),
+        C.clone().add(V(-1, 0, -3.4)),
+        C.clone().add(V(-1, 0.5, -3.4)),
+        C.clone().add(V(-1, 1, -3.4)),
       ],
-      0.06,
-      0.035,
-      5,
-      [0.25, 0.17, 0.1],
-      0.5,
+      0.32,
+      0.32,
+      10,
+      [0.32, 0.22, 0.14],
+      0.8,
     );
   }
-  for (const [dx, dz, s, y] of [
-    [2.6, -1.6, 0.6, 0.2],
-    [3.1, -1, 0.5, -0.3],
-    [2.8, -1.3, 0.45, 0.6],
-  ] as const) {
-    const p = CAMP.clone().add(V(dx, 0, dz));
-    block(b, p.x, s / 2, p.z, s, s, s, [0.4, 0.28, 0.17], y);
-  }
-  b.tube(
-    [
-      CAMP.clone().add(V(-1, 0, -3.4)),
-      CAMP.clone().add(V(-1, 0.5, -3.4)),
-      CAMP.clone().add(V(-1, 1, -3.4)),
-    ],
-    0.32,
-    0.32,
-    10,
-    [0.32, 0.22, 0.14],
-    0.8,
-  );
   root.add(new Mesh(keep(faceted(b)), solid.material));
 
   // Windows: one warm, unlit shape, dim by day and bright at night.
@@ -828,20 +856,20 @@ function make(): Made {
   root.add(new Mesh(keep(glow.geometry(false)), windows));
 
   // The cage, its door and the little dinosaur.
-  const cagePos = CAMP.clone().add(V(-1.2, 0, 2.6));
+  const cagePos = C.clone().add(V(-1.2, 0, 2.6));
   const cg = new Builder();
   cageGeometry(cg);
   const cageMesh = new Mesh(keep(faceted(cg)), solid.material);
   cageMesh.position.copy(cagePos);
   cageMesh.rotation.y = Math.PI / 2;
-  root.add(cageMesh);
+  if (o.camp) root.add(cageMesh);
   const dg = new Builder();
   doorGeometry(dg);
   const door = new Group();
   door.add(new Mesh(keep(faceted(dg)), solid.material));
   door.position.copy(cagePos).add(V(0.9, 0.15, 0));
   door.rotation.y = Math.PI / 2;
-  root.add(door);
+  if (o.camp) root.add(door);
   const db = new Builder();
   dinoGeometry(db);
   const dino = new Group();
@@ -866,41 +894,12 @@ function make(): Made {
   dino.position.copy(cagePos);
   dino.rotation.y = Math.PI / 2;
   dino.scale.setScalar(0.85);
-  root.add(dino);
+  if (o.camp && o.dino) root.add(dino);
 
   // Three poachers by the fire.
-  const legB = new Builder();
-  limbGeometry(legB, 0.8, 0.09, [0.14, 0.13, 0.15], true);
-  const legG = keep(faceted(legB));
-  const armB = new Builder();
-  limbGeometry(armB, 0.62, 0.07, COAT, false);
-  const armG = keep(faceted(armB));
-  const runners: Runner[] = (
-    [
-      [1.8, 0.4, -1.9, -0.8, -0.6],
-      [-0.6, -0.9, 0.8, -1, 0.35],
-      [1.4, 2.2, -2.6, -0.6, -1],
-    ] as const
-  ).map(([dx, dz, face, rx, rz], k) => {
-    const pb = new Builder();
-    poacherBody(pb, k * 0.3);
-    const g = new Group();
-    g.add(new Mesh(keep(faceted(pb)), solid.material));
-    const legs = [-0.13, 0.13].map((x) => {
-      const l = new Group();
-      l.position.set(x, 0.86, 0);
-      l.add(new Mesh(legG, solid.material));
-      g.add(l);
-      return l;
-    });
-    const arms = [-0.34, 0.34].map((x) => {
-      const a = new Group();
-      a.position.set(x, 1.55, 0);
-      a.add(new Mesh(armG, solid.material));
-      g.add(a);
-      return a;
-    });
-    const from = CAMP.clone().add(V(dx, 0, dz));
+  const runners: Runner[] = (o.camp ? POACHERS : []).map(([dx, dz, face, rx, rz], k) => {
+    const { g, legs, arms } = poacherRig(solid.material, k);
+    const from = C.clone().add(V(dx, 0, dz));
     g.position.copy(from);
     g.rotation.y = face;
     root.add(g);
@@ -916,7 +915,7 @@ function make(): Made {
   const crystal = new Mesh(keep(new OctahedronGeometry(1.1)), crystalMat);
   crystal.position.copy(crystalAt);
   crystal.scale.set(1, 1.5, 1);
-  root.add(crystal);
+  if (o.town) root.add(crystal);
   const warmTex = puffTexture(true);
   const haloMat = new SpriteMaterial({
     map: warmTex,
@@ -930,7 +929,7 @@ function make(): Made {
   const crystalHalo = new Sprite(haloMat);
   crystalHalo.position.copy(crystalAt);
   crystalHalo.scale.setScalar(9);
-  root.add(crystalHalo);
+  if (o.town) root.add(crystalHalo);
 
   const coreGeo = keep(new BoxGeometry(0.13, 0.22, 0.13));
   const lampHalo = new SpriteMaterial({
@@ -942,18 +941,50 @@ function make(): Made {
     toneMapped: false,
   });
   mats.push(lampHalo);
-  const lamps = lampAt.map((p) => {
-    const core = new MeshBasicMaterial({ color: new Color(2.2, 1.2, 0.5), toneMapped: false });
-    mats.push(core);
-    const m = new Mesh(coreGeo, core);
-    m.position.copy(p);
-    root.add(m);
-    const halo = new Sprite(lampHalo);
-    halo.position.copy(p);
-    halo.scale.setScalar(1.8);
-    root.add(halo);
-    return { halo, core };
+  const one = new Object3D();
+  const coreMat = new MeshBasicMaterial({ toneMapped: false });
+  mats.push(coreMat);
+  const cores = new InstancedMesh(coreGeo, coreMat, Math.max(1, lampAt.length));
+  cores.count = lampAt.length;
+  lampAt.forEach((p, k) => {
+    one.position.copy(p);
+    one.updateMatrix();
+    cores.setMatrixAt(k, one.matrix);
+    cores.setColorAt(k, new Color(2.2, 1.2, 0.5));
   });
+  // (An empty set would still cost a draw.)
+  if (lampAt.length > 0) root.add(cores);
+  // Halos as points: a point's size is twice a sprite's for the same look.
+  const haloPoints = (at: Vector3[], size: number, dynamic: boolean) => {
+    const g = keep(new BufferGeometry());
+    g.setAttribute(
+      'position',
+      new Float32BufferAttribute(
+        at.flatMap((p) => [p.x, p.y, p.z]),
+        3,
+      ),
+    );
+    const c = new Float32BufferAttribute(
+      at.flatMap(() => [1, 0.55, 0.3]),
+      3,
+    );
+    if (dynamic) c.setUsage(DynamicDrawUsage);
+    g.setAttribute('color', c);
+    const mat = new PointsMaterial({
+      map: warmTex,
+      size: size * 2,
+      vertexColors: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      toneMapped: false,
+    });
+    mats.push(mat);
+    const pts = new Points(g, mat);
+    if (at.length > 0) root.add(pts);
+    return pts;
+  };
+  const halos = haloPoints(lampAt, 1.8, true);
   const flameGeo = keep(new ConeGeometry(0.2, 0.8, 7, 1, true));
   const flameMat = new MeshBasicMaterial({
     color: new Color(2.2, 0.9, 0.25),
@@ -964,25 +995,27 @@ function make(): Made {
     toneMapped: false,
   });
   mats.push(flameMat);
-  const flames: Mesh[] = [];
-  for (const p of [...braziers, fire.clone().setY(0.15)]) {
-    for (let k = 0; k < 2; k++) {
-      const m = new Mesh(flameGeo, flameMat);
-      m.position.copy(p).add(V((k - 0.5) * 0.12, 0.35, 0));
-      root.add(m);
-      flames.push(m);
-    }
-    const h = new Sprite(lampHalo);
-    h.position.copy(p).add(V(0, 0.4, 0));
-    h.scale.setScalar(2.6);
-    root.add(h);
-  }
+  const fires = [...braziers, ...(o.camp ? [fire.clone().setY(0.15)] : [])];
+  const flameAt = fires.flatMap((p) =>
+    [0, 1].map((k) => p.clone().add(V((k - 0.5) * 0.12, 0.35, 0))),
+  );
+  const flames = new InstancedMesh(flameGeo, flameMat, Math.max(1, flameAt.length));
+  flames.count = flameAt.length;
+  flames.instanceMatrix.setUsage(DynamicDrawUsage);
+  flames.frustumCulled = false;
+  if (flameAt.length > 0) root.add(flames);
+  if (fires.length > 0)
+    haloPoints(
+      fires.map((p) => p.clone().add(V(0, 0.4, 0))),
+      2.6,
+      false,
+    );
   const fireLight = new PointLight(new Color(1, 0.55, 0.3), 4, 10, 1.6);
   fireLight.position.copy(fire).setY(1.1);
-  root.add(fireLight);
+  if (o.light && o.camp) root.add(fireLight);
 
   // Smoke from the chimneys and the camp fire.
-  const sources = [...chimneys, fire.clone().setY(0.8)];
+  const sources = [...chimneys, ...(o.camp ? [fire.clone().setY(0.8)] : [])];
   const count = sources.length * SMOKE_PER;
   const sg = keep(new BufferGeometry());
   sg.setAttribute(
@@ -1016,12 +1049,17 @@ function make(): Made {
     crystalHalo,
     crystalAt,
     windows,
-    lamps,
+    lampCount: lampAt.length,
+    cores,
+    halos,
     flames,
+    flameAt,
+    campOut: false,
     fireLight,
     smoke,
     chimneys: sources,
     campFire: fire,
+    cageAt: cagePos,
     dispose: () => {
       for (const g of geos) g.dispose();
       warmTex.dispose();
@@ -1033,9 +1071,16 @@ function make(): Made {
 
 const tmp = new Vector3();
 
+const tint = new Color();
+const flameOne = new Object3D();
+
 /** Poses the town at show time `t` and live time `now` (flames, smoke). */
-function pose(m: Made, t: number, now: number) {
-  const night = state.time === 'night' ? 1 : state.time === 'sunset' ? 0.7 : 0.5;
+function pose(
+  m: Made,
+  t: number,
+  now: number,
+  night = state.time === 'night' ? 1 : state.time === 'sunset' ? 0.7 : 0.5,
+) {
   m.windows.color.setScalar(0.25 + 1.1 * night);
   // The poachers: by the fire, then a start, then off they run and are gone.
   for (const [k, r] of m.runners.entries()) {
@@ -1094,15 +1139,28 @@ function pose(m: Made, t: number, now: number) {
   m.crystal.position.y = m.crystalAt.y + Math.sin(now * 0.8) * 0.3;
   m.crystalHalo.position.y = m.crystal.position.y;
   // Lamps and flames.
-  for (const [k, l] of m.lamps.entries()) {
+  const hc = m.halos.geometry.getAttribute('color') as BufferAttribute;
+  for (let k = 0; k < m.lampCount; k++) {
     const f = 0.9 + 0.1 * Math.sin(now * 6 + k * 2);
-    l.core.color.setRGB(2.2 * f, 1.2 * f, 0.5 * f);
-    l.halo.scale.setScalar(1.8 * (0.6 + 0.4 * night) * f);
+    tint.setRGB(2.2 * f, 1.2 * f, 0.5 * f);
+    m.cores.setColorAt(k, tint);
+    // The halo's size came with night; as added light, its brightness does the same.
+    const a = (0.6 + 0.4 * night) * f;
+    hc.setXYZ(k, a, 0.55 * a, 0.3 * a);
   }
-  m.flames.forEach((f, k) => {
-    const s = 0.9 + 0.25 * Math.sin(now * (9 + k) + k * 1.3);
-    f.scale.set(s, s * (1 + 0.3 * Math.sin(now * 12 + k)), s);
+  if (m.cores.instanceColor) m.cores.instanceColor.needsUpdate = true;
+  hc.needsUpdate = true;
+  const n = m.flameAt.length;
+  m.flameAt.forEach((p, k) => {
+    // The camp fire is out once the camp is free (its two flames are the last).
+    const out = m.campOut && k >= n - 2;
+    const sc = out ? 1e-4 : 0.9 + 0.25 * Math.sin(now * (9 + k) + k * 1.3);
+    flameOne.position.copy(p);
+    flameOne.scale.set(sc, sc * (1 + 0.3 * Math.sin(now * 12 + k)), sc);
+    flameOne.updateMatrix();
+    m.flames.setMatrixAt(k, flameOne.matrix);
   });
+  m.flames.instanceMatrix.needsUpdate = true;
   m.fireLight.intensity = 4 * (0.85 + 0.15 * Math.sin(now * 11));
   const sp = m.smoke.geometry.getAttribute('position') as BufferAttribute;
   const sc = m.smoke.geometry.getAttribute('color') as BufferAttribute;
@@ -1158,4 +1216,154 @@ export function DarkShow({
     pose(made, t, clock.elapsedTime);
   });
   return <primitive object={made.root} position={[at.x, at.y, at.z]} />;
+}
+
+/** A camp's moment in the game: 0 before it is freed, then the flight runs on to its end. */
+interface CampClock {
+  t: number;
+  wasFreed: boolean;
+}
+
+function gameDarkFrame(
+  m: Made,
+  c: CampClock,
+  freed: boolean,
+  won: number,
+  dt: number,
+  now: number,
+) {
+  if (freed && !c.wasFreed) c.t = Math.min(DARK_END, c.t + dt);
+  const night = 1 - Math.min(1, frameState.daylight * 1.4);
+  pose(m, freed ? (c.wasFreed ? DARK_END : c.t) : 0, now, 0.5 + 0.5 * night);
+  // The crystal turns white only when the whole town is won.
+  const pulse = 1 + 0.05 * Math.sin(now * 2);
+  m.crystalMat.color.setRGB(2.4 * pulse, (0.15 + 2.1 * won) * pulse, (0.25 + 2.1 * won) * pulse);
+  m.crystalHalo.material.color.setRGB(1, 0.15 + 0.85 * won, 0.2 + 0.8 * won);
+  // The camp fire is out once the camp is free (see pose).
+  m.campOut = freed;
+}
+
+function useCampFire(m: Made, at: { x: number; y: number; z: number }, lit: boolean, has: boolean) {
+  useEffect(() => {
+    if (!has || !lit) return;
+    return addFire({ x: at.x + m.campFire.x, y: at.y + 0.3, z: at.z + m.campFire.z, size: 0.8 });
+  }, [m, at, lit, has]);
+}
+
+/** The captives in a cage, until their camp is freed. */
+function Captives({ at, captives, show }: { at: Vector3; captives: Captive[]; show: boolean }) {
+  if (!show) return null;
+  return (
+    <>
+      {captives.map((c, k) => (
+        <group
+          key={`${c.species}-${String(k)}`}
+          position={[at.x + (k - (captives.length - 1) / 2) * 0.9, at.y + 0.18, at.z]}
+          rotation={[0, Math.PI / 2 + k, 0]}
+        >
+          <DinoBody species={c.species} color={c.color} fit={1.7} motion={SAD} />
+        </group>
+      ))}
+    </>
+  );
+}
+
+const SAD = { current: { speed: 0, mode: 'stand' as const } };
+
+/**
+ * The Dark Town in the game where the rules put it (its walls are where the hero bumps), with
+ * the last poachers' camp before its gate; the crystal over the citadel turns white once won.
+ */
+export function GameDarkTown({
+  city,
+  ground,
+  campAt,
+  camp,
+  won,
+}: {
+  city: City;
+  ground: number;
+  campAt: { x: number; z: number };
+  camp: CampState | undefined;
+  won: boolean;
+}) {
+  const has = camp !== undefined;
+  // By value: the camp's spot comes as a new object on every render of the places.
+  const { x: campX, z: campZ } = campAt;
+  const made = useMemo(
+    () =>
+      make({
+        town: true,
+        camp: has,
+        dino: false,
+        light: false,
+        campAt: V(campX - city.x, 0, campZ - city.z),
+      }),
+    [city, campX, campZ, has],
+  );
+  const at = useMemo(() => ({ x: city.x, y: ground, z: city.z }), [city, ground]);
+  const clock = useRef<CampClock>({ t: 0, wasFreed: camp?.freed ?? false });
+  const white = useRef(won ? 1 : 0);
+  useCampFire(made, at, !(camp?.freed ?? true), has);
+  useShadersFirst(useMemo(() => ({ current: made.root }), [made]));
+  useEffect(
+    () => () => {
+      made.dispose();
+    },
+    [made],
+  );
+  useFrame(({ clock: c }, dt) => {
+    white.current += ((won ? 1 : 0) - white.current) * Math.min(1, dt * 0.8);
+    gameDarkFrame(
+      made,
+      clock.current,
+      camp?.freed ?? false,
+      white.current,
+      Math.min(dt, 0.1),
+      c.elapsedTime,
+    );
+  });
+  return (
+    <group name="dark-town" position={[at.x, at.y, at.z]}>
+      <primitive object={made.root} />
+      {camp && <Captives at={made.cageAt} captives={camp.captives} show={!camp.freed} />}
+    </group>
+  );
+}
+
+/** A poachers' camp in the wild: patched tents, a fire, crates, the cage and the poachers. */
+export function GamePoacherCamp({
+  x,
+  z,
+  ground,
+  camp,
+}: {
+  x: number;
+  z: number;
+  ground: number;
+  camp: CampState;
+}) {
+  const made = useMemo(
+    () => make({ town: false, camp: true, dino: false, light: false, campAt: V(0, 0, 0) }),
+    [],
+  );
+  const at = useMemo(() => ({ x, y: ground, z }), [x, z, ground]);
+  const clock = useRef<CampClock>({ t: 0, wasFreed: camp.freed });
+  useCampFire(made, at, !camp.freed, true);
+  useShadersFirst(useMemo(() => ({ current: made.root }), [made]));
+  useEffect(
+    () => () => {
+      made.dispose();
+    },
+    [made],
+  );
+  useFrame(({ clock: c }, dt) => {
+    gameDarkFrame(made, clock.current, camp.freed, 0, Math.min(dt, 0.1), c.elapsedTime);
+  });
+  return (
+    <group name="poacher-camp" position={[x, ground, z]}>
+      <primitive object={made.root} />
+      <Captives at={made.cageAt} captives={camp.captives} show={!camp.freed} />
+    </group>
+  );
 }

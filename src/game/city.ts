@@ -5,7 +5,7 @@ import { FARM_GROW_MAX } from '@/game/world3d/landmarks';
 import { msg } from '@/i18n/msg';
 
 export type ShopItemId =
-  'meat' | 'veg' | 'feast' | 'darts' | 'metal' | 'land' | 'wideBrush' | 'strongShovel';
+  'meat' | 'veg' | 'feast' | 'darts' | 'pickaxe' | 'metal' | 'land' | 'wideBrush' | 'strongShovel';
 
 export interface ShopItem {
   id: ShopItemId;
@@ -18,6 +18,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'veg', emoji: '🥕', price: 3 },
   { id: 'feast', emoji: '🥩', price: 8 },
   { id: 'darts', emoji: '💉', price: 5 },
+  { id: 'pickaxe', emoji: '⛏️', price: 25 },
   { id: 'metal', emoji: '🔩', price: 10 },
   { id: 'land', emoji: '🗺️', price: 150 },
   { id: 'wideBrush', emoji: '🖌️', price: 80 },
@@ -45,6 +46,8 @@ export function shopPrice(state: GameState, id: ShopItemId, factor: number): num
   // The better tools are sold once, after the old ones are found in the museum.
   if (id === 'wideBrush' || id === 'strongShovel')
     return state.arch.tools && !state.arch[id] ? priceOf(item, factor) : null;
+  // The pickaxe is bought once.
+  if (id === 'pickaxe') return state.pickaxe ? null : priceOf(item, factor);
   if (id === 'land') {
     if (state.farm.grow >= FARM_GROW_MAX || state.farm.stars < LAND_STARS) return null;
     return priceOf(item, factor) + LAND_STEP * state.farm.grow;
@@ -64,6 +67,7 @@ export function buy(state: GameState, id: ShopItemId, factor: number): GameState
   const price = shopPrice(state, id, factor);
   if (price === null && (id === 'wideBrush' || id === 'strongShovel'))
     return { ...state, message: msg(state.arch[id] ? 'msg.shop.toolHave' : 'msg.shop.toolLocked') };
+  if (price === null && id === 'pickaxe') return { ...state, message: msg('msg.shop.pickaxeHave') };
   if (price === null) {
     return {
       ...state,
@@ -81,6 +85,7 @@ export function buy(state: GameState, id: ShopItemId, factor: number): GameState
   if (id === 'veg') return { ...paid, veg: paid.veg + 3, message };
   if (id === 'feast') return { ...paid, feasts: paid.feasts + 1, message };
   if (id === 'darts') return { ...paid, darts: paid.darts + 20, message };
+  if (id === 'pickaxe') return { ...paid, pickaxe: true, message };
   if (id === 'metal') {
     const tally = { ...paid.tally, metal: (paid.tally.metal ?? 0) + 1 };
     return { ...paid, metal: paid.metal + 3, tally, message };

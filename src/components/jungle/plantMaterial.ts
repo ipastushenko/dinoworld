@@ -43,6 +43,8 @@ export interface PlantLook {
   push?: number;
   /** Waves of wind running over the plants (a meadow's grass), metres of bend at the crest. */
   gusts?: number;
+  /** Thins out with a dither where it stands between the camera and the explorer. */
+  see?: boolean;
 }
 
 /** The forest crowns' look: a gentle sway high up, leaf flutter, the per-tree greens. */
@@ -167,6 +169,27 @@ ${o.crown ? CROWN_GLSL : ''}`,
   vec4 mvPosition = viewMatrix * plantW;
   gl_Position = projectionMatrix * mvPosition;`,
       );
+    if (o.see) {
+      shader.uniforms.uSeeCam = shared.uSeeCam;
+      shader.uniforms.uSeeHero = shared.uSeeHero;
+      // A soft tube around the line of sight: solid gone in the middle, dithered at its rim.
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform vec3 uSeeCam;\nuniform vec3 uSeeHero;',
+        )
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+  {
+    vec3 seeAB = uSeeHero - uSeeCam;
+    float seeT = dot(vJWorld - uSeeCam, seeAB) / max(dot(seeAB, seeAB), 0.0001);
+    float seeD = length(vJWorld - (uSeeCam + seeAB * clamp(seeT, 0.0, 1.0)));
+    float seeN = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (seeT > 0.0 && seeT < 0.9 && seeN > smoothstep(1.2, 2.8, seeD)) discard;
+  }`,
+        );
+    }
     if (fades) {
       // Interleaved gradient noise: an even, stable pattern of thresholds over the screen.
       shader.fragmentShader = shader.fragmentShader

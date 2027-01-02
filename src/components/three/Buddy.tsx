@@ -2,9 +2,10 @@ import { useFrame } from '@react-three/fiber';
 import { useRef, type RefObject } from 'react';
 import type { Group, Sprite } from 'three';
 
+import { bodyTop, type DinoMotion } from '@/components/world/dinoAssets';
+import { DinoBody } from '@/components/world/DinoBody';
 import { BUDDY_NEAR, SNIFF_REACH, SNIFF_SECONDS, walkingBuddy, type SniffWhat } from '@/game/buddy';
 import { pageWaits } from '@/game/diary';
-import { SPECIES } from '@/game/species';
 import { dist, type Vec2 } from '@/game/world3d/geometry';
 import type { Gear } from '@/game/world3d/hunt';
 import { placeKey } from '@/game/world3d/mystery';
@@ -18,8 +19,6 @@ import {
 } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
 
-import { DinoMeshes } from './DinoMeshes';
-import { dinoGeometry } from './dinoShapes';
 import type { FarmDinoInfo, FarmLive } from './farmLive';
 import { emojiTexture } from './sprites';
 
@@ -64,6 +63,9 @@ function sniffOut(
   return best;
 }
 
+/** The buddy walks beside the explorer: drawn no longer than this (a friend, not a giant). */
+const BUDDY_FIT = 2.6;
+
 /**
  * The buddy: a small farm dinosaur that walks along with the hero (see buddy.ts). Only for
  * the eyes, but it tells the game what it smelled and when it met its own kind.
@@ -84,21 +86,19 @@ export function Buddy({
   onEvents: (events: SimEvent[]) => void;
 }) {
   const group = useRef<Group>(null);
-  const body = useRef<Group>(null);
   const bubble = useRef<Sprite>(null);
   const walk = useRef<Walk | null>(null);
-  const geometry = dinoGeometry(info.species, info.color, info.hybrid?.parts);
-  const size = SPECIES[info.species].size * (info.baby ? 0.5 : 1);
+  const motion = useRef<DinoMotion>({ speed: 0, mode: 'stand' });
+  const top = bodyTop(info.species, info.baby, BUDDY_FIT);
   const heart = emojiTexture('💕');
   const paw = emojiTexture('🐾');
 
   useFrame(({ clock }, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
     const g = group.current;
-    const b = body.current;
     const sim = simRef.current;
     const live = farmRef.current;
-    if (!g || !b || !sim || !live) return;
+    if (!g || !sim || !live) return;
     const me = walkingBuddy(live.state);
     if (me?.id !== info.id || isAirborne(sim.hero)) {
       g.visible = false;
@@ -133,15 +133,9 @@ export function Buddy({
     }
     g.position.set(w.x, world.height(w.x, w.z), w.z);
     g.rotation.y = w.angle;
-    b.scale.setScalar(size);
     live.dinoPos.set(info.id, { x: w.x, z: w.z });
-    w.phase += speed * dt * (3.2 / Math.max(0.6, size));
-    const swing = speed > 0.2 ? Math.sin(w.phase) * 0.5 : 0;
-    for (const child of b.children)
-      if (child.name.startsWith('leg')) {
-        const odd = child.name.endsWith('1') || child.name.endsWith('2') ? 1 : -1;
-        child.rotation.x = swing * odd;
-      }
+    motion.current.speed = speed;
+    motion.current.mode = speed > 0.2 ? 'walk' : 'stand';
 
     const events: SimEvent[] = [];
     // Its own kind close by: hearts (and a word once a minute).
@@ -173,15 +167,19 @@ export function Buddy({
         s.material.map = map;
         s.material.needsUpdate = true;
       }
-      s.position.y = geometry.top * size + 0.5 + Math.sin(clock.elapsedTime * 4) * 0.08;
+      s.position.y = top + 0.5 + Math.sin(clock.elapsedTime * 4) * 0.08;
     }
   });
 
   return (
     <group ref={group} visible={false} name="valley-buddy">
-      <group ref={body}>
-        <DinoMeshes species={info.species} color={info.color} parts={info.hybrid?.parts} />
-      </group>
+      <DinoBody
+        species={info.species}
+        color={info.color}
+        baby={info.baby}
+        fit={BUDDY_FIT}
+        motion={motion}
+      />
       <sprite ref={bubble} scale={[0.7, 0.7, 1]} visible={false}>
         <spriteMaterial transparent depthWrite={false} />
       </sprite>

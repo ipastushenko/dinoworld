@@ -205,25 +205,55 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
-  test('the volcano: at rest and erupting, by day and at night', async ({ page }) => {
-    test.skip(!wanted('volcano'), 'not in LOOK_ONLY');
+  test('the land: every biome, a river with a bridge and home, by day and at night', async ({
+    page,
+  }) => {
+    test.skip(!wanted('land'), 'not in LOOK_ONLY');
+    test.setTimeout(600_000);
     const errors: string[] = [];
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
-    const shots: [string, string][] = [
-      ['rest-day', ''],
-      ['erupt-day', '&erupt'],
-      ['rest-night', '&night'],
-      ['erupt-night', '&night&erupt'],
-    ];
-    for (const [name, query] of shots) {
-      await page.goto(`/?gallery=volcano${query}`);
-      await page.locator('.gallery canvas').waitFor();
-      await page.waitForTimeout(query.includes('erupt') ? 9000 : 2500);
-      await page.screenshot({ path: `${DIR}/volcano-${name}.png` });
+    await page.goto('/?gallery=land');
+    await page.locator('.gallery canvas').waitFor();
+    await page.waitForFunction(() => window.__land !== undefined);
+    const names = await page.evaluate(() => window.__land?.spots().map((s) => s.name) ?? []);
+    for (const hour of [11, 19.2, 22]) {
+      await page.evaluate((h) => window.__land?.hour(h), hour);
+      for (let i = 0; i < names.length; i++) {
+        // The sunset only on foot, in each place.
+        if (hour === 19.2 && !names[i]?.startsWith('walk-')) continue;
+        await page.evaluate((k) => window.__land?.go(k), i);
+        await page.waitForTimeout(300);
+        await page.waitForFunction(() => window.__land?.settled(), null, { timeout: 60_000 });
+        await page.waitForTimeout(600);
+        await page.screenshot({
+          path: `${DIR}/land-${names[i]}-${hour < 18 ? 'day' : hour < 21 ? 'sunset' : 'night'}.png`,
+        });
+      }
     }
-    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+    expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
+  });
+
+  test('the air: rain, a storm, fog and a rainbow over the places', async ({ page }) => {
+    test.skip(!wanted('air'), 'not in LOOK_ONLY');
+    test.setTimeout(300_000);
+    for (const weather of ['rain', 'storm', 'fog', 'cloudy', 'rainbow']) {
+      const link = weather === 'rainbow' ? 'rainbow' : `weather=${weather}`;
+      await page.goto(`/?gallery=land&hour=${weather === 'rainbow' ? 16 : 11}&${link}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForFunction(() => window.__land !== undefined);
+      const names = await page.evaluate(() => window.__land?.spots().map((s) => s.name) ?? []);
+      for (const place of ['walk-forest', 'walk-meadow', 'biome-snow']) {
+        const i = names.indexOf(place);
+        if (i < 0) continue;
+        await page.evaluate((k) => window.__land?.go(k), i);
+        await page.waitForTimeout(300);
+        await page.waitForFunction(() => window.__land?.settled(), null, { timeout: 60_000 });
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: `${DIR}/air-${weather}-${place}.png` });
+      }
+    }
   });
 
   test('the dig sites: easy, middle and hard', async ({ page }) => {
@@ -365,7 +395,13 @@ test.describe('the look of the world (pictures)', () => {
     // About 900 m away, looking at it: the smoke column over the land.
     const far = { x: v.x - 640, z: v.z - 640 };
     const look = Math.atan2(v.x - far.x, v.z - far.z);
+    // The eruption note comes once, when an eruption is first seen, and goes by itself later:
+    // watch the notes from now on.
     await page.evaluate(() => {
+      const w = window as unknown as { sawVolcano?: boolean };
+      new MutationObserver(() => {
+        if (document.querySelector('.notes')?.textContent.includes('🌋')) w.sawVolcano = true;
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
       (window.__dino?.erupt as () => void)();
     });
     await standAndShoot(page, far.x, far.z, look, 'volcano-far');
@@ -387,13 +423,89 @@ test.describe('the look of the world (pictures)', () => {
     });
     await page.waitForTimeout(12_000);
     await page.screenshot({ path: `${DIR}/volcano-near-night.png` });
-    await expect(page.locator('.hud-message')).toContainText('🌋');
+    expect(
+      await page.evaluate(() => (window as unknown as { sawVolcano?: boolean }).sawVolcano),
+    ).toBe(true);
+    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
+  });
+
+  test("the towns in the game: a farm with every building, the Dark Town, a poachers' camp", async ({
+    page,
+  }) => {
+    test.skip(!wanted('towns'), 'not in LOOK_ONLY');
+    test.setTimeout(400_000);
+    const errors = await openGame(page, { quality: 'ultra' });
+    const marks = await page.evaluate(
+      () =>
+        (
+          window.__dino?.world as {
+            landmarks: {
+              farm: { rect: { minX: number; maxX: number; minZ: number; maxZ: number } };
+              dark: { x: number; z: number; half: number; gate: P };
+              camps: P[];
+            };
+          }
+        ).landmarks,
+    );
+    const farm = await page.evaluate(() => (window.__dino?.state as () => { farm: object })().farm);
+    await page.evaluate((f) => {
+      (window.__dino?.give as (x: unknown) => void)({
+        coins: 99999,
+        planks: 9999,
+        metal: 9999,
+        veg: 99,
+        food: 99,
+        farm: { ...f, stars: 7 },
+      });
+    }, farm);
+    const all: [string, number, number][] = [
+      ['penPlants', 1, 1],
+      ['penMeat', 7, 1],
+      ['penPool', 13, 1],
+      ['garden', 1, 8],
+      ['trough', 5, 8],
+      ['incubator', 7, 8],
+      ['pond', 10, 8],
+      ['tree', 15, 8],
+      ['flowers', 16, 8],
+      ['lantern', 17, 8],
+      ['path', 18, 8],
+      ['playground', 1, 12],
+      ['kassa', 4, 12],
+      ['fountain', 7, 12],
+      ['statue', 10, 12],
+      ['arch', 13, 12],
+      ['dinoFountain', 1, 15],
+      ['tower', 5, 15],
+      ['lab', 8, 15],
+      ['pump', 12, 15],
+      ['autoFeeder', 15, 15],
+    ];
+    for (const [kind, i, j] of all)
+      await page.evaluate(
+        (a) => {
+          (window.__dino?.dispatch as (x: unknown) => void)(a);
+        },
+        { type: 'build', kind, i, j, rot: 0 },
+      );
+    const r = marks.farm.rect;
+    const cx = (r.minX + r.maxX) / 2;
+    await standAndShoot(page, cx, r.maxZ + 6, Math.PI, 'towns-farm-front');
+    await standAndShoot(page, cx, (r.minZ + r.maxZ) / 2 + 6, Math.PI, 'towns-farm-inside');
+    await skipTime(page, 12 * 25);
+    await standAndShoot(page, cx, r.maxZ + 6, Math.PI, 'towns-farm-night');
+    await skipTime(page, 12 * 25);
+    const d = marks.dark;
+    const out = { x: d.gate.x + (d.gate.x - d.x) * 0.8, z: d.gate.z + (d.gate.z - d.z) * 0.8 };
+    await standAndShoot(page, out.x, out.z, Math.atan2(d.x - out.x, d.z - out.z), 'towns-dark');
+    const c = marks.camps[0];
+    if (c) await standAndShoot(page, c.x + 9, c.z + 9, Math.atan2(-9, -9), 'towns-poachers');
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms']) {
+    for (const cls of ['crates', 'rooms', 'town']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
       await page.waitForTimeout(1500);

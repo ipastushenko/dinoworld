@@ -38,6 +38,7 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
   const frameStart = useRef(0);
   const lastRenderEnd = useRef(0);
   const frameNo = useRef(0);
+  const hiding = useRef(false);
 
   // Wrap the renderer's draw: count the calls, time them on the graphics card.
   useEffect(() => {
@@ -97,22 +98,28 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
       if (every > 1 && frameNo.current % every === 0) light.shadow.needsUpdate = true;
       light.castShadow = gfx.shadows !== false;
     }
-    // Hidden groups (looked at again now and then: new chunks come in).
+    // Hidden groups (looked at again now and then: new chunks come in). Only while some are
+    // hidden, and once more after: otherwise the game's own hiding (the places' warm copies, far
+    // places) stays as the game set it.
     if (frameNo.current % 15 === 0) {
       const hide: GfxGroup[] = [
         ...(gfx.hide ?? []),
         ...(gfx.grass === false ? ['grass' as const] : []),
       ];
-      get().scene.traverse((o) => {
-        if (o.name.startsWith('gfx-')) o.visible = !hide.includes(o.name.slice(4) as GfxGroup);
-      });
+      if (hide.length > 0 || hiding.current) {
+        get().scene.traverse((o) => {
+          if (o.name.startsWith('gfx-')) o.visible = !hide.includes(o.name.slice(4) as GfxGroup);
+        });
+      }
+      hiding.current = hide.length > 0;
     }
   }, -1000);
 
   // `__dino.callsBy()`: the draw calls of one frame, by the gfx-* group they belong to and by
   // pass (the screen or a shadow map): what makes the many calls.
   useEffect(() => {
-    debugApi.callsBy = () =>
+    // `deep`: also by the part right under the group (its name, or its kind), to find the many.
+    debugApi.callsBy = (deep: boolean | 'all' = false) =>
       new Promise<Record<string, number>>((done) => {
         const gl = get().gl as WebGLRenderer & {
           renderBufferDirect: (...a: unknown[]) => void;
@@ -122,13 +129,17 @@ export function GfxProbe({ sun }: { sun: () => DirectionalLight | null }) {
         gl.renderBufferDirect = (...a: unknown[]) => {
           let o = a[4] as Object3D | null;
           let group = 'other';
+          let below: Object3D | null = null;
           while (o) {
             if (o.name.startsWith('gfx-')) {
               group = o.name.slice(4);
               break;
             }
+            below = o;
             o = o.parent;
           }
+          if (deep && below) group += `:${below.name || below.type}`;
+          if (deep === 'all') group += `:${(a[4] as Object3D).type}`;
           const m = a[3] as { isMeshDepthMaterial?: boolean; isMeshDistanceMaterial?: boolean };
           const pass = m.isMeshDepthMaterial || m.isMeshDistanceMaterial ? 'shadow' : 'main';
           const key = `${group}/${pass}`;

@@ -16,6 +16,7 @@ import { idleCommand } from '@/components/jungle/creatures/motion';
 import { hash2 } from '@/components/jungle/noise';
 import { plantMaterial } from '@/components/jungle/plantMaterial';
 import { Builder, type RGB } from '@/components/jungle/plantShapes';
+import { driveHero, type HeroHandle } from '@/components/three/heroDrive';
 import { JACKETS, type HatId, type HeroKind, type PackId } from '@/game/outfit';
 
 import type { SoundScape } from '../biomes/sound';
@@ -24,10 +25,13 @@ import type { BiomeId } from '../biomes/world';
 import { ball, beam, block, faceted, lathe, mix, smooth, V } from './build';
 import { makeCritters, poseCritter, type Critters } from './critters';
 import {
+  handToolGeometry,
   heroParts,
   heroRig,
   HIP_Y,
   poseHero,
+  rifleGeometry,
+  saddleBuilder,
   seated,
   stride,
   type HeroParts,
@@ -60,6 +64,8 @@ const CHOP = V(-11, 0, 5);
 const DIG = V(11, 0, 5);
 /** The round the walker and the buddy go, and the rider's own round (apart: the long neck). */
 const RING = V(-8, 0, 16);
+/** Where the hunter stands: behind the six, side on to the camera. */
+const AIM = V(-2.6, 0, -10.5);
 const RIDE_RING = V(9, 0, 18);
 const WALK_R = 5;
 const RIDE_R = 7;
@@ -199,52 +205,6 @@ function digHole(b: Builder, flat: Builder) {
   );
 }
 
-function saddle(): Builder {
-  const b = new Builder();
-  const red: RGB = [0.75, 0.2, 0.18];
-  const leather: RGB = [0.45, 0.28, 0.15];
-  // A blanket draped over the back, the seat on it with a horn in front, straps and stirrups.
-  lathe(
-    b,
-    V(0, -0.05, 0),
-    [
-      [0, 0.42],
-      [0.08, 0.4],
-    ],
-    14,
-    red,
-    { sz: 1.3, from: Math.PI, to: Math.PI * 2 },
-  );
-  lathe(
-    b,
-    V(0, -0.05, 0),
-    [
-      [0, 0.42],
-      [0.08, 0.4],
-    ],
-    14,
-    red,
-    { sz: 1.3, from: 0, to: Math.PI },
-  );
-  ball(b, V(0, 0.03, 0), 0.24, 0.07, 0.3, leather, 12);
-  ball(b, V(0, 0.09, 0.22), 0.06, 0.08, 0.05, leather, 8);
-  ball(b, V(0, 0.1, -0.24), 0.18, 0.06, 0.05, leather, 8);
-  for (const s of [-1, 1]) {
-    beam(b, V(s * 0.3, 0, 0.02), V(s * 0.45, -0.55, 0.12), 0.015, leather);
-    lathe(
-      b,
-      V(s * 0.45, -0.6, 0.12),
-      [
-        [0, 0.06],
-        [0.03, 0.06],
-      ],
-      8,
-      [0.6, 0.6, 0.62],
-    );
-  }
-  return b;
-}
-
 interface Hero {
   rig: HeroRig;
 }
@@ -267,6 +227,7 @@ interface Made {
   digger: Hero;
   walker: Hero;
   rider: Hero;
+  aimer: HeroHandle;
   saddle: Mesh;
   clod: Mesh;
   buddyHolder: Group;
@@ -344,6 +305,38 @@ function make(biome: BiomeId): Made {
     yaw: 0,
   });
   root.add(chopper.rig.root, digger.rig.root, walker.rig.root, rider.rig.root);
+  // The hunter: the sleep-dart rifle comes off the back into the hands to aim, and goes back.
+  const aimParts = heroParts(
+    { hat: 'cap', pack: 'leather', kind: 'girl', jacket: hex(JACKETS[4]) },
+    'none',
+    false,
+  );
+  parts.push(aimParts);
+  const aimRig = heroRig(aimParts, mat);
+  const rifleGeo = rifleGeometry();
+  geos.push(rifleGeo);
+  const rifle = new Mesh(rifleGeo, mat);
+  aimRig.hips.add(rifle);
+  aimRig.root.position.copy(AIM);
+  aimRig.root.rotation.y = Math.PI / 2;
+  root.add(aimRig.root);
+  const toolGeos = [handToolGeometry('axe'), handToolGeometry('pickaxe')];
+  geos.push(...toolGeos);
+  const [axe, pickaxe] = toolGeos.map((g) => {
+    const t = new Mesh(g, mat);
+    t.visible = false;
+    aimRig.armR.add(t);
+    return t;
+  });
+  const aimer: HeroHandle = {
+    rig: aimRig,
+    rifle,
+    axe: axe ?? rifle,
+    pickaxe: pickaxe ?? rifle,
+    phase: 0,
+    run: 0,
+    aim: 0,
+  };
 
   const b = new Builder();
   const flat = new Builder();
@@ -351,7 +344,7 @@ function make(biome: BiomeId): Made {
   digHole(b, flat);
   add(b);
   add(flat);
-  const sad = saddle();
+  const sad = saddleBuilder();
   const saddleGeo = sad.geometry(true);
   geos.push(saddleGeo);
   const saddleMesh = new Mesh(saddleGeo, mat);
@@ -380,6 +373,7 @@ function make(biome: BiomeId): Made {
     digger,
     walker,
     rider,
+    aimer,
     saddle: saddleMesh,
     clod,
     buddyHolder,
@@ -484,6 +478,15 @@ function animate(made: Made, live: Live, t: number, now: number, step: number, c
   });
 
   poseHero(made.chopper.rig, chopPose(now));
+  driveHero(made.aimer, {
+    dt: step,
+    time: now,
+    moving: false,
+    running: false,
+    riding: false,
+    aim: now % 6 > 2.5 ? 1 : 0,
+    crouch: 0,
+  });
   const d = digPose(now);
   poseHero(made.digger.rig, d.pose);
   // The clod of earth flies from the shovel onto the heap.

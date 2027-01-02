@@ -1,4 +1,5 @@
-import type { Circle, Rect, Vec2 } from '@/game/world3d/geometry';
+import { dist, type Circle, type Rect, type Vec2 } from '@/game/world3d/geometry';
+import { hillMiddle, MINE_HILL, mineAllows, mineRect } from '@/game/world3d/mines';
 import { WATER_LEVEL } from '@/game/world3d/noise';
 import { HERO_RADIUS } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
@@ -105,6 +106,12 @@ function search(
       r.maxZ + PAD,
       (p) => p.x > r.minX - PAD && p.x < r.maxX + PAD && p.z > r.minZ - PAD && p.z < r.maxZ + PAD,
     );
+  // A mine's hill is rock but for its tunnel (and the cart in its hall).
+  const mines = world.mines.filter((m) => dist(hillMiddle(m), centre) < reach + MINE_HILL.r + 2);
+  for (const m of mines) {
+    const r = mineRect(m);
+    paint(r.minX, r.minZ, r.maxX, r.maxZ, (p) => !mineAllows(m, p, PAD));
+  }
   const cellOf = (p: Vec2) => ({
     i: Math.max(0, Math.min(w - 1, Math.floor((p.x - minX) / CELL))),
     j: Math.max(0, Math.min(h - 1, Math.floor((p.z - minZ) / CELL))),
@@ -120,6 +127,7 @@ function search(
   // fence is made at least a cell thick across, or it could slip between two cell centres.
   const across = (size: number) => Math.max(0.1, (CELL - size) / 2 + 0.1);
   const solidAt = (p: Vec2) =>
+    mines.some((m) => !mineAllows(m, p, 0.1)) ||
     circles.some((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + 0.1) ||
     rects.some((r) => {
       const ex = across(r.maxX - r.minX);

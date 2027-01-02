@@ -42,6 +42,9 @@ export const shared = {
   uSkyHorizon: { value: new Color() },
   uSun: { value: new Color() },
   uSunDir: { value: new Vector3(0, 1, 0) },
+  /** The camera and the explorer's chest: plants between them thin out (see plantMaterial). */
+  uSeeCam: { value: new Vector3(0, -1000, 0) },
+  uSeeHero: { value: new Vector3(0, -1000, 0) },
 } satisfies Record<string, IUniform>;
 
 export const masksState = { ready: false };
@@ -146,7 +149,7 @@ export const JUNGLE_GROUND: GroundPalette = {
   stoneDark: 'vec3(0.36, 0.32, 0.3)',
 };
 
-const groundGlsl = (p: GroundPalette): string => /* glsl */ `
+export const groundGlsl = (p: GroundPalette): string => /* glsl */ `
 vec3 groundColor(vec2 xz, vec3 n) {
   vec4 m = mapAt(uMaskPlot, uMaskNear, xz);
   vec4 w = mapAt(uWaterPlot, uWaterNear, xz);

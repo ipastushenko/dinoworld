@@ -152,6 +152,8 @@ export class Rig {
   private readonly brows: number[];
   private readonly tail: number[];
   private readonly paddles: number[][];
+  /** A body that waves as it swims: the wave starts this many bones ahead of the tail. */
+  private readonly swimLead: number;
   private readonly tailYaw: Float64Array;
   private readonly child: Int32Array;
   private readonly hipHeight: number;
@@ -206,6 +208,7 @@ export class Rig {
     this.brows = g.brows.map((s) => jointIndex(d, s));
     this.tail = g.tail.map((s) => jointIndex(d, s));
     this.paddles = (g.swim?.paddles ?? []).map((pair) => pair.map((n) => jointIndex(d, n)));
+    this.swimLead = g.swim?.style === 'wave' ? 2 : 0;
     this.tailYaw = new Float64Array(this.tail.length).fill(heading);
     this.browStep = (d.eyes[0]?.r ?? 0.1) * 0.45;
     this.legs = g.legs.map((leg) => {
@@ -399,6 +402,15 @@ export class Rig {
       // Undo some of the roll up the back; breathe in the chest.
       _q.setFromAxisAngle(_v.set(0, 0, 1), (sway * 0.5) / spineRest.length);
       b.quaternion.multiply(_q);
+      // A swimmer that waves its whole body: the wave runs from the chest back to the tail.
+      if (air && this.swimLead && g.swim) {
+        const back = spineRest.length - k;
+        _q.setFromAxisAngle(
+          UP,
+          g.swim.tail * 0.3 * air.amp * Math.sin(air.flap - (this.swimLead - back) * 0.8),
+        );
+        b.quaternion.multiply(_q);
+      }
       if (k === spineRest.length - 1) {
         _q.setFromAxisAngle(_v.set(1, 0, 0), breath);
         b.quaternion.multiply(_q);
@@ -464,7 +476,9 @@ export class Rig {
     let parentYaw = this.heading;
     this.tail.forEach((i, k) => {
       const swimWave =
-        air && g.swim ? g.swim.tail * air.amp * Math.sin(air.flap - k * 0.8) * ((k + 1) / tn) : 0;
+        air && g.swim
+          ? g.swim.tail * air.amp * Math.sin(air.flap - (k + this.swimLead) * 0.8) * ((k + 1) / tn)
+          : 0;
       const wave =
         g.sway * 1.6 * w * Math.sin(this.phase * Math.PI * 2 - k * 0.7) * ((k + 1) / tn) +
         (g.swish ?? 0.06) * Math.sin(this.time * 0.9 - k * 0.6) +
@@ -499,14 +513,27 @@ export class Rig {
       }
     }
 
-    // Flippers row in the water, each pair a little after the one in front.
+    // Flippers in the water, by how the animal swims.
     if (air && this.paddles.length) {
+      const style = g.swim?.style ?? 'flap';
       this.paddles.forEach((pair, k) => {
-        const stroke = air.amp * Math.sin(air.flap * 0.5 - k * 1.4);
         pair.forEach((i, side) => {
           const sgn = side === 0 ? 1 : -1;
-          this.turnBone(i, Z_AXIS, sgn * stroke * 0.45);
-          this.turnBone(i, UP, sgn * stroke * 0.25);
+          if (style === 'flap') {
+            // Underwater flight: down and up like a wing, the edge turned on the way back;
+            // the hind pair half a beat after the front one.
+            const ph = air.flap * 0.5 - k * Math.PI * 0.5;
+            const stroke = air.amp * Math.sin(ph);
+            this.turnBone(i, Z_AXIS, sgn * (stroke * 0.38 - 0.05));
+            this.turnBone(i, X_AXIS, air.amp * Math.cos(ph) * 0.22);
+            this.turnBone(i, UP, sgn * 0.12);
+          } else {
+            // Steering paddles: held back along the body, moving a little.
+            const tuck = style === 'wave' ? 0.45 : 0.3;
+            const wob = air.amp * Math.sin(air.flap * 0.5 + k) * 0.08;
+            this.turnBone(i, UP, sgn * (tuck + wob));
+            this.turnBone(i, Z_AXIS, sgn * (-0.1 + wob));
+          }
         });
       });
     }

@@ -175,8 +175,19 @@ const db = new Vector3();
 
 /** Fills `out` with the look `t` (0..1) of the way from one time to another. No new objects. */
 export function blendLook(from: TimeName, to: TimeName, t: number, out: LiveLook): LiveLook {
-  const a = LOOKS[from];
-  const b = LOOKS[to];
+  return blendLooks(LOOKS, from, to, t, out);
+}
+
+/** The same, for a set of looks of one's own (the game blends the places' looks). */
+export function blendLooks(
+  looks: Record<TimeName, Look>,
+  from: TimeName,
+  to: TimeName,
+  t: number,
+  out: LiveLook,
+): LiveLook {
+  const a = looks[from];
+  const b = looks[to];
   const s = t * t * (3 - 2 * t);
   out.sunDir.copy(dirOf(da, a)).lerp(dirOf(db, b), s).normalize();
   mixColor(out.sun, a.sun, b.sun, s);

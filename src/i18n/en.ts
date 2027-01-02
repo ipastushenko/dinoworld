@@ -392,6 +392,18 @@ export const EN_TEXT = {
     '🗿 The stones are quiet now. But at night, when the stars come out, they will show you something else…',
   'ui.field.place.stones': '🗿 The riddle of the old stones',
   'ui.field.place.stars': '✨ The stars over the stones',
+  'prompt.tree': '{@E} — cut the tree 🪓',
+  'prompt.vein': '{@E} — dig the ore ⛏️',
+  'prompt.vein.gold': '{@E} — dig the golden vein ⛏️✨',
+  'msg.chop':
+    '🪓 Timber! The tree falls: 🪵 +{n} planks. A stump is left, and in three days a new tree grows.',
+  'msg.ore': '⛏️ You dug out the ore: 🔩 +{n} metal! The vein grows back in a day.',
+  'msg.ore.gold': '⛏️✨ A golden vein! 🔩 +{n} metal and 🪙 +{coins}! It grows back in a day.',
+  'msg.noPickaxe': '⛏️ You need a pickaxe to dig ore. It is sold in the shop tent at the camp.',
+  'msg.shop.pickaxe': '⛏️ You bought a pickaxe! Now dig ore in the mines in the rocks.',
+  'msg.shop.pickaxeHave': '⛏️ You already have a pickaxe.',
+  'guide.planks':
+    'For {item:emoji} {item:lc} you need {n} more 🪵 planks: cut trees with your axe 🪓 — stand by a tree and press {@E}',
   'prompt.dig': '{@E} — dig here ⛏️',
   'ui.journal.tab.finds': '🦴 Finds',
   'ui.finds.intro':
@@ -782,6 +794,7 @@ export const EN_TEXT = {
   'ui.shop.toolLocked': 'first find the old tools in the museum',
   'ui.outfit.hat.digger': 'Archaeologist’s helmet',
   'ui.field.dig': '⛏️ A dig',
+  'ui.bigMap.mine': 'Mine (metal)',
   'ui.bigMap.dig': 'A dig site: something old lies under the ground',
   'ui.dig.brush': 'Brush',
   'ui.dig.shovel': 'Shovel',
@@ -905,7 +918,8 @@ export const EN_TEXT = {
   'msg.weather.rainbow': '🌈 A rainbow! The rain is over, and a rainbow stands over the land.',
   'msg.volcano.awake':
     '🌋 The volcano woke up! Lava flies from the crater and runs down the slopes. It is safe to watch from here. Mira wrote about it in her notes in the backpack.',
-  'msg.noDarts': 'No darts left! Look for boxes 📦 in the old ruins or buy some in the shop.',
+  'msg.noDarts':
+    'No darts left! Buy some in the shop tent 🏕️ at the camp, or earn them with quests.',
   'msg.dartHit':
     '🎯 Hit! {species:emoji} {species}: {left} more {left#dart|darts} and it falls asleep.',
   'msg.asleep': '😴 {species:emoji} {species} fell asleep! Walk up and press {@E} while it sleeps.',
@@ -973,7 +987,7 @@ export const EN_TEXT = {
   'guide.stolen':
     '🔓 Your {species:lc} was led away by poachers! It waits in their cage: {dir}, about {dist} m from the farm. Open the lock and bring it home',
   'guide.metal':
-    'For {item:emoji} {item:lc} you need {n} more 🔩 metal: buy it in the shop tent at the camp, or find it in ruins (far from home there is more)',
+    'For {item:emoji} {item:lc} you need {n} more 🔩 metal: dig ore in a mine ⛏️ in the rocks (the pickaxe is sold in the shop tent), or buy metal there',
   'guide.rare':
     'Find {n} more dinosaur of a rare colour ✨ (catch one in the wild, or wait for a happy pair on the farm, or make one in the lab)',
   'guide.kassa': 'Build a ticket booth 🎟️ — visitors will come',
@@ -1151,10 +1165,11 @@ export const EN_TEXT = {
     'Food for plant-eaters: put it in the feeders of their pens. You pick berries in the forest, grow carrots in the garden, or buy them in the shop.',
   'ui.bag.feasts': 'A baby who eats a big meal grows up at once. You buy it in the shop.',
   'ui.bag.darts':
-    'Sleep darts: a dinosaur falls asleep and you can take it to the farm. More in the shop and in crates.',
-  'ui.bag.planks': 'For building on the farm. You find them in old ruins and crates.',
+    'Sleep darts: a dinosaur falls asleep and you can take it to the farm. More in the shop and for quests.',
+  'ui.bag.planks':
+    'For building on the farm. Cut a tree with your axe 🪓: stand next to it and press E. A stump is left, and in three days the tree grows back.',
   'ui.bag.metal':
-    'For big buildings. You find it in ruins (farther from home there is more) or buy it in the shop.',
+    'For big buildings. Dig veins of ore with a pickaxe ⛏️ in the mines in the rocks (a vein grows back in a day), or buy it in the shop.',
   'ui.bag.eggs': 'Put an egg in the nest in the camp, and a baby will hatch.',
   'ui.bag.babies': 'Feed the babies in the nest until they grow up.',
   'ui.bag.adults': 'Grown-up dinosaurs in pens count for the farm stars.',
@@ -2292,6 +2307,7 @@ export const en: Dict = {
     veg: { name: 'Carrots ×3', about: 'food for plant-eaters' },
     feast: { name: 'Big meal', about: 'a baby grows up at once' },
     darts: { name: 'Darts ×20', about: 'for the sleep-dart gun' },
+    pickaxe: { name: 'Pickaxe', about: 'digs ore in the mines: metal for big buildings' },
     metal: {
       name: 'Metal ×3',
       about: 'for pens, the pool and the lab — it gets a little dearer each time',

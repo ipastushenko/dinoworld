@@ -1,11 +1,13 @@
-import { Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Vector2, type WebGLProgramParametersWithUniforms } from 'three';
+
+import { shared } from '@/components/jungle/groundMaterial';
 
 import { landLightPatch } from './landLight';
 
 /** Values shared by all patched materials, updated every frame by the game loop. */
 export const sharedUniforms = {
-  uSeeCam: { value: new Vector3() },
-  uSeeHero: { value: new Vector3() },
+  uSeeCam: shared.uSeeCam,
+  uSeeHero: shared.uSeeHero,
   uTime: { value: 0 },
   /** How hard the wind blows: 1 usually, more in rain and storms. */
   uWind: { value: 1 },

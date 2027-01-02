@@ -11,6 +11,7 @@ export const MAP_GROUPS = [
   'lab',
   'mystery',
   'dig',
+  'mine',
   'page',
   'goal',
   'mark',
@@ -59,6 +60,7 @@ export const LENS_GROUPS: readonly MapGroup[] = [
   'lab',
   'mystery',
   'dig',
+  'mine',
   'page',
   'mark',
 ];
@@ -123,6 +125,7 @@ export const LEGEND: readonly [string, TextKey, MapGroup | null][] = [
   ['🧪', 'ui.bigMap.lab', 'lab'],
   ['🗿🦴🪺🎒', 'ui.bigMap.mystery', 'mystery'],
   ['⛏️', 'ui.bigMap.dig', 'dig'],
+  ['⚒️', 'ui.bigMap.mine', 'mine'],
   ['📖', 'ui.bigMap.page', 'page'],
   ['🎯', 'ui.bigMap.goal', 'goal'],
   ['📍⭐❤️', 'ui.bigMap.mark', 'mark'],

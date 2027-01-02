@@ -4,7 +4,7 @@ import type { Warp } from '../warp';
 
 import { eyeOf } from './eye';
 import { make, paints, type Paint } from './make';
-import { PLESIO } from './sea';
+import { PLESIO, seaFlippers } from './sea';
 
 /**
  * The dinosaurs' neighbours: giant crocodiles (deinosuchus, sarcosuchus) and little pug-nosed
@@ -224,7 +224,15 @@ export const NEIGHBOURS: Record<string, () => CreatureDesc> = {
       thick: { '@head': [1.4, 1.4, 1.5], '@neck': 1.15 },
       pitch: { neck1: -0.75, head: 0.55 },
     },
-    extras: (d, u) => [shell(d, u)],
+    // A sea turtle's big front flippers, beating like wings; small hind ones steering.
+    extras: (d, u) => [
+      shell(d, u),
+      ...seaFlippers(
+        d,
+        { reach: 1.3, sweep: 0.3, chord: 0.4 },
+        { reach: 0.8, sweep: 0.4, chord: 0.45 },
+      ),
+    ],
     colors: [
       pc('#4a5a4e', '#d8dcc8', '#2c3a30', 3, 0.5, '#3e5a4a'),
       pc('#6a6450', '#e4dec8', '#403c2e', 3, 0.45, '#5a5440'),
@@ -241,7 +249,15 @@ export const NEIGHBOURS: Record<string, () => CreatureDesc> = {
       thick: { '@head': [1.3, 1.3, 1.5], '@neck': 1.1 },
       pitch: { neck1: -0.75, head: 0.55 },
     },
-    extras: (d, u) => [shell(d, u)],
+    // A sea turtle's big front flippers, beating like wings; small hind ones steering.
+    extras: (d, u) => [
+      shell(d, u),
+      ...seaFlippers(
+        d,
+        { reach: 1.3, sweep: 0.3, chord: 0.4 },
+        { reach: 0.8, sweep: 0.4, chord: 0.45 },
+      ),
+    ],
     colors: [
       pc('#5a6a4a', '#e0e2cc', '#36422c', 2, 0.3, '#4a6040'),
       pc('#7a6e52', '#e8e0ca', '#4a4230', 2, 0.28, '#6a5e44'),

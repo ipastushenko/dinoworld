@@ -57,8 +57,19 @@ import {
   type WildDino,
 } from '@/game/world3d/hunt';
 import { flaskId } from '@/game/world3d/labs';
+import { MINE_VEINS, toWorld, veinKey } from '@/game/world3d/mines';
 import { placeKey } from '@/game/world3d/mystery';
-import { createSim, NO_INPUT, stepSim, type SimInput, type SimState } from '@/game/world3d/sim';
+import { WATER_LEVEL } from '@/game/world3d/noise';
+import {
+  createSim,
+  NO_INPUT,
+  stepSim,
+  treeGone,
+  VEIN_REGROW,
+  WOODY,
+  type SimInput,
+  type SimState,
+} from '@/game/world3d/sim';
 import { CAMP_RADIUS, createWorld, type World } from '@/game/world3d/world';
 
 import { solution } from '../../e2e/solvers';
@@ -463,6 +474,7 @@ export class Bot {
       diary: s.diary,
       places: s.solvedPlaces,
       digs: s.arch.sites,
+      ...(s.pickaxe ? { pickaxe: true } : {}),
     };
   }
 
@@ -770,7 +782,6 @@ export class Bot {
   private plan(): Task {
     this.buddyCare();
     const s = this.state;
-    const home = this.world.landmarks.home;
     const hero = this.sim.hero;
 
     // Spare coins and materials for a grand decoration: put it up before the long trip.
@@ -830,24 +841,16 @@ export class Bot {
     const wait = hungrySign ? 60 : helped ? 480 : 240;
     if (this.played - this.lastFarm > wait && s.farm.buildings.length > 0) return this.farmRound();
     // The town: buy, claim quests, feed babies, work for coins.
-    if (this.wantsTown()) {
-      return this.newTask('town', {
-        target: () => home.gate,
-        near: 2.5,
-        limit: 600,
-        arrived: () => {
-          this.press({ interact: true });
-          return true;
-        },
-      });
-    }
-    // Short of darts or materials.
-    if (s.darts < 6) {
-      const t = this.boxTask();
+    if (this.wantsTown()) return this.townTask();
+    // Short of darts: only the shop sells them.
+    if (s.darts < 6 && this.canBuyDarts()) return this.townTask();
+    // Short of materials: planks from a tree, metal from a mine's vein (with a pickaxe).
+    if (build && s.planks < ITEM[build].cost.planks) {
+      const t = this.treeTask();
       if (t) return t;
     }
-    if (build && (s.planks < ITEM[build].cost.planks || s.metal < ITEM[build].cost.metal)) {
-      const t = this.debrisTask();
+    if (build && s.metal < ITEM[build].cost.metal && s.pickaxe) {
+      const t = this.mineTask();
       if (t) return t;
     }
     // Free a camp once the farm has room and we have darts.
@@ -864,10 +867,7 @@ export class Bot {
     // Hunt what the farm needs.
     const prey = this.prey();
     if (prey) return this.huntTask(prey);
-    if (s.darts < 12) {
-      const t = this.boxTask();
-      if (t) return t;
-    }
+    if (s.darts < 12 && this.canBuyDarts()) return this.townTask();
     return this.exploreTask();
   }
 
@@ -1001,28 +1001,22 @@ export class Bot {
     return dist(hero, door) < 2.2 ? doorway : door;
   }
 
-  private boxTask(): Task | null {
-    const t = this.sim.time;
-    const boxes = this.world
-      .chunksNear(this.sim.hero, 200)
-      .flatMap((c) => c.boxes)
-      .filter(
-        (b) =>
-          !b.gold && (this.sim.boxes[b.id] ?? 0) <= t && (this.given.get(b.id) ?? 0) <= this.played,
-      );
-    const box = this.nearest(boxes);
-    if (!box) return null;
-    return this.newTask('darts', {
-      target: () => this.viaDoor(box),
-      near: 1.9,
-      limit: 240,
+  private townTask(): Task {
+    return this.newTask('town', {
+      target: () => this.world.landmarks.home.gate,
+      near: 2.5,
+      limit: 600,
       arrived: () => {
-        if (dist(this.sim.hero, box) > 2.1) return false;
-        this.given.set(box.id, this.played + 30);
         this.press({ interact: true });
         return true;
       },
     });
+  }
+
+  /** Darts come only from the shop: worth the walk when there is money and no recent visit. */
+  private canBuyDarts(): boolean {
+    const price = shopPrice(this.state, 'darts', HOME_PRICE_FACTOR);
+    return price !== null && this.state.coins >= price && this.played - this.lastTown > 60;
   }
 
   /** A lost lab within reach whose flask is still closed: walk in and press E at the flask. */
@@ -1254,22 +1248,75 @@ export class Bot {
     });
   }
 
-  private debrisTask(): Task | null {
+  /** The nearest tree to cut for planks: walk up to its trunk and swing the axe. */
+  private treeTask(): Task | null {
     const t = this.sim.time;
-    const piles = this.world
-      .chunksNear(this.sim.hero, 220)
-      .flatMap((c) => c.debris)
+    const hero = this.sim.hero;
+    const cut = this.sim.cut ?? {};
+    const trees = this.world
+      .chunksNear(hero, 90)
+      .flatMap((c) => c.trees)
       .filter(
-        (d) => (this.sim.debris[d.id] ?? 0) <= t && (this.given.get(d.id) ?? 0) <= this.played,
+        (tr) =>
+          WOODY.has(tr.kind) &&
+          !treeGone(cut, tr.id, t) &&
+          (this.given.get(tr.id) ?? 0) <= this.played &&
+          this.world.height(tr.x, tr.z) > WATER_LEVEL,
       );
-    const pile = this.nearest(piles);
-    if (!pile) return null;
-    return this.newTask('materials', {
-      target: () => pile,
-      near: 1.9,
+    const tree = this.nearest(trees);
+    if (!tree) return null;
+    const away = dist(hero, tree) || 1;
+    const spot = {
+      x: tree.x + ((hero.x - tree.x) / away) * (tree.r + 0.7),
+      z: tree.z + ((hero.z - tree.z) / away) * (tree.r + 0.7),
+    };
+    return this.newTask('planks', {
+      target: () => spot,
+      near: 0.9,
       limit: 240,
       arrived: () => {
-        this.given.set(pile.id, this.played + 30);
+        this.given.set(tree.id, this.played + 60);
+        this.press({ interact: true });
+        return true;
+      },
+    });
+  }
+
+  /** The nearest mine with a vein grown back: into the tunnel, to the vein, dig. */
+  private mineTask(): Task | null {
+    const t = this.sim.time;
+    const hero = this.sim.hero;
+    const mined = this.sim.mined ?? {};
+    const mine = [...this.world.mines]
+      .filter((m) => (this.given.get(`mine${m.id}`) ?? 0) <= this.played)
+      .sort((a, b) => dist(a, hero) - dist(b, hero))[0];
+    if (!mine || dist(mine, hero) > 900) return null;
+    const k = MINE_VEINS.findIndex((_, i) => {
+      const key = veinKey(mine.id, i);
+      const at = mined[key];
+      if ((this.given.get(key) ?? 0) > this.played) return false;
+      return at === undefined || t - at >= VEIN_REGROW;
+    });
+    const vein = MINE_VEINS[k];
+    if (!vein) {
+      this.given.set(`mine${mine.id}`, this.played + 300);
+      return null;
+    }
+    const spot = toWorld(mine, { x: vein.x + vein.out.x * 1.1, z: vein.z + vein.out.z * 1.1 });
+    const key = veinKey(mine.id, k);
+    return this.newTask('metal', {
+      target: () => spot,
+      near: 0.7,
+      limit: 360,
+      arrived: () => {
+        // Face the vein, then dig.
+        const at = toWorld(mine, vein);
+        const turn = wrap(heading(this.sim.hero, at) - this.sim.hero.angle);
+        if (Math.abs(turn) > 0.3) {
+          this.input = { ...NO_INPUT, turn: Math.max(-1, Math.min(1, turn * 3)) };
+          return false;
+        }
+        this.given.set(key, this.played + 30);
         this.press({ interact: true });
         return true;
       },
@@ -1386,7 +1433,7 @@ export class Bot {
       )
       .sort((a, b) => sizeOf(a) - sizeOf(b))[0];
     if (guard && dist(this.sim.hero, where) < 70) {
-      if (this.state.darts < needOf(guard)) return this.boxTask();
+      if (this.state.darts < needOf(guard)) return this.canBuyDarts() ? this.townTask() : null;
       const t = this.huntTask(guard);
       t.kind = 'camp guard';
       t.arrived = (() => {
@@ -1727,8 +1774,15 @@ export class Bot {
         this.milestone(`farm grew (bought land, ${this.state.farm.grow})`);
       }
     }
-    // Short of metal for the next building: buy it (but keep the coins it costs).
+    // Short of metal for the next building: a pickaxe first (veins give metal for free), then
+    // buy what is still short (but keep the coins the building costs).
     const next = this.nextBuild();
+    if (next && this.state.metal < ITEM[next].cost.metal && !this.state.pickaxe)
+      buy(
+        'pickaxe',
+        () => !this.state.pickaxe,
+        () => 0,
+      );
     if (next) {
       const need = ITEM[next].cost;
       buy(
@@ -1737,6 +1791,12 @@ export class Bot {
         () => need.coins,
       );
     }
+    // Darts only come from here: with few left, buy some whatever the savings.
+    buy(
+      'darts',
+      () => this.state.darts < 10,
+      () => 0,
+    );
     buy('darts', () => this.state.darts < 25);
     buy('meat', () => meat > 0 && this.state.food < 6 * meat);
     buy('veg', () => plants > 0 && this.state.veg < 6 * plants);

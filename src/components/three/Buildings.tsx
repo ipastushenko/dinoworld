@@ -5,20 +5,21 @@ import {
   CylinderGeometry,
   type BufferGeometry,
   DodecahedronGeometry,
-  DoubleSide,
   SphereGeometry,
   MeshStandardMaterial,
+  type MeshLambertMaterial,
   TorusGeometry,
   type Mesh,
 } from 'three';
 
+import { propShapes } from '@/components/towns/props';
+import { townMaterial } from '@/components/towns/townMaterial';
 import { mapOf } from '@/game/maps';
 import {
   WALL_HEIGHT,
   fallenSide,
   hasRoof,
   type Building,
-  type DebrisSpot,
   type FlaskSpot,
 } from '@/game/world3d/chunk';
 
@@ -40,7 +41,6 @@ import {
 import { useDrawLevel } from './drawLevel';
 import { FireView } from './FireView';
 import { frameState } from './frameState';
-import { landLightPatch, wallLightPatch } from './landLight';
 import { mergeParts, type Part } from './mergeParts';
 import { designRuin } from './ruinDesign';
 import {
@@ -52,15 +52,13 @@ import {
   wallTop,
   weathered,
 } from './ruinParts';
-import { applySeeThrough } from './seeThrough';
 import { hash } from './util';
+import { warmLater } from './warmList';
 
 const CENTER_WALL = ['#9aa3a8', '#8d969b', '#a3a9a0'];
 
-const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-const propMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
-wallMaterial.onBeforeCompile = wallLightPatch;
-propMaterial.onBeforeCompile = landLightPatch;
+const wallMaterial = townMaterial('walls', { ember: true });
+const propMaterial = townMaterial('props');
 
 function seed(id: string, salt: number): number {
   let h = salt;
@@ -579,7 +577,7 @@ function roofParts(b: Building): Part[] {
   return b.decay === 'half' ? rafterParts(b) : flatRoofParts(b);
 }
 
-function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: number, dt: number) {
+function fadeRoof(material: MeshLambertMaterial, mesh: Mesh | null, target: number, dt: number) {
   material.opacity += (target - material.opacity) * Math.min(1, dt * 6);
   material.depthWrite = material.opacity > 0.95;
   if (mesh) mesh.visible = material.opacity > 0.04;
@@ -589,31 +587,14 @@ function fadeRoof(material: MeshStandardMaterial, mesh: Mesh | null, target: num
 function Roof({ b }: { b: Building }) {
   const geometry = useMemo(() => weather(mergeParts(roofParts(b)), b), [b]);
   const material = useMemo(() => {
-    const m = new MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.9,
-      transparent: true,
-      side: DoubleSide,
-    });
-    m.onBeforeCompile = applySeeThrough;
-    // One pass: three draws a see-through two-sided thing twice (back, then front) and works out
-    // its shader again each time, for every roof in view and every frame.
-    m.forceSinglePass = true;
-    return m;
+    return townMaterial('roof', { see: true, doubleSide: true, fade: true });
   }, []);
   const ref = useRef<Mesh>(null);
   useFrame((_, dt) => {
     fadeRoof(material, ref.current, frameState.insideBuilding === b.id ? 0 : 1, dt);
   });
   return (
-    <mesh
-      ref={ref}
-      geometry={geometry}
-      material={material}
-      castShadow
-      receiveShadow
-      matrixAutoUpdate={false}
-    />
+    <mesh ref={ref} geometry={geometry} material={material} castShadow matrixAutoUpdate={false} />
   );
 }
 
@@ -627,13 +608,7 @@ export function BuildingView({ b, close = false }: { b: Building; close?: boolea
   return (
     <group>
       {close && braziers.length > 0 && level === 'ultra' && <NightFires spots={braziers} />}
-      <mesh
-        geometry={walls}
-        material={wallMaterial}
-        castShadow
-        receiveShadow
-        matrixAutoUpdate={false}
-      />
+      <mesh geometry={walls} material={wallMaterial} castShadow matrixAutoUpdate={false} />
       {hasRoof(b) && <Roof b={b} />}
     </group>
   );
@@ -659,64 +634,24 @@ function NightFires({ spots }: { spots: [number, number, number][] }) {
     <>
       {spots.map(([x, y, z]) => (
         <group key={`${x}/${z}`} position={[x, y, z]}>
-          <FireView size={0.45} bare />
+          <FireView size={0.45} />
         </group>
       ))}
     </>
   );
 }
 
-const DEBRIS = mergeParts([
-  ...[0, 1, 2, 3].map((i): Part => ({
-    size: [1.3, 0.07, 0.22],
-    position: [(i - 1.5) * 0.12, 0.08 + i * 0.07, (i % 2) * 0.1],
-    rotation: [0, i * 0.7, (i % 2) * 0.15],
-    color: i % 2 ? '#a0703c' : '#8a5f33',
-  })),
-  {
-    geometry: new TorusGeometry(0.18, 0.06, 6, 12),
-    position: [0.35, 0.35, -0.15],
-    rotation: [0.4, 0.3, 0.2],
-    color: '#9aa1a8',
-  },
-]);
-
-/** A pile of old planks and scrap metal that can be taken apart. */
-export function DebrisView({ spot, ground }: { spot: DebrisSpot; ground: number }) {
-  return (
-    <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 1) * 6, 0]}>
-      <mesh geometry={DEBRIS} material={propMaterial} castShadow />
-      <mesh position={[0, 0.75, 0]}>
-        <octahedronGeometry args={[0.1]} />
-        <meshStandardMaterial color="#ffd27a" emissive="#ffae2a" emissiveIntensity={2.5} />
-      </mesh>
-    </group>
-  );
-}
-
-const FLASK_TABLE = mergeParts([
-  { size: [1.3, 0.08, 0.8], position: [0, 0.82, 0], color: '#d8dedb' },
-  ...[-0.55, 0.55].flatMap((dx) =>
-    [-0.32, 0.32].map((dz): Part => ({
-      size: [0.07, 0.82, 0.07],
-      position: [dx, 0.41, dz],
-      color: '#8a9390',
-    })),
-  ),
-  // A stand that holds the flask, and old tubes.
-  { size: [0.5, 0.06, 0.5], position: [0, 0.89, 0], color: '#5d6663' },
-  { size: [0.08, 0.3, 0.08], position: [0.42, 1.0, 0.2], color: '#cfe9df' },
-  { size: [0.08, 0.24, 0.08], position: [0.5, 0.97, -0.15], color: '#cfe9df' },
-]);
-const flaskGlass = new MeshStandardMaterial({
-  color: '#d8fff0',
-  transparent: true,
-  opacity: 0.32,
-  roughness: 0.05,
-  metalness: 0.1,
-  depthWrite: false,
-});
-const brokenGlass = new MeshStandardMaterial({ color: '#c8e6da', roughness: 0.3 });
+const flaskGlass = warmLater(
+  new MeshStandardMaterial({
+    color: '#d8fff0',
+    transparent: true,
+    opacity: 0.32,
+    roughness: 0.05,
+    metalness: 0.1,
+    depthWrite: false,
+  }),
+);
+const brokenGlass = warmLater(new MeshStandardMaterial({ color: '#c8e6da', roughness: 0.3 }));
 const FLASK_BODY = new CylinderGeometry(0.24, 0.24, 0.62, 16, 1, true);
 const FLASK_TOP = new SphereGeometry(0.24, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
 const FLASK_NECK = new CylinderGeometry(0.08, 0.1, 0.18, 10);
@@ -734,7 +669,7 @@ const SLEEPER = mergeParts([
     color: '#2c4a3a',
   },
 ]);
-const sleeperMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const sleeperMaterial = townMaterial('props');
 
 /**
  * The flask of a lost lab on its table: green light, bubbles and a tiny dinosaur asleep inside.
@@ -768,7 +703,7 @@ export function FlaskView({
   });
   return (
     <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 2) * 0.6 - 0.3, 0]}>
-      <mesh geometry={FLASK_TABLE} material={propMaterial} castShadow receiveShadow />
+      <mesh geometry={propShapes().flaskTable} material={propMaterial} castShadow />
       {opened ? (
         <>
           <mesh
