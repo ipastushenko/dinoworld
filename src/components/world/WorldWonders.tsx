@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Group, Mesh, type BufferGeometry, type Material, type Object3D } from 'three';
+import { Group, Mesh, type Object3D } from 'three';
 
 import { frameQueue } from '@/components/jungle/frameQueue';
 import type { World } from '@/game/world3d/world';
