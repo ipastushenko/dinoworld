@@ -1,16 +1,22 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FogExp2, type DirectionalLight, type HemisphereLight } from 'three';
+import { FogExp2, Vector3, type DirectionalLight, type HemisphereLight } from 'three';
 
 import { live } from '@/components/jungle/timeOfDay';
+import { frameState } from '@/components/three/frameState';
+import { DAY_LENGTH, dayLight, START_HOUR } from '@/game/world3d/dayNight';
+import type { WeatherNow } from '@/game/world3d/weather';
 import { createWorld, type World } from '@/game/world3d/world';
 
+import { airFrame, airSnap } from './airFrame';
 import { landInfo } from './landManager';
 import { LAND_DETAIL } from './landNodes';
 import { plantStreamInfo } from './plantStream';
+import { WorldAir } from './WorldAir';
+import { WorldCritters } from './WorldCritters';
 import { WorldLand } from './WorldLand';
-import { setLiveHour } from './worldLive';
 import { WorldPlants } from './WorldPlants';
+import { WorldSky } from './WorldSky';
 import { WorldWonders } from './WorldWonders';
 
 /** A place worth a picture: the eye and the point it looks at. */
@@ -79,14 +85,25 @@ function findSpots(world: World): LandSpot[] {
   return spots;
 }
 
-/** The sun, the sky's light and the haze from the look of the moment (the showcase's own). */
-function Light() {
+/** The game's hour at this showcase (set by the link and window.__land.hour). */
+const clock = { hour: 11 };
+const sunVec = new Vector3();
+
+/**
+ * The light, the sky and the haze as the game has them: the places around the point looked at,
+ * at the showcase's hour, with the weather of the link (`&weather=rain|storm|fog|cloudy`).
+ */
+function Light({ world, spot }: { world: World; spot: LandSpot | undefined }) {
   const sun = useRef<DirectionalLight>(null);
   const hemi = useRef<HemisphereLight>(null);
   const fog = useMemo(() => new FogExp2('#bcd8d4', 0.0026), []);
-  useFrame(({ camera, scene }) => {
+  useFrame(({ camera, scene }, dt) => {
     scene.fog = fog;
-    fog.color.copy(live.fog);
+    const at = spot?.at ?? [0, 0, 0];
+    const time = ((clock.hour - START_HOUR + 24) % 24) * (DAY_LENGTH / 24);
+    const [sx, sy, sz] = dayLight(time).sun;
+    const flying = camera.position.y - world.height(camera.position.x, camera.position.z) > 12;
+    airFrame(world, at[0], at[2], clock.hour, sunVec.set(sx, sy, sz), flying, 1, fog, dt);
     scene.background = live.fog;
     const s = sun.current;
     if (s) {
@@ -132,14 +149,26 @@ export function LandGallery() {
   const world = useMemo(() => createWorld(seed), [seed]);
   const spots = useMemo(() => findSpots(world), [world]);
   const [at, setAt] = useState(0);
+  const follow = useRef({ x: 0, z: 0 });
+  const spot = spots[at];
   useEffect(() => {
-    setLiveHour(Number(params.get('hour') ?? 11));
+    if (spot) follow.current = { x: spot.at[0], z: spot.at[2] };
+  }, [spot]);
+  useEffect(() => {
+    clock.hour = Number(params.get('hour') ?? 11);
+    const weather = params.get('weather') as WeatherNow['kind'] | null;
+    frameState.weather = weather
+      ? { kind: weather, strength: 1, rainbow: 0 }
+      : { kind: 'clear', strength: 0, rainbow: params.has('rainbow') ? 1 : 0 };
     window.__land = {
       spots: () => spots,
       go: (i) => {
         setAt(i);
+        airSnap();
       },
-      hour: setLiveHour,
+      hour: (h) => {
+        clock.hour = h;
+      },
       settled: () => landInfo.settled && (params.has('bare') || plantStreamInfo.settled),
     };
     return () => {
@@ -154,11 +183,14 @@ export function LandGallery() {
         camera={{ fov: 55, near: 0.2, far: 1500 }}
         gl={{ preserveDrawingBuffer: true, antialias: true }}
       >
-        <Light />
+        <Light world={world} spot={spots[at]} />
         <Eye spot={spots[at]} />
+        <WorldSky world={world} followRef={follow} />
+        <WorldAir share={quality === 'low' ? 0.25 : 1} rain={quality === 'low' ? 700 : 2400} />
         <WorldLand seed={seed} detail={LAND_DETAIL[quality]} />
         {!params.has('bare') && <WorldPlants world={world} view={quality === 'low' ? 300 : 520} />}
         <WorldWonders world={world} />
+        <WorldCritters world={world} followRef={follow} rich={quality !== 'low'} />
       </Canvas>
       <div style={{ position: 'absolute', top: 8, left: 8, fontSize: 14, color: '#fff' }}>
         {spots[at]?.name}

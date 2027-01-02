@@ -7,22 +7,12 @@ import { updateShared } from '@/components/jungle/waterLook';
 
 import { LandManager } from './landManager';
 import { worldGroundMaterial, worldWaterMaterial } from './worldGround';
-import { setLiveHour } from './worldLive';
 
 /**
  * The game's land and water in the new look, around the camera (see LandManager), with the
  * ground's baked patterns and the frame's share of main-thread work.
  */
-export function WorldLand({
-  seed,
-  detail,
-  hour,
-}: {
-  seed: number;
-  detail: number;
-  /** The game's hour, for the look of the moment (the showcase sets it itself). */
-  hour?: () => number;
-}) {
+export function WorldLand({ seed, detail }: { seed: number; detail: number }) {
   const gl = useThree((s) => s.gl);
   const ground = useMemo(() => worldGroundMaterial(), []);
   const water = useMemo(() => worldWaterMaterial(), []);
@@ -48,7 +38,6 @@ export function WorldLand({
   }, [gl]);
 
   useFrame(({ camera }, dt) => {
-    if (hour) setLiveHour(hour());
     const p = camera.position;
     manager.update(p.x, p.y, p.z, dt);
     updateShared.frame(dt);

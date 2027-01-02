@@ -239,19 +239,42 @@ test.describe('the look of the world (pictures)', () => {
     await page.locator('.gallery canvas').waitFor();
     await page.waitForFunction(() => window.__land !== undefined);
     const names = await page.evaluate(() => window.__land?.spots().map((s) => s.name) ?? []);
-    for (const hour of [11, 22]) {
+    for (const hour of [11, 19.2, 22]) {
       await page.evaluate((h) => window.__land?.hour(h), hour);
       for (let i = 0; i < names.length; i++) {
+        // The sunset only on foot, in each place.
+        if (hour === 19.2 && !names[i]?.startsWith('walk-')) continue;
         await page.evaluate((k) => window.__land?.go(k), i);
         await page.waitForTimeout(300);
         await page.waitForFunction(() => window.__land?.settled(), null, { timeout: 60_000 });
         await page.waitForTimeout(600);
         await page.screenshot({
-          path: `${DIR}/land-${names[i]}-${hour < 18 ? 'day' : 'night'}.png`,
+          path: `${DIR}/land-${names[i]}-${hour < 18 ? 'day' : hour < 21 ? 'sunset' : 'night'}.png`,
         });
       }
     }
     expect(errors.filter((e) => /webgl|shader|gl_|error/i.test(e))).toEqual([]);
+  });
+
+  test('the air: rain, a storm, fog and a rainbow over the places', async ({ page }) => {
+    test.skip(!wanted('air'), 'not in LOOK_ONLY');
+    test.setTimeout(300_000);
+    for (const weather of ['rain', 'storm', 'fog', 'cloudy', 'rainbow']) {
+      const link = weather === 'rainbow' ? 'rainbow' : `weather=${weather}`;
+      await page.goto(`/?gallery=land&hour=${weather === 'rainbow' ? 16 : 11}&${link}`);
+      await page.locator('.gallery canvas').waitFor();
+      await page.waitForFunction(() => window.__land !== undefined);
+      const names = await page.evaluate(() => window.__land?.spots().map((s) => s.name) ?? []);
+      for (const place of ['walk-forest', 'walk-meadow', 'biome-snow']) {
+        const i = names.indexOf(place);
+        if (i < 0) continue;
+        await page.evaluate((k) => window.__land?.go(k), i);
+        await page.waitForTimeout(300);
+        await page.waitForFunction(() => window.__land?.settled(), null, { timeout: 60_000 });
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: `${DIR}/air-${weather}-${place}.png` });
+      }
+    }
   });
 
   test('the dig sites: easy, middle and hard', async ({ page }) => {

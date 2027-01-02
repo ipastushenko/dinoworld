@@ -1,4 +1,3 @@
-import { Stars } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   useCallback,
@@ -7,11 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentRef,
   type RefObject,
 } from 'react';
 import {
-  Color,
   Euler,
   FogExp2,
   Quaternion,
@@ -24,11 +21,16 @@ import {
   type Object3D,
 } from 'three';
 
+import { live as airLook } from '@/components/jungle/timeOfDay';
+import { airFrame, airGloom } from '@/components/world/airFrame';
 import { landInfo } from '@/components/world/landManager';
 import { LAND_DETAIL } from '@/components/world/landNodes';
 import { plantStreamInfo } from '@/components/world/plantStream';
+import { WorldAir } from '@/components/world/WorldAir';
+import { WorldCritters } from '@/components/world/WorldCritters';
 import { WorldLand } from '@/components/world/WorldLand';
 import { WorldPlants } from '@/components/world/WorldPlants';
+import { WorldSky } from '@/components/world/WorldSky';
 import { WorldWonders } from '@/components/world/WorldWonders';
 import type { DigSite } from '@/game/arch';
 import { engine as soundEngine } from '@/game/audio/engine';
@@ -47,7 +49,7 @@ import type { DinoColor, Species } from '@/game/types';
 import { cameraSpot, EYE_HEIGHT, viewSpot } from '@/game/world3d/camera';
 import { cameraView } from '@/game/world3d/cameraView';
 import type { DinoSpot } from '@/game/world3d/chunk';
-import { dayLight, hourAt } from '@/game/world3d/dayNight';
+import { dayLight } from '@/game/world3d/dayNight';
 import type { Vec2 } from '@/game/world3d/geometry';
 import {
   aimTarget,
@@ -102,7 +104,6 @@ import { debugApi } from '@/hooks/debugApi';
 import { useKeyboardInput } from '@/hooks/useKeyboardInput';
 import type { Msg } from '@/i18n/msg';
 
-import { BiomeWeather } from './BiomeWeather';
 import { BreathMist } from './BreathMist';
 import { Bridges } from './Bridges';
 import { Buddy } from './Buddy';
@@ -115,7 +116,6 @@ import { setDrawLevel } from './drawLevel';
 import { Effects } from './Effects';
 import { liveLink, type FarmLive, type FarmSceneData } from './farmLive';
 import { FarmView } from './FarmView';
-import { Fireflies } from './Fireflies';
 import { nearestFire } from './fireLight';
 import { LandLight } from './FireView';
 import { Footprints } from './Footprints';
@@ -127,7 +127,6 @@ import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
 import { Kickup } from './Kickup';
 import { LightShafts } from './LightShafts';
-import { MorningMist } from './MorningMist';
 import { Mount } from './Mount';
 import { MOUNT_SEAT } from './mountSeat';
 import { MuseumFacade } from './MuseumFacade';
@@ -138,14 +137,10 @@ import type { ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
 import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
-import { skyColors } from './skyColors';
-import { SkyDome } from './SkyDome';
 import { useQuality } from './useQuality';
 import { Volcanoes } from './Volcano';
 import { forcedEruption } from './volcanoMaterials';
-import { Rain, Rainbow } from './Weather';
 import { WildDinos, type WildView } from './WildDinos';
-import { Wildlife } from './Wildlife';
 
 export interface HudInfo {
   prompt: Msg | null;
@@ -214,16 +209,6 @@ const MAX_STEP = 1 / 30;
 /** New chunks built per frame. */
 const CHUNK_BUDGET = 2;
 
-const DAY_HORIZON = new Color('#cfe6f2');
-const DAY_TOP = new Color('#4f9fe0');
-const NIGHT_HORIZON = new Color('#1c2846');
-const NIGHT_TOP = new Color('#070d1e');
-const DUSK_HORIZON = new Color('#f2a774');
-const DUSK_TOP = new Color('#6a7fc0');
-const SUN_DAY = new Color('#fff1d6');
-const SUN_LOW = new Color('#ffb070');
-const MOON = new Color('#9fb4ff');
-const RAIN_GREY = new Color('#7a838c');
 /** The dart gun in the hands, and on the back (over the pack, across the shoulders). */
 const GUN_HANDS = new Vector3(0.32, 1.12, 0.25);
 const GUN_HANDS_TURN = new Quaternion();
@@ -233,9 +218,7 @@ const GUN_BACK_TURN = new Quaternion().setFromEuler(new Euler(-Math.PI / 2, 0, 0
 const GUN_NEAR = 16;
 /** Seconds without hunting before the gun goes back. */
 const GUN_KEEP = 4;
-const FOG_GREY = new Color('#d4d9dc');
-const FLASH = new Color('#eef2ff');
-const tmpColor = new Color();
+const sunVec = new Vector3();
 /** How long the hero crouches to pick up a caught dinosaur (seconds). */
 const CROUCH_TIME = 0.7;
 
@@ -264,8 +247,8 @@ interface LoopProps {
   /** Shadow map size and soft edges: nicer shadows on "Beautiful". */
   shadowSize: number;
   softShadows: boolean;
-  /** Raindrops around the hero in the rain. */
-  rainDrops: number;
+  /** How much thicker than the places' own the haze is (shorter views on lower quality). */
+  haze: number;
   /** Walked in through the museum's front door (the camera is in the vestibule). */
   onMuseum?: (() => void) | undefined;
 }
@@ -345,7 +328,7 @@ function GameLoop({
   outfit,
   shadowSize,
   softShadows,
-  rainDrops,
+  haze,
   onMuseum,
 }: LoopProps) {
   const rng = useMemo(() => createRng(world.seed ^ 0x5eed), [world]);
@@ -369,7 +352,6 @@ function GameLoop({
   }, [shadowSize]);
   const hemiRef = useRef<HemisphereLight>(null);
   const ambientRef = useRef<AmbientLight>(null);
-  const starsRef = useRef<ComponentRef<typeof Stars>>(null);
   const hudKey = useRef('');
   const viewKey = useRef('');
   const lookAt = useMemo(() => new Vector3(), []);
@@ -757,52 +739,34 @@ function GameLoop({
       sun.position.set(hero.x + sx * 50, groundY + sy * 50, hero.z + sz * 50);
       sun.target.position.set(hero.x, groundY, hero.z);
       sun.target.updateMatrixWorld();
-      const low = 1 - Math.min(1, light.sun[1] * 2.5);
-      sun.color.copy(light.isNight ? MOON : SUN_DAY).lerp(SUN_LOW, light.isNight ? 0 : low * 0.8);
-      sun.intensity = light.isNight ? 0.55 : 0.6 + 2.0 * light.daylight;
     }
-    if (hemiRef.current) hemiRef.current.intensity = 0.35 + 0.6 * light.daylight;
-    if (ambientRef.current) ambientRef.current.intensity = 0.18 + 0.12 * light.daylight;
-    const dusk = light.isNight ? 0 : Math.max(0, 1 - Math.abs(light.daylight - 0.35) * 3.5);
-    skyColors.horizon
-      .copy(NIGHT_HORIZON)
-      .lerp(DAY_HORIZON, light.daylight)
-      .lerp(DUSK_HORIZON, dusk * 0.7);
-    skyColors.top
-      .copy(NIGHT_TOP)
-      .lerp(DAY_TOP, light.daylight)
-      .lerp(DUSK_TOP, dusk * 0.4);
-    skyColors.sun.copy(SUN_DAY).lerp(SUN_LOW, dusk);
-    skyColors.sunDir.set(sx, sy, sz);
-    skyColors.sunStrength = light.isNight ? 0 : Math.min(1, light.daylight * 1.5);
-    skyColors.gold = light.isNight
-      ? 0
-      : Math.max(0, 1 - light.sun[1] * 3.2) * Math.min(1, light.daylight * 4);
-    // Clouds, rain and fog grey the sky and dim the sun; lightning lights it all up.
+    // The light, sky and haze of the places around, at the game's hour (see WorldAir).
+    sunVec.set(sx, sy, sz);
+    airFrame(
+      world,
+      hero.x,
+      hero.z,
+      light.hour,
+      sunVec,
+      isAirborne(hero),
+      haze,
+      state.scene.fog instanceof FogExp2 ? state.scene.fog : null,
+      dt,
+    );
+    if (sun) {
+      sun.color.copy(airLook.sun);
+      sun.intensity = airLook.sunIntensity;
+    }
+    const hemi = hemiRef.current;
+    if (hemi) {
+      hemi.color.copy(airLook.hemiSky);
+      hemi.groundColor.copy(airLook.hemiGround);
+      hemi.intensity = airLook.hemiIntensity;
+    }
+    if (ambientRef.current) {
+      ambientRef.current.intensity = (0.18 + 0.12 * light.daylight) * (1 - airGloom() * 0.4);
+    }
     const w = frameState.weather;
-    const gloom =
-      w.strength *
-      (w.kind === 'storm'
-        ? 0.8
-        : w.kind === 'rain'
-          ? 0.6
-          : w.kind === 'fog'
-            ? 0.45
-            : w.kind === 'cloudy'
-              ? 0.28
-              : 0);
-    if (gloom > 0) {
-      const grey = w.kind === 'fog' ? FOG_GREY : RAIN_GREY;
-      skyColors.horizon.lerp(
-        tmpColor.copy(grey).multiplyScalar(0.35 + 0.65 * light.daylight),
-        gloom,
-      );
-      skyColors.top.lerp(tmpColor.copy(grey).multiplyScalar(0.3 + 0.6 * light.daylight), gloom);
-      skyColors.sunStrength *= 1 - gloom;
-      if (sun) sun.intensity *= 1 - gloom * 0.85;
-      if (hemiRef.current) hemiRef.current.intensity *= 1 - gloom * 0.5;
-      if (ambientRef.current) ambientRef.current.intensity *= 1 - gloom * 0.4;
-    }
     sharedUniforms.uWind.value +=
       (1 +
         w.strength * (w.kind === 'storm' ? 1.4 : w.kind === 'rain' ? 0.6 : 0) -
@@ -821,22 +785,14 @@ function GameLoop({
       st.thunderIn -= dt;
       if (st.thunderIn <= 0) soundEngine.onEvents([{ type: 'thunder' }]);
     }
-    if (frameState.flash > 0) {
-      const f = frameState.flash;
-      skyColors.horizon.lerp(FLASH, f * 0.5);
-      skyColors.top.lerp(FLASH, f * 0.4);
-      if (hemiRef.current) hemiRef.current.intensity += f * 0.9;
-      frameState.flash = Math.max(0, f - dt * 5);
-    }
+    if (frameState.flash > 0) frameState.flash = Math.max(0, frameState.flash - dt * 5);
     // A rainbow came out: say so, once.
     const spell = Math.floor(sim.time / SPELL);
     if (w.rainbow > 0.3 && st.rainbowSaid !== spell && active) {
       st.rainbowSaid = spell;
       onEvents([{ type: 'rainbow' }]);
     }
-    if (state.scene.fog instanceof FogExp2) state.scene.fog.color.copy(skyColors.horizon);
-    if (starsRef.current) starsRef.current.visible = light.daylight < 0.4;
-    state.scene.background = skyColors.horizon;
+    state.scene.background = airLook.fog;
 
     const live = farmRef.current;
     const preview = live?.build ? previewBuild(live.state, live.plot, live.build, hero) : null;
@@ -896,12 +852,7 @@ function GameLoop({
         />
       )}
       <group name="gfx-sky">
-        <SkyDome world={world} followRef={followRef} />
-        <Rainbow />
-        <Stars ref={starsRef} radius={250} depth={60} count={2500} factor={5} fade speed={0.5} />
-      </group>
-      <group name="gfx-rain">
-        <Rain drops={rainDrops} />
+        <WorldSky world={world} followRef={followRef} />
       </group>
       {(import.meta.env.DEV || import.meta.env.VITE_DEBUG_API) && (
         <GfxProbe sun={() => sunRef.current} />
@@ -988,6 +939,8 @@ interface QualityLook {
   softShadows: boolean;
   dpr: [number, number];
   flakes: number;
+  /** The places' haze times this (the land reaches less far on lower quality). */
+  haze: number;
   shinyWater: boolean;
   rain: number;
   /** Beams of sunlight through the jungle leaves. */
@@ -1009,6 +962,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     softShadows: true,
     dpr: [1, 2],
     flakes: 800,
+    haze: 1,
     shinyWater: true,
     rain: 2400,
     shafts: true,
@@ -1026,6 +980,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 500,
+    haze: 1.1,
     shinyWater: false,
     rain: 1600,
     shafts: false,
@@ -1043,6 +998,7 @@ const QUALITY: Record<Quality, QualityLook> = {
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 180,
+    haze: 1.5,
     shinyWater: false,
     rain: 700,
     shafts: false,
@@ -1292,17 +1248,12 @@ export function World3D({
         <MuseumFacade world={world} rich={quality.level !== 'low'} />
         <Bridges bridges={world.bridges()} />
       </group>
-      <WorldLand
-        seed={world.seed}
-        detail={LAND_DETAIL[quality.level]}
-        hour={() => hourAt(simRef.current?.time ?? 0)}
-      />
+      <WorldLand seed={world.seed} detail={LAND_DETAIL[quality.level]} />
       <WorldPlants world={world} view={Math.min(600, detail + 60)} />
       <WorldWonders world={world} />
       <group name="gfx-farm">
         <FarmView world={world} scene={farm} build={build} simRef={simRef} farmRef={farmRef} />
       </group>
-      <Fireflies world={world} followRef={followRef} />
       <NewKindShow world={world} simRef={simRef} />
       {farm.buddy && (
         <Buddy
@@ -1317,17 +1268,14 @@ export function World3D({
       )}
       <FinaleShow world={world} />
       <PhotoCamera world={world} simRef={simRef} onPhoto={onPhoto} />
-      <BiomeWeather world={world} followRef={followRef} baseFog={q.fog} flakes={q.flakes} />
+      <WorldAir share={q.flakes / 800} rain={q.rain} />
       {q.shafts && <LightShafts world={world} followRef={followRef} />}
       <group name="gfx-dinos">
         <WildDinos world={world} simRef={simRef} wild={view.wild} traps={view.traps} />
       </group>
-      <group name="gfx-wildlife">
-        <Wildlife world={world} followRef={followRef} rich={q.effects} />
-      </group>
+      <WorldCritters world={world} followRef={followRef} rich={q.effects} />
       <Footprints world={world} simRef={simRef} />
       {q.effects && <Kickup world={world} simRef={simRef} />}
-      {(quality.level === 'ultra' || quality.level === 'high') && <MorningMist simRef={simRef} />}
       <Volcanoes
         world={world}
         drops={quality.level === 'ultra' ? 280 : quality.level === 'high' ? 160 : 60}
@@ -1357,7 +1305,7 @@ export function World3D({
         outfit={farm.outfit}
         shadowSize={q.shadowSize}
         softShadows={q.softShadows}
-        rainDrops={q.rain}
+        haze={q.haze}
         onMuseum={onMuseum}
       />
       {q.effects && <Effects msaa={gfx.msaa ?? 4} bloom={gfx.bloom ?? true} />}

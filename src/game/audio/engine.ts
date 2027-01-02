@@ -167,6 +167,17 @@ class Engine {
       this.land.gain.setTargetAtTime(s.ambience, this.ctx.currentTime, 0.1);
   }
 
+  /**
+   * One call of a place's own (a woodpecker, a lark, a duck...), through the land's sounds
+   * (so the ambience slider sets it too). Skipped while the sound is off.
+   */
+  playCall(call: (ctx: AudioContext, out: AudioNode, volume: number) => void, volume: number) {
+    const ctx = this.ctx;
+    const out = this.land ?? this.master;
+    if (!ctx || !out || ctx.state !== 'running') return;
+    call(ctx, out, volume);
+  }
+
   /** Called every frame by the game loop. */
   update(l: Listen, dt: number) {
     this.last = l;
