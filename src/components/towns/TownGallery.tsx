@@ -6,6 +6,7 @@ import { ITEM, type FarmKind } from '@/game/farm/catalog';
 import { CELL } from '@/game/farm/layout';
 
 import { decorShapes, type DecorShape } from './decorShapes';
+import { huntShapes } from './huntShapes';
 import { propShapes } from './props';
 import { townMaterial } from './townMaterial';
 
@@ -53,11 +54,12 @@ function row<T>(list: readonly T[], width: (t: T) => number, gap: number) {
  * ?gallery=town: everything people built that the game puts in the world: every farm building
  * (the big pens in the back row, the smaller things in front), the decor of the places (lava
  * rocks, a steam vent, a skeleton in the ground, a jeep, a wreck) and the little props (berries,
- * meat, a diary page, debris, a flask table).
+ * meat, a diary page, debris, a flask table) and the hunter's net trap and sleep dart.
  */
 export function TownGallery() {
   const decor = decorShapes();
   const props = propShapes();
+  const hunt = huntShapes();
   const decorMat = townMaterial('decor', { ember: true });
   const propMat = townMaterial('props');
   return (
@@ -92,6 +94,15 @@ export function TownGallery() {
         {row(PROPS, () => 1.6, 1.2).map(({ t, x }) => (
           <mesh key={t} geometry={props[t]} material={propMat} position={[x + 20, 0, 8]} />
         ))}
+        {/* The hunter's things: a net trap, and a sleep dart shown big beside it. */}
+        <mesh geometry={hunt.netTrap} material={propMat} position={[-2, 0, 16]} />
+        <mesh
+          geometry={hunt.dart}
+          material={propMat}
+          position={[2.5, 0.8, 16]}
+          rotation={[0, -0.9, 0]}
+          scale={4}
+        />
       </Canvas>
     </div>
   );

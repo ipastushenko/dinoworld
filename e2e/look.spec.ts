@@ -205,27 +205,6 @@ test.describe('the look of the world (pictures)', () => {
     expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
   });
 
-  test('the volcano: at rest and erupting, by day and at night', async ({ page }) => {
-    test.skip(!wanted('volcano'), 'not in LOOK_ONLY');
-    const errors: string[] = [];
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text());
-    });
-    const shots: [string, string][] = [
-      ['rest-day', ''],
-      ['erupt-day', '&erupt'],
-      ['rest-night', '&night'],
-      ['erupt-night', '&night&erupt'],
-    ];
-    for (const [name, query] of shots) {
-      await page.goto(`/?gallery=volcano${query}`);
-      await page.locator('.gallery canvas').waitFor();
-      await page.waitForTimeout(query.includes('erupt') ? 9000 : 2500);
-      await page.screenshot({ path: `${DIR}/volcano-${name}.png` });
-    }
-    expect(errors.filter((e) => /webgl|shader|gl_/i.test(e))).toEqual([]);
-  });
-
   test('the land: every biome, a river with a bridge and home, by day and at night', async ({
     page,
   }) => {
@@ -518,7 +497,7 @@ test.describe('the look of the world (pictures)', () => {
 
   test('the gallery of all shapes', async ({ page }) => {
     test.skip(!wanted('gallery'), 'not in LOOK_ONLY');
-    for (const cls of ['tree', 'bush', 'rock', 'medium', 'small', 'crates', 'rooms', 'town']) {
+    for (const cls of ['crates', 'rooms', 'town']) {
       await page.goto(`/?gallery=${cls}`);
       await page.locator('.gallery canvas').waitFor();
       await page.waitForTimeout(1500);

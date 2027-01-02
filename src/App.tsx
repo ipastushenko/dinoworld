@@ -3,9 +3,6 @@ import { lazy, Suspense } from 'react';
 import { isBiome } from '@/components/biomes/world';
 import { HomePage } from '@/pages/HomePage';
 
-const ZooPage = lazy(() =>
-  import('@/components/three/ZooPage').then((m) => ({ default: m.ZooPage })),
-);
 const JunglePage = lazy(() =>
   import('@/components/jungle/JunglePage').then((m) => ({ default: m.JunglePage })),
 );
@@ -45,13 +42,6 @@ export function App() {
     return (
       <Suspense>
         <LookPage />
-      </Suspense>
-    );
-  }
-  if (import.meta.env.DEV && new URLSearchParams(location.search).has('zoo')) {
-    return (
-      <Suspense>
-        <ZooPage />
       </Suspense>
     );
   }

@@ -1,35 +1,16 @@
-import { memo, useMemo, useRef, type ReactNode } from 'react';
-import { MeshStandardMaterial, type Group } from 'three';
+import { useMemo, useRef, type ReactNode } from 'react';
+import type { Group } from 'three';
 
 import { GameMystery } from '@/components/worldLook/places';
 import { NO_PAGES } from '@/game/diary';
-import type { ChunkData } from '@/game/world3d/chunk';
 import type { World } from '@/game/world3d/world';
 
-import { BuildingView, DebrisView, FlaskView } from './Buildings';
-import { terrainGeometry } from './chunkGeometry';
+import { BuildingView, FlaskView } from './Buildings';
 import { CrateView } from './Crates';
 import { ChunkDecor } from './DecorView';
-import { groundLightPatch } from './landLight';
 import { FoodView, PageView } from './Pickups';
 import { useShadersFirst } from './shadersFirst';
 import { TrailView } from './TrailView';
-
-const terrainMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-terrainMaterial.onBeforeCompile = groundLightPatch;
-
-interface StaticProps {
-  world: World;
-  chunk: ChunkData;
-}
-
-/** The ground of one chunk (also for the showcase pages). */
-export const ChunkGround = memo(function ChunkGround({ world, chunk }: StaticProps) {
-  const geometry = useMemo(() => terrainGeometry(world, chunk), [world, chunk]);
-  return (
-    <mesh geometry={geometry} material={terrainMaterial} receiveShadow matrixAutoUpdate={false} />
-  );
-});
 
 export interface ChunkDynamic {
   /** Ids of boxes, debris piles and food that are gone right now. */
@@ -89,18 +70,6 @@ export function ChunkView({ world, cx, cz, lod, shown, close, empty }: ChunkView
                   />
                 );
               })}
-            {chunk.debris.map((d) =>
-              empty.has(d.id) ? null : (
-                <DebrisView
-                  key={d.id}
-                  spot={d}
-                  ground={
-                    chunk.buildings.find((b) => d.id.startsWith(`${b.id}/`))?.floor ??
-                    world.height(d.x, d.z)
-                  }
-                />
-              ),
-            )}
             {chunk.flasks.map((f) => (
               <FlaskView
                 key={f.id}

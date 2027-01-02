@@ -20,7 +20,6 @@ import {
   fallenSide,
   hasRoof,
   type Building,
-  type DebrisSpot,
   type FlaskSpot,
 } from '@/game/world3d/chunk';
 
@@ -638,19 +637,6 @@ function NightFires({ spots }: { spots: [number, number, number][] }) {
         </group>
       ))}
     </>
-  );
-}
-
-/** A pile of old planks and scrap metal that can be taken apart. */
-export function DebrisView({ spot, ground }: { spot: DebrisSpot; ground: number }) {
-  return (
-    <group position={[spot.x, ground, spot.z]} rotation={[0, seed(spot.id, 1) * 6, 0]}>
-      <mesh geometry={propShapes().debris} material={propMaterial} castShadow />
-      <mesh position={[0, 0.75, 0]}>
-        <octahedronGeometry args={[0.1]} />
-        <meshStandardMaterial color="#ffd27a" emissive="#ffae2a" emissiveIntensity={2.5} />
-      </mesh>
-    </group>
   );
 }
 

@@ -83,6 +83,8 @@ interface Live {
   record: Readonly<Record<string, number>> | null;
   trees: { tree: Tree; at: number; dir: number }[];
   dirs: Map<string, number>;
+  /** Frames drawn: the first ones draw even with nothing cut, so the shader is made early. */
+  frames: number;
 }
 
 function sync(world: World, sim: SimState, live: Live): void {
@@ -142,6 +144,10 @@ function place(stumps: InstancedMesh, planks: InstancedMesh, live: Live, now: nu
   }
   stumps.count = ns;
   planks.count = np;
+  // Nothing cut: no draw at all (after the first frames, which make the shader).
+  live.frames++;
+  stumps.visible = ns > 0 || live.frames < 60;
+  planks.visible = np > 0 || live.frames < 60;
   stumps.instanceMatrix.needsUpdate = true;
   planks.instanceMatrix.needsUpdate = true;
 }
@@ -160,7 +166,7 @@ export function CutTrees({ world, simRef }: { world: World; simRef: RefObject<Si
     const group = new Group();
     group.name = 'gfx-stumps';
     group.add(stumps, planks);
-    const live: Live = { record: null, trees: [], dirs: new Map() };
+    const live: Live = { record: null, trees: [], dirs: new Map(), frames: 0 };
     return { group, stumps, planks, live };
   }, []);
   useEffect(

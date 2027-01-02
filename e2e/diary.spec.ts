@@ -55,7 +55,7 @@ test(
     expect(await diary(page)).toEqual({ 1: first.id });
     // That spot is empty now.
     await page.waitForTimeout(500);
-    await expect(page.locator('.hud-prompt')).not.toContainText('📖');
+    await expect(page.locator('.hud-prompt', { hasText: '📖' })).toHaveCount(0);
 
     // A second page somewhere else is page 2 of the story.
     const { page: second } = spots[1]!;

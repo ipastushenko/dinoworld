@@ -127,7 +127,6 @@ import { frameState } from './frameState';
 import { GfxProbe } from './gfxLab';
 import { useGfx, type GfxOverride } from './gfxSwitches';
 import { GpuWatch } from './GpuWatch';
-import type { GrassField } from './grassCells';
 import { Hero } from './Hero';
 import { driveHero, heroHandle } from './heroDrive';
 import { Kickup } from './Kickup';
@@ -138,7 +137,6 @@ import { MuseumFacade } from './MuseumFacade';
 import { museumPass } from './museumSnapshots';
 import { PhotoCamera } from './PhotoCamera';
 import { Places, type CampScene } from './Places';
-import type { ScatterField } from './Scatter';
 import { sharedUniforms } from './seeThrough';
 import { setDrawsIntoPicture } from './shadersFirst';
 import { ShadowWarmers } from './ShadowWarmers';
@@ -913,29 +911,16 @@ interface World3DProps {
   onPhoto: (url: string, shot: Shot) => void;
 }
 
-/** Even grass out to `radius`; full tufts up to `near`, cheap ones beyond. */
-const field = (near: number, radius: number): GrassField => ({
-  cell: 1.1,
-  scale: 1.35,
-  near,
-  radius,
-  step: 6,
-});
-
 interface QualityLook {
   view: number;
   fog: number;
-  grass: GrassField;
   /**
    * Between these distances from the camera each tuft melts away at its own point (the grass
    * field is laid out around the hero, a few metres off the camera: it ends a bit past this).
    */
   grassFade: [number, number];
-  /** Small things around the hero (mushrooms, pebbles, leaves): how far, how many, fade. */
-  small: ScatterField;
+  /** Small things (flowers, decor) melt away between these distances. */
   smallFade: [number, number];
-  /** The share of bigger scattered things (logs, old stones, bones) kept. */
-  medium: number;
   /** Bloom, tone mapping and multisampling. */
   effects: boolean;
   shadowSize: number;
@@ -944,7 +929,6 @@ interface QualityLook {
   flakes: number;
   /** The places' haze times this (the land reaches less far on lower quality). */
   haze: number;
-  shinyWater: boolean;
   rain: number;
   /** Beams of sunlight through the jungle leaves. */
   shafts: boolean;
@@ -954,55 +938,42 @@ const QUALITY: Record<Quality, QualityLook> = {
   ultra: {
     view: 280,
     fog: 0.0065,
-    // Out to the fog, where it hides 85%: no edge of the grass to see.
-    grass: field(34, 210),
     grassFade: [130, 190],
-    small: { radius: 58, density: 0.6, step: 4 },
     smallFade: [32, 56],
-    medium: 1,
     effects: true,
     shadowSize: 4096,
     softShadows: true,
     dpr: [1, 2],
     flakes: 800,
     haze: 1,
-    shinyWater: true,
     rain: 2400,
     shafts: true,
   },
   high: {
     view: 210,
     fog: 0.0085,
-    grass: field(26, 75),
     grassFade: [38, 58],
-    small: { radius: 46, density: 0.4, step: 4 },
     smallFade: [24, 44],
-    medium: 0.7,
     effects: true,
     shadowSize: 2048,
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 500,
     haze: 1.1,
-    shinyWater: false,
     rain: 1600,
     shafts: false,
   },
   low: {
     view: 150,
     fog: 0.012,
-    grass: field(13, 38),
     grassFade: [18, 24],
-    small: { radius: 26, density: 0.25, step: 3 },
     smallFade: [12, 24],
-    medium: 0.5,
     effects: false,
     shadowSize: 2048,
     softShadows: false,
     dpr: [1, 1.5],
     flakes: 180,
     haze: 1.5,
-    shinyWater: false,
     rain: 700,
     shafts: false,
   },

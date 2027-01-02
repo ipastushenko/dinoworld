@@ -1,11 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { AdditiveBlending, type Group, type Mesh, type MeshBasicMaterial } from 'three';
+import { AdditiveBlending, Color, Group, Mesh, Sprite, SpriteMaterial } from 'three';
 
 import type { Creature } from '@/components/jungle/creatures/creature';
+import { hash2 } from '@/components/jungle/noise';
+import { huntShapes } from '@/components/towns/huntShapes';
 import { followWalk, poacherRig } from '@/components/towns/poacher';
+import { townMaterial } from '@/components/towns/townMaterial';
 import { loadDinoAssets } from '@/components/world/dinoAssets';
 import { DinoHerd, herdFrame, leashAt } from '@/components/world/dinoHerd';
+import { puffTexture } from '@/components/worldLook/build';
 import { bodyOf, type Trap, type WildDino } from '@/game/world3d/hunt';
 import type { SimState } from '@/game/world3d/sim';
 import type { World } from '@/game/world3d/world';
@@ -104,92 +108,100 @@ function TargetRing({ world, simRef }: { world: World; simRef: RefObject<SimStat
 
 const DART_POOL = 8;
 const CLOUD_POOL = 3;
+const PUFFS = 7;
+
+/** The dart, the glow behind it and the sleep clouds: made once, shared by the pools. */
+function projectileKit() {
+  const { dart } = huntShapes();
+  const mat = townMaterial('hunt');
+  const glow = new SpriteMaterial({
+    map: puffTexture(false),
+    color: new Color(0.75, 0.5, 1),
+    blending: AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    toneMapped: false,
+  });
+  const root = new Group();
+  root.name = 'gfx-projectiles';
+  const darts = Array.from({ length: DART_POOL }, () => {
+    const g = new Group();
+    const body = new Mesh(dart, mat);
+    body.castShadow = true;
+    const halo = new Sprite(glow);
+    halo.position.set(0, 0, -0.22);
+    halo.scale.setScalar(0.35);
+    g.add(body, halo);
+    g.visible = false;
+    root.add(g);
+    return g;
+  });
+  // A sleep cloud: soft violet puffs that swell and fade.
+  const clouds = Array.from({ length: CLOUD_POOL }, (_, n) => {
+    const g = new Group();
+    const m = glow.clone();
+    m.color.setRGB(0.78, 0.62, 1);
+    const puffs = Array.from({ length: PUFFS }, (_, k) => {
+      const sp = new Sprite(m);
+      const a = (k / PUFFS) * Math.PI * 2 + n;
+      sp.position.set(Math.cos(a) * 0.45, (k % 3) * 0.25 - 0.2, Math.sin(a) * 0.45);
+      g.add(sp);
+      return sp;
+    });
+    g.visible = false;
+    root.add(g);
+    return { g, m, puffs };
+  });
+  return { root, darts, clouds };
+}
 
 /** Darts in flight and sleep clouds, drawn from the simulation every frame. */
 function Projectiles({ world, simRef }: { world: World; simRef: RefObject<SimState | null> }) {
-  const darts = useRef<(Group | null)[]>([]);
-  const clouds = useRef<(Mesh | null)[]>([]);
+  const kit = useMemo(() => projectileKit(), []);
   useFrame(() => {
     const hunt = simRef.current?.hunt;
     const time = simRef.current?.time ?? 0;
-    darts.current.forEach((g, i) => {
+    kit.darts.forEach((g, i) => {
       const s = hunt?.shots[i];
-      if (!g) return;
       g.visible = Boolean(s);
       if (!s) return;
       g.position.set(s.x, world.height(s.x, s.z) + 1.3, s.z);
       g.rotation.set(0, s.angle, 0);
     });
-    clouds.current.forEach((m, i) => {
+    kit.clouds.forEach(({ g, m, puffs }, i) => {
       const c = hunt?.clouds[i];
-      if (!m) return;
-      m.visible = Boolean(c);
+      g.visible = Boolean(c);
       if (!c) return;
       const left = Math.max(0, c.until - time) / 2.5;
-      m.position.set(c.x, world.height(c.x, c.z) + 1.2, c.z);
-      m.scale.setScalar(2 + (1 - left) * 4);
-      (m.material as MeshBasicMaterial).opacity = 0.55 * left;
+      const grow = 1 - left;
+      g.position.set(c.x, world.height(c.x, c.z) + 1.2, c.z);
+      g.scale.setScalar(2 + grow * 4);
+      puffs.forEach((p, k) => {
+        p.scale.setScalar(0.9 + 0.25 * Math.sin(time * 2 + k));
+      });
+      m.opacity = 0.6 * left;
     });
   });
-  return (
-    <>
-      {Array.from({ length: DART_POOL }, (_, i) => (
-        <group
-          key={`d${i}`}
-          ref={(g) => {
-            darts.current[i] = g;
-          }}
-          visible={false}
-        >
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.5, 6]} />
-            <meshStandardMaterial color="#d0d8e0" metalness={0.6} roughness={0.3} />
-          </mesh>
-          <mesh position={[0, 0, -0.25]} rotation={[-Math.PI / 2, 0, 0]}>
-            <coneGeometry args={[0.07, 0.15, 6]} />
-            <meshStandardMaterial color="#b48cff" emissive="#7a3aff" emissiveIntensity={2.2} />
-          </mesh>
-        </group>
-      ))}
-      {Array.from({ length: CLOUD_POOL }, (_, i) => (
-        <mesh
-          key={`c${i}`}
-          ref={(m) => {
-            clouds.current[i] = m;
-          }}
-          visible={false}
-        >
-          <sphereGeometry args={[1, 16, 12]} />
-          <meshBasicMaterial
-            color="#c8a8ff"
-            transparent
-            opacity={0.5}
-            depthWrite={false}
-            blending={AdditiveBlending}
-          />
-        </mesh>
-      ))}
-    </>
-  );
+  return <primitive object={kit.root} />;
 }
 
 function NetTrap({ trap, world }: { trap: Trap; world: World }) {
   const y = world.height(trap.x, trap.z);
+  const geometry = huntShapes().netTrap;
   return (
-    <group position={[trap.x, y + 0.05, trap.z]}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[1.1, 0.06, 6, 24]} />
-        <meshStandardMaterial color="#8a6a3a" />
-      </mesh>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, (i * Math.PI) / 4]}>
-          <boxGeometry args={[2.2, 0.03, 0.03]} />
-          <meshStandardMaterial color="#c8b08a" />
-        </mesh>
-      ))}
-    </group>
+    <mesh
+      geometry={geometry}
+      material={netMaterial()}
+      position={[trap.x, y, trap.z]}
+      rotation={[0, hashAngle(trap.x, trap.z), 0]}
+      castShadow
+    />
   );
 }
+
+let net: ReturnType<typeof townMaterial> | null = null;
+const netMaterial = () => (net ??= townMaterial('hunt'));
+const hashAngle = (x: number, z: number) => hash2(x, z, 13) * Math.PI * 2;
 
 export function WildDinos({
   world,
